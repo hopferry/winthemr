@@ -9,6 +9,10 @@ mod extras;
 #[cfg(windows)]
 mod render;
 #[cfg(windows)]
+mod sources;
+#[cfg(windows)]
+mod wallpaper;
+#[cfg(windows)]
 #[allow(unused_imports)]
 use extras::*;
 

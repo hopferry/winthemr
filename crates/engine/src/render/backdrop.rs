@@ -1,6 +1,6 @@
 //! Small copies of what the desktop looks like, so `Fill::Glass` can blur the
 //! wallpaper without asking Windows to blur the screen.
-use super::{gfx::full_rect, Gfx, RectI};
+use super::{Gfx, RectI};
 use anyhow::Result;
 use std::{cell::{Cell, RefCell}, collections::HashMap};
 use windows::{core::Interface, Win32::Graphics::Direct2D::{Common::*, *}};
@@ -31,7 +31,6 @@ impl Backdrops {
         let index = list.iter().position(|b| b.area.contains(at.0, at.1)).unwrap_or(0);
         let b = list.get_mut(index)?;
         let key = blur_px.clamp(0.0, 400.0) as u32;
-        if key < SHRINK / 2 { return Some((b.image.clone(), b.area)); }
         if !b.blurred.contains_key(&key) {
             b.blurred.insert(key, blur(gfx, &b.image, key as f32 / SHRINK as f32).ok()?);
         }
@@ -48,23 +47,12 @@ pub fn blur(gfx: &Gfx, source: &ID2D1Bitmap1, deviation: f32) -> Result<ID2D1Bit
         effect.SetInput(0, source, true);
         set_f32(&effect, D2D1_GAUSSIANBLUR_PROP_STANDARD_DEVIATION.0 as u32, deviation)?;
         set_u32(&effect, D2D1_GAUSSIANBLUR_PROP_BORDER_MODE.0 as u32, D2D1_BORDER_MODE_HARD.0 as u32)?;
+        // A little extra colour keeps strongly blurred glass from looking grey.
+        let vivid = gfx.scratch.CreateEffect(&CLSID_D2D1Saturation)?;
+        vivid.SetInput(0, &effect.GetOutput()?, true);
+        set_f32(&vivid, D2D1_SATURATION_PROP_SATURATION.0 as u32, 1.25)?;
         gfx.draw_to(&out, |dc| {
-            dc.DrawImage(&effect.cast::<ID2D1Image>()?, None, None, D2D1_INTERPOLATION_MODE_LINEAR, D2D1_COMPOSITE_MODE_SOURCE_COPY);
-            Ok(())
-        })?;
-        Ok(out)
-    }
-}
-
-/// A copy `SHRINK` times smaller, averaged so fine detail does not flicker.
-pub fn shrink(gfx: &Gfx, source: &ID2D1Bitmap1) -> Result<ID2D1Bitmap1> {
-    unsafe {
-        let size = source.GetPixelSize();
-        let out = gfx.create_target(size.width.div_ceil(SHRINK), size.height.div_ceil(SHRINK))?;
-        let target = full_rect(size.width.div_ceil(SHRINK), size.height.div_ceil(SHRINK));
-        gfx.draw_to(&out, |dc| {
-            let to = D2D_RECT_F { left: 0.0, top: 0.0, right: target.right as f32, bottom: target.bottom as f32 };
-            dc.DrawBitmap(source, Some(&to), 1.0, D2D1_INTERPOLATION_MODE_MULTI_SAMPLE_LINEAR, None, None);
+            dc.DrawImage(&vivid.cast::<ID2D1Image>()?, None, None, D2D1_INTERPOLATION_MODE_LINEAR, D2D1_COMPOSITE_MODE_SOURCE_COPY);
             Ok(())
         })?;
         Ok(out)

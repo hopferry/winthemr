@@ -5,7 +5,7 @@ use std::cell::{Cell, RefCell};
 use windows::{
     core::Interface,
     Win32::{
-        Foundation::{D2DERR_RECREATE_TARGET, HMODULE, RECT},
+        Foundation::{D2DERR_RECREATE_TARGET, HMODULE},
         Graphics::{
             Direct2D::{Common::*, *},
             Direct3D::*, Direct3D11::*, DirectComposition::*, DirectWrite::*,
@@ -142,8 +142,6 @@ impl Gfx {
 }
 
 pub const PIXEL_FORMAT: D2D1_PIXEL_FORMAT = D2D1_PIXEL_FORMAT { format: DXGI_FORMAT_B8G8R8A8_UNORM, alphaMode: D2D1_ALPHA_MODE_PREMULTIPLIED };
-
-pub(super) fn full_rect(width: u32, height: u32) -> RECT { RECT { left: 0, top: 0, right: width as i32, bottom: height as i32 } }
 
 /// Prefers the low-power graphics card, then any card, then WARP.
 /// `WINTHEMR_WARP=1` forces software rendering for tests.

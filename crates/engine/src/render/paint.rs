@@ -147,6 +147,9 @@ impl<'a> Painter<'a> {
 
     pub fn solid(&self, color: ColorF) -> Option<ID2D1Brush> { unsafe { self.dc.CreateSolidColorBrush(&color, None).ok()?.cast().ok() } }
 
+    /// One brush whose colour can be changed between shapes; for drawing many.
+    pub fn pen(&self) -> Option<ID2D1SolidColorBrush> { unsafe { self.dc.CreateSolidColorBrush(&ColorF::default(), None).ok() } }
+
     /// `angle` is in degrees like CSS: 0 runs up, 90 to the right, 180 down.
     pub fn linear(&self, stops: &[ColorF], angle: f32, r: RectF) -> Option<ID2D1Brush> {
         let (sin, cos) = angle.to_radians().sin_cos();
@@ -158,7 +161,7 @@ impl<'a> Painter<'a> {
     }
     pub fn radial(&self, stops: &[ColorF], r: RectF) -> Option<ID2D1Brush> {
         let (cx, cy) = r.center();
-        let props = D2D1_RADIAL_GRADIENT_BRUSH_PROPERTIES { center: Vector2 { x: cx, y: cy }, gradientOriginOffset: Vector2::default(), radiusX: r.w / 2.0, radiusY: r.h / 2.0 };
+        let props = D2D1_RADIAL_GRADIENT_BRUSH_PROPERTIES { center: Vector2 { x: cx, y: cy }, gradientOriginOffset: Vector2::default(), radiusX: r.w.max(r.h) / 2.0, radiusY: r.w.max(r.h) / 2.0 };
         unsafe { self.dc.CreateRadialGradientBrush(&props, None, &self.stops(stops)?).ok()?.cast().ok() }
     }
     fn stops(&self, colors: &[ColorF]) -> Option<ID2D1GradientStopCollection> {
@@ -318,6 +321,10 @@ impl<'a> Painter<'a> {
         };
         if style.glow > 0.0 { let _ = self.shadow_of(self.glow_color(&style.fill), style.glow, (0.0, 0.0), draw); }
         draw(self);
+    }
+    /// Text prepared once, for drawing the same letters many times.
+    pub fn layout(&self, text: &str, width: f32, height: f32, style: &TextStyle) -> Option<windows::Win32::Graphics::DirectWrite::IDWriteTextLayout> {
+        text::layout(self.gfx, self.theme, text, width, height, style, false).ok()
     }
     fn glow_color(&self, fill: &Fill) -> ColorF {
         match fill {

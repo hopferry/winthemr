@@ -12,7 +12,7 @@ mod text;
 mod theme;
 mod window;
 
-pub use backdrop::{blur, shrink, Backdrops, SHRINK};
+pub use backdrop::{blur, Backdrops, SHRINK};
 pub use geometry::{fit, RectF, RectI};
 pub use gfx::{Gfx, PIXEL_FORMAT};
 pub use host::{Command, Component, Controller, Cx, Host, Poster, Power, Wake};

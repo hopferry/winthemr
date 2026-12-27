@@ -83,6 +83,8 @@ pub struct SurfaceWindow {
     root: IDCompositionVisual3,
     surface: RefCell<Option<IDCompositionSurface>>,
     rect: Cell<RectI>,
+    /// Larger than the window for pictures that slide around inside it.
+    canvas: Cell<Option<(i32, i32)>>,
     /// False until the whole surface has been painted once.
     painted: Cell<bool>,
 }
@@ -109,7 +111,7 @@ impl SurfaceWindow {
             };
             let (target, root) = match build() { Ok(b) => b, Err(e) => { destroy(hwnd, &state); return Err(e); } };
             gfx.commit_later();
-            Ok(Self { hwnd, gfx, state, _target: target, root, surface: RefCell::default(), rect: Cell::new(o.rect), painted: Cell::new(false) })
+            Ok(Self { hwnd, gfx, state, _target: target, root, surface: RefCell::default(), rect: Cell::new(o.rect), canvas: Cell::new(None), painted: Cell::new(false) })
         }
     }
 
@@ -169,6 +171,18 @@ impl SurfaceWindow {
         self.gfx.commit_later();
     }
 
+    /// Cheap: stretches and moves the picture, in pixels.
+    pub fn set_placement(&self, x: f32, y: f32, kx: f32, ky: f32) {
+        let m = Matrix3x2 { m11: kx, m12: 0.0, m21: 0.0, m22: ky, m31: x, m32: y };
+        let visual: &IDCompositionVisual = &self.root;
+        unsafe { let _ = visual.SetTransform2(&m); let _ = visual.SetBitmapInterpolationMode(DCOMPOSITION_BITMAP_INTERPOLATION_MODE_LINEAR); }
+        self.gfx.commit_later();
+    }
+    /// Makes the painted picture this many pixels, whatever the window's size.
+    pub fn set_canvas(&self, size: Option<(i32, i32)>) {
+        if self.canvas.replace(size) != size { self.surface.replace(None); self.painted.set(false); }
+    }
+
     /// Shows a swap chain or another composition surface instead of `paint`.
     pub fn set_content(&self, content: &impl Interface) -> Result<()> {
         unsafe { self.root.SetContent(&content.cast::<IUnknown>()?)?; }
@@ -186,6 +200,7 @@ impl SurfaceWindow {
     }
     fn try_paint(&self, theme: &ThemeCtx, dirty: Option<RectF>, draw: impl FnOnce(&Painter)) -> Result<()> {
         let RectI { x, y, w, h } = self.rect.get();
+        let (w, h) = self.canvas.get().unwrap_or((w, h));
         if w <= 0 || h <= 0 { return Ok(()); }
         let scale = self.scale();
         let full = RECT { left: 0, top: 0, right: w, bottom: h };
