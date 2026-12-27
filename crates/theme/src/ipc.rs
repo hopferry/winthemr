@@ -41,6 +41,9 @@ pub enum Event {
     WidgetMoved { id: String, x: f32, y: f32, width: f32, height: f32, monitor: u32 },
     WidgetSelected { id: String },
     HookDisabled { reason: String },
+    /// Something the user may want to know, in plain words (a hotkey that is
+    /// already taken, for example).
+    Notice { message: String },
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
