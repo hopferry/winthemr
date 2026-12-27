@@ -5,7 +5,9 @@ on:
     paths: [crates/theme/**, content/**, docs/BINDINGS.md, Cargo.toml, .github/workflows/theme.yml]
   workflow_dispatch:
 permissions: { contents: read }
-concurrency: { group: theme-${{ github.ref }}, cancel-in-progress: true }
+concurrency:
+  group: theme-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   test:
