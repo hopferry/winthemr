@@ -1,0 +1,84 @@
+//! An in-memory Windows for tests.
+use crate::slot::{Data, Machine, Slot, Topic};
+use std::collections::BTreeMap;
+
+#[derive(Default, Clone, Debug, PartialEq)]
+pub struct Fake {
+    pub values: BTreeMap<Slot, Data>,
+    pub terminals: Vec<String>,
+    /// Slots Windows refuses to change.
+    pub locked: Vec<Slot>,
+    /// Changes Windows makes by itself while settling.
+    pub side_effects: Vec<(Slot, Data)>,
+    /// Stop dead after this many writes, like a crash.
+    pub writes_left: Option<usize>,
+}
+
+impl Fake {
+    pub fn put(&mut self, slot: Slot, data: Data) {
+        if let Slot::Reg { key, .. } = &slot {
+            self.add_keys(key);
+        }
+        self.values.insert(slot, data);
+    }
+    pub fn get(&self, slot: &Slot) -> Option<&Data> {
+        self.values.get(slot)
+    }
+    fn add_keys(&mut self, key: &str) {
+        let ends = key.match_indices('\\').map(|(i, _)| i).chain([key.len()]);
+        for end in ends {
+            self.values.insert(Slot::Key { key: key[..end].into() }, Data::Exists);
+        }
+    }
+    fn key_is_used(&self, key: &str) -> bool {
+        let below = format!("{key}\\");
+        self.values.keys().any(|s| match s {
+            Slot::Reg { key: k, .. } => k == key || k.starts_with(&below),
+            Slot::Key { key: k } => k.starts_with(&below),
+            _ => false,
+        })
+    }
+}
+
+impl Machine for Fake {
+    fn read(&self, slot: &Slot) -> anyhow::Result<Option<Data>> {
+        Ok(self.values.get(slot).cloned())
+    }
+    fn write(&mut self, slot: &Slot, value: Option<&Data>) -> anyhow::Result<()> {
+        if let Some(left) = &mut self.writes_left {
+            if *left == 0 {
+                std::panic::resume_unwind(Box::new("crash"));
+            }
+            *left -= 1;
+        }
+        anyhow::ensure!(!self.locked.contains(slot), "access denied");
+        match (slot, value) {
+            (Slot::Key { key }, None) if self.key_is_used(key) => {}
+            (Slot::Key { key }, Some(_)) => self.add_keys(&key.clone()),
+            (_, Some(v)) => self.put(slot.clone(), v.clone()),
+            (_, None) => {
+                self.values.remove(slot);
+            }
+        }
+        Ok(())
+    }
+    fn subkeys(&self, key: &str) -> Vec<String> {
+        let below = format!("{key}\\");
+        self.values
+            .keys()
+            .filter_map(|s| match s {
+                Slot::Key { key } => key.strip_prefix(&below).filter(|r| !r.contains('\\')).map(String::from),
+                _ => None,
+            })
+            .collect()
+    }
+    fn terminal_files(&self) -> Vec<String> {
+        self.terminals.clone()
+    }
+    fn notify(&mut self, _: Topic) {}
+    fn settle(&mut self) {
+        for (slot, data) in std::mem::take(&mut self.side_effects) {
+            self.put(slot, data);
+        }
+    }
+}

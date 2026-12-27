@@ -1,0 +1,197 @@
+//! One setting somewhere in Windows, its value, and the machine that holds it.
+//!
+//! All decisions are made on these types, so they can be tested on any system
+//! with [`crate::fake::Fake`] in place of Windows.
+use serde::{Deserialize, Serialize};
+
+/// The address of one setting. Registry paths are below `HKEY_CURRENT_USER`.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(tag = "at", rename_all = "camelCase")]
+pub enum Slot {
+    /// `name` is empty for a key's default value.
+    Reg { key: String, name: String },
+    /// Whether a registry key exists, so keys WinThemr adds can go again.
+    Key { key: String },
+    /// State Windows holds in memory, read and set through its API.
+    Live { what: Live },
+    /// A text file of another program.
+    File { path: String },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Live {
+    PointerSpeed,
+    /// Two thresholds and the acceleration switch.
+    PointerCurve,
+    ScrollLines,
+    DoubleClickMs,
+    SwapButtons,
+    /// Fades and slides inside windows.
+    ContentAnimations,
+    /// Windows growing and shrinking on minimise and maximise.
+    MinimizeAnimation,
+    TaskbarAutoHide,
+    DesktopIconsHidden,
+    DesktopIconSize,
+    /// Path of the picture.
+    LockScreen,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Data {
+    /// Registry type number and the exact bytes, as hex.
+    Reg(u32, String),
+    Numbers(Vec<i64>),
+    Text(String),
+    Exists,
+}
+
+const REG_SZ: u32 = 1;
+const REG_EXPAND_SZ: u32 = 2;
+const REG_BINARY: u32 = 3;
+const REG_DWORD: u32 = 4;
+
+impl Slot {
+    pub fn reg(key: &str, name: &str) -> Self {
+        Self::Reg { key: key.into(), name: name.into() }
+    }
+    pub fn live(what: Live) -> Self {
+        Self::Live { what }
+    }
+}
+
+impl Data {
+    pub fn dword(v: u32) -> Self {
+        Self::Reg(REG_DWORD, hex(&v.to_le_bytes()))
+    }
+    pub fn binary(bytes: &[u8]) -> Self {
+        Self::Reg(REG_BINARY, hex(bytes))
+    }
+    pub fn string(s: &str) -> Self {
+        Self::Reg(REG_SZ, hex(&wide(s)))
+    }
+    pub fn expand_string(s: &str) -> Self {
+        Self::Reg(REG_EXPAND_SZ, hex(&wide(s)))
+    }
+    pub fn from_reg(kind: u32, bytes: &[u8]) -> Self {
+        Self::Reg(kind, hex(bytes))
+    }
+    pub fn number(v: i64) -> Self {
+        Self::Numbers(vec![v])
+    }
+    pub fn reg_bytes(&self) -> Option<Vec<u8>> {
+        match self {
+            Self::Reg(_, h) => unhex(h),
+            _ => None,
+        }
+    }
+    pub fn as_dword(&self) -> Option<u32> {
+        match self {
+            Self::Reg(REG_DWORD, _) => Some(u32::from_le_bytes(self.reg_bytes()?.try_into().ok()?)),
+            _ => None,
+        }
+    }
+    pub fn as_string(&self) -> Option<String> {
+        match self {
+            Self::Reg(REG_SZ | REG_EXPAND_SZ, _) => {
+                let units: Vec<u16> = self.reg_bytes()?.chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect();
+                Some(String::from_utf16_lossy(&units).trim_end_matches('\0').to_string())
+            }
+            _ => None,
+        }
+    }
+}
+
+fn wide(s: &str) -> Vec<u8> {
+    s.encode_utf16().chain([0]).flat_map(u16::to_le_bytes).collect()
+}
+
+/// `s` the way it appears inside a stored registry string.
+pub fn utf16_hex(s: &str) -> String {
+    let bytes = wide(s);
+    hex(&bytes[..bytes.len() - 2])
+}
+
+fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+fn unhex(s: &str) -> Option<Vec<u8>> {
+    if !s.is_ascii() || s.len() % 2 != 0 {
+        return None;
+    }
+    (0..s.len()).step_by(2).map(|i| u8::from_str_radix(&s[i..i + 2], 16).ok()).collect()
+}
+
+/// What to tell Windows after values changed, so it shows them right away.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Topic {
+    Colors,
+    Taskbar,
+    Cursors,
+    Icons,
+}
+
+pub trait Machine {
+    /// `Ok(None)` means the setting does not exist.
+    fn read(&self, slot: &Slot) -> anyhow::Result<Option<Data>>;
+    /// `None` deletes it. A key is only ever deleted when it is empty.
+    fn write(&mut self, slot: &Slot, value: Option<&Data>) -> anyhow::Result<()>;
+    fn subkeys(&self, key: &str) -> Vec<String>;
+    /// `settings.json` of every installed Windows Terminal.
+    fn terminal_files(&self) -> Vec<String>;
+    fn notify(&mut self, topic: Topic);
+    /// Waits until Windows has reacted to what was written.
+    fn settle(&mut self);
+}
+
+/// The key's ancestors that do not exist yet, outermost first, itself included.
+pub fn missing_keys(machine: &dyn Machine, key: &str) -> Vec<Slot> {
+    let mut missing = vec![];
+    let mut path = key;
+    loop {
+        let slot = Slot::Key { key: path.into() };
+        if !matches!(machine.read(&slot), Ok(None)) {
+            break;
+        }
+        missing.insert(0, slot);
+        match path.rfind('\\') {
+            Some(i) => path = &path[..i],
+            None => break,
+        }
+    }
+    missing
+}
+
+/// Which announcement a changed setting needs.
+pub fn topic(slot: &Slot) -> Option<Topic> {
+    let Slot::Reg { key, .. } = slot else { return None };
+    let key = key.to_ascii_lowercase();
+    if key.starts_with("control panel\\cursors") || key.ends_with("\\accessibility") {
+        Some(Topic::Cursors)
+    } else if key.contains("\\explorer\\clsid\\") {
+        Some(Topic::Icons)
+    } else if key.ends_with("\\explorer\\advanced") || key.ends_with("\\search") {
+        Some(Topic::Taskbar)
+    } else if key.ends_with("\\explorer\\accent") || key.ends_with("\\personalize") || key.ends_with("\\dwm") {
+        Some(Topic::Colors)
+    } else {
+        None
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn values_keep_type_and_bytes() {
+        assert_eq!(Data::dword(0x0102_0304), Data::Reg(4, "04030201".into()));
+        assert_eq!(Data::dword(7).as_dword(), Some(7));
+        assert_eq!(Data::expand_string("%A%\\é").as_string().unwrap(), "%A%\\é");
+        assert_eq!(Data::Reg(3, "zz".into()).reg_bytes(), None);
+        assert_eq!(Data::Reg(3, "é".into()).reg_bytes(), None);
+    }
+}

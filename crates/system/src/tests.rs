@@ -1,0 +1,292 @@
+//! The promises of this crate, checked against an in-memory Windows.
+use crate::areas::*;
+use crate::fake::Fake;
+use crate::point::Store;
+use crate::slot::{Data, Live, Machine, Slot};
+use crate::{apply_on, commit, undo};
+use std::path::PathBuf;
+use std::time::Duration;
+use winthemr_theme::{CursorSet, Mouse, Taskbar, TerminalScheme, Theme, WindowStyle};
+
+struct Folder(PathBuf);
+impl Folder {
+    fn new() -> Self {
+        static NEXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+        let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let path = std::env::temp_dir().join(format!("winthemr-system-{}-{n}", std::process::id()));
+        std::fs::create_dir_all(&path).unwrap();
+        Self(path)
+    }
+    fn store(&self) -> Store {
+        Store::at(self.0.join("restore"))
+    }
+    fn apply(&self, pc: &mut Fake, theme: &Theme) -> Vec<String> {
+        apply_on(pc, &self.store(), theme, &self.0, &self.0.join("applied")).unwrap()
+    }
+    fn restore(&self, pc: &mut Fake) -> Vec<String> {
+        let store = self.store();
+        undo::undo(pc, &store, &store.original().unwrap())
+    }
+}
+impl Drop for Folder {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+const SETTINGS: &str = "{\n    // mine\n    \"profiles\": { \"defaults\": {} }\n}";
+
+fn pc() -> Fake {
+    let mut pc = Fake::default();
+    pc.put(Slot::reg(PERSONALIZE, "AppsUseLightTheme"), Data::dword(1));
+    pc.put(Slot::reg(DESKTOP, "UserPreferencesMask"), Data::binary(&[0x9e, 0x1e, 7, 0x80, 0x12, 0, 0, 0]));
+    pc.put(Slot::reg(DESKTOP, "WheelScrollLines"), Data::string("3"));
+    pc.put(Slot::reg(MOUSE, "MouseSpeed"), Data::string("1"));
+    pc.put(Slot::reg(CURSORS, "Arrow"), Data::expand_string(r"%SystemRoot%\cursors\aero_arrow.cur"));
+    pc.put(Slot::reg(&event_key("SystemHand"), ""), Data::expand_string("hand.wav"));
+    for what in [Live::PointerSpeed, Live::ScrollLines, Live::MinimizeAnimation, Live::TaskbarAutoHide] {
+        pc.put(Slot::live(what), Data::number(1));
+    }
+    pc.put(Slot::live(Live::PointerCurve), Data::Numbers(vec![6, 10, 1]));
+    pc.put(Slot::live(Live::ContentAnimations), Data::Numbers(vec![1; 6]));
+    pc.put(Slot::File { path: "settings.json".into() }, Data::Text(SETTINGS.into()));
+    pc.terminals = vec!["settings.json".into()];
+    pc
+}
+
+fn theme() -> Theme {
+    Theme {
+        windows: WindowStyle { accent: Some("$accent".into()), dark_apps: Some(true), dark_system: Some(true), animations: Some(false), ..Default::default() },
+        taskbar: Taskbar { alignment: Some("left".into()), auto_hide: Some(false), ..Default::default() },
+        mouse: Mouse { speed: Some(14), acceleration: Some(false), scroll_lines: Some(5), size: Some(64), ..Default::default() },
+        terminal: Some(TerminalScheme { opacity: Some(80), ..Default::default() }),
+        ..Default::default()
+    }
+}
+
+fn accent(color: &str) -> Theme {
+    Theme { windows: WindowStyle { accent: Some(color.into()), ..Default::default() }, ..Default::default() }
+}
+
+#[test]
+fn restore_is_exact_and_can_run_twice() {
+    let (dir, start) = (Folder::new(), pc());
+    let mut pc = start.clone();
+    assert_eq!(dir.apply(&mut pc, &theme()), Vec::<String>::new());
+    assert_eq!(pc.get(&Slot::reg(MOUSE, "MouseSensitivity")).unwrap().as_string().unwrap(), "14");
+    assert_eq!(pc.get(&Slot::live(Live::PointerSpeed)), Some(&Data::number(14)));
+    assert_eq!(pc.get(&Slot::reg(DESKTOP, "UserPreferencesMask")).unwrap().reg_bytes().unwrap(), [0x90, 0x12, 7, 0x80, 0x10, 0, 0, 0]);
+    assert_ne!(pc, start);
+    for _ in 0..2 {
+        assert_eq!(dir.restore(&mut pc), Vec::<String>::new());
+        assert_eq!(pc, start);
+    }
+    // And a second round trip still knows the way.
+    dir.apply(&mut pc, &accent("#ff0000"));
+    dir.apply(&mut pc, &theme());
+    dir.restore(&mut pc);
+    assert_eq!(pc, start);
+}
+
+/// Runs `work` on a PC that loses power after `writes` writes.
+fn crash(pc: &mut Fake, writes: usize, work: impl FnOnce(&mut Fake)) -> bool {
+    pc.writes_left = Some(writes);
+    let crashed = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| work(pc))).is_err();
+    pc.writes_left = None;
+    crashed
+}
+
+#[test]
+fn a_crash_at_any_write_can_be_undone() {
+    let start = pc();
+    let mut crashes = 0;
+    for writes in 0.. {
+        let dir = Folder::new();
+        let mut pc = start.clone();
+        // An older theme is active, then changing to another one is cut short.
+        dir.apply(&mut pc, &accent("#00aa00"));
+        let mut crashed = crash(&mut pc, writes, |pc| drop(dir.apply(pc, &theme())));
+        // Restoring is cut short as well.
+        crashed |= crash(&mut pc, writes / 2, |pc| drop(dir.restore(pc)));
+        assert_eq!(dir.restore(&mut pc), Vec::<String>::new());
+        assert_eq!(pc, start, "after {writes} writes");
+        if !crashed {
+            break;
+        }
+        crashes += 1;
+    }
+    assert!(crashes > 30, "{crashes}");
+}
+
+#[test]
+fn the_users_newer_values_stay() {
+    let dir = Folder::new();
+    let mut pc = pc();
+    dir.apply(&mut pc, &theme());
+    let speed = Slot::live(Live::PointerSpeed);
+    pc.put(speed.clone(), Data::number(7));
+    pc.put(Slot::reg(ACCENT, "AccentColorMenu"), Data::dword(5));
+    let palette = pc.get(&Slot::reg(ACCENT, "AccentPalette")).cloned();
+    let notes = dir.restore(&mut pc);
+    assert_eq!(pc.get(&speed), Some(&Data::number(7)));
+    // A colour the user picked keeps all of its parts.
+    assert_eq!(pc.get(&Slot::reg(ACCENT, "AccentPalette")).cloned(), palette);
+    assert_eq!(pc.get(&Slot::reg(PERSONALIZE, "AppsUseLightTheme")), Some(&Data::dword(1)));
+    assert!(notes.iter().any(|n| n.contains("the pointer speed")) && notes.len() == 2, "{notes:?}");
+    assert!(dir.restore(&mut pc).is_empty());
+}
+
+#[test]
+fn a_choice_made_between_two_themes_is_what_comes_back() {
+    let dir = Folder::new();
+    let mut pc = pc();
+    dir.apply(&mut pc, &theme());
+    pc.put(Slot::reg(PERSONALIZE, "SystemUsesLightTheme"), Data::dword(1));
+    dir.apply(&mut pc, &theme());
+    assert_eq!(pc.get(&Slot::reg(PERSONALIZE, "SystemUsesLightTheme")), Some(&Data::dword(0)));
+    dir.restore(&mut pc);
+    assert_eq!(pc.get(&Slot::reg(PERSONALIZE, "SystemUsesLightTheme")), Some(&Data::dword(1)));
+}
+
+#[test]
+fn without_the_journal_the_original_is_enough() {
+    for damage in [None, Some("{ half")] {
+        let (dir, start) = (Folder::new(), pc());
+        let mut pc = start.clone();
+        dir.apply(&mut pc, &theme());
+        let journal = dir.0.join("restore/journal.json");
+        match damage {
+            None => std::fs::remove_file(journal).unwrap(),
+            Some(text) => std::fs::write(journal, text).unwrap(),
+        }
+        dir.restore(&mut pc);
+        assert_eq!(pc, start);
+    }
+}
+
+#[test]
+fn an_older_point_brings_its_theme_back() {
+    let (dir, start) = (Folder::new(), pc());
+    let mut pc = start.clone();
+    let store = dir.store();
+    let take = |pc: &Fake, s| commit::take_point(pc, &store, Duration::from_secs(s)).unwrap();
+    assert!(take(&pc, 1).is_original());
+    dir.apply(&mut pc, &accent("#ff0000"));
+    let red = pc.clone();
+    let point = take(&pc, 2);
+    assert_eq!(take(&pc, 3), point, "nothing changed, so no new point");
+    dir.apply(&mut pc, &theme());
+    undo::undo(&mut pc, &store, &point);
+    assert_eq!(pc, red);
+    dir.restore(&mut pc);
+    assert_eq!(pc, start);
+    // Also from the untouched state, and still undoable afterwards.
+    undo::undo(&mut pc, &store, &point);
+    assert_eq!(pc, red);
+    dir.restore(&mut pc);
+    assert_eq!(pc, start);
+    let ids: Vec<String> = store.list().into_iter().map(|p| p.id).collect();
+    assert_eq!(ids, [point.id.as_str(), "original"]);
+}
+
+#[test]
+fn the_original_is_never_overwritten() {
+    let dir = Folder::new();
+    let mut pc = pc();
+    dir.apply(&mut pc, &theme());
+    let file = dir.0.join("restore/original.json");
+    let first = std::fs::read(&file).unwrap();
+    commit::take_point(&pc, &dir.store(), Duration::from_secs(9)).unwrap();
+    dir.apply(&mut pc, &accent("#123456"));
+    assert_eq!(std::fs::read(&file).unwrap(), first);
+}
+
+#[test]
+fn what_windows_does_by_itself_is_undone_too() {
+    let (dir, start) = (Folder::new(), pc());
+    let mut pc = start.clone();
+    // It rounds one value and derives another.
+    pc.side_effects = vec![
+        (Slot::reg(DWM, "ColorizationColor"), Data::dword(9)),
+        (Slot::reg(DWM, "ColorizationBlurBalance"), Data::dword(1)),
+    ];
+    dir.apply(&mut pc, &theme());
+    assert_eq!(dir.restore(&mut pc), Vec::<String>::new());
+    assert_eq!(pc, start);
+}
+
+#[test]
+fn refusals_become_warnings_and_the_rest_works() {
+    let (dir, mut pc) = (Folder::new(), pc());
+    pc.locked = vec![Slot::reg(ADVANCED, "TaskbarDa")];
+    let start = pc.clone();
+    let mut theme = theme();
+    theme.taskbar.show_widgets_button = Some(false);
+    theme.icons.hide_shortcut_arrow = Some(true);
+    theme.mouse.cursors = Some(CursorSet { builtin: Some("nope".into()), files: [("Arrow".to_string(), "../x.cur".to_string())].into(), ..Default::default() });
+    theme.sounds.events = [("..\\..\\Run".to_string(), "a.wav".to_string())].into();
+    let warnings = dir.apply(&mut pc, &theme);
+    assert_eq!(warnings.len(), 5, "{warnings:#?}");
+    assert!(warnings.iter().any(|w| w.contains("the widgets button")));
+    assert_eq!(pc.get(&Slot::reg(ADVANCED, "TaskbarAl")), Some(&Data::dword(0)));
+    dir.restore(&mut pc);
+    assert_eq!(pc, start);
+}
+
+#[test]
+fn keys_with_other_content_are_not_removed() {
+    let (dir, mut pc) = (Folder::new(), pc());
+    dir.apply(&mut pc, &accent("#ff0000"));
+    let theirs = Slot::reg(ACCENT, "SomethingElse");
+    pc.put(theirs.clone(), Data::dword(1));
+    dir.restore(&mut pc);
+    assert!(pc.get(&theirs).is_some() && pc.get(&Slot::Key { key: ACCENT.into() }).is_some());
+    assert!(pc.get(&Slot::reg(ACCENT, "AccentPalette")).is_none());
+    assert_eq!(pc.read(&Slot::Key { key: DWM.into() }).unwrap(), None);
+}
+
+#[test]
+fn built_in_content_is_usable() {
+    let events = ["SystemHand", "SystemNotification", "SystemAsterisk", "SystemExclamation", ".Default"];
+    for set in winthemr_theme::builtin::cursor_sets() {
+        let (dir, mut pc) = (Folder::new(), pc());
+        let start = pc.clone();
+        let mut theme = Theme::default();
+        theme.mouse.cursors = Some(CursorSet { builtin: Some(set.id.clone()), fill: Some("$accent".into()), ..Default::default() });
+        assert_eq!(dir.apply(&mut pc, &theme), Vec::<String>::new(), "{}", set.id);
+        let arrow = pc.get(&Slot::reg(CURSORS, "Arrow")).unwrap().as_string().unwrap();
+        assert!(std::fs::metadata(&arrow).unwrap().len() > 1000, "{arrow}");
+        dir.restore(&mut pc);
+        assert_eq!(pc, start);
+    }
+    for pack in winthemr_theme::builtin::sounds() {
+        let (dir, mut pc) = (Folder::new(), pc());
+        for event in events {
+            pc.put(Slot::reg(&event_key(event), ""), Data::expand_string("old.wav"));
+        }
+        let mut theme = Theme::default();
+        theme.sounds.pack = Some(pack.id.clone());
+        assert_eq!(dir.apply(&mut pc, &theme), Vec::<String>::new(), "{}", pack.id);
+        let hand = pc.get(&Slot::reg(&event_key("SystemHand"), "")).unwrap().as_string().unwrap();
+        assert!(if pack.silent { hand.is_empty() } else { std::fs::metadata(&hand).is_ok() }, "{}: {hand}", pack.id);
+    }
+}
+
+#[test]
+fn files_of_older_themes_are_tidied_but_never_ones_in_use() {
+    let (dir, mut pc) = (Folder::new(), pc());
+    std::fs::write(dir.0.join("a.wav"), b"RIFF\0\0\0\0WAVEa").unwrap();
+    std::fs::write(dir.0.join("b.wav"), b"RIFF\0\0\0\0WAVEb").unwrap();
+    let made = || std::fs::read_dir(dir.0.join("applied")).unwrap().count();
+    for (file, expected) in [("a.wav", 1), ("b.wav", 2), ("b.wav", 2), ("a.wav", 2)] {
+        let mut theme = Theme::default();
+        theme.sounds.events = [("SystemHand".to_string(), file.to_string())].into();
+        assert_eq!(dir.apply(&mut pc, &theme), Vec::<String>::new());
+        let current = pc.get(&Slot::reg(&event_key("SystemHand"), "")).unwrap().as_string().unwrap();
+        assert!(std::fs::metadata(current).is_ok());
+        assert_eq!(made(), expected);
+    }
+    dir.restore(&mut pc);
+    dir.apply(&mut pc, &accent("#ff0000"));
+    assert_eq!(made(), 0);
+}

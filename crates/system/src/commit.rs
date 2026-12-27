@@ -1,0 +1,137 @@
+//! Writes a planned set of changes, journal first.
+use crate::areas;
+use crate::journal::{Entry, Journal};
+use crate::point::{RestorePoint, Saved, Store};
+use crate::slot::{missing_keys, topic, Data, Machine, Slot};
+use std::collections::BTreeSet;
+
+/// What a theme wants changed, and what it wants that cannot be done.
+#[derive(Default)]
+pub struct Plan {
+    pub changes: Vec<(Slot, Option<Data>)>,
+    pub warnings: Vec<String>,
+}
+
+impl Plan {
+    pub fn set(&mut self, slot: Slot, value: Data) {
+        self.changes.push((slot, Some(value)));
+    }
+    pub fn reg(&mut self, key: &str, name: &str, value: Data) {
+        self.set(Slot::reg(key, name), value);
+    }
+    pub fn warn(&mut self, text: impl Into<String>) {
+        self.warnings.push(text.into());
+    }
+}
+
+/// Reads everything a restore point holds. Settings that cannot be read are
+/// left out: WinThemr will not change those either.
+pub fn read_all(machine: &dyn Machine) -> Vec<Saved> {
+    let mut values: Vec<Saved> = vec![];
+    let mut keys = BTreeSet::new();
+    for slot in areas::all(machine) {
+        let Ok(value) = machine.read(&slot) else { continue };
+        if let (Slot::Reg { key, .. }, None) = (&slot, &value) {
+            keys.extend(missing_keys(machine, key));
+        }
+        values.push(Saved { slot, value, ours: false });
+    }
+    values.extend(keys.into_iter().map(|slot| Saved { slot, value: None, ours: false }));
+    values
+}
+
+/// Takes and saves a restore point.
+pub fn take_point(machine: &dyn Machine, store: &Store, now: std::time::Duration) -> anyhow::Result<RestorePoint> {
+    let mut values = read_all(machine);
+    if let Some(journal) = store.journal() {
+        for v in &mut values {
+            v.ours = journal.get(&v.slot).is_some_and(|e| e.is_ours(&v.value));
+        }
+    } else if store.original().is_none() {
+        // An empty journal says "nothing changed yet"; a missing one, "lost".
+        store.save_journal(&Journal::default())?;
+    }
+    store.save(values, now)
+}
+
+pub fn commit(machine: &mut dyn Machine, store: &Store, original: &RestorePoint, plan: Plan) -> Vec<String> {
+    let Plan { changes, mut warnings } = plan;
+    let seen = read_all(machine);
+    let mut journal = store.journal().unwrap_or_else(|| rebuild_journal(original, &seen));
+
+    let mut todo = vec![];
+    for (slot, value) in changes {
+        match machine.read(&slot) {
+            Ok(current) if current == value => {}
+            Ok(current) => {
+                journal.record_write(machine, &slot, &current, &value);
+                todo.push((slot, current, value));
+            }
+            Err(_) => refused(&mut warnings, &slot),
+        }
+    }
+    if let Err(e) = store.save_journal(&journal) {
+        warnings.push(format!("WinThemr could not save how to undo its changes, so it left Windows settings alone. ({e})"));
+        return warnings;
+    }
+
+    let mut topics = BTreeSet::new();
+    for (slot, _, value) in &todo {
+        match machine.write(slot, value.as_ref()) {
+            Ok(()) => topics.extend(topic(slot)),
+            Err(_) => refused(&mut warnings, slot),
+        }
+    }
+    topics.into_iter().for_each(|t| machine.notify(t));
+    if !todo.is_empty() {
+        machine.settle();
+    }
+
+    // Windows adjusts some values, and derives others from what was written.
+    // Those are WinThemr's doing too, so they belong in the journal.
+    for (slot, before, _) in &todo {
+        if let Ok(now) = machine.read(slot) {
+            if now == *before {
+                refused(&mut warnings, slot);
+            }
+            journal.also_wrote(slot, &now);
+        }
+    }
+    for Saved { slot, value, .. } in &seen {
+        if todo.iter().any(|(s, ..)| s == slot) {
+            continue;
+        }
+        match machine.read(slot) {
+            Ok(now) if now != *value => journal.record(slot, value, &now),
+            _ => {}
+        }
+    }
+    if let Err(e) = store.save_journal(&journal) {
+        warnings.push(format!("WinThemr could not finish its undo notes. ({e})"));
+    }
+    warnings
+}
+
+/// Without a journal nobody knows who changed what. Taking every difference
+/// from the original as WinThemr's own keeps the way back open.
+fn rebuild_journal(original: &RestorePoint, now: &[Saved]) -> Journal {
+    let entries = now
+        .iter()
+        .filter_map(|n| {
+            let before = &original.get(&n.slot)?.value;
+            (*before != n.value).then(|| Entry { slot: n.slot.clone(), before: before.clone(), wrote: vec![n.value.clone()] })
+        })
+        .collect();
+    Journal { entries }
+}
+
+pub fn refused(warnings: &mut Vec<String>, slot: &Slot) {
+    note(warnings, format!("Windows did not let WinThemr change {}.", areas::label(slot)));
+}
+
+/// Adds a message once.
+pub fn note(notes: &mut Vec<String>, text: String) {
+    if !notes.contains(&text) {
+        notes.push(text);
+    }
+}

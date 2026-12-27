@@ -1,0 +1,49 @@
+name: system
+on:
+  push:
+    branches: [main]
+    paths: [crates/system/**, crates/theme/src/cursor.rs, crates/theme/src/model.rs, content/cursors/**, content/sounds/**, .github/workflows/system.yml]
+  workflow_dispatch:
+permissions: { contents: read }
+concurrency: { group: system-${{ github.ref }}, cancel-in-progress: true }
+
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: system-ubuntu-${{ hashFiles('Cargo.lock', 'crates/system/Cargo.toml') }}
+          restore-keys: system-ubuntu-
+      - run: cargo test -p winthemr-system
+      - run: cargo run -p winthemr-system --features testing --example settings -- sheet sheets
+      - uses: actions/upload-artifact@v4
+        with: { name: cursor-sheets, path: sheets }
+
+  # Changes the settings of a throw-away PC, checks them through Windows'
+  # own APIs and proves that everything is put back.
+  windows:
+    strategy: { fail-fast: false, matrix: { os: [windows-2025, windows-11-arm] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: system-${{ matrix.os }}-${{ hashFiles('Cargo.lock', 'crates/system/Cargo.toml') }}
+          restore-keys: system-${{ matrix.os }}-
+      - run: cargo test -p winthemr-system --features testing --example settings --lib
+      - run: cargo build -p winthemr-system --features testing --example settings
+      - name: Apply, check, restore, compare
+        shell: powershell
+        run: ./crates/system/checks/roundtrip.ps1 -Exe target/debug/examples/settings.exe -Out out
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "roundtrip-${{ matrix.os }}", path: out }

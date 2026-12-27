@@ -1,0 +1,70 @@
+//! The journal: what WinThemr wrote, and what was there before.
+//!
+//! It is saved before any setting is touched. After a crash at any moment each
+//! setting therefore still holds either `before` or something in `wrote`, and
+//! can be put back. A value that is neither was changed by the user.
+use crate::slot::{missing_keys, Data, Machine, Slot};
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Journal {
+    pub entries: Vec<Entry>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Entry {
+    pub slot: Slot,
+    pub before: Option<Data>,
+    pub wrote: Vec<Option<Data>>,
+}
+
+impl Entry {
+    pub fn is_ours(&self, current: &Option<Data>) -> bool {
+        self.wrote.contains(current)
+    }
+}
+
+impl Journal {
+    pub fn get(&self, slot: &Slot) -> Option<&Entry> {
+        self.entries.iter().find(|e| e.slot == *slot)
+    }
+
+    /// Notes that `slot` goes from `current` to `new`.
+    pub fn record(&mut self, slot: &Slot, current: &Option<Data>, new: &Option<Data>) {
+        match self.entries.iter_mut().find(|e| e.slot == *slot) {
+            // Still ours: only the value being replaced and the new one can
+            // be found later, so older ones are dropped.
+            Some(e) if e.is_ours(current) => e.wrote = vec![current.clone(), new.clone()],
+            // The user changed it since: that is what to go back to now.
+            Some(e) => {
+                e.before = current.clone();
+                e.wrote = vec![new.clone()];
+            }
+            None => self.entries.push(Entry { slot: slot.clone(), before: current.clone(), wrote: vec![new.clone()] }),
+        }
+    }
+
+    /// Like `record`, and also notes the registry keys this write will add.
+    pub fn record_write(&mut self, machine: &dyn Machine, slot: &Slot, current: &Option<Data>, new: &Option<Data>) {
+        if let Slot::Reg { key, .. } = slot {
+            for missing in missing_keys(machine, key) {
+                self.record(&missing, &None, &Some(Data::Exists));
+            }
+        }
+        self.record(slot, current, new);
+    }
+
+    /// Notes that Windows turned what was written into `found`.
+    pub fn also_wrote(&mut self, slot: &Slot, found: &Option<Data>) {
+        if let Some(e) = self.entries.iter_mut().find(|e| e.slot == *slot) {
+            if !e.is_ours(found) {
+                e.wrote.push(found.clone());
+            }
+        }
+    }
+
+    pub fn remove(&mut self, slot: &Slot) {
+        self.entries.retain(|e| e.slot != *slot);
+    }
+}
