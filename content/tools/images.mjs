@@ -3,9 +3,9 @@
 // wallpaper. Both are drawn here, from shapes and one of our own shaders.
 import { writeFileSync } from 'node:fs';
 import { evaluate } from './preview/chrome.mjs';
-import { BROWSER, shaderData } from './preview/wallpaper-page.mjs';
+import { desktopScript } from './preview/desktop.mjs';
 
-const pictures = evaluate(`${BROWSER}; window.shaders = ${JSON.stringify(shaderData())};
+const pictures = evaluate(`${await desktopScript()};
 const canvas = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
 const disc = (c, r, fill) => { c.beginPath(); c.arc(256, 256, r, 0, 7); c.fillStyle = fill; c.fill(); };
 const vinyl = canvas(512, 512), c = vinyl.getContext('2d');
@@ -19,8 +19,8 @@ const label = c.createLinearGradient(160, 160, 352, 352); label.addColorStop(0, 
 c.fillStyle = 'rgba(255,255,255,.85)'; for (let i = 0; i < 7; i++) { const h = [18, 34, 52, 40, 58, 30, 16][i]; c.beginPath(); c.roundRect(208 + i * 14.5, 214 - h / 2, 8, h, 4); c.fill(); }
 disc(c, 10, '#121319');
 const small = canvas(320, 320); small.getContext('2d').imageSmoothingQuality = 'high'; small.getContext('2d').drawImage(vinyl, 0, 0, 320, 320);
-const dunes = canvas(2560, 1440);
-drawShader(dunes, 'dunes', { colors: ['#7E3524', '#E79A62', '#EFB98E', '#FFF1DA'], params: { haze: 0.55, ripples: 0.8 } }, {}, 31);
+const sand = { type: 'shader', asset: 'builtin:shader/dunes', colors: ['#7E3524', '#E79A62', '#EFB98E', '#FFF1DA'], params: { haze: 0.55, ripples: 0.8 } };
+const dunes = await paint({ theme: { wallpapers: [{ source: sand }] }, width: 2560, height: 1440, scale: 1, show: { taskbar: false, dock: false } });
 return { vinyl: small.toDataURL('image/png'), dunes: dunes.toDataURL('image/jpeg', 0.8) };`);
 for (const [name, url] of Object.entries(pictures)) {
   const [head, data] = url.split(',');

@@ -18,8 +18,8 @@ const jobs = {
 
 const script = await desktopScript();
 // A few at a time keeps memory low.
-for (let i = 0; i < jobs.length; i += 6) {
-  const batch = jobs.slice(i, i + 6);
+for (let i = 0; i < jobs.length; i += 3) {
+  const batch = jobs.slice(i, i + 3);
   const urls = evaluate(`${script}; const urls=[]; for (const [, job, quality] of ${JSON.stringify(batch)}) urls.push((await paint(job)).toDataURL('image/jpeg', quality)); return urls;`);
   urls.forEach((url, k) => {
     const file = join(out, batch[k][0]);

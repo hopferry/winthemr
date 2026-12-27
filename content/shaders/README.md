@@ -1,6 +1,6 @@
 # Shader wallpapers
 
-Each file is one HLSL pixel shader. The engine adds the header from `crates/theme/src/shader.rs` (time, pointer, loudness, four colours, eight parameters) and compiles it as `ps_5_0`. The studio previews the same file through WebGL2 with `content/tools/preview/glsl.mjs`.
+Each file is one HLSL pixel shader. The engine adds the header from `crates/theme/src/shader.rs` (time, pointer, loudness, four colours, eight parameters) and compiles it as `ps_5_0`. The studio previews the same file through WebGL2 (`apps/studio/src/lib/render/shader.ts`).
 
 The top of a file says what it is, what each colour does, and which parameters it has:
 
