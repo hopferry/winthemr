@@ -4,7 +4,7 @@ use crate::commit::{note, refused};
 use crate::journal::Entry;
 use crate::merge::{is_layout, without_ours};
 use crate::point::{RestorePoint, Store};
-use crate::slot::{topic, Data, Live, Machine, Slot};
+use crate::slot::{announce, topic, Data, Live, Machine, Slot};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
@@ -102,8 +102,7 @@ pub fn undo(machine: &mut dyn Machine, store: &Store, point: &RestorePoint) -> V
         if !wrote {
             break;
         }
-        topics.into_iter().for_each(|t| machine.notify(t));
-        machine.settle();
+        announce(machine, &topics);
     }
 
     // Longest path first, so children go before their parents. A key that got

@@ -31,9 +31,53 @@ fn main() -> Result<()> {
                 sheet(art)?.save_png(Path::new(dir).join(format!("{}.png", art.id)))?;
             }
         }
+        #[cfg(windows)]
+        ["pointer"] => println!("{}", pointer::on_screen()?),
         _ => anyhow::bail!("capture | apply <dir> | crash <dir> <writes> | restore [id] | list | sheet <dir>"),
     }
     Ok(())
+}
+
+/// Other programs are told that every pointer is 32 pixels. Only a copy of the
+/// screen, as a graphics card sees it, shows the real size.
+#[cfg(windows)]
+mod pointer {
+    use anyhow::{bail, Context, Result};
+    use windows::core::Interface;
+    use windows::Win32::Graphics::Direct3D::D3D_DRIVER_TYPE_UNKNOWN;
+    use windows::Win32::Graphics::Direct3D11::{D3D11CreateDevice, D3D11_CREATE_DEVICE_FLAG, D3D11_SDK_VERSION};
+    use windows::Win32::Graphics::Dxgi::*;
+    use windows::Win32::UI::WindowsAndMessaging::SetCursorPos;
+
+    pub fn on_screen() -> Result<String> {
+        // SAFETY: every out pointer lives through its call.
+        unsafe {
+            let factory: IDXGIFactory1 = CreateDXGIFactory1()?;
+            for a in 0.. {
+                let adapter = factory.EnumAdapters1(a).context("no screen can be copied")?;
+                let Ok(output) = adapter.EnumOutputs(0) else { continue };
+                let mut device = None;
+                D3D11CreateDevice(&adapter, D3D_DRIVER_TYPE_UNKNOWN, Default::default(), D3D11_CREATE_DEVICE_FLAG(0), None, D3D11_SDK_VERSION, Some(&mut device), None, None)?;
+                let copy = output.cast::<IDXGIOutput1>()?.DuplicateOutput(&device.context("no device")?)?;
+                for i in 0..30 {
+                    let _ = SetCursorPos(400 + i, 300);
+                    let (mut info, mut frame) = (DXGI_OUTDUPL_FRAME_INFO::default(), None);
+                    if copy.AcquireNextFrame(100, &mut info, &mut frame).is_err() {
+                        continue;
+                    }
+                    if info.PointerShapeBufferSize > 0 {
+                        let mut pixels = vec![0u8; info.PointerShapeBufferSize as usize];
+                        let (mut used, mut shape) = (0, DXGI_OUTDUPL_POINTER_SHAPE_INFO::default());
+                        copy.GetFramePointerShape(pixels.len() as u32, pixels.as_mut_ptr().cast(), &mut used, &mut shape)?;
+                        return Ok(format!("{}px hotspot {},{}", shape.Width, shape.HotSpot.x, shape.HotSpot.y));
+                    }
+                    copy.ReleaseFrame()?;
+                }
+                bail!("no pointer appeared");
+            }
+        }
+        unreachable!()
+    }
 }
 
 fn theme(dir: &str) -> Result<Theme> {

@@ -3,6 +3,7 @@
 //! All decisions are made on these types, so they can be tested on any system
 //! with [`crate::fake::Fake`] in place of Windows.
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeSet;
 
 /// The address of one setting. Registry paths are below `HKEY_CURRENT_USER`.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -147,6 +148,17 @@ pub trait Machine {
     fn notify(&mut self, topic: Topic);
     /// Waits until Windows has reacted to what was written.
     fn settle(&mut self);
+}
+
+/// Tells Windows what changed and waits for it to catch up.
+pub fn announce(machine: &mut dyn Machine, topics: &BTreeSet<Topic>) {
+    topics.iter().for_each(|t| machine.notify(*t));
+    machine.settle();
+    // Going from dark to light, the taskbar changes its text the first time it
+    // hears about new colours, but its background only the second time.
+    if topics.contains(&Topic::Colors) {
+        machine.notify(Topic::Colors);
+    }
 }
 
 /// The key's ancestors that do not exist yet, outermost first, itself included.

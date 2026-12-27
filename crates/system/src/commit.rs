@@ -2,7 +2,7 @@
 use crate::areas;
 use crate::journal::{Entry, Journal};
 use crate::point::{RestorePoint, Saved, Store};
-use crate::slot::{missing_keys, topic, Data, Live, Machine, Slot};
+use crate::slot::{announce, missing_keys, topic, Data, Live, Machine, Slot};
 use std::collections::BTreeSet;
 
 /// What a theme wants changed, and what it wants that cannot be done.
@@ -88,9 +88,8 @@ pub fn commit(machine: &mut dyn Machine, store: &Store, original: &RestorePoint,
             Err(_) => refused(&mut warnings, slot),
         }
     }
-    topics.into_iter().for_each(|t| machine.notify(t));
     if !todo.is_empty() {
-        machine.settle();
+        announce(machine, &topics);
     }
 
     // Windows adjusts some values, and derives others from what was written.

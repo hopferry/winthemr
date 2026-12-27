@@ -99,9 +99,11 @@ function Get-Snapshot {
     $file = Join-Path $env:TEMP "$name.reg"
     Remove-Item $file -ErrorAction SilentlyContinue
     cmd /c "reg export `"$($areas[$name])`" `"$file`" /y >nul 2>&1"
+    # Usage data that Windows itself keeps changing.
+    $noise = 'TaskbarStateLastRun|ContentDeliveryManager\\(Health|SubscribedContent|Subscriptions)'
     # One line per value, with its key in front.
     $key = ''; $text = if (Test-Path $file) { [IO.File]::ReadAllText($file) -replace '\\\r\n\s+', '' } else { '' }
-    $registry[$name] = @('area') + @($text -split '\r\n' | ForEach-Object { if ($_ -like '`[*') { $key = $_; $_ } elseif ($_) { "$key $_" } })
+    $registry[$name] = @('area') + @($text -split '\r\n' | ForEach-Object { if ($_ -like '`[*') { $key = $_; $_ } elseif ($_) { "$key $_" } } | Where-Object { $_ -notmatch $noise })
   }
   # The search key itself holds usage data that changes all the time.
   $desktop = (New-Object -ComObject Shell.Application).Windows().FindWindowSW(0, $null, 8, [ref]0, 1).Document

@@ -38,6 +38,10 @@ testing = []
 [dev-dependencies]
 tiny-skia = { version = "0.12", default-features = false, features = ["png-format"] }
 
+[target.'cfg(windows)'.dev-dependencies.windows]
+version = "0.101"
+features = ["Win32_Graphics_Direct3D", "Win32_Graphics_Direct3D11", "Win32_Graphics_Dxgi_Common"]
+
 [[example]]
 name = "settings"
 required-features = ["testing"]
