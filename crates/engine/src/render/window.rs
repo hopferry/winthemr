@@ -1,7 +1,7 @@
 //! Windows with per-pixel transparency, composed by DirectComposition.
 //! Nothing is redrawn by Windows itself: what was painted stays until `paint`.
 use super::{gfx::PIXEL_FORMAT, Gfx, Painter, RectF, RectI, ThemeCtx};
-use anyhow::Result;
+use anyhow::{Context, Result};
 use std::{cell::{Cell, RefCell}, collections::{HashMap, VecDeque}, rc::Rc};
 use windows::{
     core::{w, Interface, IUnknown, HSTRING, PCWSTR},
@@ -98,13 +98,13 @@ impl SurfaceWindow {
         if o.z == Z::Top { ex |= WS_EX_TOPMOST; }
         let style = if o.parent.is_some() { WS_CHILD | WS_CLIPSIBLINGS } else { WS_POPUP };
         unsafe {
-            let hwnd = CreateWindowExW(ex, class, &HSTRING::from(o.name), style, o.rect.x, o.rect.y, o.rect.w.max(1), o.rect.h.max(1), o.parent, None, Some(GetModuleHandleW(None)?.into()), None)?;
+            let hwnd = CreateWindowExW(ex, class, &HSTRING::from(o.name), style, o.rect.x, o.rect.y, o.rect.w.max(1), o.rect.h.max(1), o.parent, None, Some(GetModuleHandleW(None)?.into()), None).with_context(|| format!("cannot create {}", o.name))?;
             let child = o.parent.is_some();
             let state = Rc::new(WindowState { z: Cell::new(o.z), raised: Cell::new(false), child, cursor: Cell::default(), tracking: Cell::new(false),
                 pinned_to_bottom: Cell::new(o.z == Z::Desktop && !child), closing: Cell::new(false) });
             STATES.with_borrow_mut(|s| s.insert(hwnd.0 as isize, state.clone()));
             let build = || -> Result<_> {
-                let target = gfx.dcomp.CreateTargetForHwnd(hwnd, true)?;
+                let target = gfx.dcomp.CreateTargetForHwnd(hwnd, true).context("cannot draw into the window")?;
                 let root: IDCompositionVisual3 = gfx.dcomp.CreateVisual()?.cast()?;
                 target.SetRoot(&root)?;
                 Ok((target, root))

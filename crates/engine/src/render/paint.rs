@@ -356,6 +356,8 @@ impl<'a> Painter<'a> {
 
     /// A theme picture. Missing pictures draw nothing.
     pub fn image(&self, asset: &str, area: RectF, how: Fit, radius: f32, tint: Option<ColorF>) -> bool {
+        // Bindings give an empty name when there is no picture.
+        if asset.is_empty() { return false; }
         let Some(picture) = self.gfx.images.get(self.gfx, self.theme, asset, area.w.max(area.h) * self.scale) else { return false };
         match (picture, tint) {
             (Picture::Bitmap(b), None) => self.bitmap(&b, area, how, radius, 1.0),

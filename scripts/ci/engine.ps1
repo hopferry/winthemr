@@ -21,6 +21,12 @@ public static class Pic {
     if (a.W != b.W || a.H != b.H) return 100;
     int n = 0, end = a.W * (a.H - 60); for (int i = 0; i < end; i++) if (Far(a.P[i], b.P[i]) > 12) n++; return 100.0 * n / end;
   }
+  // The same for one part of the picture and a chosen distance.
+  public static double DiffIn(Shot a, Shot b, int x, int y, int cw, int ch, int far) {
+    if (a.W != b.W || a.H != b.H) return 0; int n = 0, all = 0;
+    for (int j = y; j < Math.Min(a.H, y + ch); j++) for (int i = x; i < Math.Min(a.W, x + cw); i++) { all++; if (Far(a.P[j * a.W + i], b.P[j * a.W + i]) > far) n++; }
+    return all == 0 ? 0 : 100.0 * n / all;
+  }
   // Percent of pixels near one colour inside a part of the picture.
   public static double Share(Shot a, int rgb, int x, int y, int cw, int ch) {
     int n = 0, all = 0;
@@ -47,6 +53,7 @@ public static class Win {
     EnumWindows((h, x) => { uint p; GetWindowThreadProcessId(h, out p); if (p == pid && IsWindowVisible(h)) { var t = new StringBuilder(200); var c = new StringBuilder(200); GetWindowText(h, t, 200); GetClassName(h, c, 200); R r; GetWindowRect(h, out r); all.AppendLine(h + "|" + c + "|" + t + "|" + r.L + "," + r.T + "," + r.Rt + "," + r.B); } return true; }, IntPtr.Zero);
     return all.ToString();
   }
+  public static long[] Notices() { var l = new List<long>(); EnumWindows((h, x) => { var c = new StringBuilder(99); GetClassName(h, c, 99); if (IsWindowVisible(h) && c.ToString() == "#32770") l.Add((long)h); return true; }, IntPtr.Zero); return l.ToArray(); }
   public static void Mouse(uint flags) { mouse_event(flags, 0, 0, 0, IntPtr.Zero); System.Threading.Thread.Sleep(80); }
   public static void Move(int x, int y) { SetCursorPos(x, y); mouse_event(1, 0, 0, 0, IntPtr.Zero); System.Threading.Thread.Sleep(30); }
   public static void Keys(params byte[] keys) { foreach (var k in keys) keybd_event(k, 0, 0, IntPtr.Zero); System.Threading.Thread.Sleep(60); Array.Reverse(keys); foreach (var k in keys) keybd_event(k, 0, 2, IntPtr.Zero); }
@@ -55,6 +62,12 @@ public static class Win {
 
 $script:failed = 0
 function Check([string]$What, [bool]$Ok) { if ($Ok) { Write-Host "  ok    $What" } else { Write-Host "::error::$Part`: $What"; $script:failed++ } }
+# Runners also show system notices and an open Start menu.
+function Clear-Screen {
+  foreach ($line in [Win]::Notices()) { [void][Win]::PostMessage([IntPtr]$line, 0x10, 0, 0) }
+  Clear-Desktop
+  if (Get-Process StartMenuExperienceHost -ErrorAction SilentlyContinue) { [Win]::Keys(0x1B); Start-Sleep -Milliseconds 500 }
+}
 # Waits for the program to end and returns what it said.
 function Engine { $said = & $Exe @args 2>&1 | ForEach-Object { "$_" } | Out-String; if ($LASTEXITCODE -ne 0) { Write-Host "  engine $args said: $said" }; $said.Trim() }
 function Get-Engine { Get-Process winthemr-engine -ErrorAction SilentlyContinue | Sort-Object StartTime | Select-Object -First 1 }
@@ -70,7 +83,7 @@ function New-Theme([string]$Id, [hashtable]$Theme) {
   $Theme | ConvertTo-Json -Depth 20 | Set-Content -Encoding utf8NoBOM (Join-Path $dir 'theme.json')
   $dir
 }
-function Color([string]$c) { @(@{ source = @{ type = 'color'; color = $c } }) }
+function Color([string]$c) { @{ source = @{ type = 'color'; color = $c } } }
 function Shape([string]$c, [hashtable]$More = @{}) { @{ x = 0; y = 0; width = 200; height = 120; content = @{ type = 'shape'; shape = 'rect'; fill = @{ type = 'solid'; color = $c }; radius = 0 } } + $More }
 
 function Test-Themes {
@@ -80,6 +93,7 @@ function Test-Themes {
     $file = Join-Path $Out "$id.png"
     $time = Measure-Command { Engine render-thumb "builtin:$id" $file 1280 720 | Out-Null }
     $colors = if (Test-Path $file) { [Pic]::Colors((Read-Picture $file)) } else { 0 }
+    Engine render-thumb "builtin:$id" (Join-Path $Out "$id-start.png") 1280 720 start | Out-Null
     Check "$id is drawn ($colors colours, $([int]$time.TotalMilliseconds) ms)" ($colors -gt 8)
   }
 }
@@ -87,10 +101,10 @@ function Test-Themes {
 function Test-Desktop {
   $desk = [Environment]::GetFolderPath('Desktop')
   1..3 | ForEach-Object { Set-Content (Join-Path $desk "Icon $_.txt") 'x' }
-  Clear-Desktop; Start-Sleep 2
+  Clear-Screen; Start-Sleep 2
   $before = Shot '00-before'
 
-  $magenta = New-Theme 'magenta' @{ wallpapers = Color '#FF00FF' }
+  $magenta = New-Theme 'magenta' @{ wallpapers = @(Color '#FF00FF') }
   Engine apply $magenta | Out-Null
   Start-Sleep 2
   $shot = Shot '01-magenta'
@@ -113,7 +127,7 @@ function Test-Desktop {
   # Widgets with exact colours in exact places.
   $green = @{ id = 'box'; name = 'Box'; x = 500; y = 200; width = 200; height = 120; layers = @((Shape '#00FF00' @{ onClick = @{ type = 'open'; target = 'https://example.com' } })) }
   $script = @{ id = 'script'; name = 'Script'; x = 800; y = 200; width = 200; height = 120; props = @{ on = $false }; layers = @((Shape '#0000FF' @{ visible = '{prop.on}' })); script = "fn start() { set(`"on`", true); }" }
-  $theme = New-Theme 'boxes' @{ wallpapers = Color '#101010'; widgets = @($green, $script) }
+  $theme = New-Theme 'boxes' @{ wallpapers = @(Color '#101010'); widgets = @($green, $script) }
   Engine apply $theme | Out-Null
   [Win]::Move(700, 600); Start-Sleep 2
   $shot = Shot '03-boxes'
@@ -139,7 +153,7 @@ function Test-Desktop {
   Get-Process explorer | Stop-Process -Force
   Start-Sleep 4
   if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer; Start-Sleep 4 }
-  Clear-Desktop; Start-Sleep 5
+  Clear-Screen; Start-Sleep 5
   $shot = Shot '06-new-explorer'
   Check 'the wallpaper returns after Explorer restarts' ([Pic]::Share($shot, 0x101010, 400, 400, 500, 150) -gt 80)
   Check 'the engine survived it' ((Get-Engine).Id -eq $engine.Id)
@@ -149,7 +163,7 @@ function Test-Desktop {
   Check 'stats answers' ($said -match 'cpuPercent')
 
   Engine restore | Write-Host
-  Start-Sleep 3; Clear-Desktop
+  Start-Sleep 3; Clear-Screen
   $shot = Shot '07-restored'
   Check "restore brings the old desktop back ($([Math]::Round([Pic]::Diff($before, $shot), 1))% differs)" ([Pic]::Diff($before, $shot) -lt 5)
 
@@ -165,12 +179,12 @@ function Test-Video {
   $dir = New-Theme 'film' @{ wallpapers = @(@{ source = @{ type = 'video'; asset = 'assets/film.mp4'; muted = $true } }) }
   New-Item -ItemType Directory -Force "$dir\assets" | Out-Null
   & ffmpeg -loglevel error -y -f lavfi -i 'testsrc2=s=1280x720:r=30:d=4' -pix_fmt yuv420p "$dir\assets\film.mp4"
-  Clear-Desktop
+  Clear-Screen
   Engine apply $dir | Out-Null; Start-Sleep 6
   $a = Shot 'film-1'; Start-Sleep 1; $b = Shot 'film-2'
   Check "the film is shown ($([Pic]::Colors($a)) colours)" ([Pic]::Colors($a) -gt 100)
   Check "and it moves ($([Math]::Round([Pic]::Diff($a, $b), 1))%)" ([Pic]::Diff($a, $b) -gt 0.5)
-  Measure-Cost 'film' 20
+  Measure-Cost 'film' 20 | Out-Null
   Engine restore | Out-Null
 }
 
@@ -190,22 +204,37 @@ function Measure-Cost([string]$Name, [int]$Seconds) {
   $row
 }
 
+# A part of the desktop without icons, widgets, notices or the build number.
+$Bare = 640, 20, 360, 200
+function Assert-Wallpaper([string]$Name, $Before, $Now) {
+  $change = [Pic]::DiffIn($Before, $Now, $Bare[0], $Bare[1], $Bare[2], $Bare[3], 12)
+  Check "$Name`: our wallpaper is on screen ($([int]$change)% differs from the stock one)" ($change -gt 95)
+}
+
 function Test-Cost {
   if ($env:GITHUB_STEP_SUMMARY) { "Software rendering (no graphics card on this runner)`n`n| What | CPU, whole PC | CPU, one core | Private memory | Wakeups/s | Frames/s |`n| --- | --- | --- | --- | --- | --- |" | Add-Content $env:GITHUB_STEP_SUMMARY }
   $widgets = foreach ($id in 'big-clock', 'calendar', 'system-rings', 'storage', 'quote') {
     $w = (Get-Content "content/widgets/$id.json" -Raw | ConvertFrom-Json -AsHashtable).widget
-    $w.id = $id; $w.anchor = 'topLeft'; $w.x = 40 + 330 * (@($w).Count - 1); $w
+    $w.id = $id; $w.anchor = 'topLeft'; $w
   }
-  0..4 | ForEach-Object { $widgets[$_].x = 30 + 200 * $_; $widgets[$_].y = 30 + 110 * $_ }
+  0..4 | ForEach-Object { $widgets[$_].x = 110 + 130 * $_; $widgets[$_].y = (20, 240, 240, 480, 600)[$_] }
   $still = New-Theme 'still' @{ wallpapers = @(@{ source = @{ type = 'gradient'; stops = @('#17181C', '#24262C'); angle = 160 } }); widgets = $widgets }
   $moving = New-Theme 'moving' @{ wallpapers = @(@{ source = (Get-Content content/wallpapers/aurora.json -Raw | ConvertFrom-Json -AsHashtable).wallpaper }); widgets = $widgets }
-  Clear-Desktop
-  Engine apply $still | Out-Null; Start-Sleep 12; Shot 'still' | Out-Null
+  Clear-Screen; Start-Sleep 1
+  $before = Shot 'before'
+  Engine apply $still | Out-Null; Start-Sleep 12
+  Assert-Wallpaper 'still' $before (Shot 'still')
   $row = Measure-Cost 'still' 45
   Check "still: CPU $($row.cpuOfPcPercent)% is under 1%" ($row.cpuOfPcPercent -lt 1)
   Check "still: memory $($row.privateMb) MB is under 80 MB" ($row.privateMb -lt 80)
-  Engine apply $moving | Out-Null; Start-Sleep 8; Shot 'moving' | Out-Null
+  Engine apply $moving | Out-Null; Start-Sleep 8
+  $first = Shot 'moving'
+  Assert-Wallpaper 'moving' $before $first
+  Start-Sleep 3
+  $change = [Pic]::DiffIn($first, (Shot 'moving-later'), $Bare[0], $Bare[1], $Bare[2], $Bare[3], 2)
+  Check "moving: the wallpaper moves on screen ($([int]$change)% of it changed in 3 s)" ($change -gt 20)
   $row = Measure-Cost 'moving' 30
+  Check "moving: it really moves ($($row.framesPerSecond) of 30 frames per second)" ($row.framesPerSecond -ge 24)
   Check "moving: memory $($row.privateMb) MB is under 200 MB" ($row.privateMb -lt 200)
   # A window over everything pauses the animation.
   Add-Type -AssemblyName System.Windows.Forms

@@ -10,7 +10,8 @@ const DESKTOP_WIDTH: f32 = 1600.0;
 /// A moment at which most animations look good.
 const MOMENT: f32 = 14.0;
 
-pub fn render(name: &str, out: &Path, width: u32, height: u32) -> Result<()> {
+/// With `start` the Start menu is open, which covers part of the desktop.
+pub fn render(name: &str, out: &Path, width: u32, height: u32, start: bool) -> Result<()> {
     let (theme, root) = state::find(name)?;
     let cx = state::context(theme, &root);
     let gfx = Rc::new(Gfx::new()?);
@@ -28,7 +29,7 @@ pub fn render(name: &str, out: &Path, width: u32, height: u32) -> Result<()> {
     Painter::offscreen(&gfx, &cx, &picture, scale, (0, 0), |p| {
         backdrop(p, area, source.as_deref_mut(), &frame);
         if !(cx.theme.dock.enabled && cx.theme.dock.replace_taskbar) { taskbar(p, &cx.theme, area); }
-        for part in &mut parts { part.preview(p, area); }
+        for part in parts.iter_mut().filter(|p| start || p.name() != "start") { part.preview(p, area); }
     })?;
     let (w, h, pixels) = gfx.read_pixels(&picture)?;
     image::save_png(&gfx, out, w, h, &pixels)

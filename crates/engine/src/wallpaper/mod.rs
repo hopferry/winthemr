@@ -98,6 +98,7 @@ impl WallpaperPart {
             return Ok(());
         };
         self.desktop = Some(desktop);
+        crate::log!("wallpaper: {}", desktop.describe());
         let theme = cx.theme.clone();
         for (index, monitor) in cx.monitors.clone().iter().enumerate() {
             let Some(wallpaper) = for_monitor(&theme.theme, index) else { continue };

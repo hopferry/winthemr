@@ -21,7 +21,7 @@ const HELP: &str = "winthemr-engine <command>
   restore                           undo everything WinThemr changed
   edit on|off, pause on|off
   stats                             CPU, memory and frame rate as JSON
-  render-thumb <folder | builtin:id> <out.png> [width height]
+  render-thumb <folder | builtin:id> <out.png> [width height [start]]
   quit";
 
 pub fn main() -> i32 {
@@ -55,8 +55,8 @@ fn command(words: &[&str]) -> Result<String> {
         ["pause", on @ ("on" | "off")] => tell(Request::Pause { on: *on == "on" }, false),
         ["stats"] => tell(Request::Stats, false),
         ["quit"] => tell(Request::Quit, false),
-        ["render-thumb", name, out] => thumb::render(name, Path::new(out), 960, 540).map(|()| String::new()),
-        ["render-thumb", name, out, w, h] => thumb::render(name, Path::new(out), w.parse().context("width")?, h.parse().context("height")?).map(|()| String::new()),
+        ["render-thumb", name, out] => thumb::render(name, Path::new(out), 960, 540, false).map(|()| String::new()),
+        ["render-thumb", name, out, w, h, rest @ ..] if matches!(rest, [] | ["start"]) => thumb::render(name, Path::new(out), w.parse().context("width")?, h.parse().context("height")?, !rest.is_empty()).map(|()| String::new()),
         ["help" | "--help" | "-h"] => Ok(HELP.into()),
         _ => bail!("I do not know that command.\n{HELP}"),
     }

@@ -24,12 +24,12 @@ pub fn paint(p: &Painter, scene: &Scene, look: &Look, icons: &mut Icons) {
     match scene.panel {
         Some(panel) => {
             let shadow = Shadow { color: "#00000070".into(), blur: 18.0, x: 0.0, y: 5.0 };
-            p.panel(panel, look.menu.radius, &look.menu.background, look.menu.border.as_ref(), Some(&shadow));
+            p.panel(panel, look.menu.radius, &ground(p, &look.menu.background), look.menu.border.as_ref(), Some(&shadow));
             if look.menu.border.is_none() { p.stroke_color(&Shape::Round(panel, look.menu.radius), p.faded("$text", 0.12), 1.0); }
         }
         None if scene.page.is_some() => {
             let all = Shape::Rect(RectF::new(0.0, 0.0, 10_000.0, 10_000.0));
-            p.fill(&all, &look.menu.background);
+            p.fill(&all, &ground(p, &look.menu.background));
             p.fill_color(&all, p.faded("$bg", 0.55));
         }
         None => {}
@@ -138,6 +138,19 @@ fn node(p: &Painter, scene: &Scene, look: &Look, index: usize, icons: &mut Icons
         What::Cancel => button(p, "Cancel", rect, None, selected, look.keyboard),
         What::Confirm(power) => button(p, power.label(), rect, Some(p.theme.color("$accent")), selected, look.keyboard),
         What::Hub => hub(p, scene, look, rect, &ink),
+    }
+}
+
+/// Glass without one of our wallpapers behind it has nothing to blur, and
+/// sharp windows shining through make text hard to read.
+fn ground(p: &Painter, fill: &Fill) -> Fill {
+    match fill {
+        Fill::Glass { blur, tint } if p.gfx.backdrops.blurred(p.gfx, p.origin, *blur).is_none() => {
+            let c = p.theme.color(tint);
+            let part = |v: f32| (v.clamp(0.0, 1.0) * 255.0).round() as u8;
+            Fill::Solid { color: format!("#{:02X}{:02X}{:02X}{:02X}", part(c.r), part(c.g), part(c.b), part(c.a.max(0.97))) }
+        }
+        _ => fill.clone(),
     }
 }
 

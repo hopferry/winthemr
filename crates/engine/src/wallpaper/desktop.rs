@@ -33,6 +33,9 @@ impl Desktop {
         }
     }
 
+    /// For the log: which of the two layouts was found.
+    pub fn describe(&self) -> &'static str { if self.icons.is_some() { "placed below the icons in Progman" } else { "placed in the picture's own window" } }
+
     pub fn is_alive(&self) -> bool { unsafe { IsWindow(Some(self.parent)).as_bool() } }
 
     /// Screen pixels to positions inside the parent.

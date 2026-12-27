@@ -24,11 +24,6 @@ pub struct App {
     pub exe: Option<String>,
 }
 
-impl App {
-    pub fn is_store(&self) -> bool {
-        self.id.contains('!')
-    }
-}
 
 /// Every app a person could want to open, sorted by name. COM must be ready.
 pub fn list() -> Result<Vec<App>> {

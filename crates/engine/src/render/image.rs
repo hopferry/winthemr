@@ -3,7 +3,7 @@ use super::{gfx::PIXEL_FORMAT, Gfx, ThemeCtx};
 use anyhow::{Context, Result};
 use std::{cell::RefCell, collections::HashMap};
 use windows::{
-    core::{Interface, GUID},
+    core::{w, Interface, GUID},
     Win32::{
         Foundation::GENERIC_WRITE,
         Graphics::{Direct2D::{Common::*, *}, Imaging::*},
@@ -74,8 +74,15 @@ pub fn decode(gfx: &Gfx, bytes: &[u8], min_w: u32, min_h: u32) -> Result<ID2D1Bi
 
 fn load_svg(gfx: &Gfx, bytes: &[u8]) -> Result<ID2D1SvgDocument> {
     let dc: ID2D1DeviceContext5 = gfx.scratch.cast()?;
-    // The size is replaced on every draw; this only has to be valid.
-    Ok(unsafe { dc.CreateSvgDocument(&memory_stream(bytes)?, D2D_SIZE_F { width: 100.0, height: 100.0 })? })
+    unsafe {
+        // The size is replaced on every draw; this only has to be valid.
+        let svg = dc.CreateSvgDocument(&memory_stream(bytes)?, D2D_SIZE_F { width: 100.0, height: 100.0 })?;
+        // A fixed size on the root would win over the size we draw at.
+        if let Ok(root) = svg.GetRoot() {
+            if root.IsAttributeSpecified(w!("viewBox"), None).as_bool() { for name in [w!("width"), w!("height")] { let _ = root.RemoveAttribute(name); } }
+        }
+        Ok(svg)
+    }
 }
 
 unsafe fn size_of(source: &IWICBitmapFrameDecode) -> Result<(u32, u32)> {

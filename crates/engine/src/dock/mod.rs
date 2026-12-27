@@ -67,6 +67,8 @@ pub struct Dock {
     label: Option<(usize, Tween)>,
     press: Option<(usize, f32, f32)>,
     drag: Option<Drag>,
+    /// What a click opened last: a double click must not open it twice.
+    opened: Option<(String, Instant)>,
     drop_mark: Option<f32>,
     motions: HashMap<String, Motion>,
     panel: f32,
@@ -87,7 +89,7 @@ impl Default for Dock {
         let still = |at: f32| Tween::new(at, at, now, Duration::ZERO, ease_out);
         Self { drop_zone: None, bar: None, window: None, watcher: None, taskbar: None, theme: Rc::default(), icons: RefCell::new(Icons::new(NAME)), apps: vec![], windows: vec![],
             pins: vec![], items: vec![], geometry: Geometry::default(), calm: false, pointer: (0.0, 0.0), inside: false, strength: still(0.0), hidden: still(0.0),
-            hide_at: None, label: None, press: None, drag: None, drop_mark: None, motions: HashMap::new(), panel: 0.0, bounces: HashMap::new(),
+            hide_at: None, label: None, press: None, drag: None, opened: None, drop_mark: None, motions: HashMap::new(), panel: 0.0, bounces: HashMap::new(),
             flashing: HashSet::new(), front: 0, full_screen: false, keys: None, region: RectI::default(), last_frame: now, backdrop: 0 }
     }
 }
@@ -428,7 +430,12 @@ impl Dock {
     /// Opens an app, or brings forward, steps through or minimises its windows.
     fn activate(&mut self, cx: &mut Cx, i: usize) {
         let Some(item) = self.items.get(i) else { return };
-        if item.windows.is_empty() { return self.open(cx, i); }
+        if item.windows.is_empty() {
+            let again = self.opened.as_ref().is_some_and(|(key, at)| *key == item.key && cx.now < *at + Duration::from_millis(1500));
+            if again { return; }
+            self.opened = Some((item.key.clone(), cx.now));
+            return self.open(cx, i);
+        }
         for w in &item.windows { self.flashing.remove(w); }
         running::cycle(&item.windows, running::foreground());
     }

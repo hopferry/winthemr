@@ -158,7 +158,11 @@ fn compile(source: &str, profile: PCSTR) -> Result<Vec<u8>> {
             D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, &mut code, &mut errors);
         let text = errors.map(|e| String::from_utf8_lossy(blob(&e)).trim_end_matches(['\0', '\n']).to_string()).unwrap_or_default();
         if result.is_err() { bail!("{}", text.lines().find(|l| l.contains("error")).unwrap_or("it does not compile").replace("shader(", "line (")); }
-        Ok(blob(&code.context("no code")?).to_vec())
+        // Copied and released here: the memory belongs to the library.
+        let code = code.context("no code")?;
+        let bytes = blob(&code).to_vec();
+        drop(code);
+        Ok(bytes)
     }
 }
 unsafe fn blob(b: &ID3DBlob) -> &[u8] { unsafe { std::slice::from_raw_parts(b.GetBufferPointer().cast(), b.GetBufferSize()) } }
