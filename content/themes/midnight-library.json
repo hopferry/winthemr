@@ -1,0 +1,165 @@
+{
+ "format": 1,
+ "meta": {
+  "id": "midnight-library",
+  "name": "Midnight Library",
+  "author": "WinThemr",
+  "description": "Dark ink, gold lines and somewhere to write.",
+  "version": "1.0.0",
+  "tags": [
+   "dark",
+   "elegant",
+   "writing"
+  ],
+  "preview": "builtin:preview/theme/midnight-library"
+ },
+ "palette": {
+  "accent": "#E3B867",
+  "accent2": "#7FC4B8",
+  "bg": "#0C1A27",
+  "surface": "#0B1722E6",
+  "text": "#F3EAD8",
+  "muted": "#BBAF98"
+ },
+ "wallpapers": [
+  {
+   "source": {"type": "shader", "asset": "builtin:shader/marble", "params": {}, "colors": ["#0B1420", "#12344A", "#1D5A5C", "#E3B867"]}
+  }
+ ],
+ "widgets": [
+  {
+   "id": "almanac",
+   "name": "Almanac",
+   "width": 320,
+   "height": 392,
+   "anchor": "left",
+   "x": 64,
+   "y": -24,
+   "layers": [{"x": 0, "y": 0, "width": 320, "height": 392, "content": {"type": "shape", "shape": "rect", "fill": {"type": "solid", "color": "$surface"}, "radius": 2}}, {"x": 8, "y": 8, "width": 304, "height": 376, "content": {"type": "shape", "shape": "rect", "fill": {"type": "none"}, "radius": 0, "stroke": {"color": "#E3B86780", "width": 1}}}, {"x": 24, "y": 26, "width": 272, "height": 40, "content": {"type": "text", "text": "{date:MMMM}", "style": {"font": "Georgia", "size": 30, "weight": 400, "italic": true, "fill": {"type": "solid", "color": "$accent"}, "align": "center", "valign": "middle", "letterSpacing": 0, "glow": 0}}}, {"x": 130, "y": 72, "width": 60, "height": 1, "content": {"type": "shape", "shape": "rect", "fill": {"type": "solid", "color": "$accent"}, "radius": 0}}, {"x": 30, "y": 88, "width": 260, "height": 230, "content": {"type": "calendar", "style": {"font": "Georgia", "size": 15, "weight": 400, "fill": {"type": "solid", "color": "$text"}, "align": "center"}, "today": "$accent"}}, {"x": 24, "y": 332, "width": 272, "height": 32, "content": {"type": "text", "text": "{moon.icon}  {moon.name}", "style": {"font": "Georgia", "size": 16, "weight": 400, "italic": true, "fill": {"type": "solid", "color": "$muted"}, "align": "center", "valign": "middle", "letterSpacing": 0, "glow": 0}}}]
+  },
+  {
+   "id": "notebook",
+   "name": "Notebook",
+   "width": 380,
+   "height": 260,
+   "anchor": "right",
+   "x": -64,
+   "y": 42,
+   "layers": [{"x": 0, "y": 0, "width": 380, "height": 260, "content": {"type": "shape", "shape": "rect", "fill": {"type": "solid", "color": "$surface"}, "radius": 2}}, {"x": 8, "y": 8, "width": 364, "height": 244, "content": {"type": "shape", "shape": "rect", "fill": {"type": "none"}, "radius": 0, "stroke": {"color": "#E3B86780", "width": 1}}}, {"x": 32, "y": 26, "width": 316, "height": 34, "content": {"type": "text", "text": "Notes", "style": {"font": "Georgia", "size": 24, "weight": 400, "italic": true, "fill": {"type": "solid", "color": "$accent"}, "align": "left", "valign": "middle", "letterSpacing": 0, "glow": 0}}}, {"x": 32, "y": 66, "width": 316, "height": 1, "content": {"type": "shape", "shape": "rect", "fill": {"type": "solid", "color": "#E3B86755"}, "radius": 0}}, {"x": 32, "y": 80, "width": 316, "height": 150, "content": {"type": "note", "placeholder": "A sentence is a good start…", "style": {"font": "Georgia", "size": 17, "weight": 400, "fill": {"type": "solid", "color": "$text"}, "valign": "top"}}}]
+  },
+  {
+   "id": "hour",
+   "name": "Hour",
+   "width": 380,
+   "height": 112,
+   "anchor": "right",
+   "x": -64,
+   "y": -164,
+   "clickThrough": true,
+   "layers": [{"x": 0, "y": 0, "width": 380, "height": 80, "content": {"type": "text", "text": "{time:H:mm}", "style": {"font": "Georgia", "size": 76, "weight": 400, "italic": false, "fill": {"type": "solid", "color": "$text"}, "align": "right", "valign": "middle", "letterSpacing": 0, "glow": 0}}}, {"x": 0, "y": 80, "width": 378, "height": 28, "content": {"type": "text", "text": "{date:dddd}, the {date:d}", "style": {"font": "Georgia", "size": 18, "weight": 400, "italic": true, "fill": {"type": "solid", "color": "$accent"}, "align": "right", "valign": "middle", "letterSpacing": 0, "glow": 0}}}]
+  }
+ ],
+ "taskbar": {
+  "styled": true,
+  "alignment": "left",
+  "mode": "full",
+  "background": {
+   "type": "solid",
+   "color": "#0B1722F2"
+  },
+  "border": {
+   "color": "#E3B86766",
+   "width": 1
+  },
+  "height": 46,
+  "indicator": "line",
+  "indicatorColor": "$accent",
+  "text": "$text",
+  "showWidgetsButton": false,
+  "clockFormat": "H:mm"
+ },
+ "start": {
+  "mode": "replacement",
+  "layout": "list",
+  "background": {
+   "type": "solid",
+   "color": "#0B1722F7"
+  },
+  "border": {
+   "color": "#E3B86799",
+   "width": 1
+  },
+  "radius": 4,
+  "width": 440,
+  "height": 660,
+  "iconSize": 30,
+  "text": "$text",
+  "animation": "fade",
+  "pinned": [
+   {"name": "Documents", "icon": "builtin:icon/documents-light", "action": {"type": "open", "target": "shell:Personal"}},
+   {"name": "Notepad", "icon": "builtin:icon/notes-light", "action": {"type": "open", "target": "notepad.exe"}},
+   {"name": "Files", "icon": "builtin:icon/files-light", "action": {"type": "open", "target": "explorer.exe"}},
+   {"name": "Browser", "icon": "builtin:icon/browser-light", "action": {"type": "open", "target": "https://www.wikipedia.org"}},
+   {"name": "Mail", "icon": "builtin:icon/mail-light", "action": {"type": "open", "target": "mailto:"}},
+   {"name": "Calendar", "icon": "builtin:icon/calendar-light", "action": {"type": "open", "target": "outlookcal:"}},
+   {"name": "Photos", "icon": "builtin:icon/photos-light", "action": {"type": "open", "target": "ms-photos:"}},
+   {"name": "Music", "icon": "builtin:icon/music-light", "action": {"type": "open", "target": "shell:My Music"}},
+   {"name": "Settings", "icon": "builtin:icon/settings-light", "action": {"type": "open", "target": "ms-settings:"}}
+  ]
+ },
+ "mouse": {
+  "cursors": {
+   "builtin": "nib"
+  },
+  "click": {
+   "style": "spark",
+   "colors": ["$accent"],
+   "size": 46
+  }
+ },
+ "windows": {
+  "accent": "#9A7430",
+  "darkApps": true,
+  "darkSystem": true,
+  "transparency": true,
+  "corners": "roundSmall",
+  "borderColor": "#5E4A25"
+ },
+ "sounds": {
+  "pack": "wood"
+ },
+ "terminal": {
+  "background": "#0B1722",
+  "foreground": "#F3EAD8",
+  "cursor": "#E3B867",
+  "selection": "#2D4152",
+  "ansi": [
+   "#142634",
+   "#D97A66",
+   "#8FBF8A",
+   "#E3B867",
+   "#79A9D1",
+   "#B796C9",
+   "#7FC4B8",
+   "#DDD2BC",
+   "#6D7C86",
+   "#EE9A88",
+   "#AFD9A9",
+   "#F2D08F",
+   "#9CC5E6",
+   "#D0B3E0",
+   "#A3DDD3",
+   "#FFF8E8"
+  ],
+  "font": "Cascadia Mono"
+ },
+ "lockScreen": {
+  "image": "builtin:image/midnight-library-still"
+ },
+ "hotkeys": [
+  {
+   "keys": "Ctrl+Alt+W",
+   "action": {"type": "system", "command": "studio"}
+  }
+ ]
+}

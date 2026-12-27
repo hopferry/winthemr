@@ -1,0 +1,170 @@
+{
+ "format": 1,
+ "meta": {
+  "id": "night-drive",
+  "name": "Night Drive",
+  "author": "WinThemr",
+  "description": "Neon tubes, a striped sun and the volume turned up.",
+  "version": "1.0.0",
+  "tags": [
+   "dark",
+   "neon",
+   "retro",
+   "music"
+  ],
+  "preview": "builtin:preview/theme/night-drive"
+ },
+ "palette": {
+  "accent": "#FF4FAE",
+  "accent2": "#35E9FF",
+  "bg": "#12062E",
+  "surface": "#1A0A3DD9",
+  "text": "#FFF2FB",
+  "muted": "#CDB2E6",
+  "sun": "#FFE14D"
+ },
+ "wallpapers": [
+  {
+   "source": {"type": "shader", "asset": "builtin:shader/nightdrive", "params": {}, "colors": ["#12062E", "#FF2E9A", "#FFE14D", "#FF3D81"]}
+  }
+ ],
+ "widgets": [
+  {
+   "id": "clock",
+   "name": "Clock",
+   "width": 430,
+   "height": 170,
+   "anchor": "topLeft",
+   "x": 56,
+   "y": 44,
+   "clickThrough": true,
+   "layers": [{"x": 0, "y": 0, "width": 430, "height": 124, "content": {"type": "text", "text": "{time:HH:mm}", "style": {"font": "Bahnschrift", "size": 128, "weight": 700, "italic": true, "fill": {"type": "linear", "stops": ["$sun", "$accent"], "angle": 180}, "align": "left", "valign": "middle", "letterSpacing": -2, "glow": 18}}}, {"x": 8, "y": 126, "width": 420, "height": 34, "content": {"type": "text", "text": "{date:dddd d MMM}", "style": {"font": "Bahnschrift", "size": 24, "weight": 400, "italic": false, "fill": {"type": "solid", "color": "$accent2"}, "align": "left", "valign": "middle", "letterSpacing": 3, "glow": 10}}}]
+  },
+  {
+   "id": "tape",
+   "name": "Tape deck",
+   "width": 330,
+   "height": 128,
+   "anchor": "topRight",
+   "x": -56,
+   "y": 56,
+   "layers": [{"x": 0, "y": 0, "width": 330, "height": 128, "content": {"type": "shape", "shape": "rect", "fill": {"type": "solid", "color": "$surface"}, "radius": 14, "stroke": {"color": "$accent2", "width": 1.5}}}, {"x": 20, "y": 14, "width": 200, "height": 22, "content": {"type": "text", "text": "NOW ON AIR", "style": {"font": "Bahnschrift", "size": 14, "weight": 600, "italic": false, "fill": {"type": "solid", "color": "$accent2"}, "align": "left", "valign": "middle", "letterSpacing": 3, "glow": 0}}}, {"x": 20, "y": 38, "width": 290, "height": 32, "content": {"type": "text", "text": "{media.title|Radio silence}", "style": {"font": "Bahnschrift", "size": 24, "weight": 600, "italic": false, "fill": {"type": "solid", "color": "$text"}, "align": "left", "valign": "middle", "letterSpacing": 0, "glow": 0}}}, {"x": 20, "y": 68, "width": 200, "height": 22, "content": {"type": "text", "text": "{media.artist|Pick a tape}", "style": {"font": "Bahnschrift", "size": 15, "weight": 400, "italic": false, "fill": {"type": "solid", "color": "$muted"}, "align": "left", "valign": "middle", "letterSpacing": 0, "glow": 0}}}, {"x": 20, "y": 102, "width": 200, "height": 8, "content": {"type": "gauge", "value": "{media.percent}", "style": "segments", "fill": {"type": "linear", "stops": ["$accent", "$sun"], "angle": 90}, "thickness": 6}}, {"x": 234, "y": 86, "width": 20, "height": 20, "onClick": {"type": "media", "command": "previous"}, "content": {"type": "icon", "glyph": "E892", "color": "$text"}}, {"x": 264, "y": 84, "width": 24, "height": 24, "onClick": {"type": "media", "command": "playPause"}, "content": {"type": "icon", "glyph": "{media.playing:E769/E768|E768}", "color": "$sun"}}, {"x": 296, "y": 86, "width": 20, "height": 20, "onClick": {"type": "media", "command": "next"}, "content": {"type": "icon", "glyph": "E893", "color": "$text"}}]
+  },
+  {
+   "id": "equaliser",
+   "name": "Equaliser",
+   "width": 760,
+   "height": 120,
+   "anchor": "bottom",
+   "x": 0,
+   "y": -92,
+   "clickThrough": true,
+   "layers": [{"x": 0, "y": 0, "width": 760, "height": 120, "content": {"type": "visualizer", "style": "bars", "bars": 48, "fill": {"type": "linear", "stops": ["$accent", "$sun"], "angle": 0}}}]
+  },
+  {
+   "id": "dash",
+   "name": "Dashboard",
+   "width": 230,
+   "height": 136,
+   "anchor": "left",
+   "x": 56,
+   "y": 20,
+   "layers": [{"x": 0, "y": 0, "width": 110, "height": 110, "content": {"type": "gauge", "value": "{cpu.percent}", "style": "arc", "fill": {"type": "linear", "stops": ["$accent2", "$accent"], "angle": 90}, "thickness": 9}}, {"x": 0, "y": 32, "width": 110, "height": 42, "content": {"type": "text", "text": "{cpu.percent:0|--}", "style": {"font": "Bahnschrift", "size": 34, "weight": 700, "italic": false, "fill": {"type": "solid", "color": "$text"}, "align": "center", "valign": "middle", "letterSpacing": 0, "glow": 0}}}, {"x": 0, "y": 98, "width": 110, "height": 24, "content": {"type": "text", "text": "CPU", "style": {"font": "Bahnschrift", "size": 15, "weight": 600, "italic": false, "fill": {"type": "solid", "color": "$accent2"}, "align": "center", "valign": "middle", "letterSpacing": 2, "glow": 0}}}, {"x": 120, "y": 0, "width": 110, "height": 110, "content": {"type": "gauge", "value": "{ram.percent}", "style": "arc", "fill": {"type": "linear", "stops": ["$accent2", "$accent"], "angle": 90}, "thickness": 9}}, {"x": 120, "y": 32, "width": 110, "height": 42, "content": {"type": "text", "text": "{ram.percent:0|--}", "style": {"font": "Bahnschrift", "size": 34, "weight": 700, "italic": false, "fill": {"type": "solid", "color": "$text"}, "align": "center", "valign": "middle", "letterSpacing": 0, "glow": 0}}}, {"x": 120, "y": 98, "width": 110, "height": 24, "content": {"type": "text", "text": "RAM", "style": {"font": "Bahnschrift", "size": 15, "weight": 600, "italic": false, "fill": {"type": "solid", "color": "$accent2"}, "align": "center", "valign": "middle", "letterSpacing": 2, "glow": 0}}}]
+  }
+ ],
+ "taskbar": {
+  "styled": true,
+  "alignment": "center",
+  "mode": "islands",
+  "background": {
+   "type": "solid",
+   "color": "#160833E6"
+  },
+  "border": {
+   "color": "$accent",
+   "width": 1.5
+  },
+  "radius": 12,
+  "margin": 10,
+  "height": 50,
+  "indicator": "glow",
+  "indicatorColor": "$accent2",
+  "text": "$text"
+ },
+ "start": {
+  "mode": "styled",
+  "background": {
+   "type": "solid",
+   "color": "#160833F2"
+  },
+  "border": {
+   "color": "$accent",
+   "width": 1.5
+  },
+  "radius": 14,
+  "text": "$text"
+ },
+ "mouse": {
+  "cursors": {
+   "builtin": "neon",
+   "fill": "$accent2"
+  },
+  "trail": {
+   "style": "line",
+   "colors": ["$accent", "$accent2"],
+   "length": 0.3,
+   "size": 4
+  },
+  "click": {
+   "style": "ring",
+   "colors": ["$accent2", "$accent"],
+   "size": 60
+  }
+ },
+ "windows": {
+  "accent": "$accent",
+  "darkApps": true,
+  "darkSystem": true,
+  "transparency": true,
+  "borderColor": "$accent",
+  "corners": "round"
+ },
+ "sounds": {
+  "pack": "retro"
+ },
+ "terminal": {
+  "background": "#12062E",
+  "foreground": "#FFE9F8",
+  "cursor": "#FFE14D",
+  "selection": "#4A1C73",
+  "ansi": [
+   "#2A1354",
+   "#FF4F7B",
+   "#4DFFB8",
+   "#FFE14D",
+   "#5C8DFF",
+   "#FF4FAE",
+   "#35E9FF",
+   "#EBD8FF",
+   "#6B4A99",
+   "#FF7F9E",
+   "#86FFD0",
+   "#FFEE8F",
+   "#8FB0FF",
+   "#FF86C8",
+   "#82F2FF",
+   "#FFFFFF"
+  ],
+  "font": "Cascadia Mono",
+  "opacity": 85
+ },
+ "lockScreen": {
+  "image": "builtin:image/night-drive-still"
+ },
+ "hotkeys": [
+  {
+   "keys": "Ctrl+Alt+W",
+   "action": {"type": "system", "command": "studio"}
+  }
+ ]
+}

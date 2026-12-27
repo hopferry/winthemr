@@ -1,0 +1,161 @@
+{
+ "format": 1,
+ "meta": {
+  "id": "form-and-colour",
+  "name": "Form & Colour",
+  "author": "WinThemr",
+  "description": "Circles, squares, triangles and a very firm grid.",
+  "version": "1.0.0",
+  "tags": [
+   "light",
+   "bold",
+   "geometric"
+  ],
+  "preview": "builtin:preview/theme/form-and-colour"
+ },
+ "palette": {
+  "accent": "#D13A26",
+  "accent2": "#1F4FA3",
+  "bg": "#F2EBDD",
+  "surface": "#F2EBDD",
+  "text": "#16161A",
+  "muted": "#55524A",
+  "yellow": "#F0B429"
+ },
+ "wallpapers": [
+  {
+   "source": {"type": "shader", "asset": "builtin:shader/shapes", "params": {"quiet": 0.5, "tiles": 6}, "colors": ["#F2EBDD", "#D8402B", "#1F4FA3", "#F0B429"]}
+  }
+ ],
+ "widgets": [
+  {
+   "id": "sheet",
+   "name": "Poster",
+   "width": 360,
+   "height": 540,
+   "anchor": "left",
+   "x": 72,
+   "y": -24,
+   "layers": [{"x": 0, "y": 0, "width": 360, "height": 540, "content": {"type": "shape", "shape": "rect", "fill": {"type": "solid", "color": "$surface"}, "radius": 0}}, {"x": 0, "y": 0, "width": 360, "height": 180, "content": {"type": "shape", "shape": "rect", "fill": {"type": "solid", "color": "$accent"}, "radius": 0}}, {"x": 180, "y": 0, "width": 180, "height": 180, "content": {"type": "shape", "shape": "ellipse", "fill": {"type": "solid", "color": "$yellow"}, "radius": 0}}, {"x": 24, "y": 24, "width": 150, "height": 132, "content": {"type": "text", "text": "{date:d}", "style": {"font": "Bahnschrift", "size": 120, "weight": 700, "italic": false, "fill": {"type": "solid", "color": "#FFFFFF"}, "align": "left", "valign": "middle", "letterSpacing": -4, "glow": 0}}}, {"x": 24, "y": 196, "width": 312, "height": 104, "content": {"type": "text", "text": "{time:HH:mm}", "style": {"font": "Bahnschrift", "size": 104, "weight": 700, "italic": false, "fill": {"type": "solid", "color": "$text"}, "align": "left", "valign": "middle", "letterSpacing": -3, "glow": 0}}}, {"x": 24, "y": 308, "width": 312, "height": 6, "content": {"type": "shape", "shape": "rect", "fill": {"type": "solid", "color": "$text"}, "radius": 0}}, {"x": 24, "y": 326, "width": 312, "height": 40, "content": {"type": "text", "text": "{date:dddd}", "style": {"font": "Bahnschrift", "size": 32, "weight": 700, "italic": false, "fill": {"type": "solid", "color": "$text"}, "align": "left", "valign": "middle", "letterSpacing": 0, "glow": 0}}}, {"x": 24, "y": 362, "width": 312, "height": 34, "content": {"type": "text", "text": "{date:MMMM yyyy}", "style": {"font": "Bahnschrift", "size": 24, "weight": 400, "italic": false, "fill": {"type": "solid", "color": "$text"}, "align": "left", "valign": "middle", "letterSpacing": 0, "glow": 0}}}, {"x": 0, "y": 420, "width": 120, "height": 120, "content": {"type": "shape", "shape": "rect", "fill": {"type": "solid", "color": "$accent2"}, "radius": 0}}, {"x": 20, "y": 440, "width": 80, "height": 80, "content": {"type": "shape", "shape": "ellipse", "fill": {"type": "solid", "color": "$surface"}, "radius": 0}}, {"x": 20, "y": 440, "width": 80, "height": 80, "content": {"type": "text", "text": "{weather.temp:0|--}°", "style": {"font": "Bahnschrift", "size": 28, "weight": 700, "italic": false, "fill": {"type": "solid", "color": "$text"}, "align": "center", "valign": "middle", "letterSpacing": 0, "glow": 0}}}, {"x": 120, "y": 420, "width": 240, "height": 120, "content": {"type": "shape", "shape": "rect", "fill": {"type": "solid", "color": "$text"}, "radius": 0}}, {"x": 140, "y": 436, "width": 200, "height": 30, "content": {"type": "text", "text": "{media.title|No music}", "style": {"font": "Bahnschrift", "size": 20, "weight": 600, "italic": false, "fill": {"type": "solid", "color": "$surface"}, "align": "left", "valign": "middle", "letterSpacing": 0, "glow": 0}}}, {"x": 140, "y": 464, "width": 200, "height": 24, "content": {"type": "text", "text": "{media.artist|Press play}", "style": {"font": "Bahnschrift", "size": 15, "weight": 400, "italic": false, "fill": {"type": "solid", "color": "#D9D2C2"}, "align": "left", "valign": "middle", "letterSpacing": 0, "glow": 0}}}, {"x": 140, "y": 500, "width": 20, "height": 20, "onClick": {"type": "media", "command": "previous"}, "content": {"type": "icon", "glyph": "E892", "color": "$surface"}}, {"x": 176, "y": 500, "width": 20, "height": 20, "onClick": {"type": "media", "command": "playPause"}, "content": {"type": "icon", "glyph": "{media.playing:E769/E768|E768}", "color": "$yellow"}}, {"x": 212, "y": 500, "width": 20, "height": 20, "onClick": {"type": "media", "command": "next"}, "content": {"type": "icon", "glyph": "E893", "color": "$surface"}}]
+  },
+  {
+   "id": "meters",
+   "name": "Meters",
+   "width": 180,
+   "height": 180,
+   "anchor": "bottomRight",
+   "x": -72,
+   "y": -112,
+   "layers": [{"x": 0, "y": 0, "width": 180, "height": 180, "content": {"type": "shape", "shape": "rect", "fill": {"type": "solid", "color": "$yellow"}, "radius": 0}}, {"x": 16, "y": 12, "width": 100, "height": 24, "content": {"type": "text", "text": "Processor", "style": {"font": "Bahnschrift", "size": 16, "weight": 700, "italic": false, "fill": {"type": "solid", "color": "$text"}, "align": "left", "valign": "middle", "letterSpacing": 0, "glow": 0}}}, {"x": 110, "y": 12, "width": 54, "height": 24, "content": {"type": "text", "text": "{cpu.percent:0|--}", "style": {"font": "Bahnschrift", "size": 16, "weight": 700, "italic": false, "fill": {"type": "solid", "color": "$text"}, "align": "right", "valign": "middle", "letterSpacing": 0, "glow": 0}}}, {"x": 16, "y": 40, "width": 148, "height": 10, "content": {"type": "shape", "shape": "rect", "fill": {"type": "solid", "color": "#16161A26"}, "radius": 0}}, {"x": 16, "y": 40, "width": 148, "height": 10, "content": {"type": "gauge", "value": "{cpu.percent}", "style": "segments", "fill": {"type": "solid", "color": "$text"}, "thickness": 4, "track": "#16161A33"}}, {"x": 16, "y": 66, "width": 100, "height": 24, "content": {"type": "text", "text": "Memory", "style": {"font": "Bahnschrift", "size": 16, "weight": 700, "italic": false, "fill": {"type": "solid", "color": "$text"}, "align": "left", "valign": "middle", "letterSpacing": 0, "glow": 0}}}, {"x": 110, "y": 66, "width": 54, "height": 24, "content": {"type": "text", "text": "{ram.percent:0|--}", "style": {"font": "Bahnschrift", "size": 16, "weight": 700, "italic": false, "fill": {"type": "solid", "color": "$text"}, "align": "right", "valign": "middle", "letterSpacing": 0, "glow": 0}}}, {"x": 16, "y": 94, "width": 148, "height": 10, "content": {"type": "shape", "shape": "rect", "fill": {"type": "solid", "color": "#16161A26"}, "radius": 0}}, {"x": 16, "y": 94, "width": 148, "height": 10, "content": {"type": "gauge", "value": "{ram.percent}", "style": "segments", "fill": {"type": "solid", "color": "$text"}, "thickness": 4, "track": "#16161A33"}}, {"x": 16, "y": 120, "width": 100, "height": 24, "content": {"type": "text", "text": "Drive", "style": {"font": "Bahnschrift", "size": 16, "weight": 700, "italic": false, "fill": {"type": "solid", "color": "$text"}, "align": "left", "valign": "middle", "letterSpacing": 0, "glow": 0}}}, {"x": 110, "y": 120, "width": 54, "height": 24, "content": {"type": "text", "text": "{disk.percent:0|--}", "style": {"font": "Bahnschrift", "size": 16, "weight": 700, "italic": false, "fill": {"type": "solid", "color": "$text"}, "align": "right", "valign": "middle", "letterSpacing": 0, "glow": 0}}}, {"x": 16, "y": 148, "width": 148, "height": 10, "content": {"type": "shape", "shape": "rect", "fill": {"type": "solid", "color": "#16161A26"}, "radius": 0}}, {"x": 16, "y": 148, "width": 148, "height": 10, "content": {"type": "gauge", "value": "{disk.percent}", "style": "segments", "fill": {"type": "solid", "color": "$text"}, "thickness": 4, "track": "#16161A33"}}]
+  },
+  {
+   "id": "dial",
+   "name": "Dial",
+   "width": 180,
+   "height": 180,
+   "anchor": "bottomRight",
+   "x": -72,
+   "y": -292,
+   "layers": [{"x": 0, "y": 0, "width": 180, "height": 180, "content": {"type": "shape", "shape": "rect", "fill": {"type": "solid", "color": "$accent2"}, "radius": 0}}, {"x": 14, "y": 14, "width": 152, "height": 152, "content": {"type": "analogClock", "face": {"type": "solid", "color": "$surface"}, "hands": "$text", "seconds": "$accent", "ticks": false}}]
+  }
+ ],
+ "taskbar": {
+  "styled": true,
+  "alignment": "left",
+  "mode": "full",
+  "background": {
+   "type": "solid",
+   "color": "$text"
+  },
+  "height": 48,
+  "indicator": "line",
+  "indicatorColor": "$yellow",
+  "text": "#F2EBDD",
+  "showWidgetsButton": false
+ },
+ "start": {
+  "mode": "replacement",
+  "layout": "tiles",
+  "background": {
+   "type": "solid",
+   "color": "$surface"
+  },
+  "border": {
+   "color": "$text",
+   "width": 4
+  },
+  "radius": 0,
+  "width": 640,
+  "height": 660,
+  "columns": 5,
+  "text": "$text",
+  "animation": "slide",
+  "pinned": [
+   {"name": "Files", "icon": "builtin:icon/files-dark", "action": {"type": "open", "target": "explorer.exe"}},
+   {"name": "Browser", "icon": "builtin:icon/browser-dark", "action": {"type": "open", "target": "https://www.wikipedia.org"}},
+   {"name": "Mail", "icon": "builtin:icon/mail-dark", "action": {"type": "open", "target": "mailto:"}},
+   {"name": "Photos", "icon": "builtin:icon/photos-dark", "action": {"type": "open", "target": "ms-photos:"}},
+   {"name": "Music", "icon": "builtin:icon/music-dark", "action": {"type": "open", "target": "shell:My Music"}},
+   {"name": "Calculator", "icon": "builtin:icon/calculator-dark", "action": {"type": "open", "target": "calculator:"}},
+   {"name": "Notepad", "icon": "builtin:icon/notes-dark", "action": {"type": "open", "target": "notepad.exe"}},
+   {"name": "Settings", "icon": "builtin:icon/settings-dark", "action": {"type": "open", "target": "ms-settings:"}}
+  ]
+ },
+ "mouse": {
+  "cursors": {
+   "builtin": "facet",
+   "fill": "#FFFFFF",
+   "outline": "$text"
+  },
+  "click": {
+   "style": "burst",
+   "colors": ["$accent", "$accent2", "$yellow"],
+   "size": 60
+  }
+ },
+ "windows": {
+  "accent": "$accent",
+  "darkApps": false,
+  "darkSystem": false,
+  "transparency": false,
+  "corners": "square",
+  "borderColor": "$text"
+ },
+ "sounds": {
+  "pack": "wood"
+ },
+ "terminal": {
+  "background": "#F2EBDD",
+  "foreground": "#16161A",
+  "cursor": "#D13A26",
+  "selection": "#F0D9A0",
+  "ansi": [
+   "#16161A",
+   "#C2321F",
+   "#2E7D4F",
+   "#A87400",
+   "#1F4FA3",
+   "#8A2F6B",
+   "#1E7A80",
+   "#6B665A",
+   "#55524A",
+   "#D8402B",
+   "#3B9663",
+   "#C08A10",
+   "#3B6CC4",
+   "#A84586",
+   "#2C959C",
+   "#16161A"
+  ],
+  "font": "Cascadia Mono"
+ },
+ "lockScreen": {
+  "image": "builtin:image/form-and-colour-still"
+ },
+ "hotkeys": [
+  {
+   "keys": "Ctrl+Alt+W",
+   "action": {"type": "system", "command": "studio"}
+  }
+ ]
+}

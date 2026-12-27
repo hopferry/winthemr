@@ -1,0 +1,156 @@
+{
+ "format": 1,
+ "meta": {
+  "id": "quiet",
+  "name": "Quiet",
+  "author": "WinThemr",
+  "description": "One line of text. Everything else waits until you ask.",
+  "version": "1.0.0",
+  "tags": [
+   "dark",
+   "minimal",
+   "focus"
+  ],
+  "preview": "builtin:preview/theme/quiet"
+ },
+ "palette": {
+  "accent": "#E8E4DA",
+  "accent2": "#8D9099",
+  "bg": "#17181C",
+  "surface": "#22242AE6",
+  "text": "#ECEAE4",
+  "muted": "#A2A4AC"
+ },
+ "wallpapers": [
+  {
+   "source": {"type": "gradient", "stops": ["#17181C", "#24262C", "#111215"], "angle": 160, "animate": false}
+  }
+ ],
+ "widgets": [
+  {
+   "id": "line",
+   "name": "Line",
+   "width": 420,
+   "height": 72,
+   "anchor": "center",
+   "x": 0,
+   "y": 0,
+   "clickThrough": true,
+   "layers": [{"x": 0, "y": 0, "width": 420, "height": 40, "content": {"type": "text", "text": "{time:H:mm}", "style": {"font": "Segoe UI Variable Display", "size": 30, "weight": 300, "italic": false, "fill": {"type": "solid", "color": "$text"}, "align": "center", "valign": "middle", "letterSpacing": 4, "glow": 0}}}, {"x": 0, "y": 42, "width": 420, "height": 26, "content": {"type": "text", "text": "{date:dddd d MMMM}", "style": {"font": "Segoe UI Variable Text", "size": 14, "weight": 400, "italic": false, "fill": {"type": "solid", "color": "$muted"}, "align": "center", "valign": "middle", "letterSpacing": 1, "glow": 0}}}]
+  },
+  {
+   "id": "year",
+   "name": "Year",
+   "width": 260,
+   "height": 24,
+   "anchor": "bottom",
+   "x": 0,
+   "y": -56,
+   "clickThrough": true,
+   "layers": [{"x": 0, "y": 11, "width": 260, "height": 2, "content": {"type": "gauge", "value": "{year.percent}", "style": "bar", "fill": {"type": "solid", "color": "$accent2"}, "thickness": 2}}]
+  }
+ ],
+ "taskbar": {
+  "styled": true,
+  "mode": "hidden"
+ },
+ "start": {
+  "mode": "replacement",
+  "layout": "spotlight",
+  "background": {
+   "type": "solid",
+   "color": "#22242AF5"
+  },
+  "border": {
+   "color": "#FFFFFF14",
+   "width": 1
+  },
+  "radius": 16,
+  "width": 620,
+  "height": 420,
+  "iconSize": 28,
+  "text": "$text",
+  "animation": "fade",
+  "showUser": false,
+  "showRecent": false,
+  "showPower": false
+ },
+ "dock": {
+  "enabled": true,
+  "items": [
+   {"name": "Files", "icon": "builtin:icon/files-light", "action": {"type": "open", "target": "explorer.exe"}},
+   {"name": "Browser", "icon": "builtin:icon/browser-light", "action": {"type": "open", "target": "https://www.wikipedia.org"}},
+   {"name": "Mail", "icon": "builtin:icon/mail-light", "action": {"type": "open", "target": "mailto:"}},
+   {"name": "Notepad", "icon": "builtin:icon/notes-light", "action": {"type": "open", "target": "notepad.exe"}},
+   {"name": "Terminal", "icon": "builtin:icon/terminal-light", "action": {"type": "open", "target": "wt.exe"}},
+   {"name": "Settings", "icon": "builtin:icon/settings-light", "action": {"type": "open", "target": "ms-settings:"}}
+  ],
+  "iconSize": 34,
+  "magnify": 1,
+  "spacing": 18,
+  "padding": 12,
+  "margin": 16,
+  "radius": 16,
+  "background": {
+   "type": "solid",
+   "color": "#22242AE6"
+  },
+  "autoHide": true,
+  "labels": false,
+  "indicator": "none",
+  "replaceTaskbar": true
+ },
+ "mouse": {
+  "cursors": {
+   "builtin": "orbit"
+  }
+ },
+ "icons": {
+  "showDesktopIcons": false
+ },
+ "windows": {
+  "accent": "#6E727D",
+  "darkApps": true,
+  "darkSystem": true,
+  "transparency": true,
+  "corners": "roundSmall",
+  "inactiveOpacity": 92
+ },
+ "sounds": {
+  "pack": "silent"
+ },
+ "terminal": {
+  "background": "#17181C",
+  "foreground": "#ECEAE4",
+  "cursor": "#ECEAE4",
+  "selection": "#3A3D46",
+  "ansi": [
+   "#22242A",
+   "#D98C8C",
+   "#A3BE9A",
+   "#D9C08C",
+   "#8FA8C8",
+   "#B59CC4",
+   "#93BDBD",
+   "#D4D2CC",
+   "#6A6D77",
+   "#E8A8A8",
+   "#BCD4B4",
+   "#EBD5A8",
+   "#AEC4E0",
+   "#CDB8DB",
+   "#B0D4D4",
+   "#FFFFFF"
+  ],
+  "font": "Cascadia Mono"
+ },
+ "lockScreen": {
+  "image": "builtin:image/quiet-still"
+ },
+ "hotkeys": [
+  {
+   "keys": "Ctrl+Alt+W",
+   "action": {"type": "system", "command": "studio"}
+  }
+ ]
+}

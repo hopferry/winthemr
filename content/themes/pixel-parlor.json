@@ -1,0 +1,189 @@
+{
+ "format": 1,
+ "meta": {
+  "id": "pixel-parlor",
+  "name": "Pixel Parlor",
+  "author": "WinThemr",
+  "description": "Level 1. You have mail and three lives.",
+  "version": "1.0.0",
+  "tags": [
+   "fun",
+   "retro",
+   "pixel"
+  ],
+  "preview": "builtin:preview/theme/pixel-parlor"
+ },
+ "palette": {
+  "accent": "#FF4D6D",
+  "accent2": "#FFD23F",
+  "bg": "#7D77C9",
+  "surface": "#232046",
+  "text": "#FFFFFF",
+  "muted": "#C9C4F2",
+  "leaf": "#5FD98A",
+  "sky": "#6FC3FF"
+ },
+ "wallpapers": [
+  {
+   "source": {"type": "shader", "asset": "builtin:shader/pixelhills", "params": {}, "colors": ["#4B5FD6", "#FFC3A0", "#3E9B6B", "#FFE27A"]}
+  }
+ ],
+ "widgets": [
+  {
+   "id": "hero",
+   "name": "Player card",
+   "width": 388,
+   "height": 172,
+   "anchor": "topLeft",
+   "x": 40,
+   "y": 40,
+   "layers": [{"x": 8, "y": 8, "width": 388, "height": 172, "content": {"type": "shape", "shape": "rect", "fill": {"type": "solid", "color": "#00000040"}, "radius": 0}}, {"x": 0, "y": 0, "width": 388, "height": 172, "content": {"type": "shape", "shape": "rect", "fill": {"type": "solid", "color": "$surface"}, "radius": 0}}, {"x": 4, "y": 4, "width": 380, "height": 164, "content": {"type": "shape", "shape": "rect", "fill": {"type": "none"}, "radius": 0, "stroke": {"color": "#FFFFFF", "width": 4}}}, {"x": 0, "y": 0, "width": 4, "height": 4, "content": {"type": "shape", "shape": "rect", "fill": {"type": "solid", "color": "#8E88D8"}, "radius": 0}}, {"x": 384, "y": 0, "width": 4, "height": 4, "content": {"type": "shape", "shape": "rect", "fill": {"type": "solid", "color": "#8E88D8"}, "radius": 0}}, {"x": 0, "y": 168, "width": 4, "height": 4, "content": {"type": "shape", "shape": "rect", "fill": {"type": "solid", "color": "#8E88D8"}, "radius": 0}}, {"x": 384, "y": 168, "width": 4, "height": 4, "content": {"type": "shape", "shape": "rect", "fill": {"type": "solid", "color": "#8E88D8"}, "radius": 0}}, {"x": 24, "y": 24, "width": 88, "height": 88, "content": {"type": "shape", "shape": "rect", "fill": {"type": "solid", "color": "#FFD23F"}, "radius": 0}}, {"x": 24, "y": 24, "width": 88, "height": 88, "content": {"type": "shape", "shape": "rect", "fill": {"type": "none"}, "radius": 0, "stroke": {"color": "#FFFFFF", "width": 4}}}, {"x": 32, "y": 30, "width": 72, "height": 76, "content": {"type": "pet", "kind": "fox", "speed": 0.8}}, {"x": 24, "y": 118, "width": 88, "height": 28, "content": {"type": "text", "text": "LV {day.ofYear}", "style": {"font": "Cascadia Mono", "size": 16, "weight": 700, "italic": false, "fill": {"type": "solid", "color": "$accent2"}, "align": "center", "valign": "middle", "letterSpacing": 0, "glow": 0}}}, {"x": 132, "y": 26, "width": 32, "height": 24, "content": {"type": "text", "text": "HP", "style": {"font": "Cascadia Mono", "size": 16, "weight": 700, "italic": false, "fill": {"type": "solid", "color": "$accent"}, "align": "left", "valign": "middle", "letterSpacing": 0, "glow": 0}}}, {"x": 168, "y": 30, "width": 192, "height": 16, "content": {"type": "gauge", "value": "{battery.percent|100}", "style": "segments", "fill": {"type": "solid", "color": "$accent"}, "thickness": 9, "track": "#FFFFFF26"}}, {"x": 132, "y": 56, "width": 32, "height": 24, "content": {"type": "text", "text": "MP", "style": {"font": "Cascadia Mono", "size": 16, "weight": 700, "italic": false, "fill": {"type": "solid", "color": "$sky"}, "align": "left", "valign": "middle", "letterSpacing": 0, "glow": 0}}}, {"x": 168, "y": 60, "width": 192, "height": 16, "content": {"type": "gauge", "value": "{ram.percent|100}", "style": "segments", "fill": {"type": "solid", "color": "$sky"}, "thickness": 9, "track": "#FFFFFF26"}}, {"x": 132, "y": 86, "width": 32, "height": 24, "content": {"type": "text", "text": "XP", "style": {"font": "Cascadia Mono", "size": 16, "weight": 700, "italic": false, "fill": {"type": "solid", "color": "$leaf"}, "align": "left", "valign": "middle", "letterSpacing": 0, "glow": 0}}}, {"x": 168, "y": 90, "width": 192, "height": 16, "content": {"type": "gauge", "value": "{day.percent|100}", "style": "segments", "fill": {"type": "solid", "color": "$leaf"}, "thickness": 9, "track": "#FFFFFF26"}}, {"x": 132, "y": 118, "width": 232, "height": 28, "content": {"type": "text", "text": "{user}", "style": {"font": "Cascadia Mono", "size": 18, "weight": 700, "italic": false, "fill": {"type": "solid", "color": "$text"}, "align": "left", "valign": "middle", "letterSpacing": 0, "glow": 0}}}]
+  },
+  {
+   "id": "score",
+   "name": "Clock",
+   "width": 300,
+   "height": 132,
+   "anchor": "topRight",
+   "x": -40,
+   "y": 40,
+   "layers": [{"x": 8, "y": 8, "width": 300, "height": 132, "content": {"type": "shape", "shape": "rect", "fill": {"type": "solid", "color": "#00000040"}, "radius": 0}}, {"x": 0, "y": 0, "width": 300, "height": 132, "content": {"type": "shape", "shape": "rect", "fill": {"type": "solid", "color": "$surface"}, "radius": 0}}, {"x": 4, "y": 4, "width": 292, "height": 124, "content": {"type": "shape", "shape": "rect", "fill": {"type": "none"}, "radius": 0, "stroke": {"color": "#FFFFFF", "width": 4}}}, {"x": 0, "y": 0, "width": 4, "height": 4, "content": {"type": "shape", "shape": "rect", "fill": {"type": "solid", "color": "#8E88D8"}, "radius": 0}}, {"x": 296, "y": 0, "width": 4, "height": 4, "content": {"type": "shape", "shape": "rect", "fill": {"type": "solid", "color": "#8E88D8"}, "radius": 0}}, {"x": 0, "y": 128, "width": 4, "height": 4, "content": {"type": "shape", "shape": "rect", "fill": {"type": "solid", "color": "#8E88D8"}, "radius": 0}}, {"x": 296, "y": 128, "width": 4, "height": 4, "content": {"type": "shape", "shape": "rect", "fill": {"type": "solid", "color": "#8E88D8"}, "radius": 0}}, {"x": 16, "y": 20, "width": 268, "height": 60, "content": {"type": "text", "text": "{time:HH:mm}", "style": {"font": "Cascadia Mono", "size": 54, "weight": 700, "italic": false, "fill": {"type": "solid", "color": "$accent2"}, "align": "center", "valign": "middle", "letterSpacing": 0, "glow": 0}}}, {"x": 16, "y": 82, "width": 268, "height": 28, "content": {"type": "text", "text": "{date:ddd d MMM}", "style": {"font": "Cascadia Mono", "size": 18, "weight": 700, "italic": false, "fill": {"type": "solid", "color": "$text"}, "align": "center", "valign": "middle", "letterSpacing": 0, "glow": 0}}}]
+  },
+  {
+   "id": "quest",
+   "name": "Quest log",
+   "width": 388,
+   "height": 104,
+   "anchor": "topLeft",
+   "x": 40,
+   "y": 236,
+   "layers": [{"x": 8, "y": 8, "width": 388, "height": 104, "content": {"type": "shape", "shape": "rect", "fill": {"type": "solid", "color": "#00000040"}, "radius": 0}}, {"x": 0, "y": 0, "width": 388, "height": 104, "content": {"type": "shape", "shape": "rect", "fill": {"type": "solid", "color": "$surface"}, "radius": 0}}, {"x": 4, "y": 4, "width": 380, "height": 96, "content": {"type": "shape", "shape": "rect", "fill": {"type": "none"}, "radius": 0, "stroke": {"color": "#FFFFFF", "width": 4}}}, {"x": 0, "y": 0, "width": 4, "height": 4, "content": {"type": "shape", "shape": "rect", "fill": {"type": "solid", "color": "#8E88D8"}, "radius": 0}}, {"x": 384, "y": 0, "width": 4, "height": 4, "content": {"type": "shape", "shape": "rect", "fill": {"type": "solid", "color": "#8E88D8"}, "radius": 0}}, {"x": 0, "y": 100, "width": 4, "height": 4, "content": {"type": "shape", "shape": "rect", "fill": {"type": "solid", "color": "#8E88D8"}, "radius": 0}}, {"x": 384, "y": 100, "width": 4, "height": 4, "content": {"type": "shape", "shape": "rect", "fill": {"type": "solid", "color": "#8E88D8"}, "radius": 0}}, {"x": 24, "y": 18, "width": 340, "height": 26, "content": {"type": "text", "text": "> {greeting}!", "style": {"font": "Cascadia Mono", "size": 17, "weight": 700, "italic": false, "fill": {"type": "solid", "color": "$accent2"}, "align": "left", "valign": "middle", "letterSpacing": 0, "glow": 0}}}, {"x": 24, "y": 46, "width": 340, "height": 40, "content": {"type": "text", "text": "{quote}", "style": {"font": "Cascadia Mono", "size": 14, "weight": 400, "italic": false, "fill": {"type": "solid", "color": "$text"}, "align": "left", "valign": "top", "letterSpacing": 0, "glow": 0}}}]
+  },
+  {
+   "id": "buddy",
+   "name": "Slime",
+   "width": 110,
+   "height": 92,
+   "anchor": "bottomLeft",
+   "x": 180,
+   "y": -72,
+   "layers": [{"x": 0, "y": 0, "width": 110, "height": 92, "content": {"type": "pet", "kind": "slime", "speed": 1}}]
+  },
+  {
+   "id": "duck",
+   "name": "Duck",
+   "width": 120,
+   "height": 110,
+   "anchor": "bottomRight",
+   "x": -220,
+   "y": -72,
+   "layers": [{"x": 0, "y": 0, "width": 120, "height": 110, "content": {"type": "pet", "kind": "duck", "speed": 1}}]
+  }
+ ],
+ "taskbar": {
+  "styled": true,
+  "alignment": "center",
+  "mode": "full",
+  "background": {
+   "type": "solid",
+   "color": "$surface"
+  },
+  "border": {
+   "color": "#FFFFFF",
+   "width": 3
+  },
+  "height": 54,
+  "indicator": "line",
+  "indicatorColor": "$accent2",
+  "text": "$text"
+ },
+ "start": {
+  "mode": "replacement",
+  "layout": "tiles",
+  "background": {
+   "type": "solid",
+   "color": "$surface"
+  },
+  "border": {
+   "color": "#FFFFFF",
+   "width": 4
+  },
+  "radius": 0,
+  "width": 600,
+  "height": 600,
+  "columns": 4,
+  "text": "$text",
+  "animation": "none",
+  "pinned": [
+   {"name": "Files", "icon": "builtin:icon/files", "action": {"type": "open", "target": "explorer.exe"}},
+   {"name": "Browser", "icon": "builtin:icon/browser", "action": {"type": "open", "target": "https://www.wikipedia.org"}},
+   {"name": "Photos", "icon": "builtin:icon/photos", "action": {"type": "open", "target": "ms-photos:"}},
+   {"name": "Music", "icon": "builtin:icon/music", "action": {"type": "open", "target": "shell:My Music"}},
+   {"name": "Paint", "icon": "builtin:icon/paint", "action": {"type": "open", "target": "mspaint.exe"}},
+   {"name": "Notepad", "icon": "builtin:icon/notes", "action": {"type": "open", "target": "notepad.exe"}},
+   {"name": "Calculator", "icon": "builtin:icon/calculator", "action": {"type": "open", "target": "calculator:"}},
+   {"name": "Settings", "icon": "builtin:icon/settings", "action": {"type": "open", "target": "ms-settings:"}}
+  ]
+ },
+ "mouse": {
+  "cursors": {
+   "builtin": "pixel"
+  },
+  "size": 48,
+  "trail": {
+   "style": "dots",
+   "colors": ["$accent2", "$accent"],
+   "length": 0.4,
+   "size": 6
+  },
+  "click": {
+   "style": "confetti",
+   "colors": ["$accent", "$accent2", "$leaf", "$sky"],
+   "size": 80
+  }
+ },
+ "windows": {
+  "accent": "#C2304E",
+  "darkApps": true,
+  "darkSystem": true,
+  "transparency": true,
+  "corners": "square"
+ },
+ "sounds": {
+  "pack": "retro"
+ },
+ "terminal": {
+  "background": "#232046",
+  "foreground": "#FFFFFF",
+  "cursor": "#FFD23F",
+  "selection": "#4B469B",
+  "ansi": [
+   "#16142E",
+   "#FF4D6D",
+   "#5FD98A",
+   "#FFD23F",
+   "#6FA8FF",
+   "#E07BFF",
+   "#6FE3E8",
+   "#D8D4F5",
+   "#6A64B0",
+   "#FF7F96",
+   "#8DEBAE",
+   "#FFE17F",
+   "#98C2FF",
+   "#EDA6FF",
+   "#9CF0F3",
+   "#FFFFFF"
+  ],
+  "font": "Cascadia Mono"
+ },
+ "lockScreen": {
+  "image": "builtin:image/pixel-parlor-still"
+ },
+ "hotkeys": [
+  {
+   "keys": "Ctrl+Alt+W",
+   "action": {"type": "system", "command": "studio"}
+  }
+ ]
+}

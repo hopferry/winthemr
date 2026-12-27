@@ -1,0 +1,173 @@
+{
+ "format": 1,
+ "meta": {
+  "id": "phosphor",
+  "name": "Phosphor",
+  "author": "WinThemr",
+  "description": "One font, one colour and no rounded corners.",
+  "version": "1.0.0",
+  "tags": [
+   "dark",
+   "retro",
+   "code",
+   "minimal"
+  ],
+  "preview": "builtin:preview/theme/phosphor"
+ },
+ "palette": {
+  "accent": "#39E67A",
+  "accent2": "#B6FFCB",
+  "bg": "#030805",
+  "surface": "#050D08E6",
+  "text": "#B6FFCB",
+  "muted": "#5FC584"
+ },
+ "wallpapers": [
+  {
+   "source": {"type": "shader", "asset": "builtin:shader/phosphor", "params": {}, "colors": ["#030805", "#1FBF5B", "#D2FFE0", "#FFFFFF"]}
+  }
+ ],
+ "widgets": [
+  {
+   "id": "session",
+   "name": "Session",
+   "width": 460,
+   "height": 292,
+   "anchor": "topLeft",
+   "x": 40,
+   "y": 40,
+   "layers": [{"x": 0, "y": 0, "width": 460, "height": 292, "content": {"type": "shape", "shape": "rect", "fill": {"type": "solid", "color": "$surface"}, "radius": 0, "stroke": {"color": "#39E67A66", "width": 1}}}, {"x": 0, "y": 0, "width": 460, "height": 30, "content": {"type": "shape", "shape": "rect", "fill": {"type": "solid", "color": "$accent"}, "radius": 0}}, {"x": 14, "y": 0, "width": 300, "height": 30, "content": {"type": "text", "text": "{user}@{pc}", "style": {"font": "Cascadia Mono", "size": 15, "weight": 700, "italic": false, "fill": {"type": "solid", "color": "$bg"}, "align": "left", "valign": "middle", "letterSpacing": 0, "glow": 0}}}, {"x": 300, "y": 0, "width": 146, "height": 30, "content": {"type": "text", "text": "{time:HH:mm:ss}", "style": {"font": "Cascadia Mono", "size": 15, "weight": 700, "italic": false, "fill": {"type": "solid", "color": "$bg"}, "align": "right", "valign": "middle", "letterSpacing": 0, "glow": 0}}}, {"x": 18, "y": 44, "width": 424, "height": 234, "content": {"type": "text", "text": "> date\n{date:yyyy-MM-dd}  week {date:ww}\n> uptime\n{uptime:d' days 'hh:mm:ss}\n> free\n{ram.free:size} of {ram.total:size}\n> df\n{disk.free:size} free\n> ping\n{net.online:link is up/no link|no link}_", "style": {"font": "Cascadia Mono", "size": 16, "weight": 400, "italic": false, "fill": {"type": "solid", "color": "$text"}, "align": "left", "valign": "top", "letterSpacing": 0, "glow": 0}}}]
+  },
+  {
+   "id": "load",
+   "name": "Load",
+   "width": 300,
+   "height": 214,
+   "anchor": "topRight",
+   "x": -40,
+   "y": 40,
+   "layers": [{"x": 0, "y": 0, "width": 300, "height": 214, "content": {"type": "shape", "shape": "rect", "fill": {"type": "solid", "color": "$surface"}, "radius": 0, "stroke": {"color": "#39E67A66", "width": 1}}}, {"x": 18, "y": 18, "width": 60, "height": 28, "content": {"type": "text", "text": "CPU", "style": {"font": "Cascadia Mono", "size": 16, "weight": 700, "italic": false, "fill": {"type": "solid", "color": "$text"}, "align": "left", "valign": "middle", "letterSpacing": 0, "glow": 0}}}, {"x": 70, "y": 24, "width": 152, "height": 16, "content": {"type": "gauge", "value": "{cpu.percent}", "style": "segments", "fill": {"type": "solid", "color": "$accent"}, "thickness": 6, "track": "#39E67A2E"}}, {"x": 224, "y": 18, "width": 58, "height": 28, "content": {"type": "text", "text": "{cpu.percent:00|--}%", "style": {"font": "Cascadia Mono", "size": 16, "weight": 400, "italic": false, "fill": {"type": "solid", "color": "$text"}, "align": "right", "valign": "middle", "letterSpacing": 0, "glow": 0}}}, {"x": 18, "y": 64, "width": 60, "height": 28, "content": {"type": "text", "text": "MEM", "style": {"font": "Cascadia Mono", "size": 16, "weight": 700, "italic": false, "fill": {"type": "solid", "color": "$text"}, "align": "left", "valign": "middle", "letterSpacing": 0, "glow": 0}}}, {"x": 70, "y": 70, "width": 152, "height": 16, "content": {"type": "gauge", "value": "{ram.percent}", "style": "segments", "fill": {"type": "solid", "color": "$accent"}, "thickness": 6, "track": "#39E67A2E"}}, {"x": 224, "y": 64, "width": 58, "height": 28, "content": {"type": "text", "text": "{ram.percent:00|--}%", "style": {"font": "Cascadia Mono", "size": 16, "weight": 400, "italic": false, "fill": {"type": "solid", "color": "$text"}, "align": "right", "valign": "middle", "letterSpacing": 0, "glow": 0}}}, {"x": 18, "y": 110, "width": 60, "height": 28, "content": {"type": "text", "text": "GPU", "style": {"font": "Cascadia Mono", "size": 16, "weight": 700, "italic": false, "fill": {"type": "solid", "color": "$text"}, "align": "left", "valign": "middle", "letterSpacing": 0, "glow": 0}}}, {"x": 70, "y": 116, "width": 152, "height": 16, "content": {"type": "gauge", "value": "{gpu.percent}", "style": "segments", "fill": {"type": "solid", "color": "$accent"}, "thickness": 6, "track": "#39E67A2E"}}, {"x": 224, "y": 110, "width": 58, "height": 28, "content": {"type": "text", "text": "{gpu.percent:00|--}%", "style": {"font": "Cascadia Mono", "size": 16, "weight": 400, "italic": false, "fill": {"type": "solid", "color": "$text"}, "align": "right", "valign": "middle", "letterSpacing": 0, "glow": 0}}}, {"x": 18, "y": 156, "width": 60, "height": 28, "content": {"type": "text", "text": "DSK", "style": {"font": "Cascadia Mono", "size": 16, "weight": 700, "italic": false, "fill": {"type": "solid", "color": "$text"}, "align": "left", "valign": "middle", "letterSpacing": 0, "glow": 0}}}, {"x": 70, "y": 162, "width": 152, "height": 16, "content": {"type": "gauge", "value": "{disk.percent}", "style": "segments", "fill": {"type": "solid", "color": "$accent"}, "thickness": 6, "track": "#39E67A2E"}}, {"x": 224, "y": 156, "width": 58, "height": 28, "content": {"type": "text", "text": "{disk.percent:00|--}%", "style": {"font": "Cascadia Mono", "size": 16, "weight": 400, "italic": false, "fill": {"type": "solid", "color": "$text"}, "align": "right", "valign": "middle", "letterSpacing": 0, "glow": 0}}}]
+  },
+  {
+   "id": "log",
+   "name": "Player",
+   "width": 460,
+   "height": 96,
+   "anchor": "bottomLeft",
+   "x": 40,
+   "y": -88,
+   "layers": [{"x": 0, "y": 0, "width": 460, "height": 96, "content": {"type": "shape", "shape": "rect", "fill": {"type": "solid", "color": "$surface"}, "radius": 0, "stroke": {"color": "#39E67A66", "width": 1}}}, {"x": 18, "y": 12, "width": 424, "height": 72, "content": {"type": "text", "text": "> play\n{media.title:cut34|nothing queued}\n{media.artist:cut24| } {media.position:m:ss| }", "style": {"font": "Cascadia Mono", "size": 16, "weight": 400, "italic": false, "fill": {"type": "solid", "color": "$text"}, "align": "left", "valign": "top", "letterSpacing": 0, "glow": 0}}}]
+  },
+  {
+   "id": "trace",
+   "name": "Trace",
+   "width": 300,
+   "height": 150,
+   "anchor": "bottomRight",
+   "x": -40,
+   "y": -88,
+   "layers": [{"x": 0, "y": 0, "width": 300, "height": 150, "content": {"type": "shape", "shape": "rect", "fill": {"type": "solid", "color": "$surface"}, "radius": 0, "stroke": {"color": "#39E67A66", "width": 1}}}, {"x": 14, "y": 14, "width": 272, "height": 96, "content": {"type": "graph", "value": "{cpu.percent}", "style": "bars", "fill": {"type": "solid", "color": "$accent"}, "samples": 34}}, {"x": 14, "y": 116, "width": 272, "height": 24, "content": {"type": "text", "text": "cpu / last 34 s", "style": {"font": "Cascadia Mono", "size": 14, "weight": 400, "italic": false, "fill": {"type": "solid", "color": "$muted"}, "align": "left", "valign": "middle", "letterSpacing": 0, "glow": 0}}}]
+  }
+ ],
+ "taskbar": {
+  "styled": true,
+  "alignment": "left",
+  "mode": "full",
+  "background": {
+   "type": "solid",
+   "color": "#030805F2"
+  },
+  "border": {
+   "color": "#39E67A66",
+   "width": 1
+  },
+  "height": 40,
+  "iconSize": 20,
+  "indicator": "line",
+  "indicatorColor": "$accent",
+  "text": "$text",
+  "clockFormat": "HH:mm:ss",
+  "showSearch": false,
+  "showWidgetsButton": false,
+  "showTaskView": false
+ },
+ "start": {
+  "mode": "replacement",
+  "layout": "list",
+  "background": {
+   "type": "solid",
+   "color": "#030805F5"
+  },
+  "border": {
+   "color": "$accent",
+   "width": 1
+  },
+  "radius": 0,
+  "width": 420,
+  "height": 620,
+  "iconSize": 24,
+  "text": "$text",
+  "animation": "none",
+  "showRecent": false
+ },
+ "mouse": {
+  "cursors": {
+   "builtin": "marksman",
+   "fill": "$accent",
+   "outline": "$bg"
+  },
+  "click": {
+   "style": "ring",
+   "colors": ["$accent"],
+   "size": 34
+  }
+ },
+ "windows": {
+  "accent": "$accent",
+  "darkApps": true,
+  "darkSystem": true,
+  "transparency": false,
+  "corners": "square",
+  "borderColor": "$accent",
+  "titleBarColor": "#050D08",
+  "titleTextColor": "$text"
+ },
+ "sounds": {
+  "pack": "retro"
+ },
+ "terminal": {
+  "background": "#030805",
+  "foreground": "#B6FFCB",
+  "cursor": "#39E67A",
+  "selection": "#134A28",
+  "ansi": [
+   "#0B1A10",
+   "#F2685A",
+   "#39E67A",
+   "#D6E85A",
+   "#4FC3A1",
+   "#9BE070",
+   "#6FF0C0",
+   "#B6FFCB",
+   "#3E7A52",
+   "#FF8F80",
+   "#7CFFA8",
+   "#EDFA8E",
+   "#82E6C6",
+   "#C2F59B",
+   "#A2FFDC",
+   "#E9FFF0"
+  ],
+  "font": "Cascadia Mono",
+  "opacity": 92
+ },
+ "lockScreen": {
+  "image": "builtin:image/phosphor-still"
+ },
+ "hotkeys": [
+  {
+   "keys": "Ctrl+Alt+W",
+   "action": {"type": "system", "command": "studio"}
+  }
+ ]
+}

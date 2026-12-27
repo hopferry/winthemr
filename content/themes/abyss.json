@@ -1,0 +1,192 @@
+{
+ "format": 1,
+ "meta": {
+  "id": "abyss",
+  "name": "Abyss",
+  "author": "WinThemr",
+  "description": "Round, slow and lit from above.",
+  "version": "1.0.0",
+  "tags": [
+   "dark",
+   "calm",
+   "nature"
+  ],
+  "preview": "builtin:preview/theme/abyss"
+ },
+ "palette": {
+  "accent": "#5FE3F5",
+  "accent2": "#3F9BFF",
+  "bg": "#04283F",
+  "surface": "#06304ABF",
+  "text": "#EFFCFF",
+  "muted": "#A5D3E0"
+ },
+ "wallpapers": [
+  {
+   "source": {"type": "shader", "asset": "builtin:shader/abyss", "params": {}, "colors": ["#021023", "#0A5C86", "#7BE7F2", "#D9FBFF"]}
+  }
+ ],
+ "widgets": [
+  {
+   "id": "porthole",
+   "name": "Porthole",
+   "width": 300,
+   "height": 300,
+   "anchor": "center",
+   "x": 0,
+   "y": -60,
+   "layers": [{"x": 0, "y": 0, "width": 300, "height": 300, "content": {"type": "shape", "shape": "ellipse", "fill": {"type": "glass", "blur": 18, "tint": "#06304A8C"}, "radius": 0, "stroke": {"color": "#FFFFFF40", "width": 2}}}, {"x": 16, "y": 16, "width": 268, "height": 268, "content": {"type": "gauge", "value": "{day.percent}", "style": "ring", "fill": {"type": "linear", "stops": ["$accent", "$accent2"], "angle": 135}, "thickness": 6, "track": "#FFFFFF22"}}, {"x": 146, "y": 30, "width": 8, "height": 8, "opacity": 0.7, "content": {"type": "shape", "shape": "ellipse", "fill": {"type": "solid", "color": "$text"}, "radius": 0}}, {"x": 204, "y": 45.541, "width": 4, "height": 4, "opacity": 0.7, "content": {"type": "shape", "shape": "ellipse", "fill": {"type": "solid", "color": "$text"}, "radius": 0}}, {"x": 246.459, "y": 88, "width": 4, "height": 4, "opacity": 0.7, "content": {"type": "shape", "shape": "ellipse", "fill": {"type": "solid", "color": "$text"}, "radius": 0}}, {"x": 262, "y": 146, "width": 8, "height": 8, "opacity": 0.7, "content": {"type": "shape", "shape": "ellipse", "fill": {"type": "solid", "color": "$text"}, "radius": 0}}, {"x": 246.459, "y": 204, "width": 4, "height": 4, "opacity": 0.7, "content": {"type": "shape", "shape": "ellipse", "fill": {"type": "solid", "color": "$text"}, "radius": 0}}, {"x": 204, "y": 246.459, "width": 4, "height": 4, "opacity": 0.7, "content": {"type": "shape", "shape": "ellipse", "fill": {"type": "solid", "color": "$text"}, "radius": 0}}, {"x": 146, "y": 262, "width": 8, "height": 8, "opacity": 0.7, "content": {"type": "shape", "shape": "ellipse", "fill": {"type": "solid", "color": "$text"}, "radius": 0}}, {"x": 88, "y": 246.459, "width": 4, "height": 4, "opacity": 0.7, "content": {"type": "shape", "shape": "ellipse", "fill": {"type": "solid", "color": "$text"}, "radius": 0}}, {"x": 45.541, "y": 204, "width": 4, "height": 4, "opacity": 0.7, "content": {"type": "shape", "shape": "ellipse", "fill": {"type": "solid", "color": "$text"}, "radius": 0}}, {"x": 30, "y": 146, "width": 8, "height": 8, "opacity": 0.7, "content": {"type": "shape", "shape": "ellipse", "fill": {"type": "solid", "color": "$text"}, "radius": 0}}, {"x": 45.541, "y": 88, "width": 4, "height": 4, "opacity": 0.7, "content": {"type": "shape", "shape": "ellipse", "fill": {"type": "solid", "color": "$text"}, "radius": 0}}, {"x": 88, "y": 45.541, "width": 4, "height": 4, "opacity": 0.7, "content": {"type": "shape", "shape": "ellipse", "fill": {"type": "solid", "color": "$text"}, "radius": 0}}, {"x": 40, "y": 96, "width": 220, "height": 76, "content": {"type": "text", "text": "{time:HH:mm}", "style": {"font": "Segoe UI Variable Display", "size": 66, "weight": 300, "italic": false, "fill": {"type": "solid", "color": "$text"}, "align": "center", "valign": "middle", "letterSpacing": 0, "glow": 0}}}, {"x": 40, "y": 172, "width": 220, "height": 28, "content": {"type": "text", "text": "{date:ddd d MMM}", "style": {"font": "Segoe UI Variable Text", "size": 18, "weight": 500, "italic": false, "fill": {"type": "solid", "color": "$muted"}, "align": "center", "valign": "middle", "letterSpacing": 0, "glow": 0}}}]
+  },
+  {
+   "id": "depth",
+   "name": "Processor",
+   "width": 132,
+   "height": 132,
+   "anchor": "center",
+   "x": -270,
+   "y": -60,
+   "layers": [{"x": 0, "y": 0, "width": 132, "height": 132, "content": {"type": "shape", "shape": "ellipse", "fill": {"type": "glass", "blur": 18, "tint": "#06304A8C"}, "radius": 0, "stroke": {"color": "#FFFFFF33", "width": 1.5}}}, {"x": 10, "y": 10, "width": 112, "height": 112, "content": {"type": "gauge", "value": "{cpu.percent}", "style": "arc", "fill": {"type": "linear", "stops": ["$accent2", "$accent"], "angle": 90}, "thickness": 6, "track": "#FFFFFF22"}}, {"x": 56, "y": 28, "width": 20, "height": 20, "content": {"type": "icon", "glyph": "E950", "color": "$accent"}}, {"x": 16, "y": 48, "width": 100, "height": 38, "content": {"type": "text", "text": "{cpu.percent:0|--}", "style": {"font": "Segoe UI Variable Display", "size": 30, "weight": 500, "italic": false, "fill": {"type": "solid", "color": "$text"}, "align": "center", "valign": "middle", "letterSpacing": 0, "glow": 0}}}, {"x": 16, "y": 88, "width": 100, "height": 20, "content": {"type": "text", "text": "Processor", "style": {"font": "Segoe UI Variable Text", "size": 12, "weight": 500, "italic": false, "fill": {"type": "solid", "color": "$muted"}, "align": "center", "valign": "middle", "letterSpacing": 0, "glow": 0}}}]
+  },
+  {
+   "id": "pressure",
+   "name": "Memory",
+   "width": 132,
+   "height": 132,
+   "anchor": "center",
+   "x": 270,
+   "y": -60,
+   "layers": [{"x": 0, "y": 0, "width": 132, "height": 132, "content": {"type": "shape", "shape": "ellipse", "fill": {"type": "glass", "blur": 18, "tint": "#06304A8C"}, "radius": 0, "stroke": {"color": "#FFFFFF33", "width": 1.5}}}, {"x": 10, "y": 10, "width": 112, "height": 112, "content": {"type": "gauge", "value": "{ram.percent}", "style": "arc", "fill": {"type": "linear", "stops": ["$accent2", "$accent"], "angle": 90}, "thickness": 6, "track": "#FFFFFF22"}}, {"x": 56, "y": 28, "width": 20, "height": 20, "content": {"type": "icon", "glyph": "EEA0", "color": "$accent"}}, {"x": 16, "y": 48, "width": 100, "height": 38, "content": {"type": "text", "text": "{ram.percent:0|--}", "style": {"font": "Segoe UI Variable Display", "size": 30, "weight": 500, "italic": false, "fill": {"type": "solid", "color": "$text"}, "align": "center", "valign": "middle", "letterSpacing": 0, "glow": 0}}}, {"x": 16, "y": 88, "width": 100, "height": 20, "content": {"type": "text", "text": "Memory", "style": {"font": "Segoe UI Variable Text", "size": 12, "weight": 500, "italic": false, "fill": {"type": "solid", "color": "$muted"}, "align": "center", "valign": "middle", "letterSpacing": 0, "glow": 0}}}]
+  },
+  {
+   "id": "tide",
+   "name": "Weather",
+   "width": 200,
+   "height": 72,
+   "anchor": "topLeft",
+   "x": 40,
+   "y": 28,
+   "clickThrough": true,
+   "layers": [{"x": 0, "y": 0, "width": 90, "height": 72, "content": {"type": "text", "text": "{weather.temp:0|--}°", "style": {"font": "Segoe UI Variable Display", "size": 50, "weight": 300, "italic": false, "fill": {"type": "solid", "color": "$text"}, "align": "left", "valign": "middle", "letterSpacing": 0, "glow": 0}}}, {"x": 96, "y": 10, "width": 104, "height": 26, "content": {"type": "text", "text": "{weather.text|Weather}", "style": {"font": "Segoe UI Variable Text", "size": 15, "weight": 600, "italic": false, "fill": {"type": "solid", "color": "$text"}, "align": "left", "valign": "middle", "letterSpacing": 0, "glow": 0}}}, {"x": 96, "y": 36, "width": 104, "height": 22, "content": {"type": "text", "text": "{weather.city|Your city}", "style": {"font": "Segoe UI Variable Text", "size": 13, "weight": 400, "italic": false, "fill": {"type": "solid", "color": "$text"}, "align": "left", "valign": "middle", "letterSpacing": 0, "glow": 0}}}]
+  },
+  {
+   "id": "current",
+   "name": "Song",
+   "width": 420,
+   "height": 60,
+   "anchor": "bottom",
+   "x": 0,
+   "y": -116,
+   "clickThrough": true,
+   "layers": [{"x": 0, "y": 0, "width": 420, "height": 30, "content": {"type": "text", "text": "{media.title|Listen to the sea}", "style": {"font": "Segoe UI Variable Text", "size": 18, "weight": 600, "italic": false, "fill": {"type": "solid", "color": "$text"}, "align": "center", "valign": "middle", "letterSpacing": 0, "glow": 0}}}, {"x": 0, "y": 30, "width": 420, "height": 24, "content": {"type": "text", "text": "{media.artist| }", "style": {"font": "Segoe UI Variable Text", "size": 14, "weight": 400, "italic": false, "fill": {"type": "solid", "color": "$muted"}, "align": "center", "valign": "middle", "letterSpacing": 0, "glow": 0}}}]
+  }
+ ],
+ "taskbar": {
+  "autoHide": true
+ },
+ "start": {
+  "mode": "replacement",
+  "layout": "launchpad",
+  "background": {
+   "type": "glass",
+   "blur": 48,
+   "tint": "#04283FB8"
+  },
+  "radius": 0,
+  "columns": 7,
+  "iconSize": 48,
+  "text": "$text",
+  "animation": "zoom"
+ },
+ "dock": {
+  "enabled": true,
+  "items": [
+   {"name": "Files", "icon": "builtin:icon/files", "action": {"type": "open", "target": "explorer.exe"}},
+   {"name": "Browser", "icon": "builtin:icon/browser", "action": {"type": "open", "target": "https://www.wikipedia.org"}},
+   {"name": "Mail", "icon": "builtin:icon/mail", "action": {"type": "open", "target": "mailto:"}},
+   {"name": "Photos", "icon": "builtin:icon/photos", "action": {"type": "open", "target": "ms-photos:"}},
+   {"name": "Music", "icon": "builtin:icon/music", "action": {"type": "open", "target": "shell:My Music"}},
+   {"name": "Videos", "icon": "builtin:icon/video", "action": {"type": "open", "target": "shell:My Video"}},
+   {"name": "Notepad", "icon": "builtin:icon/notes", "action": {"type": "open", "target": "notepad.exe"}},
+   {"name": "Settings", "icon": "builtin:icon/settings", "action": {"type": "open", "target": "ms-settings:"}}
+  ],
+  "iconSize": 50,
+  "magnify": 1.6,
+  "spacing": 10,
+  "padding": 10,
+  "margin": 14,
+  "radius": 35,
+  "background": {
+   "type": "glass",
+   "blur": 26,
+   "tint": "#06304A8C"
+  },
+  "border": {
+   "color": "#FFFFFF33",
+   "width": 1
+  },
+  "indicator": "dot",
+  "replaceTaskbar": true
+ },
+ "mouse": {
+  "cursors": {
+   "builtin": "frost"
+  },
+  "trail": {
+   "style": "bubbles",
+   "colors": ["#FFFFFF", "$accent"],
+   "length": 0.9,
+   "size": 7
+  },
+  "click": {
+   "style": "ripple",
+   "colors": ["$accent"],
+   "size": 64
+  }
+ },
+ "windows": {
+  "accent": "$accent",
+  "darkApps": true,
+  "darkSystem": true,
+  "transparency": true,
+  "corners": "round",
+  "backdrop": "acrylic"
+ },
+ "sounds": {
+  "pack": "glass"
+ },
+ "terminal": {
+  "background": "#041E30",
+  "foreground": "#E4F8FF",
+  "cursor": "#5FE3F5",
+  "selection": "#12506F",
+  "ansi": [
+   "#0B3047",
+   "#FF7D87",
+   "#63E6B4",
+   "#F6D77A",
+   "#4FA8FF",
+   "#B9A0FF",
+   "#5FE3F5",
+   "#C6E6F0",
+   "#4A7D94",
+   "#FFA0A8",
+   "#92F2CD",
+   "#FFE7A6",
+   "#86C4FF",
+   "#D3C3FF",
+   "#9AF1FC",
+   "#FFFFFF"
+  ],
+  "font": "Cascadia Mono",
+  "opacity": 86
+ },
+ "lockScreen": {
+  "image": "builtin:image/abyss-still"
+ },
+ "hotkeys": [
+  {
+   "keys": "Ctrl+Alt+W",
+   "action": {"type": "system", "command": "studio"}
+  }
+ ]
+}

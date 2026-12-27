@@ -1,0 +1,163 @@
+{
+ "format": 1,
+ "meta": {
+  "id": "garden-after-dark",
+  "name": "Garden After Dark",
+  "author": "WinThemr",
+  "description": "Fireflies follow the pointer. The moon keeps time.",
+  "version": "1.0.0",
+  "tags": [
+   "dark",
+   "calm",
+   "magic"
+  ],
+  "preview": "builtin:preview/theme/garden-after-dark"
+ },
+ "palette": {
+  "accent": "#FFD97A",
+  "accent2": "#9BE08A",
+  "bg": "#0E2420",
+  "surface": "#12302ACC",
+  "text": "#F4F8E8",
+  "muted": "#AECBB6"
+ },
+ "wallpapers": [
+  {
+   "source": {"type": "particles", "style": "fireflies", "count": 70, "size": 5, "speed": 0.5, "colors": ["#FFD97A", "#C8F58A"], "background": ["#0B1A1E", "#143029"], "mouse": "attract", "audio": 0}
+  }
+ ],
+ "widgets": [
+  {
+   "id": "moon",
+   "name": "Moon",
+   "width": 320,
+   "height": 330,
+   "anchor": "center",
+   "x": 0,
+   "y": -64,
+   "clickThrough": true,
+   "layers": [{"x": 60, "y": 0, "width": 200, "height": 200, "content": {"type": "shape", "shape": "ellipse", "fill": {"type": "radial", "stops": ["#FFE9A833", "#FFE9A800"]}, "radius": 0}}, {"x": 60, "y": 0, "width": 200, "height": 200, "animation": {"kind": "float", "seconds": 9, "amount": 5, "when": "always"}, "content": {"type": "text", "text": "{moon.icon}", "style": {"font": "Segoe UI Emoji", "size": 116, "weight": 400, "italic": false, "fill": {"type": "solid", "color": "$text"}, "align": "center", "valign": "middle", "letterSpacing": 0, "glow": 0}}}, {"x": 0, "y": 204, "width": 320, "height": 64, "content": {"type": "text", "text": "{time:HH:mm}", "style": {"font": "Georgia", "size": 56, "weight": 400, "italic": false, "fill": {"type": "solid", "color": "$text"}, "align": "center", "valign": "middle", "letterSpacing": 0, "glow": 0}}}, {"x": 0, "y": 268, "width": 320, "height": 28, "content": {"type": "text", "text": "{date:dddd d MMMM}", "style": {"font": "Georgia", "size": 18, "weight": 400, "italic": true, "fill": {"type": "solid", "color": "$text"}, "align": "center", "valign": "middle", "letterSpacing": 0, "glow": 0}}}, {"x": 0, "y": 298, "width": 320, "height": 24, "content": {"type": "text", "text": "{moon.name}", "style": {"font": "Georgia", "size": 15, "weight": 400, "italic": true, "fill": {"type": "solid", "color": "$accent"}, "align": "center", "valign": "middle", "letterSpacing": 0, "glow": 0}}}]
+  },
+  {
+   "id": "beds",
+   "name": "Garden beds",
+   "width": 300,
+   "height": 118,
+   "anchor": "bottomLeft",
+   "x": 56,
+   "y": -120,
+   "layers": [{"x": 0, "y": 0, "width": 300, "height": 118, "content": {"type": "shape", "shape": "rect", "fill": {"type": "glass", "blur": 28, "tint": "$surface"}, "radius": 20}}, {"x": 12, "y": 12, "width": 69, "height": 22, "content": {"type": "text", "text": "{weather.day1.date:ddd|--}", "style": {"font": "Georgia", "size": 14, "weight": 400, "italic": true, "fill": {"type": "solid", "color": "$muted"}, "align": "center", "valign": "middle", "letterSpacing": 0, "glow": 0}}}, {"x": 12, "y": 34, "width": 69, "height": 42, "content": {"type": "text", "text": "{weather.day1.icon|⛅}", "style": {"font": "Segoe UI Emoji", "size": 26, "weight": 400, "italic": false, "fill": {"type": "solid", "color": "$text"}, "align": "center", "valign": "middle", "letterSpacing": 0, "glow": 0}}}, {"x": 12, "y": 78, "width": 69, "height": 26, "content": {"type": "text", "text": "{weather.day1.high:0|--}°", "style": {"font": "Georgia", "size": 17, "weight": 400, "italic": false, "fill": {"type": "solid", "color": "$text"}, "align": "center", "valign": "middle", "letterSpacing": 0, "glow": 0}}}, {"x": 81, "y": 12, "width": 69, "height": 22, "content": {"type": "text", "text": "{weather.day2.date:ddd|--}", "style": {"font": "Georgia", "size": 14, "weight": 400, "italic": true, "fill": {"type": "solid", "color": "$muted"}, "align": "center", "valign": "middle", "letterSpacing": 0, "glow": 0}}}, {"x": 81, "y": 34, "width": 69, "height": 42, "content": {"type": "text", "text": "{weather.day2.icon|⛅}", "style": {"font": "Segoe UI Emoji", "size": 26, "weight": 400, "italic": false, "fill": {"type": "solid", "color": "$text"}, "align": "center", "valign": "middle", "letterSpacing": 0, "glow": 0}}}, {"x": 81, "y": 78, "width": 69, "height": 26, "content": {"type": "text", "text": "{weather.day2.high:0|--}°", "style": {"font": "Georgia", "size": 17, "weight": 400, "italic": false, "fill": {"type": "solid", "color": "$text"}, "align": "center", "valign": "middle", "letterSpacing": 0, "glow": 0}}}, {"x": 150, "y": 12, "width": 69, "height": 22, "content": {"type": "text", "text": "{weather.day3.date:ddd|--}", "style": {"font": "Georgia", "size": 14, "weight": 400, "italic": true, "fill": {"type": "solid", "color": "$muted"}, "align": "center", "valign": "middle", "letterSpacing": 0, "glow": 0}}}, {"x": 150, "y": 34, "width": 69, "height": 42, "content": {"type": "text", "text": "{weather.day3.icon|⛅}", "style": {"font": "Segoe UI Emoji", "size": 26, "weight": 400, "italic": false, "fill": {"type": "solid", "color": "$text"}, "align": "center", "valign": "middle", "letterSpacing": 0, "glow": 0}}}, {"x": 150, "y": 78, "width": 69, "height": 26, "content": {"type": "text", "text": "{weather.day3.high:0|--}°", "style": {"font": "Georgia", "size": 17, "weight": 400, "italic": false, "fill": {"type": "solid", "color": "$text"}, "align": "center", "valign": "middle", "letterSpacing": 0, "glow": 0}}}, {"x": 219, "y": 12, "width": 69, "height": 22, "content": {"type": "text", "text": "{weather.day4.date:ddd|--}", "style": {"font": "Georgia", "size": 14, "weight": 400, "italic": true, "fill": {"type": "solid", "color": "$muted"}, "align": "center", "valign": "middle", "letterSpacing": 0, "glow": 0}}}, {"x": 219, "y": 34, "width": 69, "height": 42, "content": {"type": "text", "text": "{weather.day4.icon|⛅}", "style": {"font": "Segoe UI Emoji", "size": 26, "weight": 400, "italic": false, "fill": {"type": "solid", "color": "$text"}, "align": "center", "valign": "middle", "letterSpacing": 0, "glow": 0}}}, {"x": 219, "y": 78, "width": 69, "height": 26, "content": {"type": "text", "text": "{weather.day4.high:0|--}°", "style": {"font": "Georgia", "size": 17, "weight": 400, "italic": false, "fill": {"type": "solid", "color": "$text"}, "align": "center", "valign": "middle", "letterSpacing": 0, "glow": 0}}}]
+  },
+  {
+   "id": "tray",
+   "name": "Tray",
+   "width": 300,
+   "height": 118,
+   "anchor": "bottomRight",
+   "x": -56,
+   "y": -120,
+   "layers": [{"x": 0, "y": 0, "width": 300, "height": 118, "content": {"type": "shape", "shape": "rect", "fill": {"type": "glass", "blur": 28, "tint": "$surface"}, "radius": 20}}, {"x": 14, "y": 12, "width": 272, "height": 94, "content": {"type": "launcher", "items": [{"name": "Files", "icon": "builtin:icon/files-light", "action": {"type": "open", "target": "explorer.exe"}}, {"name": "Browser", "icon": "builtin:icon/browser-light", "action": {"type": "open", "target": "https://www.wikipedia.org"}}, {"name": "Mail", "icon": "builtin:icon/mail-light", "action": {"type": "open", "target": "mailto:"}}, {"name": "Photos", "icon": "builtin:icon/photos-light", "action": {"type": "open", "target": "ms-photos:"}}, {"name": "Notepad", "icon": "builtin:icon/notes-light", "action": {"type": "open", "target": "notepad.exe"}}, {"name": "Music", "icon": "builtin:icon/music-light", "action": {"type": "open", "target": "shell:My Music"}}, {"name": "Calendar", "icon": "builtin:icon/calendar-light", "action": {"type": "open", "target": "outlookcal:"}}, {"name": "Settings", "icon": "builtin:icon/settings-light", "action": {"type": "open", "target": "ms-settings:"}}], "iconSize": 34, "columns": 4}}]
+  }
+ ],
+ "taskbar": {
+  "styled": true,
+  "alignment": "center",
+  "mode": "floating",
+  "background": {
+   "type": "glass",
+   "blur": 26,
+   "tint": "#12302AB3"
+  },
+  "border": {
+   "color": "#FFD97A33",
+   "width": 1
+  },
+  "radius": 25,
+  "margin": 14,
+  "height": 50,
+  "indicator": "glow",
+  "indicatorColor": "$accent",
+  "text": "$text",
+  "showSearch": false
+ },
+ "start": {
+  "mode": "replacement",
+  "layout": "grid",
+  "background": {
+   "type": "glass",
+   "blur": 36,
+   "tint": "#12302AE0"
+  },
+  "border": {
+   "color": "#FFD97A33",
+   "width": 1
+  },
+  "radius": 28,
+  "width": 600,
+  "height": 620,
+  "columns": 5,
+  "text": "$text",
+  "animation": "fade"
+ },
+ "mouse": {
+  "cursors": {
+   "builtin": "wand"
+  },
+  "size": 40,
+  "trail": {
+   "style": "sparkle",
+   "colors": ["$accent", "$accent2"],
+   "length": 0.7,
+   "size": 6
+  },
+  "click": {
+   "style": "spark",
+   "colors": ["$accent", "$accent2"],
+   "size": 58
+  }
+ },
+ "windows": {
+  "accent": "#3F7F5B",
+  "darkApps": true,
+  "darkSystem": true,
+  "transparency": true,
+  "corners": "round"
+ },
+ "sounds": {
+  "pack": "glass"
+ },
+ "terminal": {
+  "background": "#0E2420",
+  "foreground": "#F4F8E8",
+  "cursor": "#FFD97A",
+  "selection": "#24544A",
+  "ansi": [
+   "#18362F",
+   "#F08A78",
+   "#9BE08A",
+   "#FFD97A",
+   "#7FB8E0",
+   "#D0A3E0",
+   "#86D9C4",
+   "#D5E3D2",
+   "#5F8576",
+   "#FFAA9A",
+   "#BCF0AE",
+   "#FFE7A8",
+   "#A6D0F0",
+   "#E4C2F0",
+   "#ACEBDB",
+   "#FFFFFF"
+  ],
+  "font": "Cascadia Mono"
+ },
+ "lockScreen": {
+  "image": "builtin:image/garden-after-dark-still"
+ },
+ "hotkeys": [
+  {
+   "keys": "Ctrl+Alt+W",
+   "action": {"type": "system", "command": "studio"}
+  }
+ ]
+}

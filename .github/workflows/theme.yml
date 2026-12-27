@@ -31,3 +31,31 @@ jobs:
       - name: Compile every shader with fxc
         shell: pwsh
         run: ./content/tools/compile-shaders.ps1
+
+  # Pictures of every wallpaper, widget and theme, drawn by the studio's own
+  # renderer with the fonts Windows ships. Look at them after changing content.
+  previews:
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm, cache-dependency-path: apps/studio/package-lock.json }
+      - run: npm ci --ignore-scripts
+        working-directory: apps/studio
+      - name: Draw everything
+        shell: bash
+        run: |
+          mkdir -p shots && cd content/tools/preview && out=$GITHUB_WORKSPACE/shots
+          node bindings.mjs
+          node cursors.mjs "$out/cursors.png" &
+          node widgets.mjs "$out/widgets.png" &
+          node wallpapers.mjs "$out/wallpapers.png" all 4 480 &
+          wait
+          node themes.mjs "$out/themes-large.png" all 1920x1080 2 &
+          node themes.mjs "$out/themes-small.png" all 1366x768 2 &
+          wait
+          node themes.mjs "$out/start.png" all 1920x1080 2 start
+          ls -la "$out" && test "$(ls "$out" | wc -l)" = 6
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: previews, path: shots, retention-days: 7 }
