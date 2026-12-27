@@ -90,6 +90,7 @@ pub struct Cx {
     pub power: Power,
     pub now: Instant,
     pub edit_mode: bool,
+    pub placement: Placement,
     /// The hidden window that owns hotkeys and the tray icon.
     pub host_window: HWND,
     pub poster: Poster,
@@ -126,6 +127,15 @@ impl Cx {
     }
     pub fn asleep(&self) -> bool { self.power.locked || self.power.display_off || self.power.user_paused }
     pub fn monitor_at(&self, x: i32, y: i32) -> &Monitor { self.monitors.iter().find(|m| m.rect.contains(x, y)).unwrap_or(&self.monitors[0]) }
+}
+
+/// What the engine may do about where widgets are.
+#[derive(Debug, Clone, Default)]
+pub struct Placement {
+    /// The theme was made elsewhere, so widgets may move a little to fit here.
+    pub flexible: bool,
+    /// Widgets the user put in their place on the desktop. Those stay there.
+    pub placed: Vec<String>,
 }
 
 /// Messages to this name reach the `Controller`.
@@ -186,7 +196,7 @@ impl Host {
              CreateWaitableTimerExW(None, None, 0, TIMER_ALL_ACCESS.0)?)
         };
         let now = Instant::now();
-        let cx = Cx { gfx: Rc::new(Gfx::new()?), theme: Rc::default(), monitors: Rc::new(super::monitors()), power: Power::default(), now, edit_mode: false,
+        let cx = Cx { gfx: Rc::new(Gfx::new()?), theme: Rc::default(), monitors: Rc::new(super::monitors()), power: Power::default(), now, edit_mode: false, placement: Placement::default(),
             host_window: system_window::create()?, poster: Poster { queue, wake: Arc::new(OwnedEvent(wake)) }, commands: VecDeque::new(), owners: HashMap::new(),
             redraw: vec![false; components.len()], current: 0 };
         let parts = components.into_iter().map(|component| Part { component, due: None, spent: Duration::ZERO, started: false }).collect();

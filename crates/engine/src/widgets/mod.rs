@@ -3,7 +3,9 @@
 mod charts;
 mod draw;
 mod edit;
+mod icons;
 mod note;
+mod nudge;
 mod path;
 mod pets;
 pub mod place;
@@ -44,10 +46,13 @@ pub struct WidgetsPart {
     icons: Option<RefCell<crate::apps::Icons>>,
     ear: Option<audio::Ear>,
     edit: Option<Edit>,
+    /// Space the desktop icons take, in screen pixels.
+    desktop_icons: Vec<RectI>,
     pressed: Option<(usize, Target)>,
     begin: Option<Instant>,
     second: i64,
     minute: i64,
+    shown_theme: String,
     /// A source or setting changed since the last look.
     stale: bool,
     backdrop: u64,
@@ -65,6 +70,25 @@ const FETCH_PAUSE: Duration = Duration::from_secs(10);
 const PET_FRAME: Duration = Duration::from_millis(66);
 
 impl WidgetsPart {
+    /// The theme's widgets, moved off the desktop icons where that is wanted.
+    fn clear_of_icons(&self, cx: &Cx, theme: &ThemeCtx) -> Vec<Widget> {
+        let mut widgets = theme.theme.widgets.clone();
+        if !cx.placement.flexible || self.desktop_icons.is_empty() { return widgets; }
+        for (index, m) in cx.monitors.iter().enumerate() {
+            let on_monitor = |r: &RectI| { let r = r.to_dips(m.scale); RectF { x: r.x - m.rect.x as f32 / m.scale, y: r.y - m.rect.y as f32 / m.scale, ..r } };
+            let (screen, free) = ((m.rect.w as f32 / m.scale, m.rect.h as f32 / m.scale), on_monitor(&m.work));
+            let icons: Vec<_> = self.desktop_icons.iter().filter(|r| m.rect.contains(r.x + r.w / 2, r.y + r.h / 2)).map(on_monitor).collect();
+            let here: Vec<usize> = (0..widgets.len()).filter(|i| widgets[*i].monitor as usize == index).collect();
+            for &i in &here {
+                let w = &widgets[i];
+                if layer_z(&w.layer) != Z::Desktop || cx.placement.placed.contains(&w.id) { continue; }
+                let others: Vec<_> = here.iter().filter(|o| **o != i).map(|o| place::place(&widgets[*o], screen)).collect();
+                nudge::nudge(&mut widgets[i], screen, free, &icons, &others);
+            }
+        }
+        widgets
+    }
+
     fn target_at(&self, index: usize, x: f32, y: f32) -> Option<Target> {
         let item = &self.items[index];
         let (x, y) = place::to_widget(&item.widget, &item.frame, x, y);
@@ -235,7 +259,10 @@ impl Component for WidgetsPart {
         let theme = cx.theme.clone();
         let mut old: Vec<Item> = std::mem::take(&mut self.items);
         self.pressed = None;
-        for w in &theme.theme.widgets {
+        if cx.placement.flexible && self.shown_theme != theme.theme.meta.id { icons::look(&cx.poster); }
+        self.shown_theme.clone_from(&theme.theme.meta.id);
+        let widgets = self.clear_of_icons(cx, &theme);
+        for w in &widgets {
             // A widget for a screen that is not connected waits for it.
             let Some(m) = cx.monitors.get(w.monitor as usize) else { continue };
             let frame = place::frame(w, m);
@@ -312,6 +339,7 @@ impl Component for WidgetsPart {
     }
 
     fn on_system(&mut self, cx: &mut Cx, event: &SystemEvent) {
+        if matches!(event, SystemEvent::DisplaysChanged | SystemEvent::ExplorerRestarted) && cx.placement.flexible { icons::look(&cx.poster); }
         if matches!(event, SystemEvent::PowerChanged) { if let Some(s) = &self.sources { s.borrow_mut().power_changed(); } self.stale = true; cx.redraw(); }
     }
 
@@ -342,6 +370,17 @@ impl Component for WidgetsPart {
             Ok(icon) => {
                 if let Some(i) = &self.icons { i.borrow_mut().loaded(*icon); }
                 for i in &mut self.items { if i.widget.layers.iter().any(|l| matches!(l.content, Content::Launcher { .. })) { i.fresh = true; } }
+                return;
+            }
+            Err(other) => other,
+        };
+        let message = match message.downcast::<icons::DesktopIcons>() {
+            Ok(found) => {
+                // Not while somebody is arranging: things must not jump then.
+                if self.edit.is_none() && self.desktop_icons != found.0 {
+                    self.desktop_icons = found.0;
+                    if let Err(e) = self.apply(cx) { crate::log!("widgets: {e:#}"); }
+                }
                 return;
             }
             Err(other) => other,

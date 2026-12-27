@@ -21,6 +21,7 @@ pub fn components() -> Vec<Box<dyn Component>> { vec![Box::new(dock::Dock::defau
 | `on_message` | what a worker thread sent with `cx.poster.to("name", value)` |
 | `frame` | after `apply`, after `cx.redraw()`, or when your `Wake` is due. Draw what changed, return the next `Wake` |
 | `stop` | put everything back, drop windows |
+| `costs` | drawing time per widget, only if you hold several |
 | `preview` | draw yourself into a theme preview picture (gallery thumbnails). Uses only the painter and `p.theme` |
 
 `Wake`: `Idle` (nothing to do), `At(instant)`, `Frame` (ambient animation at the theme's fps limit), `Smooth` (60 fps, only while something follows the user). Return `Idle` as soon as nothing moves. `cx.hidden(monitor)` says nobody can see that desktop.

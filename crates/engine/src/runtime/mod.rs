@@ -57,6 +57,7 @@ pub fn run(components: Vec<Box<dyn Component>>) -> Result<()> {
         runtime.tray.say("WinThemr is resting", "It stopped several times, so your theme is switched off. Open WinThemr to pick one again.");
     } else if let Some(theme) = runtime.state.theme.clone() {
         let context = state::context(theme, &runtime.state.root);
+        host.cx.placement = Placement { flexible: !state::is_mine(&runtime.state.root), placed: runtime.state.placed.clone() };
         let shown = context.clone();
         host.set_theme(context);
         std::thread::spawn(move || hook::sync(&shown));
@@ -70,6 +71,7 @@ pub fn run(components: Vec<Box<dyn Component>>) -> Result<()> {
 impl Runtime {
     fn show(&mut self, host: &mut Host, theme: Theme, root: &Path) -> ThemeCtx {
         let context = state::context(theme, root);
+        host.cx.placement = Placement { flexible: !state::is_mine(root), placed: if self.previewing { vec![] } else { self.state.placed.clone() } };
         host.set_theme(context.clone());
         self.looked = None;
         context
@@ -78,13 +80,20 @@ impl Runtime {
     /// Shows the theme at once; Windows settings follow on another thread.
     fn apply(&mut self, host: &mut Host, theme: Theme, root: PathBuf, answer: Option<Answerer>) {
         self.previewing = false;
+        let before = self.state.theme.clone().unwrap_or_default();
+        if self.state.theme.as_ref().is_none_or(|t| t.meta.id != theme.meta.id) { self.state.placed.clear(); }
         self.state.theme = Some(theme.clone());
         self.state.root = root.clone();
         self.state.save();
+        let dark = |t: &Theme| (t.windows.dark_system, t.windows.dark_apps);
+        let colors_change = dark(&theme) != dark(&before);
         let context = self.show(host, theme, &root);
         let poster = host.cx.poster.clone();
         std::thread::spawn(move || {
             let mut warnings = winthemr_system::apply(&context.theme, &context.root);
+            // Taskbar and Start switch between light and dark on their own time.
+            // Styled in the middle of that, they would mix both.
+            if colors_change { std::thread::sleep(Duration::from_millis(1500)); }
             warnings.extend(hook::sync(&context));
             poster.to_controller(Done { warnings, failed: false, answer });
         });
@@ -168,8 +177,10 @@ impl Controller for Runtime {
                     let place = |theme: &mut Theme| for w in theme.widgets.iter_mut().filter(|w| w.id == *id) { (w.x, w.y, w.scale) = (*x, *y, *scale); };
                     let mut now = (*host.cx.theme).clone();
                     place(&mut now.theme);
+                    let placed = &mut host.cx.placement.placed;
+                    if !placed.contains(id) { placed.push(id.clone()); }
                     host.cx.theme = std::rc::Rc::new(now);
-                    if !self.previewing { if let Some(t) = &mut self.state.theme { place(t); self.state.save(); } }
+                    if !self.previewing { if let Some(t) = &mut self.state.theme { place(t); self.state.placed.clone_from(placed); self.state.save(); } }
                 }
                 if let Some(s) = &self.server { s.notify(&event); }
             }

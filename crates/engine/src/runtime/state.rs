@@ -10,6 +10,8 @@ use winthemr_theme::{builtin, load_dir, Theme};
 pub struct State {
     pub theme: Option<Theme>,
     pub root: PathBuf,
+    /// Ids of the widgets the user moved on the desktop.
+    pub placed: Vec<String>,
     /// Unix times of recent starts that did not end well.
     pub bad_starts: Vec<u64>,
 }
@@ -49,9 +51,10 @@ pub fn unix_now() -> u64 { SystemTime::now().duration_since(UNIX_EPOCH).map_or(0
 /// Built-in themes, and themes made on this PC (the studio puts an empty file
 /// named `mine` into their folder), may open things without asking.
 pub fn context(theme: Theme, root: &Path) -> ThemeCtx {
-    let trusted = root.as_os_str().is_empty() || root.join("mine").is_file();
-    ThemeCtx { theme, root: root.to_path_buf(), trusted }
+    ThemeCtx { theme, root: root.to_path_buf(), trusted: root.as_os_str().is_empty() || is_mine(root) }
 }
+
+pub fn is_mine(root: &Path) -> bool { root.join("mine").is_file() }
 
 /// Finds a theme by `builtin:<id>`, library id, folder or `theme.json` path.
 pub fn find(name: &str) -> Result<(Theme, PathBuf)> {

@@ -46,10 +46,19 @@ impl LayerValues {
         self.main.iter().chain(&self.visible).map(|t| t.refresh()).fold(own, Refresh::max)
     }
 
+    /// A temperature line without any reading, like "--° and calm", is not
+    /// worth showing. Names and hints such as "Your city" are.
+    fn awaits_weather(&self, l: &Layer, look: &dyn Lookup) -> bool {
+        let Content::Text { .. } = l.content else { return false };
+        let is_reading = |s: &str| s.starts_with("weather.") && !["city", "text", "icon", "date"].iter().any(|end| s.ends_with(end));
+        let mut readings = self.main.iter().flat_map(|t| t.sources()).filter(|s| is_reading(s)).peekable();
+        readings.peek().is_some() && readings.all(|s| look.get(s).is_none())
+    }
+
     /// True when the layer looks different from before. `tick` is a new second.
     pub fn update(&mut self, l: &Layer, look: &dyn Lookup, tick: bool) -> bool {
         let number = |t: &Option<Template>| t.as_ref().and_then(|t| t.number(look)).unwrap_or(0.0).clamp(0.0, 100.0);
-        let now = if self.visible.as_ref().is_some_and(|t| !t.is_on(look)) { Shown::Hidden } else {
+        let now = if self.visible.as_ref().is_some_and(|t| !t.is_on(look)) || self.awaits_weather(l, look) { Shown::Hidden } else {
             match &l.content {
                 Content::Gauge { .. } => Shown::Level((number(&self.main) * 10.0).round() as i32),
                 Content::Graph { samples, .. } => {
@@ -178,5 +187,23 @@ mod tests {
         assert_eq!(weather_place(&w, &used), Some(Place { city: "Oslo".into(), fahrenheit: true }));
         w.props.clear();
         assert_eq!(weather_place(&w, &used), None);
+    }
+    struct Weather(Option<f64>);
+    impl Lookup for Weather {
+        fn get(&self, source: &str) -> Option<Value> { (source == "weather.temp").then_some(self.0).flatten().map(Value::Number) }
+        fn now(&self) -> DateTime { sources::local_now() }
+    }
+    fn shown(text: &str, temp: Option<f64>) -> Shown {
+        let l = Layer { content: Content::Text { text: text.into(), style: Default::default() }, ..Default::default() };
+        let mut v = LayerValues::new(&l);
+        v.update(&l, &Weather(temp), false);
+        v.shown
+    }
+    #[test]
+    fn a_temperature_waits_for_a_reading() {
+        const LINE: &str = "{weather.temp:0|--}° and {weather.text:lower|calm}";
+        assert_eq!(shown(LINE, None), Shown::Hidden);
+        assert_eq!(shown(LINE, Some(0.0)), Shown::Text("0° and calm".into()));
+        assert_eq!(shown("{weather.city|Your city}", None), Shown::Text("Your city".into()));
     }
 }

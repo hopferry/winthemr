@@ -81,6 +81,13 @@ function Clear-Screen {
 function Hide-Others { $e = Get-Engine; [Win]::Tidy($(if ($e) { $e.Id } else { 0 })); Start-Sleep -Milliseconds 500 }
 # Waits for the program to end and returns what it said.
 function Engine { $said = & $Exe @args 2>&1 | ForEach-Object { "$_" } | Out-String; if ($LASTEXITCODE -ne 0) { Write-Host "  engine $args said: $said" }; $said.Trim() }
+# The dock's helpers run the same program a moment longer to tidy up.
+function Stop-Engine {
+  $p = Get-Engine; Engine quit | Out-Null
+  $ended = $p.WaitForExit(5000)
+  for ($i = 0; $i -lt 20 -and (Get-Engine); $i++) { Start-Sleep -Milliseconds 250 }
+  $ended -and -not (Get-Engine)
+}
 function Get-Engine { Get-Process winthemr-engine -ErrorAction SilentlyContinue | Sort-Object StartTime | Select-Object -First 1 }
 function Read-Picture([string]$File) {
   $b = New-Object Drawing.Bitmap $File; $shot = [Shot]::new(); $shot.W = $b.Width; $shot.H = $b.Height; $shot.P = [int[]]::new($b.Width * $b.Height)
@@ -142,6 +149,8 @@ function Test-Desktop {
     Check "$id changes the screen ($([int][Pic]::Diff($before, $shot))%)" ([Pic]::Diff($before, $shot) -gt 50)
   }
 
+  Write-Host "  $(@(Get-Process winthemr-engine).Count) engine processes, with the dock's helpers"
+
   # Widgets with exact colours in exact places.
   $green = @{ id = 'box'; name = 'Box'; x = 500; y = 200; width = 200; height = 120; layers = @((Shape '#00FF00' @{ onClick = @{ type = 'open'; target = 'https://example.com' } })) }
   $script = @{ id = 'script'; name = 'Script'; x = 800; y = 200; width = 200; height = 120; props = @{ on = $false }; layers = @((Shape '#0000FF' @{ visible = '{prop.on}' })); script = "fn start() { set(`"on`", true); }" }
@@ -152,6 +161,17 @@ function Test-Desktop {
   Check 'a widget is drawn in its place' ([Pic]::Share($shot, 0x00FF00, 502, 202, 196, 116) -gt 98)
   Check 'and nowhere else' ([Pic]::Share($shot, 0x00FF00, 480, 330, 240, 60) -eq 0)
   Check 'a script changed its widget' ([Pic]::Share($shot, 0x0000FF, 802, 202, 196, 116) -gt 98)
+
+  # Themes are made for bigger screens; widgets make room for the icons.
+  $corner = @{ id = 'corner'; name = 'Corner'; x = 20; y = 20; width = 200; height = 120; layers = @((Shape '#00FF00')) }
+  Engine apply (New-Theme 'corner' @{ wallpapers = @(Color '#101010'); widgets = @($corner) }) | Out-Null
+  Start-Sleep 5
+  $shot = Shot '04-corner'
+  Check 'a widget makes room for the icons' ([Pic]::Share($shot, 0x00FF00, 0, 0, 76, 640) -eq 0)
+  $size = [Pic]::Share($shot, 0x00FF00, 0, 0, 1024, 700) / 100 * 1024 * 700
+  Check "and is still all there ($([int]$size) of 24000 pixels)" ([Math]::Abs($size - 24000) -lt 300)
+  Engine apply $theme | Out-Null
+  [Win]::Move(700, 600); Start-Sleep 2
 
   # A link in a theme from elsewhere must ask first.
   [Win]::Move(600, 260); [Win]::Mouse(2); [Win]::Mouse(4); Start-Sleep 2
@@ -213,11 +233,10 @@ function Test-Desktop {
 
   # Started by Windows: no arguments, and the last theme is back.
   Engine apply $magenta | Out-Null
-  Engine quit | Out-Null; (Get-Engine)?.WaitForExit(5000) | Out-Null
-  Check 'quit ends the engine' (-not (Get-Engine))
+  Check 'quit ends the engine' (Stop-Engine)
   Start-Process $Exe; Start-Sleep 4
   Check 'a plain start brings the last theme back' ([Pic]::Share((Shot '12-autostart'), 0xFF00FF, 400, 100, 500, 400) -gt 97)
-  Engine quit | Out-Null; (Get-Engine)?.WaitForExit(5000) | Out-Null
+  Stop-Engine | Out-Null
   Engine restore | Out-Null
   Check 'restore works without a running engine' ($LASTEXITCODE -eq 0 -and -not (Get-Engine))
 

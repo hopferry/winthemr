@@ -15,7 +15,7 @@ mod window;
 pub use backdrop::{blur, Backdrops, SHRINK};
 pub use geometry::{fit, RectF, RectI};
 pub use gfx::Gfx;
-pub use host::{Command, Component, Controller, Cx, Host, Poster, Power, Wake, RUNTIME};
+pub use host::{Command, Component, Controller, Cx, Host, Placement, Poster, Power, Wake, RUNTIME};
 #[cfg(test)]
 pub use host::test_poster;
 pub use monitor::{monitors, Monitor};
