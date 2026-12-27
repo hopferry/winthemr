@@ -1,5 +1,5 @@
 //! An in-memory Windows for tests.
-use crate::slot::{Data, Machine, Slot, Topic};
+use crate::slot::{Data, Live, Machine, Slot, Topic};
 use std::collections::BTreeMap;
 
 #[derive(Default, Clone, Debug, PartialEq)]
@@ -23,6 +23,13 @@ impl Fake {
     }
     pub fn get(&self, slot: &Slot) -> Option<&Data> {
         self.values.get(slot)
+    }
+    /// Like Explorer, which moves icons when their size changes.
+    fn line_icons_up(&mut self, size: i64) {
+        if let Some(Data::Text(layout)) = self.values.get_mut(&Slot::live(Live::DesktopIconLayout)) {
+            let names = crate::merge::icons(layout).into_keys().enumerate();
+            *layout = names.map(|(i, name)| format!("0,{} {name}", i as i64 * size * 2)).collect::<Vec<_>>().join("\n");
+        }
     }
     fn add_keys(&mut self, key: &str) {
         let ends = key.match_indices('\\').map(|(i, _)| i).chain([key.len()]);
@@ -55,7 +62,12 @@ impl Machine for Fake {
         match (slot, value) {
             (Slot::Key { key }, None) if self.key_is_used(key) => {}
             (Slot::Key { key }, Some(_)) => self.add_keys(&key.clone()),
-            (_, Some(v)) => self.put(slot.clone(), v.clone()),
+            (_, Some(v)) => {
+                self.put(slot.clone(), v.clone());
+                if let (Slot::Live { what: Live::DesktopIconSize }, Data::Numbers(size)) = (slot, v) {
+                    self.line_icons_up(size[0]);
+                }
+            }
             (_, None) => {
                 self.values.remove(slot);
             }

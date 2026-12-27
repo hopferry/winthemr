@@ -66,17 +66,16 @@ pub fn commit(machine: &mut dyn Machine, store: &Store, original: &RestorePoint,
         match machine.read(&slot) {
             Ok(current) if current == value => {}
             Ok(current) => {
-                journal.record_write(machine, &slot, &current, &value);
-                if slot == Slot::live(Live::DesktopIconSize) {
-                    let layout = Slot::live(Live::DesktopIconLayout);
-                    if let Ok(places) = machine.read(&layout) {
-                        journal.expect_change(layout, places);
-                    }
+                if !is_layout(&slot) {
+                    journal.record_write(machine, &slot, &current, &value);
                 }
                 todo.push((slot, current, value));
             }
             Err(_) => refused(&mut warnings, &slot),
         }
+    }
+    if todo.iter().any(|(slot, ..)| is_layout(slot) || *slot == Slot::live(Live::DesktopIconSize)) {
+        journal.expect_icons_to_move(machine);
     }
     journal.watch_leaders(machine);
     if let Err(e) = store.save_journal(&journal) {
@@ -125,6 +124,12 @@ pub fn commit(machine: &mut dyn Machine, store: &Store, original: &RestorePoint,
         match machine.read(slot) {
             Ok(now) if now != *value => journal.record(slot, value, &now),
             _ => {}
+        }
+    }
+    let layout = Slot::live(Live::DesktopIconLayout);
+    if journal.get(&layout).is_some_and(|e| e.wrote.is_empty()) {
+        if let Ok(places) = machine.read(&layout) {
+            journal.also_wrote(&layout, &places);
         }
     }
     journal.watch_leaders(machine);

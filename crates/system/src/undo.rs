@@ -4,7 +4,7 @@ use crate::commit::{note, refused};
 use crate::leftovers::changed_by_user;
 use crate::merge::{is_layout, without_ours};
 use crate::point::{RestorePoint, Store};
-use crate::slot::{announce, topic, Data, Machine, Slot};
+use crate::slot::{announce, topic, Data, Live, Machine, Slot};
 use std::collections::{BTreeMap, BTreeSet};
 
 struct Step {
@@ -66,7 +66,10 @@ pub fn undo(machine: &mut dyn Machine, store: &Store, point: &RestorePoint) -> V
     }
 
     // As in `commit`: write down the intent first.
-    for step in steps.iter().filter(|s| !s.done) {
+    if steps.iter().any(|s| !s.done && (is_layout(&s.slot) || s.slot == Slot::live(Live::DesktopIconSize))) {
+        journal.expect_icons_to_move(machine);
+    }
+    for step in steps.iter().filter(|s| !s.done && !is_layout(&s.slot)) {
         if journal.get(&step.slot).is_some() {
             journal.also_wrote(&step.slot, &step.target);
         } else if let Ok(current) = machine.read(&step.slot) {
@@ -115,6 +118,10 @@ pub fn undo(machine: &mut dyn Machine, store: &Store, point: &RestorePoint) -> V
         } else if point.is_original() || journal.get(&step.slot).is_some_and(|e| e.before == step.target) {
             journal.remove(&step.slot);
         }
+    }
+    let layout = Slot::live(Live::DesktopIconLayout);
+    if let (Some(_), Ok(places)) = (journal.get(&layout), machine.read(&layout)) {
+        journal.also_wrote(&layout, &places);
     }
     if let Err(e) = store.save_journal(&journal) {
         notes.push(format!("WinThemr could not update its notes. ({e})"));

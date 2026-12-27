@@ -5,7 +5,7 @@
 //! can be put back. A value that is neither was changed by the user.
 use crate::areas::leader;
 use crate::merge::without_ours;
-use crate::slot::{missing_keys, Data, Machine, Slot};
+use crate::slot::{missing_keys, Data, Live, Machine, Slot};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -70,10 +70,17 @@ impl Journal {
         }
     }
 
-    /// Notes that Windows is about to change `slot` in a way nobody can predict.
-    pub fn expect_change(&mut self, slot: Slot, current: Option<Data>) {
-        if self.get(&slot).is_none() {
-            self.entries.push(Entry { slot, before: current, wrote: vec![] });
+    /// Notes that the icons are about to move because of a new size, nobody can
+    /// tell where to. While `wrote` is empty, any place counts as WinThemr's.
+    pub fn expect_icons_to_move(&mut self, machine: &dyn Machine) {
+        let slot = Slot::live(Live::DesktopIconLayout);
+        let Ok(now) = machine.read(&slot) else { return };
+        match self.entries.iter_mut().find(|e| e.slot == slot) {
+            Some(e) => {
+                e.before = without_ours(e, &now).or(now);
+                e.wrote.clear();
+            }
+            None => self.entries.push(Entry { slot, before: now, wrote: vec![] }),
         }
     }
 

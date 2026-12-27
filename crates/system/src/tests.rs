@@ -6,7 +6,7 @@ use crate::slot::{Data, Live, Machine, Slot};
 use crate::{apply_on, commit, undo};
 use std::path::PathBuf;
 use std::time::Duration;
-use winthemr_theme::{CursorSet, Mouse, Taskbar, TerminalScheme, Theme, WindowStyle};
+use winthemr_theme::{CursorSet, Icons, Mouse, Taskbar, TerminalScheme, Theme, WindowStyle};
 
 struct Folder(PathBuf);
 impl Folder {
@@ -51,6 +51,8 @@ fn pc() -> Fake {
     pc.put(Slot::live(Live::ContentAnimations), Data::Numbers(vec![1; 6]));
     pc.put(Slot::File { path: "settings.json".into() }, Data::Text(SETTINGS.into()));
     pc.terminals = vec!["settings.json".into()];
+    pc.put(Slot::live(Live::DesktopIconSize), Data::number(48));
+    pc.put(Slot::live(Live::DesktopIconLayout), Data::Text("700,0 a b\n0,300 c".into()));
     pc
 }
 
@@ -60,6 +62,7 @@ fn theme() -> Theme {
         taskbar: Taskbar { alignment: Some("left".into()), auto_hide: Some(false), ..Default::default() },
         mouse: Mouse { speed: Some(14), acceleration: Some(false), scroll_lines: Some(5), size: Some(64), ..Default::default() },
         terminal: Some(TerminalScheme { opacity: Some(80), ..Default::default() }),
+        icons: Icons { desktop_size: Some(96), ..Default::default() },
         ..Default::default()
     }
 }
@@ -99,23 +102,25 @@ fn crash(pc: &mut Fake, writes: usize, work: impl FnOnce(&mut Fake)) -> bool {
 #[test]
 fn a_crash_at_any_write_can_be_undone() {
     let start = pc();
-    let mut crashes = 0;
-    for writes in 0.. {
-        let dir = Folder::new();
-        let mut pc = start.clone();
-        // An older theme is active, then changing to another one is cut short.
-        dir.apply(&mut pc, &accent("#00aa00"));
-        let mut crashed = crash(&mut pc, writes, |pc| drop(dir.apply(pc, &theme())));
-        // Restoring is cut short as well.
-        crashed |= crash(&mut pc, writes / 2, |pc| drop(dir.restore(pc)));
-        assert_eq!(dir.restore(&mut pc), Vec::<String>::new());
-        assert_eq!(pc, start, "after {writes} writes");
-        if !crashed {
-            break;
+    // Both ways: towards a big theme, and away from one.
+    for (first, second, least) in [(accent("#00aa00"), theme(), 30), (theme(), accent("#00aa00"), 20)] {
+        let mut crashes = 0;
+        for writes in 0.. {
+            let dir = Folder::new();
+            let mut pc = start.clone();
+            dir.apply(&mut pc, &first);
+            let mut crashed = crash(&mut pc, writes, |pc| drop(dir.apply(pc, &second)));
+            // Restoring is cut short as well.
+            crashed |= crash(&mut pc, writes / 2, |pc| drop(dir.restore(pc)));
+            assert_eq!(dir.restore(&mut pc), Vec::<String>::new());
+            assert_eq!(pc, start, "after {writes} writes");
+            if !crashed {
+                break;
+            }
+            crashes += 1;
         }
-        crashes += 1;
+        assert!(crashes > least, "{crashes}");
     }
-    assert!(crashes > 30, "{crashes}");
 }
 
 #[test]
