@@ -34,6 +34,9 @@ const BOUNCE: f32 = 0.55;
 /// What a right-click menu can answer.
 enum Choice { Open(usize), Admin(String), Focus(isize), Close(Vec<isize>), Pin(usize), Unpin(usize) }
 
+/// Another part, such as Start, asks to keep something in the dock.
+pub struct PinRequest(pub LaunchItem);
+
 struct Drag { index: usize, along: f32, across: f32, changed: bool }
 
 /// An icon on its way to its place.
@@ -91,6 +94,13 @@ impl Default for Dock {
 
 impl Component for Dock {
     fn name(&self) -> &'static str { NAME }
+
+    fn start(&mut self, cx: &mut Cx) -> Result<()> {
+        // Still hidden from a last time that ended badly?
+        let dock = &cx.theme.theme.dock;
+        if !(dock.enabled && dock.replace_taskbar) { taskbar::restore_leftover(); }
+        Ok(())
+    }
 
     fn apply(&mut self, cx: &mut Cx) -> Result<()> {
         if !cx.theme.theme.dock.enabled {
@@ -181,7 +191,8 @@ impl Component for Dock {
         let message = match message.downcast::<IconLoaded>() { Ok(i) => { self.icons.get_mut().loaded(*i); cx.redraw(); return; } Err(m) => m };
         let message = match message.downcast::<AppBarEvent>() { Ok(e) => return self.bar_event(cx, *e), Err(m) => m };
         let message = match message.downcast::<DropMessage>() { Ok(d) => return self.dropped(cx, *d), Err(m) => m };
-        let message = match message.downcast::<Choice>() { Ok(c) => return self.chosen(cx, *c), Err(m) => m };
+        let message = match message.downcast::<menu::Picked<Choice>>() { Ok(c) => return if let Some(c) = c.0 { self.chosen(cx, c) }, Err(m) => m };
+        let message = match message.downcast::<PinRequest>() { Ok(pin) => return self.pin(cx, self.pins.len(), pin.0), Err(m) => m };
         if let Ok(apps) = message.downcast::<InstalledApps>() {
             self.apps = apps.0;
             self.load_pins();

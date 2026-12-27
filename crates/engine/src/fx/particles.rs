@@ -46,6 +46,11 @@ pub struct Shown {
 }
 
 impl Particle {
+    /// Dots come from trails and from bursts; only bursts fly.
+    pub fn is_burst(&self) -> bool {
+        self.look == Look::Dot && self.speed != (0.0, 0.0)
+    }
+
     pub fn at(&self, now: f32) -> Option<Shown> {
         let age = now - self.born;
         let t = age / self.life;

@@ -2,50 +2,69 @@
 //! press other than the chosen ones ever reaches WinThemr.
 mod keys;
 
-use crate::apps::message_window::MessageWindow;
+use crate::render::{Command, Component, Cx, SystemEvent};
+use anyhow::Result;
 pub use keys::Combo;
-use windows::Win32::Foundation::{HWND, LRESULT};
+use windows::Win32::Foundation::HWND;
 use windows::Win32::UI::Input::KeyboardAndMouse::{RegisterHotKey, UnregisterHotKey, HOT_KEY_MODIFIERS, MOD_NOREPEAT};
-use windows::Win32::UI::WindowsAndMessaging::WM_HOTKEY;
-use winthemr_theme::{Action, Hotkey};
+use winthemr_theme::{ipc::Event, Action, Hotkey};
 
-/// Active until dropped. Must live on a thread that pumps messages.
+/// Ids below this belong to the runtime.
+const FIRST_ID: i32 = 100;
+
+#[derive(Default)]
 pub struct Hotkeys {
-    window: MessageWindow,
-    count: usize,
+    wanted: Vec<Hotkey>,
+    active: Vec<(i32, Action)>,
+    host: HWND,
 }
 
-impl Hotkeys {
-    /// Registers what it can; the messages say what did not work and why.
-    pub fn new(wanted: &[Hotkey], run: impl Fn(&Action) + 'static) -> windows::core::Result<(Self, Vec<String>)> {
-        let actions: Vec<Action> = wanted.iter().map(|h| h.action.clone()).collect();
-        let window = MessageWindow::new(move |_, msg, id, _| {
-            (msg == WM_HOTKEY).then(|| {
-                if let Some(action) = actions.get(id.0) {
-                    run(action);
+impl Component for Hotkeys {
+    fn name(&self) -> &'static str { "hotkeys" }
+
+    fn apply(&mut self, cx: &mut Cx) -> Result<()> {
+        // `apply` also runs for new screens; do not let go of keys for that.
+        if self.wanted == cx.theme.theme.hotkeys && self.host == cx.host_window { return Ok(()); }
+        self.release();
+        self.host = cx.host_window;
+        self.wanted = cx.theme.theme.hotkeys.clone();
+        for (id, hotkey) in (FIRST_ID..).zip(&self.wanted) {
+            match register(self.host, id, &hotkey.keys) {
+                Ok(()) => self.active.push((id, hotkey.action.clone())),
+                Err(message) => {
+                    crate::log!("hotkey: {message}");
+                    cx.send(Command::Notify(Event::Notice { message }));
                 }
-                LRESULT(0)
-            })
-        })?;
-        let problems = wanted.iter().enumerate().filter_map(|(id, h)| register(window.0, id, &h.keys).err()).collect();
-        Ok((Self { window, count: wanted.len() }, problems))
+            }
+        }
+        Ok(())
+    }
+
+    fn on_system(&mut self, cx: &mut Cx, event: &SystemEvent) {
+        if let SystemEvent::Hotkey(id) = event {
+            if let Some((_, action)) = self.active.iter().find(|(i, _)| i == id) { cx.run(action); }
+        }
+    }
+
+    fn stop(&mut self, _cx: &mut Cx) {
+        self.release();
+        *self = Self::default();
     }
 }
 
-impl Drop for Hotkeys {
-    fn drop(&mut self) {
-        for id in 0..self.count {
-            unsafe {
-                let _ = UnregisterHotKey(Some(self.window.0), id as i32);
-            }
+impl Hotkeys {
+    fn release(&mut self) {
+        for (id, _) in self.active.drain(..) {
+            unsafe { let _ = UnregisterHotKey(Some(self.host), id); }
         }
     }
 }
 
-fn register(hwnd: HWND, id: usize, keys: &str) -> Result<(), String> {
+/// The message explains in plain words why a shortcut does not work.
+fn register(hwnd: HWND, id: i32, keys: &str) -> Result<(), String> {
     let combo = Combo::parse(keys)?;
     let modifiers = HOT_KEY_MODIFIERS(combo.modifiers) | MOD_NOREPEAT;
-    unsafe { RegisterHotKey(Some(hwnd), id as i32, modifiers, combo.key) }.map_err(|_| {
+    unsafe { RegisterHotKey(Some(hwnd), id, modifiers, combo.key) }.map_err(|_| {
         if combo.uses_win() {
             format!("Windows or another app already uses {keys}. Try a shortcut with Ctrl+Alt instead.")
         } else {
@@ -60,11 +79,12 @@ mod tests {
 
     #[test]
     fn explains_a_conflict() {
-        let hotkey = |keys: &str| Hotkey { keys: keys.into(), action: Action::None };
-        let (_first, problems) = Hotkeys::new(&[hotkey("Ctrl+Alt+Shift+F11")], |_| {}).unwrap();
-        assert!(problems.is_empty(), "{problems:?}");
-        let (_second, problems) = Hotkeys::new(&[hotkey("Ctrl+Alt+Shift+F11"), hotkey("Ctrl+Nope")], |_| {}).unwrap();
-        assert_eq!(problems.len(), 2);
-        assert!(problems[0].starts_with("Another app already uses Ctrl+Alt+Shift+F11"), "{}", problems[0]);
+        // Without a window, hotkeys belong to this thread.
+        let none = HWND::default();
+        assert_eq!(register(none, 901, "Ctrl+Alt+Shift+F11"), Ok(()));
+        let taken = register(none, 902, "Ctrl+Alt+Shift+F11").unwrap_err();
+        assert!(taken.starts_with("Another app already uses Ctrl+Alt+Shift+F11"), "{taken}");
+        assert!(register(none, 903, "Ctrl+Nope").is_err());
+        unsafe { UnregisterHotKey(Some(none), 901) }.unwrap();
     }
 }

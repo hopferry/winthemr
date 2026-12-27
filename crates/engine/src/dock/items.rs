@@ -28,7 +28,7 @@ pub struct Item {
 pub fn build(pins: &[LaunchItem], windows: &[Window], apps: &[App], show_running: bool) -> Vec<Item> {
     let mut items: Vec<(Item, Option<&App>)> = pins.iter().enumerate().map(|(i, pin)| {
         let app = target(&pin.action).and_then(|t| installed::find(apps, t));
-        let name = if pin.name.is_empty() { app.map_or_else(|| plain_name(&pin.action), |a| a.name.clone()) } else { pin.name.clone() };
+        let name = name_of(pin, app);
         let item = Item { key: format!("{}#{i}", target(&pin.action).unwrap_or(&name)), art: art(pin, app), action: pin.action.clone(), pin: Some(pin.clone()), windows: vec![], name };
         (item, app)
     }).collect();
@@ -65,6 +65,11 @@ fn target(action: &Action) -> Option<&str> {
 fn is_program(exe: &str, target: &str) -> bool {
     let target = target.to_lowercase();
     !exe.is_empty() && (exe == target || exe.rsplit('\\').next() == Some(&target))
+}
+
+pub fn name_of(pin: &LaunchItem, app: Option<&App>) -> String {
+    if !pin.name.is_empty() { return pin.name.clone(); }
+    app.map_or_else(|| plain_name(&pin.action), |a| a.name.clone())
 }
 
 fn plain_name(action: &Action) -> String {

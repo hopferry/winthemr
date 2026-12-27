@@ -20,15 +20,15 @@ impl<T> Row<T> {
     }
 }
 
-/// Shows a menu near a screen position and sends the chosen value to
-/// `component`. Nothing is sent when the user picks nothing. `above` opens it
-/// upwards, for menus at the bottom of the screen.
+/// Sent when the menu closed, with what the user picked.
+pub struct Picked<T>(pub Option<T>);
+
+/// Shows a menu near a screen position and sends `Picked<T>` to `component`.
+/// `above` opens it upwards, for menus at the bottom of the screen.
 pub fn show<T: Send + 'static>(poster: &Poster, component: &'static str, at: (i32, i32), above: bool, rows: Vec<Row<T>>) {
     let poster = poster.clone();
     let _ = std::thread::Builder::new().name("menu".into()).stack_size(256 * 1024).spawn(move || {
-        if let Some(chosen) = pick(at, above, rows) {
-            poster.to(component, chosen);
-        }
+        poster.to(component, Picked(pick(at, above, rows)));
     });
 }
 

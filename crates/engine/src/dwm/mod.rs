@@ -2,8 +2,8 @@
 //! documented calls. Every window touched carries a mark, so everything can be
 //! undone even after a crash.
 use crate::apps::message_window::WinEvent;
-use crate::apps::running;
-use crate::render::RectI;
+use crate::apps::{comfort, running, AppEvent, Watcher};
+use crate::render::{Component, Cx, RectI, SystemEvent};
 use std::cell::Cell;
 use std::ffi::c_void;
 use std::rc::Rc;
@@ -20,6 +20,7 @@ use windows::Win32::System::Threading::{
 };
 use windows::Win32::UI::WindowsAndMessaging::*;
 
+const NAME: &str = "dwm";
 const MARK: PCWSTR = w!("WinThemr.Styled");
 const STYLED: isize = 1;
 /// We made the window layered, so we also have to take that away.
@@ -124,6 +125,51 @@ impl Drop for WindowStyler {
     fn drop(&mut self) {
         undo_all();
     }
+}
+
+/// Styles windows while a theme asks for it.
+#[derive(Default)]
+pub struct WindowStyles {
+    look: Look,
+    active: Option<(WindowStyler, Watcher)>,
+}
+
+impl Component for WindowStyles {
+    fn name(&self) -> &'static str { NAME }
+
+    fn start(&mut self, _cx: &mut Cx) -> anyhow::Result<()> {
+        // Left over if the engine was ended by force last time.
+        undo_all();
+        Ok(())
+    }
+
+    fn apply(&mut self, cx: &mut Cx) -> anyhow::Result<()> {
+        // Contrast themes set these colours for readability; leave them alone.
+        let look = if comfort::high_contrast() { Look::default() } else {
+            Look::from_theme(&cx.theme.theme.windows, |c| { let c = cx.theme.rgba(c); [c.r, c.g, c.b, c.a] })
+        };
+        if look == self.look { return Ok(()); }
+        // Undo first: a window keeps the attributes a new look does not set.
+        self.active = None;
+        self.look = look.clone();
+        if !look.is_empty() {
+            let poster = cx.poster.clone();
+            self.active = Some((WindowStyler::new(look), Watcher::new(move |event| poster.to(NAME, event))?));
+        }
+        Ok(())
+    }
+
+    fn on_message(&mut self, _cx: &mut Cx, message: Box<dyn std::any::Any + Send>) {
+        if let (Some((styler, _)), Ok(event)) = (&self.active, message.downcast::<AppEvent>()) {
+            if let AppEvent::Opened(hwnd) = *event { styler.window_opened(hwnd); }
+        }
+    }
+
+    fn on_system(&mut self, cx: &mut Cx, event: &SystemEvent) {
+        if *event == SystemEvent::ColorsChanged { let _ = self.apply(cx); }
+    }
+
+    fn stop(&mut self, _cx: &mut Cx) { *self = Self::default(); }
 }
 
 /// Puts every window we touched back, also those left by a crashed engine.
