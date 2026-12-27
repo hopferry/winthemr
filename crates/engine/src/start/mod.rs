@@ -102,6 +102,7 @@ impl Component for Start {
             installed::list_for(&cx.poster, NAME);
         }
         self.reload();
+        if !self.apps.is_empty() { self.warm_up(cx); }
         // A change of screen or theme while open: start over.
         if self.open.take().is_some() { self.show(cx)?; }
         Ok(())
@@ -169,7 +170,7 @@ impl Component for Start {
         let message = match message.downcast::<AppEvent>() {
             Ok(event) => {
                 match *event {
-                    AppEvent::AppsChanged => { self.icons.get_mut().clear(); installed::list_for(&cx.poster, NAME); }
+                    AppEvent::AppsChanged => installed::list_for(&cx.poster, NAME),
                     AppEvent::Opened(_) | AppEvent::Closed(_) => if let Some(Triggers { button: Some(b), .. }) = &self.triggers { b.follow(); },
                     _ => {}
                 }
@@ -178,7 +179,13 @@ impl Component for Start {
             Err(m) => m,
         };
         match message.downcast::<InstalledApps>() {
-            Ok(apps) => self.apps = apps.0,
+            Ok(apps) => {
+                if apps.0 == self.apps { return; }
+                if !self.apps.is_empty() { self.icons.get_mut().clear(); }
+                self.apps = apps.0;
+                self.reload();
+                self.warm_up(cx);
+            }
             Err(message) => match message.downcast::<RecentFiles>() { Ok(files) => self.recent = files.0, Err(_) => return },
         }
         self.reload();
@@ -240,6 +247,15 @@ impl Start {
         self.pins = pins::load(NAME, &theme.meta.id, &theme.start.pinned)
             .unwrap_or_else(|| if theme.start.pinned.is_empty() { entries::default_pins(&self.apps) } else { theme.start.pinned.clone() });
         self.entries = Entries::new(&self.pins, &theme.start.pinned, &self.apps, &self.recent);
+    }
+
+    /// Loads the pinned icons early, so the first opening is complete at once.
+    fn warm_up(&mut self, cx: &Cx) {
+        let wanted = self.theme.theme.start.icon_size;
+        let size = match self.layout { Layout::Launchpad => wanted * 1.6, Layout::List => 26.0, _ => wanted };
+        for entry in &self.entries.list[self.entries.pinned.clone()] {
+            if let items::Art::Shell(target) = &entry.art { self.icons.get_mut().get(target, size * cx.monitors[0].scale); }
+        }
     }
 
     // -------------------------------------------------------- open and close

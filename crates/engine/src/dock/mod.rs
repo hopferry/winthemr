@@ -208,6 +208,8 @@ impl Component for Dock {
         let message = match message.downcast::<menu::Picked<Choice>>() { Ok(c) => return if let Some(c) = c.0 { self.chosen(cx, c) }, Err(m) => m };
         let message = match message.downcast::<PinRequest>() { Ok(pin) => return self.pin(cx, self.pins.len(), pin.0), Err(m) => m };
         if let Ok(apps) = message.downcast::<InstalledApps>() {
+            if apps.0 == self.apps { return; }
+            if !self.apps.is_empty() { self.icons.get_mut().clear(); }
             self.apps = apps.0;
             self.load_pins();
             self.changed(cx);
@@ -480,7 +482,7 @@ impl Dock {
             }
             AppEvent::Closed(w) => if let Some(i) = known(self, w) { self.windows.remove(i); self.flashing.remove(&w); self.changed(cx); },
             AppEvent::Flash(w) => if w != running::foreground() && self.flashing.insert(w, cx.now).is_none() { cx.redraw(); },
-            AppEvent::AppsChanged => { self.icons.get_mut().clear(); installed::list_for(&cx.poster, NAME); }
+            AppEvent::AppsChanged => installed::list_for(&cx.poster, NAME),
             AppEvent::TaskbarCreated => {} // `on_system` hears about it too
         }
     }

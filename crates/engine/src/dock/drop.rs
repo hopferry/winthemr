@@ -5,7 +5,7 @@ use windows::core::{implement, Interface, Ref, Result, HSTRING};
 use windows::Win32::Foundation::{HWND, POINTL};
 use windows::Win32::System::Com::{CoCreateInstance, IDataObject, IPersistFile, CLSCTX_INPROC_SERVER, DVASPECT_CONTENT, FORMATETC, STGM_READ, TYMED_HGLOBAL};
 use windows::Win32::System::Ole::{
-    IDropTarget, IDropTarget_Impl, OleInitialize, RegisterDragDrop, ReleaseStgMedium, RevokeDragDrop, CF_HDROP, DROPEFFECT, DROPEFFECT_LINK,
+    IDropTarget, IDropTarget_Impl, OleInitialize, RegisterDragDrop, ReleaseStgMedium, RevokeDragDrop, CF_HDROP, DROPEFFECT, DROPEFFECT_COPY, DROPEFFECT_LINK,
     DROPEFFECT_NONE,
 };
 use windows::Win32::System::SystemServices::MODIFIERKEYS_FLAGS;
@@ -26,7 +26,10 @@ impl DropZone {
         let target: IDropTarget = Target { poster: poster.clone(), usable: AtomicBool::new(false) }.into();
         unsafe {
             let _ = OleInitialize(None);
-            RegisterDragDrop(hwnd, &target).ok().map(|_| Self(hwnd))
+            match RegisterDragDrop(hwnd, &target) {
+                Ok(()) => Some(Self(hwnd)),
+                Err(e) => { crate::log!("dock: cannot take dropped files: {e}"); None }
+            }
         }
     }
 }
@@ -52,7 +55,7 @@ impl IDropTarget_Impl for Target_Impl {
         self.DragOver(MODIFIERKEYS_FLAGS(0), at, effect)
     }
     fn DragOver(&self, _: MODIFIERKEYS_FLAGS, at: &POINTL, effect: *mut DROPEFFECT) -> Result<()> {
-        unsafe { *effect = if self.usable.load(Relaxed) { DROPEFFECT_LINK } else { DROPEFFECT_NONE } };
+        unsafe { *effect = if self.usable.load(Relaxed) { gentle(*effect) } else { DROPEFFECT_NONE } };
         if self.usable.load(Relaxed) {
             self.poster.to("dock", DropMessage::Over(at.x, at.y));
         }
@@ -63,11 +66,17 @@ impl IDropTarget_Impl for Target_Impl {
         Ok(())
     }
     fn Drop(&self, data: Ref<IDataObject>, _: MODIFIERKEYS_FLAGS, at: &POINTL, effect: *mut DROPEFFECT) -> Result<()> {
-        unsafe { *effect = DROPEFFECT_LINK };
+        unsafe { *effect = gentle(*effect) };
         let files = data.as_ref().map(files).unwrap_or_default();
         self.poster.to("dock", DropMessage::Files(files, at.x, at.y));
         Ok(())
     }
+}
+
+/// The dock only remembers where a file is. Never answers "move": the source
+/// would delete its file.
+fn gentle(allowed: DROPEFFECT) -> DROPEFFECT {
+    [DROPEFFECT_LINK, DROPEFFECT_COPY].into_iter().find(|e| allowed.contains(*e)).unwrap_or(DROPEFFECT_NONE)
 }
 
 fn files_format() -> FORMATETC {
