@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <!-- One colour with the face cut out, for tray icons and print. -->
+  <mask id="face"><rect width="100" height="100" fill="#fff"/><path d="M25 63C25 84 50 84 50 66C50 84 75 84 75 63" fill="none" stroke="#000" stroke-width="10.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <ellipse cx="33" cy="46" rx="7" ry="8" fill="#000"/><ellipse cx="67" cy="46" rx="7" ry="8" fill="#000"/></mask>
+  <path d="M66 5C58 2 50 8 45 15C36 28 5 34 5 62C5 84 24 96 50 96S95 84 95 62C95 44 82 35 71 28C62 22 61 15 67 11C70 9 69 6 66 5Z" fill="#fff" mask="url(#face)"/>
+</svg>
