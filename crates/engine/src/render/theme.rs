@@ -1,0 +1,33 @@
+//! The theme that is showing now, with its folder.
+use std::{borrow::Cow, path::PathBuf};
+use windows::Win32::Graphics::Direct2D::Common::D2D1_COLOR_F;
+use winthemr_theme::{resolve_asset, resolve_color, Rgba, Theme};
+
+#[derive(Default)]
+pub struct ThemeCtx {
+    pub theme: Theme,
+    pub root: PathBuf,
+    /// Made or already trusted by this user, so `Open` actions need no question.
+    pub trusted: bool,
+}
+
+impl ThemeCtx {
+    pub fn rgba(&self, color: &str) -> Rgba { resolve_color(&self.theme, color) }
+    pub fn color(&self, color: &str) -> D2D1_COLOR_F { to_d2d(self.rgba(color)) }
+    pub fn color_or(&self, color: Option<&String>, fallback: &str) -> D2D1_COLOR_F { self.color(color.map_or(fallback, |c| c.as_str())) }
+    /// The bytes of an asset and its lowercase extension.
+    pub fn asset(&self, reference: &str) -> anyhow::Result<(Cow<'static, [u8]>, String)> {
+        let asset = resolve_asset(&self.root, reference)?;
+        Ok((asset.bytes()?, asset.extension()))
+    }
+}
+
+pub fn to_d2d(c: Rgba) -> D2D1_COLOR_F {
+    let [r, g, b, a] = c.to_f32();
+    D2D1_COLOR_F { r, g, b, a }
+}
+pub fn with_alpha(c: D2D1_COLOR_F, k: f32) -> D2D1_COLOR_F { D2D1_COLOR_F { a: c.a * k, ..c } }
+pub fn mix(a: D2D1_COLOR_F, b: D2D1_COLOR_F, t: f32) -> D2D1_COLOR_F {
+    let f = |x: f32, y: f32| x + (y - x) * t;
+    D2D1_COLOR_F { r: f(a.r, b.r), g: f(a.g, b.g), b: f(a.b, b.b), a: f(a.a, b.a) }
+}
