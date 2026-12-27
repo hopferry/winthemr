@@ -1,0 +1,70 @@
+name: setup
+on:
+  push:
+    branches: [main]
+    paths: [apps/setup/**, assets/brand/**, scripts/ci/package.ps1, .github/workflows/setup.yml]
+  workflow_dispatch:
+permissions: { contents: read }
+concurrency: { group: "setup-${{ github.ref }}", cancel-in-progress: true }
+
+jobs:
+  page:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm, cache-dependency-path: apps/setup/package-lock.json }
+      - run: npm --prefix apps/setup ci --no-fund --no-audit
+      - run: npm --prefix apps/setup run check
+
+  build:
+    strategy:
+      fail-fast: false
+      matrix: { include: [{ os: windows-2025, arch: x64 }, { os: windows-11-arm, arch: arm64 }] }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    env: { TARGET: apps/setup/src-tauri/target }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm, cache-dependency-path: apps/setup/package-lock.json }
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            apps/setup/src-tauri/target
+          key: setup-${{ matrix.arch }}-${{ hashFiles('apps/setup/src-tauri/Cargo.lock') }}
+          restore-keys: setup-${{ matrix.arch }}-
+      - run: npm --prefix apps/setup ci --no-fund --no-audit
+      - run: npm --prefix apps/setup run build
+      - run: cargo build --release --locked --workspace --manifest-path apps/setup/src-tauri/Cargo.toml
+      - run: cargo test --release --locked -p winthemr-setup-core --manifest-path apps/setup/src-tauri/Cargo.toml
+      - shell: powershell
+        run: ./apps/setup/tests/dummies.ps1 -Arch ${{ matrix.arch }}
+      - uses: actions/upload-artifact@v4
+        with: { name: "setups-${{ matrix.arch }}", path: setups, compression-level: 0 }
+
+  # Both use the real folders and registry, so each gets its own PC.
+  test:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, windows-11-arm]
+        suite: [silent, window]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    env: { ARCH: "${{ matrix.os == 'windows-2025' && 'x64' || 'arm64' }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: "setups-${{ env.ARCH }}", path: setups }
+      - shell: powershell
+        run: ./apps/setup/tests/${{ matrix.suite }}.ps1 -Setups setups
+      - name: Setup's own log
+        if: always()
+        shell: powershell
+        run: Get-Content "$env:LOCALAPPDATA\WinThemr\logs\setup.log", "$env:TEMP\WinThemr-uninstall.log" -ErrorAction SilentlyContinue
+      - uses: actions/upload-artifact@v4
+        if: always() && matrix.suite == 'window'
+        with: { name: "screens-${{ env.ARCH }}", path: screens }
