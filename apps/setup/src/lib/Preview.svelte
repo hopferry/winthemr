@@ -13,9 +13,20 @@
     painter = new DesktopPainter(canvas, new SampleData())
     painter.shaderWidth = live ? width : 320
     painter.playing = live && !matchMedia('(prefers-reduced-motion: reduce)').matches
+    if (live) painter.onpaint = watchSpeed()
     painter.resize(width * devicePixelRatio, ((width * 9) / 16) * devicePixelRatio)
     return () => painter?.destroy()
   })
+  /** Without a graphics chip the moving picture would keep the whole PC busy. */
+  function watchSpeed() {
+    let count = 0, start = 0
+    return () => {
+      if (count++ === 3) start = performance.now()
+      if (count < 11) return
+      if (performance.now() - start > 900) painter!.playing = false
+      painter!.onpaint = null
+    }
+  }
   $effect(() => {
     if (!painter) return
     painter.theme = $state.snapshot(theme) as Theme

@@ -122,6 +122,14 @@ pub async fn uninstall(app: AppHandle, dir: PathBuf, remove_data: bool, progress
     work(app, move |_| uninstall::run(&uninstall::Options { dir, remove_data }, &|p| { let _ = progress.send(p); })).await
 }
 
+/// The switch on the last screen.
+#[tauri::command]
+pub fn set_autostart(dir: PathBuf, on: bool) -> bool {
+    let done = install::set_autostart(&dir, on);
+    log::line(format!("start with Windows: {on}, worked: {done}"));
+    done
+}
+
 /// Closes setup, and opens WinThemr if asked.
 #[tauri::command]
 pub fn finish(app: AppHandle, open: Option<PathBuf>) {

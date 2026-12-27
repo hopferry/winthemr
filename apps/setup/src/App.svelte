@@ -1,6 +1,6 @@
 <script lang="ts">
   import { fade } from 'svelte/transition'
-  import { css } from './lib/color'
+  import { css, ground } from './lib/color'
   import Confetti from './lib/Confetti.svelte'
   import Drip from './lib/Drip.svelte'
   import Paint from './lib/Paint.svelte'
@@ -20,6 +20,7 @@
   let notes = $state<string[]>([])
   let problem = $state<Problem>({ message: '', log: null })
   let keepThemes = $state(true)
+  let offerAutostart = $state(false)
 
   const look = $derived(info?.looks.find((l) => l.meta.id === choices.theme))
   const palette = $derived(look && screen !== 'welcome' ? look.palette : {})
@@ -52,20 +53,24 @@
       screen = 'failed'
     }
   }
-  const install = () => work('installing', 'done', async (p) => (await setup).install({ ...choices, allowDowngrade: info!.newer }, p))
+  const install = () => {
+    offerAutostart = !!look && !choices.autostart
+    return work('installing', 'done', async (p) => (await setup).install({ ...choices, allowDowngrade: info!.newer }, p))
+  }
   const uninstall = () => work('removing', 'removed', async (p) => (await setup).uninstall(info!.dir, !keepThemes, p))
   const finish = async (open: string | null = null) => (await setup).finish(open)
 
   /** Shows one screen with made-up content, for screenshots. */
   function show(name: Screen) {
     screen = name
+    offerAutostart = true
     progress = name === 'removing' ? { percent: 45, label: 'Putting your desktop back' } : { percent: 62, label: 'Moving in' }
     problem = { message: "There isn't enough free space on that drive.", log: 'C:\\Users\\Sam\\AppData\\Local\\WinThemr\\logs\\setup.log' }
   }
   const busy = $derived(screen === 'installing' || screen === 'removing')
 </script>
 
-<main style:--a={css('$accent', palette, '#7c5cff').slice(0, 7)} style:--b={css('$accent2', palette, '#22d3ee').slice(0, 7)} style:--bg={css('$bg', palette, '#0e0f1a').slice(0, 7)}>
+<main style:--a={css('$accent', palette, '#7c5cff').slice(0, 7)} style:--b={css('$accent2', palette, '#22d3ee').slice(0, 7)} style:--bg={ground(palette)}>
   <Paint {level}>
     {#if busy}<div class="surfer" in:fade={{ duration: 200 }}><Drip size={150} mood={screen === 'removing' ? 'happy' : 'busy'} /></div>{/if}
     {#snippet below()}{#if busy}<p class="percent" in:fade={{ duration: 200 }}>{Math.round(progress.percent)}%</p>{/if}{/snippet}
@@ -83,6 +88,9 @@
         {:else if screen === 'done'}
           <Confetti />
           <Message mood="joy" title="You're all set." text={look && !notes.length ? `${look.meta.name} is on your desktop. Now make it yours.` : 'WinThemr is ready when you are.'} {notes}>
+            {#snippet extra()}
+              {#if offerAutostart}<div class="keep"><Switch bind:checked={choices.autostart} onchange={async (on) => (await setup).setAutostart(choices.dir, on)} label="Start with Windows, so your look is back after a restart" /></div>{/if}
+            {/snippet}
             <button class="primary" onclick={() => finish(choices.dir)}>Open WinThemr</button>
             <button class="secondary" onclick={() => finish()}>Close</button>
           </Message>

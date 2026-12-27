@@ -59,27 +59,32 @@ $p = Start-Process $setup -PassThru
 Stop-Setup $p
 Remove-Item Env:WEBVIEW2_BROWSER_EXECUTABLE_FOLDER
 
-# Only now, because windows that were killed above may hold on to the port.
-$env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-port=9222'
+$env:WT_DUMMY_LOG = "$env:RUNNER_TEMP\dummy.log"
 Write-Host 'Install through the window'
-$p = Start-Process $setup -PassThru; $null = $p.Handle
+$p = Start-Process $setup '--test-port 9222' -PassThru; $null = $p.Handle
 Invoke-Page click "Let's go"
 Invoke-Page click 'Keep my desktop'
+Invoke-Page click 'Night Drive'
 Invoke-Page click 'Desktop shortcut'
-Invoke-Page click 'Install'
+Start-Sleep 1; Save-Window 'real-choice'
+Invoke-Page click 'Install with Night Drive'
 Invoke-Page see "You're all set."
 Save-Window 'real-done'
+Invoke-Page click 'Start with Windows'
 Invoke-Page click 'Close'
 if (-not $p.WaitForExit(15000) -or $p.ExitCode) { throw "Setup ended with $($p.ExitCode)" }
 if (-not (Test-Path "$dir\WinThemr.exe") -or -not (Test-Path "$([Environment]::GetFolderPath('Desktop'))\WinThemr.lnk")) { throw 'Nothing was installed' }
+if ((Get-Content $env:WT_DUMMY_LOG) -notcontains 'winthemr-engine: apply night-drive') { throw 'The look was not applied' }
+
+if (-not (Get-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Run).WinThemr) { throw 'The autostart switch did nothing' }
 
 Write-Host 'Offer an update'
-$p = Start-Process (Resolve-Path "$Setups/setup-0.2.0.exe").Path -PassThru
+$p = Start-Process (Resolve-Path "$Setups/setup-0.2.0.exe").Path '--test-port 9222' -PassThru
 Invoke-Page see 'A fresh coat of paint.'; Start-Sleep 1; Save-Window 'update'
 Stop-Setup $p
 
 Write-Host 'Uninstall through the window'
-$p = Start-Process "$dir\uninstall.exe" '--uninstall' -PassThru; $null = $p.Handle
+$p = Start-Process "$dir\uninstall.exe" '--uninstall --test-port 9222' -PassThru; $null = $p.Handle
 Invoke-Page click 'Remove'
 Invoke-Page see 'All clean.'
 Invoke-Page click 'Close'

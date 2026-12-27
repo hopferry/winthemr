@@ -56,7 +56,7 @@
         <span><Preview theme={look} width={130} /></span>{look.meta.name}
       </button>
     {/each}
-    <button role="radio" aria-checked={!choices.theme} tabindex={choices.theme ? -1 : 0} class={['keep', { on: !choices.theme }]} onclick={() => (choices.theme = null)}><span>As it is</span>Keep my desktop</button>
+    <button role="radio" aria-checked={!choices.theme} aria-label="Keep my desktop" tabindex={choices.theme ? -1 : 0} class={['keep', { on: !choices.theme }]} onclick={() => (choices.theme = null)}><span>As it is</span>Keep my desktop</button>
   </div>
 </section>
 

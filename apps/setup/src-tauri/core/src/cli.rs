@@ -36,6 +36,8 @@ pub struct Args {
     pub fail_at: Option<String>,
     /// Tests only: show one screen with sample data and change nothing.
     pub demo: Option<String>,
+    /// Tests only: lets a script work the page through this debugging port.
+    pub port: Option<u16>,
 }
 
 pub fn parse(args: impl IntoIterator<Item = String>) -> Outcome<Args> {
@@ -61,6 +63,7 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> Outcome<Args> {
             "--log" => out.log = Some(value()?.into()),
             "--test-fail-at" => out.fail_at = Some(value()?),
             "--test-screen" => out.demo = Some(value()?),
+            "--test-port" => out.port = value()?.parse().ok(),
             _ => return Err(Fail::new(Code::BadArguments, format!("Setup doesn't know the option {name}. Try --help."))),
         }
     }

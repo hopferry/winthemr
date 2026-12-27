@@ -30,19 +30,23 @@ pub fn run(args: Args) -> i32 {
     }
     // Closing the window before anything was done is not a success.
     let state = State { args: args.clone(), busy: AtomicBool::new(false), exit_code: Mutex::new(Code::Failed as i32) };
+    let port = args.port;
     let app = tauri::Builder::default()
         .manage(state)
-        .invoke_handler(tauri::generate_handler![commands::info, commands::ready, commands::check_folder, commands::pick_folder, commands::install, commands::uninstall, commands::finish])
+        .invoke_handler(tauri::generate_handler![commands::info, commands::ready, commands::check_folder, commands::pick_folder, commands::install, commands::uninstall, commands::set_autostart, commands::finish])
         .register_uri_scheme_protocol("builtin", |_, request| built_in_asset(request.uri().path()))
-        .setup(|app| {
-            let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
+        .setup(move |app| {
+            let mut window = WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
                 .title("WinThemr Setup")
                 .inner_size(920.0, 580.0)
                 .center().resizable(false).maximizable(false).decorations(false).shadow(true).visible(false)
                 .background_color(tauri::window::Color(14, 15, 26, 255))
                 // Must not leave anything in the user's profile.
-                .data_directory(cleanup::scratch().join("webview"))
-                .build()?;
+                .data_directory(cleanup::scratch().join("webview"));
+            if let Some(port) = port {
+                window = window.additional_browser_args(&format!("--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --remote-debugging-port={port}"));
+            }
+            let window = window.build()?;
             // The page shows the window once it is drawn; don't hide for ever if it can't.
             std::thread::spawn(move || {
                 std::thread::sleep(Duration::from_secs(8));

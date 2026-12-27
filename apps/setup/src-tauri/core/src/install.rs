@@ -31,6 +31,10 @@ pub fn current() -> Option<Current> {
     })
 }
 
+pub fn set_autostart(dir: &Path, on: bool) -> bool {
+    if on { registry::set_autostart(dir).is_ok() } else { registry::remove_autostart(dir); true }
+}
+
 /// Why `dir` can't be used, or `None` if it can.
 pub fn problem_with(dir: &Path, needed: u64) -> Option<Fail> {
     let bad = |text: &str| Some(Fail::new(Code::BadArguments, text));
