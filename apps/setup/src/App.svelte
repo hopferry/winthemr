@@ -21,8 +21,8 @@
   let problem = $state<Problem>({ message: '', log: null })
   let keepThemes = $state(true)
 
-  const look = $derived(info?.looks.find((l) => l.theme.meta.id === choices.theme))
-  const palette = $derived(look && screen !== 'welcome' ? look.theme.palette : {})
+  const look = $derived(info?.looks.find((l) => l.meta.id === choices.theme))
+  const palette = $derived(look && screen !== 'welcome' ? look.palette : {})
   const level = $derived({
     welcome: 24, looks: 0, installing: 27 + progress.percent * 0.26, done: 104, failed: 9,
     remove: 9, removing: 53 - progress.percent * 0.26, removed: 9,
@@ -30,7 +30,7 @@
 
   setup.then(async (s) => {
     info = await s.info()
-    choices = { ...choices, dir: info.dir, autostart: info.autostart, desktopShortcut: info.desktopShortcut, theme: info.installed ? null : (info.looks[0]?.theme.meta.id ?? null) }
+    choices = { ...choices, dir: info.dir, autostart: info.autostart, desktopShortcut: info.desktopShortcut, theme: info.installed ? null : (info.looks[0]?.meta.id ?? null) }
     screen = info.uninstall ? 'remove' : 'welcome'
     if (info.demo) show(info.demo as Screen)
     // Two frames: the first one draws, so the window never opens empty.
@@ -82,7 +82,7 @@
           <Working {progress} />
         {:else if screen === 'done'}
           <Confetti />
-          <Message mood="joy" title="You're all set." text={look && !notes.length ? `${look.theme.meta.name} is on your desktop. Now make it yours.` : 'WinThemr is ready when you are.'} {notes}>
+          <Message mood="joy" title="You're all set." text={look && !notes.length ? `${look.meta.name} is on your desktop. Now make it yours.` : 'WinThemr is ready when you are.'} {notes}>
             <button class="primary" onclick={() => finish(choices.dir)}>Open WinThemr</button>
             <button class="secondary" onclick={() => finish()}>Close</button>
           </Message>

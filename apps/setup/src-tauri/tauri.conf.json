@@ -2,10 +2,10 @@
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "WinThemr Setup",
   "identifier": "io.github.hopferry.winthemr.setup",
-  "build": { "frontendDist": "../dist", "devUrl": "http://localhost:5173" },
+  "build": { "frontendDist": "../dist", "devUrl": "http://localhost:5174" },
   "app": {
     "windows": [],
-    "security": { "csp": "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src ipc: http://ipc.localhost" }
+    "security": { "csp": "default-src 'self'; img-src 'self' data: http://builtin.localhost; style-src 'self' 'unsafe-inline'; connect-src ipc: http://ipc.localhost http://builtin.localhost" }
   },
   "bundle": {
     "active": false,

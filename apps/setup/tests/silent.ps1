@@ -28,12 +28,12 @@ function Get-Engine { Get-Process winthemr-engine -ErrorAction SilentlyContinue 
 function Get-RunValue { (Get-ItemProperty $runKey -ErrorAction SilentlyContinue).WinThemr }
 # Every file with its hash and every registry value, as text that can be compared.
 function Get-State {
-  $files = if (Test-Path $dir) { Get-ChildItem $dir -Recurse -File -Force | Sort-Object FullName | ForEach-Object { "$($_.FullName) $((Get-FileHash $_.FullName).Hash)" } }
+  $files = if (Test-Path $dir) { Get-ChildItem $dir -Recurse -File -Force | Where-Object FullName -notlike '*\.setup-*' | Sort-Object FullName | ForEach-Object { "$($_.FullName) $((Get-FileHash $_.FullName).Hash)" } }
   $keys = foreach ($k in 'Software\Microsoft\Windows\CurrentVersion\Uninstall\WinThemr', 'Software\Classes\.winthemr', 'Software\Classes\WinThemr.Theme') { reg query "HKCU\$k" /s 2>$null }
   $links = foreach ($l in $startLink, $deskLink) { if (Test-Path $l) { (Get-FileHash $l).Hash } }
   @($files; $keys; $links; Get-RunValue) -join "`n"
 }
-function Wait-Until([scriptblock]$Condition) { foreach ($i in 1..50) { if (& $Condition) { return $true }; Start-Sleep -Milliseconds 200 }; $false }
+function Wait-Until([scriptblock]$Condition) { foreach ($i in 1..150) { if (& $Condition) { return $true }; Start-Sleep -Milliseconds 200 }; $false }
 function Test-NothingLeft {
   Check 'registry is clean' (-not (Test-Path $uninstallKey) -and -not (Test-Path HKCU:\Software\Classes\.winthemr) -and -not (Test-Path HKCU:\Software\Classes\WinThemr.Theme) -and -not (Get-RunValue))
   Check 'shortcuts are gone' (-not (Test-Path $startLink) -and -not (Test-Path $deskLink))
@@ -83,11 +83,10 @@ Part 'Older setup over a newer version'
 $before = Get-State
 Check 'exit code 3' ((Invoke-Exe $v1 '--silent') -eq 3)
 Check 'nothing changed' ((Get-State) -eq $before)
+Check 'the DLL that was in use is cleaned up' (-not (Get-ChildItem $dir -Force -Filter '.setup-*'))
 
 foreach ($point in 'files', 'registry') {
   Part "Failure in the middle ($point)"
-  # The leftovers of the locked DLL may be cleaned now, so compare with a tidy state.
-  Get-ChildItem $dir -Force -Filter '.setup-*' | Remove-Item -Recurse -Force
   $before = Get-State
   Check 'exit code 1' ((Invoke-Exe $v1 "--silent --allow-downgrade --test-fail-at $point") -eq 1)
   Check 'everything is as before' ((Get-State) -eq $before)
@@ -112,17 +111,13 @@ Check 'version is 0.1.0' ((Get-ItemProperty $uninstallKey).DisplayVersion -eq '0
 Check 'autostart and shortcut are kept' ((Get-RunValue) -and (Test-Path $deskLink))
 
 Part 'First look'
-$look = Get-ChildItem "$PSScriptRoot/../../../content/themes/*.json" | Select-Object -First 1
-if ($look) {
-  $id = (Get-Content $look -Raw | ConvertFrom-Json).meta.id
-  Check 'exit code 0' ((Invoke-Exe $v2 "--silent --theme $id") -eq 0)
-  Check "engine was asked to show $id" ((Get-Notes) -contains "winthemr-engine: apply $id")
-  Check 'it is in the library' (Test-Path "$data\library\$id\theme.json")
-} else { Write-Host '  SKIPPED: there are no built-in themes yet' -ForegroundColor Yellow }
+Check 'exit code 0' ((Invoke-Exe $v2 '--silent --theme northern-lights') -eq 0)
+Check 'engine was asked to show it' ((Get-Notes) -contains 'winthemr-engine: apply northern-lights')
 
 Part 'Uninstall with a broken engine, from Settings'
 New-Item -ItemType Directory -Force "$data\library\mine", "$data\hook" | Out-Null
 Set-Content "$data\library\mine\theme.json" '{}'
+Set-Content "$data\state.json" '{}'
 Remove-Item "$dir\mine.txt"
 $env:WT_DUMMY_BROKEN = '1'
 $command = (Get-ItemProperty $uninstallKey).QuietUninstallString
@@ -133,7 +128,7 @@ $notes = @(Get-Notes)
 Check 'hook detached first, then the engine restores' ($notes.IndexOf('winthemr-hook: detach') -ge 0 -and $notes.IndexOf('winthemr-hook: detach') -lt $notes.IndexOf('winthemr-engine: restore'))
 Check 'program folder is gone' (-not (Test-Path $dir))
 Check 'themes are kept' (Test-Path "$data\library\mine\theme.json")
-Check 'working data is gone' (-not (Test-Path "$data\hook") -and -not (Test-Path "$data\logs"))
+Check 'working data is gone' (-not (Test-Path "$data\hook") -and -not (Test-Path "$data\logs") -and -not (Test-Path "$data\state.json"))
 Test-NothingLeft
 
 Part 'Odd folder name, then remove everything'

@@ -1,9 +1,11 @@
 import { svelte } from '@sveltejs/vite-plugin-svelte'
+import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vite'
 
 export default defineConfig({
   plugins: [svelte()],
-  // Samples for `npm run dev` are read from the repo's content folder.
-  server: { port: 5173, strictPort: true, fs: { allow: ['../..'] } },
+  // Previews are drawn by the studio's renderer, so both show the same picture.
+  resolve: { alias: { $lib: fileURLToPath(new URL('../studio/src/lib', import.meta.url)) } },
+  server: { port: 5174, strictPort: true, fs: { allow: ['../..'] } },
   build: { target: 'edge120', assetsInlineLimit: 0 },
 })

@@ -1,14 +1,26 @@
 //! The setup window.
 use crate::{commands, plain};
-use std::{sync::{atomic::{AtomicBool, Ordering}, Mutex}, time::Duration};
-use tauri::{Manager, WebviewUrl, WebviewWindowBuilder, WindowEvent};
+use std::{borrow::Cow, sync::{atomic::{AtomicBool, Ordering}, Mutex}, time::Duration};
+use tauri::{http::Response, Manager, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 use winthemr_setup_core::{cleanup, cli::Args, error::Code, log};
+use winthemr_theme::resolve_asset;
 
 pub struct State {
     pub args: Args,
     /// Files are being changed: the window must stay open.
     pub busy: AtomicBool,
     pub exit_code: Mutex<i32>,
+}
+
+/// Pictures and shaders of built-in themes, for the previews.
+fn built_in_asset(path: &str) -> Response<Cow<'static, [u8]>> {
+    let asset = resolve_asset("", &format!("builtin:{}", path.trim_start_matches('/')));
+    let kind = asset.as_ref().map_or("text/plain", |a| match a.extension().as_str() { "jpg" => "image/jpeg", "png" => "image/png", "svg" => "image/svg+xml", _ => "text/plain" });
+    let answer = Response::builder().header("Content-Type", kind).header("Access-Control-Allow-Origin", "*");
+    match asset.and_then(|a| a.bytes()) {
+        Ok(bytes) => answer.body(bytes),
+        Err(_) => answer.status(404).body(Cow::Borrowed(&[][..])),
+    }.unwrap()
 }
 
 pub fn run(args: Args) -> i32 {
@@ -21,6 +33,7 @@ pub fn run(args: Args) -> i32 {
     let app = tauri::Builder::default()
         .manage(state)
         .invoke_handler(tauri::generate_handler![commands::info, commands::ready, commands::check_folder, commands::pick_folder, commands::install, commands::uninstall, commands::finish])
+        .register_uri_scheme_protocol("builtin", |_, request| built_in_asset(request.uri().path()))
         .setup(|app| {
             let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
                 .title("WinThemr Setup")

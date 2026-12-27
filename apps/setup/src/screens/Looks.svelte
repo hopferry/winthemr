@@ -7,8 +7,8 @@
   import type { Choices, Info } from '../lib/types'
 
   let { info, choices = $bindable(), back, install }: { info: Info; choices: Choices; back: () => void; install: () => void } = $props()
-  const chosen = $derived(info.looks.find((l) => l.theme.meta.id === choices.theme))
-  const ids = $derived([...info.looks.map((l) => l.theme.meta.id as string | null), null])
+  const chosen = $derived(info.looks.find((l) => l.meta.id === choices.theme))
+  const ids = $derived([...info.looks.map((l) => l.meta.id as string | null), null])
   let problem = $state<string | null>(null)
   let row: HTMLElement
 
@@ -30,7 +30,7 @@
 <section>
   <div class="stage">
     {#if chosen}
-      <Preview look={chosen} width={536} live />
+      <Preview theme={chosen} width={536} live />
     {:else}
       <div class="own"><Drip size={120} /></div>
     {/if}
@@ -40,9 +40,9 @@
     <p>Change anything later, or go back to your own desktop with one click.</p>
     <div class="about">
       {#if chosen}
-        <div class="dots">{#each ['accent', 'accent2', 'text', 'bg'] as key}<i style:background={css(`$${key}`, chosen.theme.palette)}></i>{/each}</div>
-        <h2>{chosen.theme.meta.name}</h2>
-        <p>{chosen.theme.meta.description}</p>
+        <div class="dots">{#each ['accent', 'accent2', 'text', 'bg'] as key}<i style:background={css(`$${key}`, chosen.palette)}></i>{/each}</div>
+        <h2>{chosen.meta.name}</h2>
+        <p>{chosen.meta.description}</p>
       {:else}
         <h2>Keep my desktop</h2>
         <p>Nothing changes until you pick something in WinThemr.</p>
@@ -50,10 +50,10 @@
     </div>
   </div>
   <div class="row" role="radiogroup" tabindex="-1" aria-label="First look" bind:this={row} onkeydown={keys}>
-    {#each info.looks as look (look.theme.meta.id)}
-      {const on = $derived(look.theme.meta.id === choices.theme)}
-      <button role="radio" aria-checked={on} aria-label={look.theme.meta.name} tabindex={on ? 0 : -1} class={{ on }} onclick={() => (choices.theme = look.theme.meta.id)}>
-        <span><Preview {look} width={130} /></span>{look.theme.meta.name}
+    {#each info.looks as look (look.meta.id)}
+      {const on = $derived(look.meta.id === choices.theme)}
+      <button role="radio" aria-checked={on} aria-label={look.meta.name} tabindex={on ? 0 : -1} class={{ on }} onclick={() => (choices.theme = look.meta.id)}>
+        <span><Preview theme={look} width={130} /></span>{look.meta.name}
       </button>
     {/each}
     <button role="radio" aria-checked={!choices.theme} tabindex={choices.theme ? -1 : 0} class={['keep', { on: !choices.theme }]} onclick={() => (choices.theme = null)}><span>As it is</span>Keep my desktop</button>
@@ -69,7 +69,7 @@
     <button class={['folder', { bad: problem }]} title={choices.dir} onclick={changeFolder}>{problem ?? shortDir} <u>Change</u></button>
   </div>
   <button class="secondary" onclick={back}>Back</button>
-  <button class="primary" disabled={!!problem} onclick={install}>{chosen ? `Install with ${chosen.theme.meta.name}` : 'Install'}</button>
+  <button class="primary" disabled={!!problem} onclick={install}>{chosen ? `Install with ${chosen.meta.name}` : 'Install'}</button>
 </footer>
 
 <style>

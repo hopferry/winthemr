@@ -19,14 +19,11 @@ pub struct Info {
     size_mb: u32,
     autostart: bool,
     desktop_shortcut: bool,
-    looks: Vec<Look>,
+    looks: Vec<&'static Theme>,
     /// Something to know before installing, such as the wrong processor type.
     notice: Option<&'static str>,
     demo: Option<String>,
 }
-
-#[derive(Serialize)]
-pub struct Look { theme: &'static Theme, shader: Option<&'static str> }
 
 fn payload() -> Outcome<Payload<'static>> {
     Payload::parse(resource::embedded().ok_or_else(|| Fail::new(Code::Failed, "This copy of setup has no program files in it. Please download it again."))?)
@@ -46,7 +43,7 @@ pub fn info(state: tauri::State<State>) -> Info {
         size_mb: header.as_ref().map_or(0, |h| (h.total_size() as f64 / 1e6).ceil() as u32),
         autostart: args.autostart || current.as_ref().is_some_and(|c| c.autostart),
         desktop_shortcut: args.desktop_shortcut || current.as_ref().is_some_and(|c| c.desktop_shortcut),
-        looks: if args.uninstall { vec![] } else { looks::choices().into_iter().map(|theme| Look { theme, shader: looks::shader_source(theme) }).collect() },
+        looks: if args.uninstall { vec![] } else { looks::choices() },
         notice: notice(header.as_ref()),
         demo: args.demo.clone(),
         version,

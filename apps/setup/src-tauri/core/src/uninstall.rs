@@ -8,9 +8,10 @@ pub struct Options {
     pub remove_data: bool,
 }
 
-/// Folders of the data folder that only matter while WinThemr is installed.
-const WORKING_DATA: [&str; 4] = ["hook", "restore", "logs", "cache"];
-const USER_DATA: [&str; 2] = ["library", "state.json"];
+/// Parts of the data folder that only matter while WinThemr is installed. A
+/// kept `state.json` would bring the old look back after a new install.
+const WORKING_DATA: [&str; 7] = ["hook", "restore", "logs", "cache", "applied", "taskbar-hidden", "state.json"];
+const USER_DATA: [&str; 3] = ["library", "notes.json", "allowed.json"];
 
 /// Where the copy to remove lives: next to this exe, or where Windows says.
 pub fn find() -> Option<PathBuf> {

@@ -49,7 +49,11 @@ pub fn problem_with(dir: &Path, needed: u64) -> Option<Fail> {
 /// Installs and returns warnings in plain words. On `Err` nothing has changed.
 pub fn run(options: &Options, payload: &Payload, progress: OnProgress) -> Outcome<Vec<String>> {
     let (dir, new_version) = (&options.dir, &payload.header.version);
-    let step = |percent, label| { log::line(label); progress(Progress { percent, label }) };
+    let logged = std::cell::Cell::new("");
+    let step = |percent, label| {
+        if logged.replace(label) != label { log::line(label); }
+        progress(Progress { percent, label })
+    };
     log::line(format!("installing {new_version} ({}) to {}", payload.header.arch, dir.display()));
     transaction::recover(dir);
     let before = registry::existing().filter(|e| Installed::find(&e.dir).is_some());

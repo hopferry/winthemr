@@ -15,7 +15,6 @@ public static class SetupWindow {
 [void][WtDesktop]::SetProcessDPIAware()
 $setup = (Resolve-Path "$Setups/setup-0.1.0.exe").Path
 $dir = "$env:LOCALAPPDATA\Programs\WinThemr"
-$env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-port=9222'
 New-Item -ItemType Directory -Force $Out | Out-Null
 
 function Wait-Window([string]$Title = 'WinThemr Setup') {
@@ -42,6 +41,9 @@ function Invoke-Page([string]$Action, [string]$Text) { node "$PSScriptRoot/page.
 function Stop-Setup($p) { if (-not $p.HasExited) { Stop-Process $p -Force }; $p.WaitForExit(); Start-Sleep -Milliseconds 700 }
 
 Clear-Desktop
+# The ARM runner starts with its Start menu open, on top of everything.
+Stop-Process -Name StartMenuExperienceHost, SearchHost -Force -ErrorAction SilentlyContinue
+Start-Sleep 2
 foreach ($screen in 'welcome', 'looks', 'installing', 'done', 'failed', 'remove', 'removing', 'removed') {
   $extra = if ($screen -like 'remov*') { '--uninstall' }
   $p = Start-Process $setup "--test-screen $screen $extra" -PassThru
@@ -57,6 +59,8 @@ $p = Start-Process $setup -PassThru
 Stop-Setup $p
 Remove-Item Env:WEBVIEW2_BROWSER_EXECUTABLE_FOLDER
 
+# Only now, because windows that were killed above may hold on to the port.
+$env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-port=9222'
 Write-Host 'Install through the window'
 $p = Start-Process $setup -PassThru; $null = $p.Handle
 Invoke-Page click "Let's go"

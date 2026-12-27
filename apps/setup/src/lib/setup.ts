@@ -1,4 +1,5 @@
 /** Calls into the Rust side. In a plain browser (`npm run dev`) samples answer instead. */
+import { assets } from '$lib/render/images'
 import type { Choices, Folder, Info, Progress } from './types'
 
 export interface Setup {
@@ -10,6 +11,8 @@ export interface Setup {
   uninstall(dir: string, removeData: boolean, onProgress: (p: Progress) => void): Promise<string[]>
   finish(open: string | null): Promise<void>
   minimize(): Promise<void>
+  /** Where the page can load `builtin:<kind>/<id>` from. */
+  assetUrl(ref: string): string | null
 }
 
 async function connect(): Promise<Setup> {
@@ -30,7 +33,18 @@ async function connect(): Promise<Setup> {
     uninstall: (dir, removeData, onProgress) => invoke('uninstall', { dir, removeData, progress: channel(onProgress) }),
     finish: (open) => invoke('finish', { open }),
     minimize: () => getCurrentWindow().minimize(),
+    assetUrl: (ref) => (ref.startsWith('builtin:') ? `http://builtin.localhost/${ref.slice(8)}` : null),
   }
 }
 
-export const setup = connect()
+export const setup = connect().then((s) => {
+  assets.use({
+    url: s.assetUrl,
+    text: async (ref) => {
+      const answer = await fetch(s.assetUrl(ref) ?? '')
+      if (!answer.ok) throw new Error(`${ref} is missing`)
+      return answer.text()
+    },
+  })
+  return s
+})

@@ -3,6 +3,7 @@ const [, , action, text] = process.argv
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 const find = `[...document.querySelectorAll(${action === 'click' ? "'button, label'" : "'h1, p'"})].find((e) => (e.getAttribute('aria-label') ?? e.innerText).trim().startsWith(${JSON.stringify(text)}) && !e.disabled)`
 
+let reason = 'the text or button is not there'
 for (let i = 0; i < 100; i++) {
   await wait(200)
   try {
@@ -14,7 +15,7 @@ for (let i = 0; i < 100; i++) {
     const done = (await answer).result?.result?.value
     socket.close()
     if (done) process.exit(0)
-  } catch { /* the page isn't up yet */ }
+  } catch (e) { reason = String(e.cause ?? e) }
 }
-console.error(`Couldn't ${action} "${text}"`)
+console.error(`Couldn't ${action} "${text}": ${reason}`)
 process.exit(1)

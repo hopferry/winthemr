@@ -2,7 +2,7 @@ name: setup
 on:
   push:
     branches: [main]
-    paths: [apps/setup/**, assets/brand/**, scripts/ci/package.ps1, .github/workflows/setup.yml]
+    paths: [apps/setup/**, apps/studio/src/lib/render/**, apps/studio/src/lib/model/**, assets/brand/**, scripts/ci/package.ps1, .github/workflows/setup.yml]
   workflow_dispatch:
 permissions: { contents: read }
 concurrency: { group: "setup-${{ github.ref }}", cancel-in-progress: true }
@@ -57,6 +57,9 @@ jobs:
     env: { ARCH: "${{ matrix.os == 'windows-2025' && 'x64' || 'arm64' }}" }
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        if: matrix.suite == 'window'
+        with: { node-version: 24 }
       - uses: actions/download-artifact@v4
         with: { name: "setups-${{ env.ARCH }}", path: setups }
       - shell: powershell
