@@ -6,6 +6,9 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync } from 'n
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
+// It minimises every window, restyles the desktop and opens a debugging port.
+if (!process.env.CI) { console.error('This changes the whole desktop. Set CI=1 to run it on a PC you can spare.'); process.exit(2); }
+
 const here = resolve(process.argv[2]), shots = resolve('shots');
 const data = mkdtempSync(join(tmpdir(), 'winthemr-')), port = 9333;
 mkdirSync(shots, { recursive: true });
@@ -18,7 +21,7 @@ const running = (name) => Number(ps(`@(Get-Process '${name}' -ErrorAction Silent
 const until = async (what, test, ms = 20_000) => { const end = Date.now() + ms; let last = ''; for (;;) { try { const v = await test(); if (v) return v; } catch (e) { last = e.message; } if (Date.now() > end) throw new Error(`Waited too long for: ${what}. ${last}`); await wait(150); } };
 const ok = (what, good) => { if (!good) throw new Error(`Failed: ${what}`); console.log(`ok  ${what}`); };
 
-ps(`Get-Process wsl, WindowsTerminal -ErrorAction SilentlyContinue | Stop-Process -Force; . '${desktop}'; Clear-Desktop`);
+ps(`. '${desktop}'; Clear-Desktop`);
 // Some WebView2 versions read only the registry, others only the environment.
 const policy = 'HKCU:\\Software\\Policies\\Microsoft\\Edge\\WebView2\\AdditionalBrowserArguments';
 ps(`New-Item -Force '${policy}' | Out-Null; Set-ItemProperty '${policy}' 'WinThemr.exe' '--remote-debugging-port=${port}'`);
@@ -98,6 +101,7 @@ try {
   process.exitCode = 1;
 } finally {
   if (!gone) app.kill();
+  ps(`Remove-ItemProperty '${policy}' 'WinThemr.exe' -ErrorAction SilentlyContinue`);
   try { execFileSync(join(here, 'winthemr-engine.exe'), ['quit'], { env, timeout: 10_000 }); } catch { /* it was not running */ }
   const log = join(data, 'logs');
   if (process.exitCode && existsSync(log)) for (const f of readdirSync(log)) console.log(`--- ${f}\n${readFileSync(join(log, f), 'utf8').slice(-4000)}`);
