@@ -66,9 +66,9 @@
    "name": "Dashboard",
    "width": 230,
    "height": 136,
-   "anchor": "left",
+   "anchor": "topLeft",
    "x": 56,
-   "y": 20,
+   "y": 236,
    "layers": [{"x": 0, "y": 0, "width": 110, "height": 110, "content": {"type": "gauge", "value": "{cpu.percent}", "style": "arc", "fill": {"type": "linear", "stops": ["$accent2", "$accent"], "angle": 90}, "thickness": 9}}, {"x": 0, "y": 32, "width": 110, "height": 42, "content": {"type": "text", "text": "{cpu.percent:0|--}", "style": {"font": "Bahnschrift", "size": 34, "weight": 700, "italic": false, "fill": {"type": "solid", "color": "$text"}, "align": "center", "valign": "middle", "letterSpacing": 0, "glow": 0}}}, {"x": 0, "y": 98, "width": 110, "height": 24, "content": {"type": "text", "text": "CPU", "style": {"font": "Bahnschrift", "size": 15, "weight": 600, "italic": false, "fill": {"type": "solid", "color": "$accent2"}, "align": "center", "valign": "middle", "letterSpacing": 2, "glow": 0}}}, {"x": 120, "y": 0, "width": 110, "height": 110, "content": {"type": "gauge", "value": "{ram.percent}", "style": "arc", "fill": {"type": "linear", "stops": ["$accent2", "$accent"], "angle": 90}, "thickness": 9}}, {"x": 120, "y": 32, "width": 110, "height": 42, "content": {"type": "text", "text": "{ram.percent:0|--}", "style": {"font": "Bahnschrift", "size": 34, "weight": 700, "italic": false, "fill": {"type": "solid", "color": "$text"}, "align": "center", "valign": "middle", "letterSpacing": 0, "glow": 0}}}, {"x": 120, "y": 98, "width": 110, "height": 24, "content": {"type": "text", "text": "RAM", "style": {"font": "Bahnschrift", "size": 15, "weight": 600, "italic": false, "fill": {"type": "solid", "color": "$accent2"}, "align": "center", "valign": "middle", "letterSpacing": 2, "glow": 0}}}]
   }
  ],

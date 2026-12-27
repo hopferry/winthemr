@@ -30,24 +30,13 @@
   {
    "id": "line",
    "name": "Line",
-   "width": 420,
-   "height": 72,
+   "width": 460,
+   "height": 150,
    "anchor": "center",
    "x": 0,
-   "y": 0,
+   "y": -24,
    "clickThrough": true,
-   "layers": [{"x": 0, "y": 0, "width": 420, "height": 40, "content": {"type": "text", "text": "{time:H:mm}", "style": {"font": "Segoe UI Variable Display", "size": 30, "weight": 300, "italic": false, "fill": {"type": "solid", "color": "$text"}, "align": "center", "valign": "middle", "letterSpacing": 4, "glow": 0}}}, {"x": 0, "y": 42, "width": 420, "height": 26, "content": {"type": "text", "text": "{date:dddd d MMMM}", "style": {"font": "Segoe UI Variable Text", "size": 14, "weight": 400, "italic": false, "fill": {"type": "solid", "color": "$muted"}, "align": "center", "valign": "middle", "letterSpacing": 1, "glow": 0}}}]
-  },
-  {
-   "id": "year",
-   "name": "Year",
-   "width": 260,
-   "height": 24,
-   "anchor": "bottom",
-   "x": 0,
-   "y": -56,
-   "clickThrough": true,
-   "layers": [{"x": 0, "y": 11, "width": 260, "height": 2, "content": {"type": "gauge", "value": "{year.percent}", "style": "bar", "fill": {"type": "solid", "color": "$accent2"}, "thickness": 2}}]
+   "layers": [{"x": 0, "y": 0, "width": 460, "height": 88, "content": {"type": "text", "text": "{time:H:mm}", "style": {"font": "Segoe UI Variable Display", "size": 72, "weight": 200, "italic": false, "fill": {"type": "solid", "color": "$text"}, "align": "center", "valign": "middle", "letterSpacing": 2, "glow": 0}}}, {"x": 0, "y": 90, "width": 460, "height": 28, "content": {"type": "text", "text": "{date:dddd d MMMM}", "style": {"font": "Segoe UI Variable Text", "size": 17, "weight": 400, "italic": false, "fill": {"type": "solid", "color": "$muted"}, "align": "center", "valign": "middle", "letterSpacing": 1, "glow": 0}}}, {"x": 170, "y": 140, "width": 120, "height": 2, "content": {"type": "gauge", "value": "{day.percent}", "style": "bar", "fill": {"type": "solid", "color": "$accent"}, "thickness": 2, "track": "#FFFFFF1F"}}]
   }
  ],
  "taskbar": {

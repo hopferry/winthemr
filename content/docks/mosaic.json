@@ -1,0 +1,40 @@
+{
+ "id": "mosaic",
+ "name": "Mosaic",
+ "description": "Big colourful tiles, small and wide.",
+ "taskbar": {
+  "styled": true,
+  "alignment": "left",
+  "mode": "full",
+  "background": {
+   "type": "solid",
+   "color": "$surface"
+  },
+  "height": 48,
+  "indicator": "line",
+  "text": "$text"
+ },
+ "start": {
+  "mode": "replacement",
+  "layout": "tiles",
+  "background": {
+   "type": "solid",
+   "color": "$surface"
+  },
+  "radius": 12,
+  "width": 640,
+  "height": 660,
+  "columns": 5,
+  "animation": "slide",
+  "pinned": [
+   {"name": "Files", "icon": "builtin:icon/files", "action": {"type": "open", "target": "explorer.exe"}},
+   {"name": "Browser", "icon": "builtin:icon/browser", "action": {"type": "open", "target": "https://www.wikipedia.org"}},
+   {"name": "Mail", "icon": "builtin:icon/mail", "action": {"type": "open", "target": "mailto:"}},
+   {"name": "Photos", "icon": "builtin:icon/photos", "action": {"type": "open", "target": "ms-photos:"}},
+   {"name": "Music", "icon": "builtin:icon/music", "action": {"type": "open", "target": "shell:My Music"}},
+   {"name": "Notepad", "icon": "builtin:icon/notes", "action": {"type": "open", "target": "notepad.exe"}},
+   {"name": "Calculator", "icon": "builtin:icon/calculator", "action": {"type": "open", "target": "calculator:"}},
+   {"name": "Settings", "icon": "builtin:icon/settings", "action": {"type": "open", "target": "ms-settings:"}}
+  ]
+ }
+}

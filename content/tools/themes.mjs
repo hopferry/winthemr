@@ -45,7 +45,7 @@ const THEMES = [
     dock: { enabled: true, edge: 'left', items: apps('files browser mail notes photos music calculator settings', '-dark'), iconSize: 44, magnify: 1.25, spacing: 12, padding: 12, margin: 20, radius: 12, background: solid('$surface'), border: { color: '#26352D1F', width: 1 }, indicator: 'dot', replaceTaskbar: true },
     mouse: { cursors: { builtin: 'leaf' }, click: { style: 'burst', colors: ['$accent', '$accent2', '#F2A65A'], size: 54 } },
     windows: windows(false, { corners: 'roundSmall', titleBarColor: '#F3E9D4', titleTextColor: '$text' }), sounds: { pack: 'wood' },
-    terminal: terminal('#FBF4E6', '#26352D', '#C4592B', '#E6D9BD', '26352D B03A2E 2F6B4F 9A6A12 2C5F8A 8A3F6B 2A7472 6B6552 5E6A5F C4592B 3D8463 B07E1E 3B78AB A3557F 38908C 26352D') },
+    terminal: terminal('#FBF4E6', '#26352D', '#C4592B', '#E6D9BD', '26352D B03A2E 2F6B4F 9A6A12 2C5F8A 8A3F6B 2A7472 6B6552 5E6A5F B45127 3A7E5F 936917 3B78AB A3557F 307E7A 26352D') },
 
   // The night road. Neon tubes, wide type, islands on the taskbar.
   { meta: ['night-drive', 'Night Drive', 'Neon tubes, a striped sun and the volume turned up.', 'dark neon retro music'],
@@ -57,7 +57,7 @@ const THEMES = [
         gauge([20, 102, 200, 8], '{media.percent}', 'segments', linear(90, '$accent', '$sun'), 6), icon([234, 86, 20, 20], 'E892', '$text', { onClick: media('previous') }), icon([264, 84, 24, 24], '{media.playing:E769/E768|E768}', '$sun', { onClick: media('playPause') }), icon([296, 86, 20, 20], 'E893', '$text', { onClick: media('next') })], at('topRight', -56, 56)),
       widget('equaliser', 'Equaliser', [760, 120], [music([0, 0, 760, 120], 'bars', 48, linear(0, '$accent', '$sun'))], { ...at('bottom', 0, -92), ...through }),
       widget('dash', 'Dashboard', [230, 136], [gauge([0, 0, 110, 110], '{cpu.percent}', 'arc', linear(90, '$accent2', '$accent'), 9), center([0, 32, 110, 42], '{cpu.percent:0|--}', [DIN, 34, 700]), center([0, 98, 110, 24], 'CPU', [DIN, 15, 600], '$accent2', { spacing: 2 }),
-        gauge([120, 0, 110, 110], '{ram.percent}', 'arc', linear(90, '$accent2', '$accent'), 9), center([120, 32, 110, 42], '{ram.percent:0|--}', [DIN, 34, 700]), center([120, 98, 110, 24], 'RAM', [DIN, 15, 600], '$accent2', { spacing: 2 })], at('left', 56, 20)),
+        gauge([120, 0, 110, 110], '{ram.percent}', 'arc', linear(90, '$accent2', '$accent'), 9), center([120, 32, 110, 42], '{ram.percent:0|--}', [DIN, 34, 700]), center([120, 98, 110, 24], 'RAM', [DIN, 15, 600], '$accent2', { spacing: 2 })], at('topLeft', 56, 236)),
     ],
     taskbar: { styled: true, alignment: 'center', mode: 'islands', background: solid('#160833E6'), border: { color: '$accent', width: 1.5 }, radius: 12, margin: 10, height: 50, indicator: 'glow', indicatorColor: '$accent2', text: '$text' },
     start: { mode: 'styled', background: solid('#160833F2'), border: { color: '$accent', width: 1.5 }, radius: 14, text: '$text' },
@@ -90,15 +90,15 @@ const THEMES = [
       widget('sheet', 'Poster', [360, 540], [shape([0, 0, 360, 540], '$surface'), shape([0, 0, 360, 180], '$accent'), disc([180, 0, 180, 180], '$yellow'), text([24, 24, 150, 132], '{date:d}', [DIN, 120, 700], '#FFFFFF', { spacing: -4 }),
         text([24, 196, 312, 104], '{time:HH:mm}', [DIN, 104, 700], '$text', { spacing: -3 }), shape([24, 308, 312, 6], '$text'), text([24, 326, 312, 40], '{date:dddd}', [DIN, 32, 700]), text([24, 362, 312, 34], '{date:MMMM yyyy}', [DIN, 24, 400]),
         shape([0, 420, 120, 120], '$accent2'), disc([20, 440, 80, 80], '$surface'), center([20, 440, 80, 80], '{weather.temp:0|--}°', [DIN, 28, 700]), shape([120, 420, 240, 120], '$text'),
-        text([140, 436, 200, 30], '{media.title|No music}', [DIN, 20, 600], '$surface'), text([140, 464, 200, 24], '{media.artist|Press play}', [DIN, 15], '#D9D2C2'), icon([140, 500, 20, 20], 'E892', '$surface', { onClick: media('previous') }), icon([176, 500, 20, 20], '{media.playing:E769/E768|E768}', '$yellow', { onClick: media('playPause') }), icon([212, 500, 20, 20], 'E893', '$surface', { onClick: media('next') })], at('left', 72, -24)),
-      widget('meters', 'Meters', [180, 180], [shape([0, 0, 180, 180], '$yellow'), ...[['Processor', 'cpu'], ['Memory', 'ram'], ['Drive', 'disk']].flatMap(([label, s], i) => [text([16, 12 + i * 54, 100, 24], label, [DIN, 16, 700]), right([110, 12 + i * 54, 54, 24], `{${s}.percent:0|--}`, [DIN, 16, 700]), shape([16, 40 + i * 54, 148, 10], '#16161A26'), gauge([16, 40 + i * 54, 148, 10], `{${s}.percent}`, 'segments', '$text', 4, '#16161A33')])], at('bottomRight', -72, -112)),
-      widget('dial', 'Dial', [180, 180], [shape([0, 0, 180, 180], '$accent2'), analog([14, 14, 152, 152], '$surface', '$text', '$accent', false)], at('bottomRight', -72, -292)),
+        text([140, 436, 200, 30], '{media.title|No music}', [DIN, 20, 600], '$surface'), text([140, 464, 200, 24], '{media.artist|Press play}', [DIN, 15], '#D9D2C2'), icon([140, 500, 20, 20], 'E892', '$surface', { onClick: media('previous') }), icon([176, 500, 20, 20], '{media.playing:E769/E768|E768}', '$yellow', { onClick: media('playPause') }), icon([212, 500, 20, 20], 'E893', '$surface', { onClick: media('next') })], at('left', 180, -90)),
+      widget('meters', 'Meters', [180, 180], [shape([0, 0, 180, 180], '$yellow'), ...[['Processor', 'cpu'], ['Memory', 'ram'], ['Drive', 'disk']].flatMap(([label, s], i) => [text([16, 12 + i * 54, 100, 24], label, [DIN, 16, 700]), right([110, 12 + i * 54, 54, 24], `{${s}.percent:0|--}`, [DIN, 16, 700]), shape([16, 40 + i * 54, 148, 10], '#16161A26'), gauge([16, 40 + i * 54, 148, 10], `{${s}.percent}`, 'segments', '$text', 4, '#16161A33')])], at('bottomRight', -120, -180)),
+      widget('dial', 'Dial', [180, 180], [shape([0, 0, 180, 180], '$accent2'), analog([14, 14, 152, 152], '$surface', '$text', '$accent', false)], at('bottomRight', -120, -360)),
     ],
     taskbar: { styled: true, alignment: 'left', mode: 'full', background: solid('$text'), height: 48, indicator: 'line', indicatorColor: '$yellow', text: '#F2EBDD', showWidgetsButton: false },
-    start: { mode: 'replacement', layout: 'tiles', background: solid('$surface'), border: { color: '$text', width: 4 }, radius: 0, width: 640, height: 660, columns: 5, text: '$text', animation: 'slide', pinned: apps('files browser mail photos music calculator notes settings', '-dark') },
+    start: { mode: 'replacement', layout: 'tiles', background: solid('$surface'), border: { color: '$text', width: 4 }, radius: 0, width: 640, height: 660, columns: 5, text: '$text', animation: 'slide', pinned: apps('files browser mail photos music calculator notes settings', '-light') },
     mouse: { cursors: { builtin: 'facet', fill: '#FFFFFF', outline: '$text' }, click: { style: 'burst', colors: ['$accent', '$accent2', '$yellow'], size: 60 } },
     windows: windows(false, { corners: 'square', transparency: false, borderColor: '$text' }), sounds: { pack: 'wood' },
-    terminal: terminal('#F2EBDD', '#16161A', '#D13A26', '#F0D9A0', '16161A C2321F 2E7D4F A87400 1F4FA3 8A2F6B 1E7A80 6B665A 55524A D8402B 3B9663 C08A10 3B6CC4 A84586 2C959C 16161A') },
+    terminal: terminal('#F2EBDD', '#16161A', '#D13A26', '#F0D9A0', '16161A C2321F 2C784B 936500 1F4FA3 8A2F6B 1C757A 6B665A 55524A C63A27 2E784F 8D6409 3867BC A84586 22787D 16161A') },
 
   // Under water. Centre stage dial, round shapes, a dock instead of a taskbar.
   { meta: ['abyss', 'Abyss', 'Round, slow and lit from above.', 'dark calm nature'],
@@ -108,7 +108,7 @@ const THEMES = [
       widget('porthole', 'Porthole', [300, 300], [disc([0, 0, 300, 300], glass('#06304A8C', 18), { stroke: ['#FFFFFF40', 2] }), gauge([16, 16, 268, 268], '{day.percent}', 'ring', linear(135, '$accent', '$accent2'), 6, '#FFFFFF22'), ...Array.from({ length: 12 }, (_, i) => disc([146 + 116 * Math.sin((i * Math.PI) / 6), 146 - 116 * Math.cos((i * Math.PI) / 6), 8 - (i % 3 ? 4 : 0), 8 - (i % 3 ? 4 : 0)], '$text', { opacity: 0.7 })),
         center([40, 96, 220, 76], '{time:HH:mm}', [DISPLAY, 66, 300]), center([40, 172, 220, 28], '{date:ddd d MMM}', [TEXT, 18, 500], '$muted')], at('center', 0, -60)),
       ...[['depth', 'Processor', 'cpu', 'E950', -270], ['pressure', 'Memory', 'ram', 'EEA0', 270]].map(([id, label, s, glyph, x]) => widget(id, label, [132, 132], [disc([0, 0, 132, 132], glass('#06304A8C', 18), { stroke: ['#FFFFFF33', 1.5] }), gauge([10, 10, 112, 112], `{${s}.percent}`, 'arc', linear(90, '$accent2', '$accent'), 6, '#FFFFFF22'), icon([56, 28, 20, 20], glyph, '$accent'), center([16, 48, 100, 38], `{${s}.percent:0|--}`, [DISPLAY, 30, 500]), center([16, 88, 100, 20], label, [TEXT, 12, 500], '$muted')], at('center', x, -60))),
-      widget('tide', 'Weather', [200, 72], [text([0, 0, 90, 72], '{weather.temp:0|--}°', [DISPLAY, 50, 300]), text([96, 10, 104, 26], '{weather.text|Weather}', [TEXT, 15, 600]), text([96, 36, 104, 22], '{weather.city|Your city}', [TEXT, 13])], { ...at('topLeft', 40, 28), ...through }),
+      widget('tide', 'Weather', [200, 72], [text([0, 0, 90, 72], '{weather.temp:0|--}°', [DISPLAY, 50, 300]), text([96, 10, 104, 26], '{weather.text|Weather}', [TEXT, 15, 600]), text([96, 36, 104, 22], '{weather.city|Your city}', [TEXT, 13])], { ...at('bottomLeft', 40, -28), ...through }),
       widget('current', 'Song', [420, 60], [center([0, 0, 420, 30], '{media.title|Listen to the sea}', [TEXT, 18, 600]), center([0, 30, 420, 24], '{media.artist| }', [TEXT, 14], '$muted')], { ...at('bottom', 0, -116), ...through }),
     ],
     taskbar: { autoHide: true },
@@ -130,7 +130,7 @@ const THEMES = [
     start: { mode: 'styled', background: solid('#FFF3E1F5'), radius: 28, text: '$text' },
     mouse: { cursors: { builtin: 'paper', fill: '#FFFDF6', outline: '$text' }, click: { style: 'ripple', colors: ['$accent'], size: 44 } },
     windows: windows(false, { corners: 'round', titleBarColor: '#F8DFC3', titleTextColor: '$text' }), sounds: { pack: 'soft' },
-    terminal: terminal('#FFF3E1', '#4A1F14', '#A5432A', '#F1CFA8', '4A1F14 A5291F 55702A A66A08 32608A 8C3B66 2F726E 7A5A45 7A3F2B C04A2F 6C8A3A C27F1C 4478A8 A8517F 3F8C87 4A1F14') },
+    terminal: terminal('#FFF3E1', '#4A1F14', '#A5432A', '#F1CFA8', '4A1F14 A5291F 55702A 9F6507 32608A 8C3B66 2F726E 7A5A45 7A3F2B C04A2F 5E7831 9C6515 4173A1 A8517F 367A76 4A1F14') },
 
   // A small game. Status bars, hard pixels, two creatures.
   { meta: ['pixel-parlor', 'Pixel Parlor', 'Level 1. You have mail and three lives.', 'fun retro pixel'],
@@ -157,8 +157,7 @@ const THEMES = [
     palette: { accent: '#E8E4DA', accent2: '#8D9099', bg: '#17181C', surface: '#22242AE6', text: '#ECEAE4', muted: '#A2A4AC' },
     wallpapers: wallpaper('graphite'),
     widgets: [
-      widget('line', 'Line', [420, 72], [center([0, 0, 420, 40], '{time:H:mm}', [DISPLAY, 30, 300], '$text', { spacing: 4 }), center([0, 42, 420, 26], '{date:dddd d MMMM}', [TEXT, 14], '$muted', { spacing: 1 })], { ...at('center', 0, 0), ...through }),
-      widget('year', 'Year', [260, 24], [gauge([0, 11, 260, 2], '{year.percent}', 'bar', '$accent2', 2)], { ...at('bottom', 0, -56), ...through }),
+      widget('line', 'Line', [460, 150], [center([0, 0, 460, 88], '{time:H:mm}', [DISPLAY, 72, 200], '$text', { spacing: 2 }), center([0, 90, 460, 28], '{date:dddd d MMMM}', [TEXT, 17], '$muted', { spacing: 1 }), gauge([170, 140, 120, 2], '{day.percent}', 'bar', '$accent', 2, '#FFFFFF1F')], { ...at('center', 0, -24), ...through }),
     ],
     taskbar: { styled: true, mode: 'hidden' },
     start: { mode: 'replacement', layout: 'spotlight', background: solid('#22242AF5'), border: { color: '#FFFFFF14', width: 1 }, radius: 16, width: 620, height: 420, iconSize: 28, text: '$text', animation: 'fade', showUser: false, showRecent: false, showPower: false },
@@ -182,7 +181,7 @@ const THEMES = [
     start: { mode: 'replacement', layout: 'grid', background: solid('#FFFFFFF2'), radius: 44, width: 620, height: 640, columns: 5, iconSize: 48, text: '$text', animation: 'zoom', pinned: apps('files browser photos music notes calendar paint camera store settings') },
     mouse: { cursors: { builtin: 'bubble' }, size: 48, trail: { style: 'hearts', colors: ['$pink', '$accent', '#FFFFFF'], length: 0.8, size: 9 }, click: { style: 'burst', colors: ['$pink', '$mint', '$accent2'], size: 64 } },
     windows: windows(false, { corners: 'round', titleBarColor: '#FBE4F2', titleTextColor: '$text' }), sounds: { pack: 'soft' },
-    terminal: terminal('#FFF7FC', '#4A2358', '#C2307F', '#F6D3EA', '4A2358 C2264F 1F7F62 A3660A 4058C9 A02F9A 187A8C 80608C 7B5089 DB3F6B 2E9A78 BF7E1C 5B72E3 BF4DB8 2795A9 4A2358') },
+    terminal: terminal('#FFF7FC', '#4A2358', '#C2307F', '#F6D3EA', '4A2358 C2264F 1F7F62 9A5F08 4058C9 A02F9A 187A8C 80608C 7B5089 D23C66 24806A A16711 5168DB B443AD 1D7C90 4A2358') },
 
   // Gold hairlines on dark ink. A desk for reading and writing.
   { meta: ['midnight-library', 'Midnight Library', 'Dark ink, gold lines and somewhere to write.', 'dark elegant writing'],

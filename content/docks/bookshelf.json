@@ -1,0 +1,44 @@
+{
+ "id": "bookshelf",
+ "name": "Bookshelf",
+ "description": "A solid dock on the left edge. The taskbar steps aside.",
+ "dock": {
+  "enabled": true,
+  "edge": "left",
+  "items": [
+   {"name": "Files", "icon": "builtin:icon/files", "action": {"type": "open", "target": "explorer.exe"}},
+   {"name": "Browser", "icon": "builtin:icon/browser", "action": {"type": "open", "target": "https://www.wikipedia.org"}},
+   {"name": "Mail", "icon": "builtin:icon/mail", "action": {"type": "open", "target": "mailto:"}},
+   {"name": "Photos", "icon": "builtin:icon/photos", "action": {"type": "open", "target": "ms-photos:"}},
+   {"name": "Music", "icon": "builtin:icon/music", "action": {"type": "open", "target": "shell:My Music"}},
+   {"name": "Notepad", "icon": "builtin:icon/notes", "action": {"type": "open", "target": "notepad.exe"}},
+   {"name": "Calculator", "icon": "builtin:icon/calculator", "action": {"type": "open", "target": "calculator:"}},
+   {"name": "Settings", "icon": "builtin:icon/settings", "action": {"type": "open", "target": "ms-settings:"}}
+  ],
+  "iconSize": 44,
+  "magnify": 1.2,
+  "spacing": 12,
+  "padding": 12,
+  "margin": 16,
+  "radius": 18,
+  "background": {
+   "type": "solid",
+   "color": "$surface"
+  },
+  "indicator": "line",
+  "replaceTaskbar": true
+ },
+ "start": {
+  "mode": "replacement",
+  "layout": "list",
+  "background": {
+   "type": "solid",
+   "color": "$surface"
+  },
+  "radius": 18,
+  "width": 400,
+  "height": 640,
+  "iconSize": 30,
+  "animation": "slide"
+ }
+}

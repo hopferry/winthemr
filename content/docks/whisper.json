@@ -1,0 +1,45 @@
+{
+ "id": "whisper",
+ "name": "Whisper",
+ "description": "Hides until you reach for it. Search first, icons second.",
+ "dock": {
+  "enabled": true,
+  "items": [
+   {"name": "Files", "icon": "builtin:icon/files-light", "action": {"type": "open", "target": "explorer.exe"}},
+   {"name": "Browser", "icon": "builtin:icon/browser-light", "action": {"type": "open", "target": "https://www.wikipedia.org"}},
+   {"name": "Mail", "icon": "builtin:icon/mail-light", "action": {"type": "open", "target": "mailto:"}},
+   {"name": "Notepad", "icon": "builtin:icon/notes-light", "action": {"type": "open", "target": "notepad.exe"}},
+   {"name": "Settings", "icon": "builtin:icon/settings-light", "action": {"type": "open", "target": "ms-settings:"}}
+  ],
+  "iconSize": 32,
+  "magnify": 1,
+  "spacing": 18,
+  "padding": 12,
+  "margin": 14,
+  "radius": 16,
+  "background": {
+   "type": "solid",
+   "color": "#1B1C22F2"
+  },
+  "autoHide": true,
+  "labels": false,
+  "indicator": "none",
+  "replaceTaskbar": true
+ },
+ "start": {
+  "mode": "replacement",
+  "layout": "spotlight",
+  "background": {
+   "type": "solid",
+   "color": "$surface"
+  },
+  "radius": 18,
+  "width": 620,
+  "height": 420,
+  "iconSize": 28,
+  "showUser": false,
+  "showPower": false,
+  "showRecent": false,
+  "animation": "fade"
+ }
+}

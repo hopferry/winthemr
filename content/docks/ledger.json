@@ -1,0 +1,35 @@
+{
+ "id": "ledger",
+ "name": "Ledger",
+ "description": "Left aligned, compact and quick to read.",
+ "taskbar": {
+  "styled": true,
+  "alignment": "left",
+  "mode": "full",
+  "background": {
+   "type": "solid",
+   "color": "$surface"
+  },
+  "height": 40,
+  "iconSize": 20,
+  "indicator": "line",
+  "text": "$text",
+  "showSearch": false,
+  "showWidgetsButton": false,
+  "showTaskView": false
+ },
+ "start": {
+  "mode": "replacement",
+  "layout": "list",
+  "background": {
+   "type": "solid",
+   "color": "$surface"
+  },
+  "radius": 8,
+  "width": 420,
+  "height": 660,
+  "iconSize": 26,
+  "animation": "none",
+  "showRecent": false
+ }
+}

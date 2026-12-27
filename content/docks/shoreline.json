@@ -1,0 +1,48 @@
+{
+ "id": "shoreline",
+ "name": "Shoreline",
+ "description": "A glass dock with icons that swell under the pointer, and a full-screen launcher.",
+ "dock": {
+  "enabled": true,
+  "items": [
+   {"name": "Files", "icon": "builtin:icon/files", "action": {"type": "open", "target": "explorer.exe"}},
+   {"name": "Browser", "icon": "builtin:icon/browser", "action": {"type": "open", "target": "https://www.wikipedia.org"}},
+   {"name": "Mail", "icon": "builtin:icon/mail", "action": {"type": "open", "target": "mailto:"}},
+   {"name": "Photos", "icon": "builtin:icon/photos", "action": {"type": "open", "target": "ms-photos:"}},
+   {"name": "Music", "icon": "builtin:icon/music", "action": {"type": "open", "target": "shell:My Music"}},
+   {"name": "Notepad", "icon": "builtin:icon/notes", "action": {"type": "open", "target": "notepad.exe"}},
+   {"name": "Calculator", "icon": "builtin:icon/calculator", "action": {"type": "open", "target": "calculator:"}},
+   {"name": "Settings", "icon": "builtin:icon/settings", "action": {"type": "open", "target": "ms-settings:"}}
+  ],
+  "iconSize": 52,
+  "magnify": 1.6,
+  "spacing": 8,
+  "padding": 10,
+  "margin": 12,
+  "radius": 24,
+  "background": {
+   "type": "glass",
+   "blur": 28,
+   "tint": "$surface"
+  },
+  "border": {
+   "color": "#FFFFFF24",
+   "width": 1
+  },
+  "indicator": "dot",
+  "replaceTaskbar": true
+ },
+ "start": {
+  "mode": "replacement",
+  "layout": "launchpad",
+  "background": {
+   "type": "glass",
+   "blur": 48,
+   "tint": "$surface"
+  },
+  "columns": 7,
+  "iconSize": 52,
+  "radius": 0,
+  "animation": "zoom"
+ }
+}

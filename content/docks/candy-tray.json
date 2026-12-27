@@ -1,0 +1,54 @@
+{
+ "id": "candy-tray",
+ "name": "Candy Tray",
+ "description": "Oversized icons in a very round tray.",
+ "dock": {
+  "enabled": true,
+  "items": [
+   {"name": "Files", "icon": "builtin:icon/files", "action": {"type": "open", "target": "explorer.exe"}},
+   {"name": "Browser", "icon": "builtin:icon/browser", "action": {"type": "open", "target": "https://www.wikipedia.org"}},
+   {"name": "Photos", "icon": "builtin:icon/photos", "action": {"type": "open", "target": "ms-photos:"}},
+   {"name": "Music", "icon": "builtin:icon/music", "action": {"type": "open", "target": "shell:My Music"}},
+   {"name": "Videos", "icon": "builtin:icon/video", "action": {"type": "open", "target": "shell:My Video"}},
+   {"name": "Notepad", "icon": "builtin:icon/notes", "action": {"type": "open", "target": "notepad.exe"}},
+   {"name": "Paint", "icon": "builtin:icon/paint", "action": {"type": "open", "target": "mspaint.exe"}},
+   {"name": "Camera", "icon": "builtin:icon/camera", "action": {"type": "open", "target": "microsoft.windows.camera:"}}
+  ],
+  "iconSize": 60,
+  "magnify": 1.35,
+  "spacing": 14,
+  "padding": 14,
+  "margin": 16,
+  "radius": 44,
+  "background": {
+   "type": "solid",
+   "color": "$surface"
+  },
+  "indicator": "dot",
+  "replaceTaskbar": true
+ },
+ "start": {
+  "mode": "replacement",
+  "layout": "grid",
+  "background": {
+   "type": "solid",
+   "color": "$surface"
+  },
+  "radius": 44,
+  "width": 620,
+  "height": 640,
+  "columns": 5,
+  "iconSize": 52,
+  "animation": "zoom",
+  "pinned": [
+   {"name": "Files", "icon": "builtin:icon/files", "action": {"type": "open", "target": "explorer.exe"}},
+   {"name": "Browser", "icon": "builtin:icon/browser", "action": {"type": "open", "target": "https://www.wikipedia.org"}},
+   {"name": "Mail", "icon": "builtin:icon/mail", "action": {"type": "open", "target": "mailto:"}},
+   {"name": "Photos", "icon": "builtin:icon/photos", "action": {"type": "open", "target": "ms-photos:"}},
+   {"name": "Music", "icon": "builtin:icon/music", "action": {"type": "open", "target": "shell:My Music"}},
+   {"name": "Notepad", "icon": "builtin:icon/notes", "action": {"type": "open", "target": "notepad.exe"}},
+   {"name": "Calculator", "icon": "builtin:icon/calculator", "action": {"type": "open", "target": "calculator:"}},
+   {"name": "Settings", "icon": "builtin:icon/settings", "action": {"type": "open", "target": "ms-settings:"}}
+  ]
+ }
+}

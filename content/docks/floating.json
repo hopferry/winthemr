@@ -1,0 +1,34 @@
+{
+ "id": "floating",
+ "name": "Floating Bar",
+ "description": "One rounded bar with a little air around it.",
+ "taskbar": {
+  "styled": true,
+  "alignment": "center",
+  "mode": "floating",
+  "background": {
+   "type": "glass",
+   "blur": 28,
+   "tint": "$surface"
+  },
+  "border": {
+   "color": "#FFFFFF24",
+   "width": 1
+  },
+  "radius": 24,
+  "margin": 12,
+  "height": 52,
+  "indicator": "glow",
+  "text": "$text"
+ },
+ "start": {
+  "mode": "styled",
+  "background": {
+   "type": "glass",
+   "blur": 40,
+   "tint": "$surface"
+  },
+  "radius": 26,
+  "text": "$text"
+ }
+}

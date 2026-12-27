@@ -62,9 +62,9 @@
    "name": "Weather",
    "width": 200,
    "height": 72,
-   "anchor": "topLeft",
+   "anchor": "bottomLeft",
    "x": 40,
-   "y": 28,
+   "y": -28,
    "clickThrough": true,
    "layers": [{"x": 0, "y": 0, "width": 90, "height": 72, "content": {"type": "text", "text": "{weather.temp:0|--}°", "style": {"font": "Segoe UI Variable Display", "size": 50, "weight": 300, "italic": false, "fill": {"type": "solid", "color": "$text"}, "align": "left", "valign": "middle", "letterSpacing": 0, "glow": 0}}}, {"x": 96, "y": 10, "width": 104, "height": 26, "content": {"type": "text", "text": "{weather.text|Weather}", "style": {"font": "Segoe UI Variable Text", "size": 15, "weight": 600, "italic": false, "fill": {"type": "solid", "color": "$text"}, "align": "left", "valign": "middle", "letterSpacing": 0, "glow": 0}}}, {"x": 96, "y": 36, "width": 104, "height": 22, "content": {"type": "text", "text": "{weather.city|Your city}", "style": {"font": "Segoe UI Variable Text", "size": 13, "weight": 400, "italic": false, "fill": {"type": "solid", "color": "$text"}, "align": "left", "valign": "middle", "letterSpacing": 0, "glow": 0}}}]
   },

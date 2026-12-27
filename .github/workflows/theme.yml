@@ -2,7 +2,7 @@ name: theme
 on:
   push:
     branches: [main]
-    paths: [crates/theme/**, content/**, docs/BINDINGS.md, Cargo.toml, .github/workflows/theme.yml]
+    paths: [crates/theme/**, content/**, docs/BINDINGS.md, .github/workflows/theme.yml]
   workflow_dispatch:
 permissions: { contents: read }
 concurrency:
@@ -54,8 +54,10 @@ jobs:
           node themes.mjs "$out/themes-large.png" all 1920x1080 2 &
           node themes.mjs "$out/themes-small.png" all 1366x768 2 &
           wait
-          node themes.mjs "$out/start.png" all 1920x1080 2 start
-          ls -la "$out" && test "$(ls "$out" | wc -l)" = 6
+          node themes.mjs "$out/start.png" all 1920x1080 2 start &
+          node ../previews.mjs themes "$out/gallery" &
+          wait
+          ls -la "$out" && test "$(ls "$out" | wc -l)" = 7
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: previews, path: shots, retention-days: 7 }

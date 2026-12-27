@@ -215,7 +215,7 @@ makeSet({ id: 'paper', name: 'Paper Plane', description: 'Folded once, thrown we
   { filled: true, w: 3.2, head: 5.4, border: 1.8, width: 1.8 }, plane, [3.4, 3.4],
   { wait: { frames: 36, ms: 33, shapes: [
       { d: 'M16 4C22.6 4 28 9.4 28 16C28 22.6 22.6 28 16 28C9.4 28 4 22.6 4 16', stroke: 'outline', width: 1.8, opacity: 0.6, origin: [16, 16], animate: { spin: 360 } },
-      ...place(plane, 2.4, 2.4, 0.42).map((s) => ({ ...s, rotate: 0, origin: [16, 16], animate: { spin: 360 } }))] } });
+      ...place(plane, 3.4, 3.4, 0.4).map((s) => ({ ...s, rotate: 0, origin: [16, 16], animate: { spin: 360 } }))] } });
 
 // Blade: for quests.
 makeSet({ id: 'blade', name: 'Blade', description: 'A small sword for big quests.', fill: '#E8EEF7', outline: '#1D2333', accent: '#E0A526' },
@@ -263,7 +263,7 @@ const rocket = [flame, { d: 'M9 14.6L4.4 18.6L6.6 23L13 20.4ZM14.6 9L18.6 4.4L23
 makeSet({ id: 'rocket', name: 'Rocket', description: 'Every click is a launch.', fill: '#F5F7FB', outline: '#1B2140', accent: '#FF5252' },
   { filled: true, w: 3.2, head: 5.2, border: 1.8, width: 1.8 }, rocket, [3.2, 3.2],
   { wait: { frames: 30, ms: 33, shapes: [dot(16, 16, 6.4, 'accent', { stroke: 'outline', width: 1.8 }), solid('M10.4 14C14 16 18 16 21.6 14C21.8 15.4 21.8 16.6 21.6 18C18 20 14 20 10.4 18C10.2 16.6 10.2 15.4 10.4 14Z', '#FFFFFF', { opacity: 0.4 }),
-      ...place(rocket, 1.5, 1.5, 0.36).map((s) => ({ ...s, rotate: 45, origin: undefined })).map((s) => ({ ...s, rotate: 0, origin: [16, 16], animate: { spin: 360 } }))] } });
+      ...place(rocket, 3.6, 3.6, 0.32).map((s) => ({ ...s, rotate: 45, origin: undefined })).map((s) => ({ ...s, rotate: 0, origin: [16, 16], animate: { spin: 360 } }))] } });
 
 // Frost: see-through glass.
 const glass = (d) => [{ d, fill: 'fill', opacity: 0.42 }, { d, stroke: 'outline', width: 3, opacity: 0.55 }, { d, stroke: '#FFFFFF', width: 1.5 }];

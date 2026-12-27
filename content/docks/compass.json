@@ -1,0 +1,48 @@
+{
+ "id": "compass",
+ "name": "Compass",
+ "description": "Eight favourites in a ring around the middle of the screen.",
+ "taskbar": {
+  "styled": true,
+  "alignment": "center",
+  "mode": "islands",
+  "background": {
+   "type": "solid",
+   "color": "$surface"
+  },
+  "radius": 25,
+  "margin": 12,
+  "height": 50,
+  "indicator": "glow",
+  "text": "$text",
+  "showSearch": false,
+  "showTaskView": false
+ },
+ "start": {
+  "mode": "replacement",
+  "layout": "radial",
+  "background": {
+   "type": "glass",
+   "blur": 30,
+   "tint": "$surface"
+  },
+  "border": {
+   "color": "#FFFFFF24",
+   "width": 1
+  },
+  "width": 560,
+  "height": 560,
+  "iconSize": 48,
+  "animation": "zoom",
+  "pinned": [
+   {"name": "Files", "icon": "builtin:icon/files", "action": {"type": "open", "target": "explorer.exe"}},
+   {"name": "Browser", "icon": "builtin:icon/browser", "action": {"type": "open", "target": "https://www.wikipedia.org"}},
+   {"name": "Mail", "icon": "builtin:icon/mail", "action": {"type": "open", "target": "mailto:"}},
+   {"name": "Photos", "icon": "builtin:icon/photos", "action": {"type": "open", "target": "ms-photos:"}},
+   {"name": "Music", "icon": "builtin:icon/music", "action": {"type": "open", "target": "shell:My Music"}},
+   {"name": "Notepad", "icon": "builtin:icon/notes", "action": {"type": "open", "target": "notepad.exe"}},
+   {"name": "Calculator", "icon": "builtin:icon/calculator", "action": {"type": "open", "target": "calculator:"}},
+   {"name": "Settings", "icon": "builtin:icon/settings", "action": {"type": "open", "target": "ms-settings:"}}
+  ]
+ }
+}

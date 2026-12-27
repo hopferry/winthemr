@@ -1,0 +1,44 @@
+{
+ "id": "ceiling",
+ "name": "Ceiling",
+ "description": "A slim strip of icons along the top, taskbar kept below.",
+ "dock": {
+  "enabled": true,
+  "edge": "top",
+  "items": [
+   {"name": "Files", "icon": "builtin:icon/files-light", "action": {"type": "open", "target": "explorer.exe"}},
+   {"name": "Browser", "icon": "builtin:icon/browser-light", "action": {"type": "open", "target": "https://www.wikipedia.org"}},
+   {"name": "Mail", "icon": "builtin:icon/mail-light", "action": {"type": "open", "target": "mailto:"}},
+   {"name": "Photos", "icon": "builtin:icon/photos-light", "action": {"type": "open", "target": "ms-photos:"}},
+   {"name": "Music", "icon": "builtin:icon/music-light", "action": {"type": "open", "target": "shell:My Music"}},
+   {"name": "Notepad", "icon": "builtin:icon/notes-light", "action": {"type": "open", "target": "notepad.exe"}},
+   {"name": "Calculator", "icon": "builtin:icon/calculator-light", "action": {"type": "open", "target": "calculator:"}},
+   {"name": "Settings", "icon": "builtin:icon/settings-light", "action": {"type": "open", "target": "ms-settings:"}}
+  ],
+  "iconSize": 26,
+  "magnify": 1.3,
+  "spacing": 16,
+  "padding": 8,
+  "margin": 8,
+  "radius": 21,
+  "background": {
+   "type": "solid",
+   "color": "#1B1C22E6"
+  },
+  "indicator": "none",
+  "labels": false
+ },
+ "taskbar": {
+  "styled": true,
+  "mode": "floating",
+  "background": {
+   "type": "solid",
+   "color": "#1B1C22E6"
+  },
+  "text": "#FFFFFF",
+  "radius": 16,
+  "margin": 10,
+  "height": 48,
+  "indicator": "line"
+ }
+}

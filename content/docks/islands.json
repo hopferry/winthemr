@@ -1,0 +1,39 @@
+{
+ "id": "islands",
+ "name": "Islands",
+ "description": "The real taskbar, split into floating pieces.",
+ "taskbar": {
+  "styled": true,
+  "alignment": "center",
+  "mode": "islands",
+  "background": {
+   "type": "glass",
+   "blur": 28,
+   "tint": "$surface"
+  },
+  "border": {
+   "color": "#FFFFFF24",
+   "width": 1
+  },
+  "radius": 16,
+  "margin": 10,
+  "height": 50,
+  "itemSpacing": 2,
+  "indicator": "dot",
+  "text": "$text"
+ },
+ "start": {
+  "mode": "styled",
+  "background": {
+   "type": "glass",
+   "blur": 40,
+   "tint": "$surface"
+  },
+  "border": {
+   "color": "#FFFFFF24",
+   "width": 1
+  },
+  "radius": 22,
+  "text": "$text"
+ }
+}
