@@ -337,6 +337,21 @@ fn built_in_content_is_usable() {
 }
 
 #[test]
+fn every_built_in_theme_applies_cleanly_and_can_be_undone() {
+    for theme in winthemr_theme::builtin::themes() {
+        let (dir, mut pc) = (Folder::new(), pc());
+        for what in [Live::DoubleClickMs, Live::SwapButtons, Live::DesktopIconsHidden, Live::DesktopIconSize] {
+            pc.put(Slot::live(what), Data::number(1));
+        }
+        pc.put(Slot::live(Live::LockScreen), Data::Text("old.jpg".into()));
+        let start = pc.clone();
+        assert_eq!(dir.apply(&mut pc, theme), Vec::<String>::new(), "{}", theme.meta.id);
+        assert_eq!(dir.restore(&mut pc), Vec::<String>::new());
+        assert_eq!(pc, start, "{}", theme.meta.id);
+    }
+}
+
+#[test]
 fn files_of_older_themes_are_tidied_but_never_ones_in_use() {
     let (dir, mut pc) = (Folder::new(), pc());
     std::fs::write(dir.0.join("a.wav"), b"RIFF\0\0\0\0WAVEa").unwrap();
