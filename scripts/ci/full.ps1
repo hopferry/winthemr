@@ -32,6 +32,24 @@ function Get-Look {
   }
   $values
 }
+# Average colour distance between two screenshots inside one band of the screen, 0..255.
+function Get-Change([string]$A, [string]$B, [double]$From, [double]$To) {
+  $x = [Drawing.Bitmap]::new("$Out\$A.png"); $y = [Drawing.Bitmap]::new("$Out\$B.png"); $sum = 0; $n = 0
+  for ($j = [int]($x.Height * $From); $j -lt [int]($x.Height * $To); $j += 9) { for ($i = 4; $i -lt $x.Width; $i += 13) {
+    $p = $x.GetPixel($i, $j); $q = $y.GetPixel($i, $j); $n++
+    $sum += ([math]::Abs($p.R - $q.R) + [math]::Abs($p.G - $q.G) + [math]::Abs($p.B - $q.B)) / 3 } }
+  $x.Dispose(); $y.Dispose(); [math]::Round($sum / [math]::Max(1, $n), 1)
+}
+# The desktop must really look different, and the hook must follow the theme.
+function Test-Look([string]$Look, [string]$Shot) {
+  $theme = Get-Content "$PSScriptRoot/../../content/themes/$Look.json" -Raw | ConvertFrom-Json
+  $change = Get-Change '00-before' $Shot 0.1 0.9
+  Check "$Look is on the desktop" ($change -gt 15) "(average change $change)"
+  [void](Run "$dir\winthemr-hook.exe" @('status') 20)
+  $hook = Get-Content "$Out\last.txt" -Raw | ConvertFrom-Json
+  $wanted = $theme.taskbar.styled -eq $true
+  Check "${Look}: taskbar styling is $(if ($wanted) { 'on' } else { 'off' })" ($hook.explorer.attached -eq $wanted)
+}
 function Save-Look([string]$Name) { Clear-Desktop; Start-Sleep 1; Save-Screenshot "$Out\$Name.png" }
 
 Save-Look '00-before'
@@ -44,10 +62,11 @@ foreach ($f in 'WinThemr.exe', 'winthemr-engine.exe', 'winthemr-hook.exe', 'wint
 Start-Sleep 6
 Check 'the engine is running' ([bool](Get-Process winthemr-engine -ErrorAction SilentlyContinue))
 Save-Look "01-$($Looks[0])"
+Test-Look $Looks[0] "01-$($Looks[0])"
 foreach ($look in $Looks | Select-Object -Skip 1) {
   $code = Run "$dir\winthemr-engine.exe" @('apply', "builtin:$look")
   Check "$look applies" ($code -eq 0) "(exit code $code)"
-  Start-Sleep 5; Save-Look "02-$look"
+  Start-Sleep 5; Save-Look "02-$look"; Test-Look $look "02-$look"
 }
 "hook: $(Run "$dir\winthemr-hook.exe" @('status') 20)"; Get-Content "$Out\last.txt"
 "engine: $(Run "$dir\winthemr-engine.exe" @('stats') 20)"; Get-Content "$Out\last.txt"
@@ -68,4 +87,6 @@ $after = Get-Look
 foreach ($key in $before.Keys) { Check "$key is back" ($before[$key] -eq $after[$key]) "($($before[$key]) -> $($after[$key]))" }
 Check 'Explorer never restarted' ([bool](Get-Process -Id $explorer -ErrorAction SilentlyContinue))
 Save-Look '04-after'
+$left = Get-Change '00-before' '04-after' 0.1 0.9
+Check 'the desktop looks as it did' ($left -lt 6) "(average change $left)"
 "$($script:bad) failed"; exit [int]($script:bad -gt 0)
