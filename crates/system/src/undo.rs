@@ -2,9 +2,9 @@
 use crate::areas::{label, leader};
 use crate::commit::{note, refused};
 use crate::journal::Entry;
+use crate::merge::{is_layout, without_ours};
 use crate::point::{RestorePoint, Store};
 use crate::slot::{topic, Data, Machine, Slot};
-use crate::terminal;
 use std::collections::{BTreeMap, BTreeSet};
 
 struct Step {
@@ -48,18 +48,17 @@ pub fn undo(machine: &mut dyn Machine, store: &Store, point: &RestorePoint) -> V
         if current == target {
             steps.push(Step { slot, target, done: true });
         } else if !lost && theirs.contains(&leader(&slot)) {
-            match edited_file(entry, &current) {
-                Some(text) => {
-                    note(&mut notes, "You edited the Windows Terminal settings, so WinThemr took out its colours and kept your changes.".into());
-                    steps.push(Step { slot, target: Some(Data::Text(text)), done: false });
-                }
-                None => {
-                    if !matches!(slot, Slot::Key { .. }) {
-                        note(&mut notes, format!("You changed {} yourself, so WinThemr kept your choice.", label(&slot)));
-                    }
-                    journal.remove(&slot);
-                }
+            if let Some(merged) = entry.filter(|_| !is_layout(&slot)).and_then(|e| without_ours(e, &current)) {
+                note(&mut notes, format!("You edited {} yourself, so WinThemr only took out its own part.", label(&slot)));
+                steps.push(Step { slot, target: Some(merged), done: false });
+                continue;
             }
+            if !matches!(slot, Slot::Key { .. }) {
+                note(&mut notes, format!("You changed {} yourself, so WinThemr kept your choice.", label(&slot)));
+            }
+            journal.remove(&slot);
+        } else if let Some(places) = entry.filter(|_| is_layout(&slot)).and_then(|e| without_ours(e, &current)) {
+            steps.push(Step { slot, target: Some(places), done: false });
         } else {
             steps.push(Step { slot, target, done: false });
         }
@@ -110,7 +109,8 @@ pub fn undo(machine: &mut dyn Machine, store: &Store, point: &RestorePoint) -> V
     }
 
     for step in steps {
-        if !step.done {
+        // Icons that cannot be put exactly where they were are not worth a word.
+        if !step.done && !is_layout(&step.slot) {
             refused(&mut notes, &step.slot);
         } else if point.is_original() || journal.get(&step.slot).is_some_and(|e| e.before == step.target) {
             journal.remove(&step.slot);
@@ -124,15 +124,4 @@ pub fn undo(machine: &mut dyn Machine, store: &Store, point: &RestorePoint) -> V
 
 fn changed_by_user(machine: &dyn Machine, entry: &Entry) -> bool {
     matches!(machine.read(&entry.slot), Ok(now) if now != entry.before && !entry.is_ours(&now))
-}
-
-/// A file the user edited after WinThemr did, without WinThemr's part.
-fn edited_file(entry: Option<&Entry>, current: &Option<Data>) -> Option<String> {
-    let entry = entry?;
-    let (Some(Data::Text(now)), Some(Data::Text(before))) = (current, &entry.before) else { return None };
-    let ours = entry.wrote.iter().rev().find_map(|w| match w {
-        Some(Data::Text(t)) => Some(t),
-        _ => None,
-    })?;
-    terminal::remove_ours(now, ours, before)
 }

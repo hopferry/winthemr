@@ -165,6 +165,43 @@ fn without_the_journal_the_original_is_enough() {
 }
 
 #[test]
+fn an_edited_file_survives_a_second_theme() {
+    let dir = Folder::new();
+    let mut pc = pc();
+    let file = Slot::File { path: "settings.json".into() };
+    dir.apply(&mut pc, &theme());
+    let Some(Data::Text(text)) = pc.get(&file).cloned() else { panic!() };
+    pc.put(file.clone(), Data::Text(text.replace("// mine", "// still mine")));
+    dir.apply(&mut pc, &theme());
+    let mut other = theme();
+    other.terminal.as_mut().unwrap().opacity = Some(50);
+    dir.apply(&mut pc, &other);
+    assert_eq!(dir.restore(&mut pc), Vec::<String>::new());
+    assert_eq!(pc.get(&file), Some(&Data::Text(SETTINGS.replace("// mine", "// still mine"))));
+}
+
+#[test]
+fn icons_return_to_their_places() {
+    let dir = Folder::new();
+    let mut pc = pc();
+    let (size, layout) = (Slot::live(Live::DesktopIconSize), Slot::live(Live::DesktopIconLayout));
+    let places = |text: &str| Data::Text(text.into());
+    pc.put(size.clone(), Data::number(48));
+    pc.put(layout.clone(), places("0,0 a\n0,100 b"));
+    let mut theme = Theme::default();
+    theme.icons.desktop_size = Some(96);
+    pc.side_effects = vec![(layout.clone(), places("0,0 a\n0,150 b"))];
+    dir.apply(&mut pc, &theme);
+    // The user drags one, then tries another size.
+    pc.put(layout.clone(), places("0,0 a\n700,0 b\n9,9 c"));
+    theme.icons.desktop_size = Some(128);
+    pc.side_effects = vec![(layout.clone(), places("50,0 a\n750,0 b\n9,9 c"))];
+    dir.apply(&mut pc, &theme);
+    assert_eq!(dir.restore(&mut pc), Vec::<String>::new());
+    assert_eq!((pc.get(&size), pc.get(&layout)), (Some(&Data::number(48)), Some(&places("0,0 a\n700,0 b\n9,9 c"))));
+}
+
+#[test]
 fn an_older_point_brings_its_theme_back() {
     let (dir, start) = (Folder::new(), pc());
     let mut pc = start.clone();

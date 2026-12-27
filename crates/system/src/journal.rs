@@ -3,6 +3,7 @@
 //! It is saved before any setting is touched. After a crash at any moment each
 //! setting therefore still holds either `before` or something in `wrote`, and
 //! can be put back. A value that is neither was changed by the user.
+use crate::merge::without_ours;
 use crate::slot::{missing_keys, Data, Machine, Slot};
 use serde::{Deserialize, Serialize};
 
@@ -38,7 +39,7 @@ impl Journal {
             Some(e) if e.is_ours(current) => e.wrote = vec![current.clone(), new.clone()],
             // The user changed it since: that is what to go back to now.
             Some(e) => {
-                e.before = current.clone();
+                e.before = without_ours(e, current).or_else(|| current.clone());
                 e.wrote = vec![new.clone()];
             }
             None => self.entries.push(Entry { slot: slot.clone(), before: current.clone(), wrote: vec![new.clone()] }),
@@ -53,6 +54,13 @@ impl Journal {
             }
         }
         self.record(slot, current, new);
+    }
+
+    /// Notes that Windows is about to change `slot` in a way nobody can predict.
+    pub fn expect_change(&mut self, slot: Slot, current: Option<Data>) {
+        if self.get(&slot).is_none() {
+            self.entries.push(Entry { slot, before: current, wrote: vec![] });
+        }
     }
 
     /// Notes that Windows turned what was written into `found`.

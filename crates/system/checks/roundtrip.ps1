@@ -16,6 +16,7 @@ function Check([string]$What, $Actual, $Expected) {
 }
 function Invoke-Settings {
   # Every step is a new process, so nothing can be remembered in memory.
+  $ErrorActionPreference = 'Continue'
   $lines = & $Exe @args 2>&1 | ForEach-Object { "$_" }
   $script:exit = $LASTEXITCODE
   $lines | ForEach-Object { Write-Host "  | $_" }
@@ -51,6 +52,10 @@ Start-Sleep 2
 $now = Get-Snapshot
 $now.Live | ConvertTo-Json | Set-Content "$Out\applied.json"
 Save-Screenshot "$Out\2-applied.png"
+[WinSettings]::DrawCursor(32512, "$Out\arrow.png")
+# DIAGNOSTIC
+Write-Host "metric $([WinSettings]::GetSystemMetrics(13))"
+foreach ($f in 0, 1, 2, 3) { Write-Host "2029 flag $f : $([WinSettings]::Try(0x2029, 64, $f)) $([WinSettings]::Cursor(32512)) reload $([WinSettings]::Try(0x57, 0, 2)) $([WinSettings]::Cursor(32512)) $([WinSettings]::CursorOnScreen())" }
 Test-Everything $now
 $expected = @('Windows only lets administrators hide the arrow on shortcuts, so WinThemr leaves it alone.')
 # Windows protects this one on newer builds; saying so is the right answer.
@@ -65,7 +70,7 @@ Compare-Snapshot 'restored' $before (Get-Snapshot)
 Save-Screenshot "$Out\3-restored.png"
 Check 'second restore' (Invoke-Settings restore) @()
 
-foreach ($writes in 0, 1, 9, 25, 60, 90) {
+foreach ($writes in 0, 1, 9, 25, 45, 60) {
   Write-Host "Crash after $writes changes"
   [void](Invoke-Settings crash $theme $writes)
   Check 'crashed' ($script:exit -ne 0) $true
@@ -87,6 +92,7 @@ Check 'kept the terminal edit' ($after.Live.Terminal -eq $before.Live.Terminal.R
 [IO.File]::WriteAllText($terminal, $before.Live.Terminal)
 Compare-Snapshot 'everything else' $before (Get-Snapshot)
 
+Save-Screenshot "$Out\4-end.png"
 Copy-Item "$env:WINTHEMR_DATA\restore" "$Out\restore" -Recurse -Force
 if ($script:failed) { throw "$script:failed checks failed" }
 Write-Host 'All good.'

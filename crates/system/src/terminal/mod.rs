@@ -106,6 +106,9 @@ fn add_ours(text: &str, theme: &Theme, scheme: &TerminalScheme) -> Option<String
 /// `now` is `ours` plus edits the user (or Terminal) made. Takes out what
 /// WinThemr had put in, wherever the user has not changed it again.
 pub fn remove_ours(now: &str, ours: &str, before: &str) -> Option<String> {
+    if now == ours {
+        return Some(before.to_string());
+    }
     let (ours, old) = (Node::parse(ours)?, Node::parse(before)?);
     let mut text = now.to_string();
     for path in [&COLOR_SCHEME[..], &FONT, &OPACITY] {
@@ -128,8 +131,7 @@ pub fn remove_ours(now: &str, ours: &str, before: &str) -> Option<String> {
             text = remove(&text, path)?;
         }
     }
-    let same = Node::parse(&text)?.value() == old.value();
-    Some(if same { before.to_string() } else { text })
+    Some(text)
 }
 
 /// Whether a profile the user set up themselves uses WinThemr's colours.

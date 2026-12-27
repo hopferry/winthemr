@@ -2,7 +2,7 @@
 use crate::areas;
 use crate::journal::{Entry, Journal};
 use crate::point::{RestorePoint, Saved, Store};
-use crate::slot::{missing_keys, topic, Data, Machine, Slot};
+use crate::slot::{missing_keys, topic, Data, Live, Machine, Slot};
 use std::collections::BTreeSet;
 
 /// What a theme wants changed, and what it wants that cannot be done.
@@ -65,6 +65,12 @@ pub fn commit(machine: &mut dyn Machine, store: &Store, original: &RestorePoint,
             Ok(current) if current == value => {}
             Ok(current) => {
                 journal.record_write(machine, &slot, &current, &value);
+                if slot == Slot::live(Live::DesktopIconSize) {
+                    let layout = Slot::live(Live::DesktopIconLayout);
+                    if let Ok(places) = machine.read(&layout) {
+                        journal.expect_change(layout, places);
+                    }
+                }
                 todo.push((slot, current, value));
             }
             Err(_) => refused(&mut warnings, &slot),

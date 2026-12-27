@@ -34,6 +34,8 @@ pub enum Live {
     TaskbarAutoHide,
     DesktopIconsHidden,
     DesktopIconSize,
+    /// Where every icon is. Windows moves them when their size changes.
+    DesktopIconLayout,
     /// Path of the picture.
     LockScreen,
 }

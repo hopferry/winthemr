@@ -94,7 +94,7 @@ pub fn all(machine: &dyn Machine) -> Vec<Slot> {
         [
             Live::PointerSpeed, Live::PointerCurve, Live::ScrollLines, Live::DoubleClickMs, Live::SwapButtons,
             Live::ContentAnimations, Live::MinimizeAnimation, Live::TaskbarAutoHide, Live::DesktopIconsHidden,
-            Live::DesktopIconSize, Live::LockScreen,
+            Live::DesktopIconSize, Live::DesktopIconLayout, Live::LockScreen,
         ]
         .map(Slot::live),
     );
@@ -117,7 +117,7 @@ pub fn label(slot: &Slot) -> &'static str {
             Live::ContentAnimations | Live::MinimizeAnimation => "the animations",
             Live::TaskbarAutoHide => "taskbar auto-hide",
             Live::DesktopIconsHidden => "whether desktop icons show",
-            Live::DesktopIconSize => "the desktop icon size",
+            Live::DesktopIconSize | Live::DesktopIconLayout => "the desktop icon size",
             Live::LockScreen => "the lock screen picture",
         },
     }
@@ -157,6 +157,7 @@ fn label_reg(key: &str, name: &str) -> &'static str {
 pub fn leader(slot: &Slot) -> Slot {
     match label(slot) {
         "the accent colour" => Slot::reg(ACCENT, "AccentColorMenu"),
+        "the desktop icon size" => Slot::live(Live::DesktopIconSize),
         "the lock screen picture" => Slot::live(Live::LockScreen),
         _ if *slot == recycle_bin("") => recycle_bin("empty"),
         _ => slot.clone(),

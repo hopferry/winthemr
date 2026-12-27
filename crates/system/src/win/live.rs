@@ -48,13 +48,16 @@ pub fn read(what: Live) -> anyhow::Result<Option<Data>> {
         Live::TaskbarAutoHide => Data::number((taskbar_state() & ABS_AUTOHIDE != 0).into()),
         Live::DesktopIconsHidden => Data::number(explorer::icons_hidden()?.into()),
         Live::DesktopIconSize => Data::number(explorer::icon_size()?.into()),
+        Live::DesktopIconLayout => Data::Text(explorer::layout()?),
         Live::LockScreen => return Ok(super::lock_screen::picture()?.map(Data::Text)),
     }))
 }
 
 pub fn write(what: Live, value: &Data) -> anyhow::Result<()> {
-    if let (Live::LockScreen, Data::Text(path)) = (what, value) {
-        return super::lock_screen::set_picture(path);
+    match (what, value) {
+        (Live::LockScreen, Data::Text(path)) => return super::lock_screen::set_picture(path),
+        (Live::DesktopIconLayout, Data::Text(layout)) => return explorer::set_layout(layout),
+        _ => {}
     }
     let Data::Numbers(numbers) = value else { bail!("damaged saved value") };
     let first = *numbers.first().context("damaged saved value")?;
@@ -94,7 +97,7 @@ pub fn write(what: Live, value: &Data) -> anyhow::Result<()> {
         }
         Live::DesktopIconsHidden => explorer::set_icons_hidden(on),
         Live::DesktopIconSize => explorer::set_icon_size(first as i32),
-        Live::LockScreen => bail!("damaged saved value"),
+        Live::LockScreen | Live::DesktopIconLayout => bail!("damaged saved value"),
     }
 }
 

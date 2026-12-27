@@ -22,6 +22,7 @@ pub mod data;
 mod fake;
 mod journal;
 mod look;
+mod merge;
 mod point;
 mod slot;
 mod terminal;
