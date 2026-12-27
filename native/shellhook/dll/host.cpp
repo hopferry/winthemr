@@ -59,7 +59,7 @@ HWND neighbourWindow() {
     return found;
 }
 
-void apply(const Request& request, std::string_view text) {
+void applyStyle(const Request& request, std::string_view text) {
     Style style = parseStyle(text);
     bool first = !g_session;
     if (first) g_session = new Session;
@@ -120,7 +120,7 @@ bool handle(Request& request) {
     try {
         switch (request.command) {
             case Command::Apply:
-                apply(request, input);
+                applyStyle(request, input);
                 reply(request, true, json::write(status()));
                 return false;
             case Command::Detach:

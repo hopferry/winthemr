@@ -8,7 +8,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 if(MSVC)
     # Static runtime: Explorer and Start should not have to load anything else.
     set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
-    add_compile_options(/W4 /permissive- /utf-8 /EHsc /guard:cf /Zi)
+    add_compile_options(/W4 /permissive- /utf-8 /EHsc /guard:cf /Zi /MP)
     add_compile_definitions(UNICODE _UNICODE NOMINMAX WIN32_LEAN_AND_MEAN _WIN32_WINNT=0x0A00 WINVER=0x0A00)
     add_link_options(/guard:cf /DYNAMICBASE /NXCOMPAT /DEBUG:FULL /OPT:REF /OPT:ICF /INCREMENTAL:NO)
 endif()
@@ -28,6 +28,8 @@ if(WIN32)
         dll/brushes.cpp dll/diagnostics.cpp dll/dllmain.cpp dll/host.cpp dll/import_patch.cpp dll/properties.cpp
         dll/styler.cpp dll/tree.cpp dll/xaml_node.cpp dll/winthemr_shell.def)
     target_include_directories(winthemr_shell PRIVATE . dll)
+    target_precompile_headers(winthemr_shell PRIVATE dll/common.h)
+    set_source_files_properties(dll/dllmain.cpp dll/import_patch.cpp PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
     target_link_libraries(winthemr_shell PRIVATE shellhook_core windowsapp d2d1 dxguid user32 advapi32 comctl32)
 
     add_executable(winthemr-hook loader/files.cpp loader/main.cpp loader/target.cpp)
