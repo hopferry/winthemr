@@ -1,0 +1,157 @@
+{
+ "id": "marksman",
+ "name": "Marksman",
+ "description": "An open crosshair that never hides the target.",
+ "fill": "#5CFF8F",
+ "outline": "#06210F",
+ "accent": "#FF4545",
+ "roles": {
+  "Arrow": {
+   "hotspot": [16, 16],
+   "shapes": [
+    { "d": "M16 4L16 11M16 21L16 28M4 16L11 16M21 16L28 16", "stroke": "outline", "width": 4.4 },
+    { "d": "M16 4L16 11M16 21L16 28M4 16L11 16M21 16L28 16", "stroke": "fill", "width": 2.4 },
+    { "circle": [16, 16, 1.7], "fill": "accent", "stroke": "outline", "width": 1.2 }
+   ]
+  },
+  "Hand": {
+   "hotspot": [16, 16],
+   "shapes": [
+    { "d": "M5 11L5 5L11 5M21 5L27 5L27 11M27 21L27 27L21 27M11 27L5 27L5 21", "stroke": "outline", "width": 4.4 },
+    { "d": "M5 11L5 5L11 5M21 5L27 5L27 11M27 21L27 27L21 27M11 27L5 27L5 21", "stroke": "fill", "width": 2.4 },
+    { "circle": [16, 16, 3.2], "fill": "accent", "stroke": "outline", "width": 1.6 }
+   ]
+  },
+  "IBeam": {
+   "hotspot": [16, 16],
+   "shapes": [
+    { "d": "M16 6L16 26M12.5 5Q16 5 16 7Q16 5 19.5 5M12.5 27Q16 27 16 25Q16 27 19.5 27", "stroke": "outline", "width": 4.4 },
+    { "d": "M16 6L16 26M12.5 5Q16 5 16 7Q16 5 19.5 5M12.5 27Q16 27 16 25Q16 27 19.5 27", "stroke": "fill", "width": 2.4 }
+   ]
+  },
+  "Wait": {
+   "hotspot": [16, 16],
+   "shapes": [
+    {
+     "d": "M5 11L5 5L11 5M21 5L27 5L27 11M27 21L27 27L21 27M11 27L5 27L5 21",
+     "stroke": "outline",
+     "width": 4.4,
+     "animate": { "spin": 90, "scale": 0.75 }
+    },
+    {
+     "d": "M5 11L5 5L11 5M21 5L27 5L27 11M27 21L27 27L21 27M11 27L5 27L5 21",
+     "stroke": "fill",
+     "width": 2.4,
+     "animate": { "spin": 90, "scale": 0.75 }
+    },
+    { "circle": [16, 16, 2], "fill": "accent", "stroke": "outline", "width": 1.4 }
+   ],
+   "frames": 24,
+   "ms": 40
+  },
+  "AppStarting": {
+   "hotspot": [12.4, 12.4],
+   "shapes": [
+    { "d": "M12.4 3.4L12.4 8.65M12.4 16.15L12.4 21.4M3.4 12.4L8.65 12.4M16.15 12.4L21.4 12.4", "stroke": "outline", "width": 3.3, "origin": [12.4, 12.4] },
+    { "d": "M12.4 3.4L12.4 8.65M12.4 16.15L12.4 21.4M3.4 12.4L8.65 12.4M16.15 12.4L21.4 12.4", "stroke": "fill", "width": 1.8, "origin": [12.4, 12.4] },
+    { "circle": [12.4, 12.4, 1.27], "fill": "accent", "stroke": "outline", "width": 0.9 },
+    {
+     "d": "M20.6 22.5L20.6 20.1L23 20.1M27 20.1L29.4 20.1L29.4 22.5M29.4 26.5L29.4 28.9L27 28.9M23 28.9L20.6 28.9L20.6 26.5",
+     "stroke": "outline",
+     "width": 3.08,
+     "animate": { "spin": 90, "scale": 0.75 },
+     "origin": [25, 24.5]
+    },
+    {
+     "d": "M20.6 22.5L20.6 20.1L23 20.1M27 20.1L29.4 20.1L29.4 22.5M29.4 26.5L29.4 28.9L27 28.9M23 28.9L20.6 28.9L20.6 26.5",
+     "stroke": "fill",
+     "width": 1.68,
+     "animate": { "spin": 90, "scale": 0.75 },
+     "origin": [25, 24.5]
+    },
+    { "circle": [25, 24.5, 0.8], "fill": "accent", "stroke": "outline", "width": 0.98 }
+   ],
+   "frames": 24,
+   "ms": 40
+  },
+  "Cross": {
+   "hotspot": [16, 16],
+   "shapes": [
+    { "d": "M16 3L16 29M3 16L29 16", "stroke": "outline", "width": 3 },
+    { "d": "M16 3L16 29M3 16L29 16", "stroke": "fill", "width": 1.2 }
+   ]
+  },
+  "SizeNS": {
+   "hotspot": [16, 16],
+   "shapes": [
+    { "d": "M16 4L16 28M11 9L16 4L21 9M11 23L16 28L21 23", "stroke": "outline", "width": 4.4 },
+    { "d": "M16 4L16 28M11 9L16 4L21 9M11 23L16 28L21 23", "stroke": "fill", "width": 2.4 }
+   ],
+   "rotate": 0
+  },
+  "SizeWE": {
+   "hotspot": [16, 16],
+   "shapes": [
+    { "d": "M16 4L16 28M11 9L16 4L21 9M11 23L16 28L21 23", "stroke": "outline", "width": 4.4 },
+    { "d": "M16 4L16 28M11 9L16 4L21 9M11 23L16 28L21 23", "stroke": "fill", "width": 2.4 }
+   ],
+   "rotate": 90
+  },
+  "SizeNWSE": {
+   "hotspot": [16, 16],
+   "shapes": [
+    { "d": "M16 4L16 28M11 9L16 4L21 9M11 23L16 28L21 23", "stroke": "outline", "width": 4.4 },
+    { "d": "M16 4L16 28M11 9L16 4L21 9M11 23L16 28L21 23", "stroke": "fill", "width": 2.4 }
+   ],
+   "rotate": -45
+  },
+  "SizeNESW": {
+   "hotspot": [16, 16],
+   "shapes": [
+    { "d": "M16 4L16 28M11 9L16 4L21 9M11 23L16 28L21 23", "stroke": "outline", "width": 4.4 },
+    { "d": "M16 4L16 28M11 9L16 4L21 9M11 23L16 28L21 23", "stroke": "fill", "width": 2.4 }
+   ],
+   "rotate": 45
+  },
+  "SizeAll": {
+   "hotspot": [16, 16],
+   "shapes": [
+    { "d": "M16 16L16 3.5M12.4 7.1L16 3.5L19.6 7.1M16 16L28.5 16M24.9 12.4L28.5 16L24.9 19.6M16 16L16 28.5M19.6 24.9L16 28.5L12.4 24.9M16 16L3.5 16M7.1 19.6L3.5 16L7.1 12.4", "stroke": "outline", "width": 4.4 },
+    { "d": "M16 16L16 3.5M12.4 7.1L16 3.5L19.6 7.1M16 16L28.5 16M24.9 12.4L28.5 16L24.9 19.6M16 16L16 28.5M19.6 24.9L16 28.5L12.4 24.9M16 16L3.5 16M7.1 19.6L3.5 16L7.1 12.4", "stroke": "fill", "width": 2.4 }
+   ]
+  },
+  "No": {
+   "hotspot": [16, 16],
+   "shapes": [
+    { "circle": [16, 16, 10.5], "stroke": "outline", "width": 4.4 },
+    { "d": "M8.6 8.6L23.4 23.4", "stroke": "outline", "width": 4.4 },
+    { "circle": [16, 16, 10.5], "stroke": "accent", "width": 2.4 },
+    { "d": "M8.6 8.6L23.4 23.4", "stroke": "accent", "width": 2.4 }
+   ]
+  },
+  "Help": {
+   "hotspot": [12.4, 12.4],
+   "shapes": [
+    { "d": "M12.4 3.4L12.4 8.65M12.4 16.15L12.4 21.4M3.4 12.4L8.65 12.4M16.15 12.4L21.4 12.4", "stroke": "outline", "width": 3.3, "origin": [12.4, 12.4] },
+    { "d": "M12.4 3.4L12.4 8.65M12.4 16.15L12.4 21.4M3.4 12.4L8.65 12.4M16.15 12.4L21.4 12.4", "stroke": "fill", "width": 1.8, "origin": [12.4, 12.4] },
+    { "circle": [12.4, 12.4, 1.27], "fill": "accent", "stroke": "outline", "width": 0.9 },
+    { "circle": [25, 24.5, 6.4], "fill": "accent", "stroke": "outline", "width": 1.6 },
+    { "d": "M22.92 22.74C23.08 20.18 27.4 20.34 27.24 22.98C27.08 24.5 25 24.5 25 26.1", "stroke": "fill", "width": 1.52, "origin": [37.8, 37.3] },
+    { "circle": [25, 28.42, 0.96], "fill": "fill" }
+   ]
+  },
+  "UpArrow": {
+   "hotspot": [16, 3.5],
+   "shapes": [
+    { "d": "M16 3.5L25.5 14C26.6 15.4 25.8 17 24.2 17L20 17L20 26C20 29.4 12 29.4 12 26L12 17L7.8 17C6.2 17 5.4 15.4 6.5 14Z", "fill": "fill", "stroke": "outline", "width": 2 }
+   ]
+  },
+  "NWPen": {
+   "hotspot": [4, 4],
+   "shapes": [
+    { "d": "M4 4L13 8L27 22C28.6 23.6 28.6 25 27.4 26.4L26.4 27.4C25 28.6 23.6 28.6 22 27L8 13Z", "fill": "fill", "stroke": "outline", "width": 2 },
+    { "d": "M4 4L8 13L13 8Z", "fill": "accent", "stroke": "outline", "width": 1.6 }
+   ]
+  }
+ }
+}
