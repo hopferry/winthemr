@@ -104,6 +104,14 @@ Check 'notes' (Invoke-Settings restore) @()
 Start-Sleep 1
 Compare-Snapshot 'after that crash' $before (Get-Snapshot)
 
+Write-Host 'On and off in a hurry'
+foreach ($round in 1..3) {
+  [void](Invoke-Settings apply $theme)
+  [void](Invoke-Settings restore)
+  Start-Sleep 1
+  Check 'taskbar colour' ((Get-PixelBrightness 800 766) -ge 0.5) $true
+}
+
 Write-Host 'The user changes something after WinThemr did'
 [void](Invoke-Settings apply $theme)
 [WinSettings]::SetPointerSpeed(4)
