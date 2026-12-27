@@ -6,54 +6,9 @@ $ErrorActionPreference = 'Stop'
 $script:HookExe = (Resolve-Path "$Bin/winthemr-hook.exe").Path
 $env:WINTHEMR_DATA = Join-Path $env:RUNNER_TEMP 'wt-looks'
 Enable-CrashDumps "$Out/dumps"
-Close-Messages; Clear-Desktop
-notepad; Start-Sleep 2
-[void][WtShell]::SetCursorPos(5, 300)
-Set-WindowsMode
-# The first time Start takes long to open, and programs from the runner's own
-# start-up may still be closing.
-Open-Start; Close-Start; Start-Sleep 5
-$width = [Windows.Forms.SystemInformation]::PrimaryMonitorSize.Width
-Save-Screenshot "$Out/stock.png"
-foreach ($i in 1..15) {
-  Close-Messages; Start-Sleep 2; Copy-Item "$Out/stock.png" "$Out/earlier.png" -Force; Save-Screenshot "$Out/stock.png"
-  if ((Compare-Area "$Out/earlier.png" "$Out/stock.png" 0 -48 $width 48) -lt 0.5) { break }
-}
-Remove-Item "$Out/earlier.png"
-Open-Start; Save-Screenshot "$Out/stock-start.png"; Close-Start
+Save-StockLook
 $explorer = [WtShell]::TaskbarPid()
 $startPid = (Get-Process StartMenuExperienceHost).Id
-
-function Assert-Stock([string]$Name, [string]$Stock = 'stock') {
-  Start-Sleep 1
-  [void][WtShell]::SetCursorPos(5, 300)
-  Save-Screenshot "$Out/$Name.png"
-  Open-Start; Save-Screenshot "$Out/$Name-start.png"; Close-Start
-  # The clock moves on, so the tray gets some slack.
-  $left = Compare-Area "$Out/$Stock.png" "$Out/$Name.png" 0 -48 ($width - 240) 48
-  $tray = Compare-Area "$Out/$Stock.png" "$Out/$Name.png" ($width - 240) -48 240 48
-  $menu = Compare-Area "$Out/$Stock-start.png" "$Out/$Name-start.png" ([int]($width / 2) - 300) 120 600 480
-  Assert-That ($left -lt 0.3) "${Name}: stock taskbar is back ($left%)"
-  Assert-That ($tray -lt 6) "${Name}: stock tray is back ($tray%)"
-  Assert-That ($menu -lt 1) "${Name}: stock Start is back ($menu%)"
-}
-
-Write-Host '== there and back in light Windows'
-Set-Style $script:Styles.neon
-Invoke-Hook attach | Out-Null; Open-Start; Close-Start
-Invoke-Hook detach | Out-Null
-Assert-Stock 'back-light'
-
-Write-Host '== attached in dark Windows, switched back and forth after detaching'
-Set-WindowsMode -Dark
-Save-Screenshot "$Out/stock-dark.png"; Open-Start; Save-Screenshot "$Out/stock-dark-start.png"; Close-Start
-Invoke-Hook attach | Out-Null; Open-Start; Close-Start
-Invoke-Hook detach | Out-Null
-Set-WindowsMode
-Assert-Stock 'back-later'
-Set-WindowsMode -Dark
-Assert-Stock 'back-later-dark' 'stock-dark'
-Assert-That ((Compare-Area "$Out/stock.png" "$Out/stock-dark.png" 0 -48 $width 48) -gt 50) 'dark Windows looks different'
 
 foreach ($name in $script:Styles.Keys) {
   Write-Host "== $name"
@@ -73,6 +28,17 @@ foreach ($name in $script:Styles.Keys) {
   $s = (Invoke-Hook status)
   Assert-That ($s.explorer.matched.'bar.surface' -ge 1) "${name}: taskbar elements found"
 }
+
+Write-Host '== Windows changes mode while attached'
+Set-WindowsMode; [void][WtShell]::SetCursorPos(5, 300)
+Save-Screenshot "$Out/switched.png"
+Open-Start; Save-Screenshot "$Out/switched-start.png"; Close-Start
+# Some icons have a light and a dark version, so not everything can match.
+$bar = Compare-Area "$Out/phosphor.png" "$Out/switched.png" 0 -48 ($width - 240) 48
+$menu = Compare-Area "$Out/phosphor-start.png" "$Out/switched-start.png" ([int]($width / 2) - 300) 120 600 480
+Assert-That ($bar -lt 5) "the taskbar keeps its look ($bar%)"
+Assert-That ($menu -lt 5) "Start keeps its look ($menu%)"
+Set-WindowsMode -Dark
 
 Write-Host '== hidden'
 Set-Style $script:Hidden

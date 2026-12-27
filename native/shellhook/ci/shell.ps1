@@ -66,12 +66,12 @@ function Open-Start {
   throw 'Start did not open'
 }
 # The engine switches Windows between dark and light along with a theme.
-function Set-WindowsMode([switch]$Dark) {
+function Set-WindowsMode([switch]$Dark, [switch]$NoWait) {
   $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'
   $value = [int](-not $Dark)
   if ((Get-ItemProperty $key).SystemUsesLightTheme -eq $value) { return }
   Set-ItemProperty $key SystemUsesLightTheme $value -Type DWord
-  [WtShell]::ThemeChanged(); Start-Sleep 2
+  [WtShell]::ThemeChanged(); if (-not $NoWait) { Start-Sleep 2 }
 }
 function Close-Start { [WtShell]::Tap(0x1B); Start-Sleep -Milliseconds 1200 }
 
@@ -112,6 +112,38 @@ function Compare-Area([string]$A, [string]$B, [int]$X, [int]$Y, [int]$W, [int]$H
   $one.Dispose(); $two.Dispose()
   [Math]::Round(100 * $different / $total, 2)
 }
+# Waits for a quiet desktop and photographs how Windows looks by itself.
+function Save-StockLook {
+  Close-Messages; Clear-Desktop
+  notepad; Start-Sleep 2
+  [void][WtShell]::SetCursorPos(5, 300)
+  Set-WindowsMode
+  # The first time Start takes long to open, and programs from the runner's own
+  # start-up may still be opening and closing.
+  Open-Start; Close-Start; Start-Sleep 5
+  $script:width = [Windows.Forms.SystemInformation]::PrimaryMonitorSize.Width
+  Save-Screenshot "$Out/stock.png"
+  foreach ($i in 1..15) {
+    Close-Messages; Start-Sleep 2; Copy-Item "$Out/stock.png" "$Out/earlier.png" -Force; Save-Screenshot "$Out/stock.png"
+    if ((Compare-Area "$Out/earlier.png" "$Out/stock.png" 0 -48 $width 48) -lt 0.5) { break }
+  }
+  Remove-Item "$Out/earlier.png"
+  Open-Start; Save-Screenshot "$Out/stock-start.png"; Close-Start
+}
+function Assert-Stock([string]$Name, [string]$Stock = 'stock') {
+  Close-Messages; Start-Sleep 2
+  [void][WtShell]::SetCursorPos(5, 300)
+  Save-Screenshot "$Out/$Name.png"
+  Open-Start; Save-Screenshot "$Out/$Name-start.png"; Close-Start
+  # The clock moves on, so the tray gets some slack.
+  $left = Compare-Area "$Out/$Stock.png" "$Out/$Name.png" 0 -48 ($width - 240) 48
+  $tray = Compare-Area "$Out/$Stock.png" "$Out/$Name.png" ($width - 240) -48 240 48
+  $menu = Compare-Area "$Out/$Stock-start.png" "$Out/$Name-start.png" ([int]($width / 2) - 300) 120 600 480
+  Assert-That ($left -lt 0.3) "${Name}: stock taskbar is back ($left%)"
+  Assert-That ($tray -lt 6) "${Name}: stock tray is back ($tray%)"
+  Assert-That ($menu -lt 1) "${Name}: stock Start is back ($menu%)"
+}
+
 $script:Failures = @()
 function Assert-That([bool]$Ok, [string]$What) {
   Write-Host "$(if ($Ok) { 'ok  ' } else { 'FAIL' }) $What"
