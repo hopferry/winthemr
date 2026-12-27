@@ -109,7 +109,7 @@ function Test-Dock {
     @{ name = 'Start'; action = @{ type = 'system'; command = 'startMenu' } }, @{ action = @{ type = 'open'; target = 'explorer.exe' } },
     @{ name = 'Characters'; action = @{ type = 'open'; target = 'charmap.exe' } }, @{ action = @{ type = 'open'; target = 'regedit.exe' } },
     @{ name = 'Settings'; action = @{ type = 'open'; target = 'ms-settings:' } }, @{ name = 'Web'; action = @{ type = 'open'; target = 'https://example.com' } })
-  $dock = @{ enabled = $true; replaceTaskbar = $true; items = $items; magnify = 1.6 }
+  $dock = @{ enabled = $true; replaceTaskbar = $true; items = $items; magnify = 1.6; showRunning = $false }
   $before = [In]::WorkArea(); $state = [In]::TaskbarState()
   Set-Theme @{ dock = $dock }
   $window = Wait-For { @(Ours)[0] }
@@ -149,9 +149,10 @@ function Test-Dock {
     $app | Stop-Process -Force
   }
   # An app that is not pinned gets a place behind the line.
+  $all = $dock.Clone(); $all.showRunning = $true; Set-Theme @{ dock = $all } 'dock-all'
   $other = Start-Process winver -PassThru; Start-Sleep -Milliseconds 1800
   [In]::Move($cx, 200); Start-Sleep -Milliseconds 500; Shot 'dock-unpinned'
-  $other | Stop-Process -Force; Start-Sleep -Milliseconds 800
+  $other | Stop-Process -Force; Set-Theme @{ dock = $dock }; Start-Sleep -Milliseconds 1200
   # Drag the third item to the front.
   [In]::Glide($cx, $y - 200, $x, $y, 200); Start-Sleep -Milliseconds 400
   [In]::Button(2); [In]::Glide($x, $y, (& $third 0) - 10, $y, 500); Start-Sleep -Milliseconds 200; Shot 'dock-drag'; [In]::Button(4); Start-Sleep -Milliseconds 500
@@ -232,7 +233,8 @@ function Test-Start {
   Check 'Win+R still opens Run' ($null -ne $run)
   Check 'and not our Start' ($null -eq (& $wins))
   [In]::Press(0x1B); Start-Sleep -Milliseconds 300
-  # The real Start button, wherever it is.
+  # The real Start button, wherever it is. It moves when Run closes.
+  Start-Sleep -Milliseconds 1500
   $cover = Wait-For { [In]::Windows($script:engine.Id, 'WinThemr.Messages') | Where-Object { [In]::Rect($_).W -gt 10 } } 4000
   Check 'the Start button was found' ($null -ne $cover)
   if ($cover) {
@@ -293,10 +295,10 @@ function Test-Fx {
 }
 
 function Test-Windows {
-  $form = { param($title, $x) Start-Process powershell -PassThru -ArgumentList '-NoProfile', '-Command', "Add-Type -AssemblyName System.Windows.Forms; `$f = New-Object Windows.Forms.Form; `$f.Text = '$title'; `$f.StartPosition = 'Manual'; `$f.Left = $x; `$f.Top = 160; `$f.Width = 420; `$f.Height = 300; [Windows.Forms.Application]::Run(`$f)" }
+  $form = { param($title, $x) Start-Process powershell -PassThru -ArgumentList '-NoProfile', '-Command', "Add-Type -AssemblyName System.Windows.Forms; `$f = New-Object Windows.Forms.Form; `$f.Text = '$title'; `$f.StartPosition = 'Manual'; `$f.Left = $x; `$f.Top = 160; `$f.Width = 420; `$f.Height = 300; `$f.TopMost = `$true; [Windows.Forms.Application]::Run(`$f)" }
   $find = { param($title) Wait-For { [In]::Windows(0, $null) | Where-Object { [In]::Text($_) -eq $title } } 20000 }
   # The colour in the middle of a title bar, read from the screen.
-  $colour = { param($h) $r = [In]::Rect($h); $b = [Drawing.Bitmap]::new(1, 1); $g = [Drawing.Graphics]::FromImage($b); $g.CopyFromScreen($r.L + 210, $r.T + 16, 0, 0, [Drawing.Size]::new(1, 1)); $c = $b.GetPixel(0, 0); $g.Dispose(); $b.Dispose(); '{0:X2}{1:X2}{2:X2}' -f $c.R, $c.G, $c.B }
+  $colour = { param($h) [void][In]::SetForegroundWindow($h); $r = [In]::Rect($h); $b = [Drawing.Bitmap]::new(1, 1); $g = [Drawing.Graphics]::FromImage($b); $g.CopyFromScreen($r.L + 210, $r.T + 16, 0, 0, [Drawing.Size]::new(1, 1)); $c = $b.GetPixel(0, 0); $g.Dispose(); $b.Dispose(); '{0:X2}{1:X2}{2:X2}' -f $c.R, $c.G, $c.B }
   $one = & $form 'Window one' 120; $first = & $find 'Window one'
   $before = & $colour $first
   $taken = @{ keys = 'Ctrl+Alt+F9'; action = @{ type = 'system'; command = 'showDesktop' } }
@@ -320,8 +322,10 @@ function Test-Windows {
   $one, $two | Stop-Process -Force
 }
 
-# The runner greets with a message about its paging file.
-[In]::Windows(0, '#32770') | Where-Object { [In]::Text($_) -eq 'System Properties' } | ForEach-Object { [void][In]::SetForegroundWindow($_); [In]::Press(0x1B) }
+# The runner greets with a message about its paging file, then its settings.
+foreach ($title in 'System Properties', 'Performance Options', 'System Properties') {
+  [In]::Windows(0, '#32770') | Where-Object { [In]::Text($_) -eq $title } | ForEach-Object { [void][In]::SetForegroundWindow($_); [In]::Press(0x1B); Start-Sleep -Milliseconds 400 }
+}
 Clear-Desktop; Add-Type -AssemblyName System.Windows.Forms, System.Drawing; Show-Backdrop
 Start-Engine
 try { switch ($Part) { 'dock' { Test-Dock } 'start' { Test-Start } 'fx' { Test-Fx } 'windows' { Test-Windows } } }
