@@ -298,9 +298,32 @@ function Test-Start {
   $idle = Show-Cost 'Start waiting'
   Check 'waits without using the processor' ($idle -lt 1)
   Stop-Engine
+  Test-Comfort $pinned $wins
   [In]::Press(0x5B)
   Check 'the Windows key is free again afterwards' ($null -ne (Wait-For { (Get-Process -Id ([In]::Pid([In]::GetForegroundWindow()))).ProcessName -match 'StartMenuExperienceHost|SearchHost' } 5000))
   [In]::Press(0x1B)
+}
+
+# A light theme, no animations and high contrast, with the dock next to Start.
+function Test-Comfort($Pinned, $Wins) {
+  Add-Type 'using System; using System.Runtime.InteropServices; public static class Contrast { [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] struct HC { public int size, flags; public string scheme; } [DllImport("user32", CharSet = CharSet.Unicode)] static extern bool SystemParametersInfo(int a, int b, ref HC c, int d); public static void Set(bool on) { var h = new HC { flags = on ? 1 : 0, scheme = "High Contrast Black" }; h.size = Marshal.SizeOf(h); SystemParametersInfo(0x43, h.size, ref h, 3); } }'
+  Start-Engine
+  $theme = @{ start = @{ mode = 'replacement'; pinned = $Pinned }; dock = @{ enabled = $true; replaceTaskbar = $true; items = $Pinned[0..5] }
+    colors = @{ accent = '#C2410C'; accent2 = '#0F766E'; bg = '#FFF7ED'; surface = '#FFFFFFE6'; text = '#1C1917'; muted = '#57534E' } }
+  $look = { param($name)
+    [In]::Press(0x5B)
+    Check "$name`: Start opens" ($null -ne (Wait-For $Wins 4000))
+    Start-Sleep -Milliseconds 1500; Shot "start-$name"
+    [In]::Press(0x1B); [void](Wait-For { @(& $Wins).Count -le 1 } 2000)
+  }
+  $Wins = { Ours | Where-Object { [In]::Text($_) -eq 'WinThemr Start' } }
+  Set-Theme $theme 'light'; Start-Sleep -Milliseconds 4000; & $look 'light'
+  [void][Anim]::SystemParametersInfo(0x1043, 0, [IntPtr]::Zero, 3)
+  Set-Theme $theme 'still'; Start-Sleep -Milliseconds 1000; & $look 'still'
+  [Contrast]::Set($true); Start-Sleep -Milliseconds 5000
+  & $look 'contrast'
+  [Contrast]::Set($false); Start-Sleep -Milliseconds 3000
+  Stop-Engine
 }
 
 function Test-Fx {
