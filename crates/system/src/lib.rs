@@ -21,6 +21,7 @@ pub mod data;
 #[cfg(test)]
 mod fake;
 mod journal;
+mod leftovers;
 mod look;
 mod merge;
 mod point;
@@ -53,6 +54,11 @@ pub fn capture() -> anyhow::Result<RestorePoint> {
 
 /// Applies the system part of a theme. `root` is the unpacked theme folder.
 /// Returns what could not be done, in plain words.
+///
+/// Themes replace each other: what an earlier theme changed and this one
+/// leaves as `None` goes back to the user's own value in the same pass, so
+/// nothing of the old theme stays and the stock look never flashes by. Values
+/// the user changed after WinThemr did are theirs and are left alone.
 pub fn apply(theme: &Theme, root: &Path) -> Vec<String> {
     match machine().and_then(|mut m| apply_on(&mut *m, &Store::open(), theme, root, &data_dir().join("applied"))) {
         Ok(warnings) => warnings,
@@ -91,7 +97,11 @@ fn apply_on(machine: &mut dyn Machine, store: &Store, theme: &Theme, root: &Path
     let point = commit::take_point(machine, store, now())
         .map_err(|e| anyhow::anyhow!("WinThemr could not save a restore point, so it left Windows settings alone. ({e})"))?;
     let original = store.original().unwrap_or(point);
-    let plan = look::plan(&look::Context { machine, theme, root, made: made.to_path_buf() });
+    // With a damaged journal nobody knows what is the user's own, so then the
+    // old theme's leftovers stay until a full restore.
+    let own = store.journal().map(|j| leftovers::find(machine, store, &j)).unwrap_or_default();
+    let mut plan = look::plan(&look::Context { machine, own: &own, theme, root, made: made.to_path_buf() });
+    leftovers::put_back(own, &mut plan);
     let warnings = commit::commit(machine, store, &original, plan);
     store.tidy(made);
     Ok(warnings)

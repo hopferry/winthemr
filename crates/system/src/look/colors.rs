@@ -1,6 +1,6 @@
 //! Accent colour, dark mode, transparency and animations.
 use super::{accent, Context};
-use crate::areas::{ADVANCED, DESKTOP, DWM, METRICS, PERSONALIZE};
+use crate::areas::{ACCENT, ADVANCED, DESKTOP, DWM, METRICS, PERSONALIZE};
 use crate::commit::Plan;
 use crate::slot::{Data, Live, Slot};
 use winthemr_theme::try_resolve_color;
@@ -9,7 +9,7 @@ pub fn plan(cx: &Context, plan: &mut Plan) {
     let style = &cx.theme.windows;
     if let Some(color) = &style.accent {
         match try_resolve_color(cx.theme, color) {
-            Ok(c) => accent::plan(cx.machine, [c.r, c.g, c.b], plan),
+            Ok(c) => accent::plan(cx.read(&Slot::reg(ACCENT, "AccentPalette")), [c.r, c.g, c.b], plan),
             Err(_) => plan.warn(format!("The accent colour \"{color}\" is not a colour, so it was skipped.")),
         }
     }
@@ -40,7 +40,7 @@ fn animations(cx: &Context, on: bool, plan: &mut Plan) {
     // Bits of UserPreferencesMask, in the order of `Live::ContentAnimations`:
     // content, menus, drop-down lists, list scrolling, selection fade, tooltips.
     const BITS: [(usize, u8); 6] = [(4, 0x02), (0, 0x02), (0, 0x04), (0, 0x08), (1, 0x04), (1, 0x08)];
-    let mask = cx.machine.read(&Slot::reg(DESKTOP, "UserPreferencesMask")).ok().flatten().and_then(|d| d.reg_bytes());
+    let mask = cx.read(&Slot::reg(DESKTOP, "UserPreferencesMask")).and_then(|d| d.reg_bytes());
     if let Some(mut mask) = mask.filter(|m| m.len() >= 5) {
         for (byte, bit) in BITS {
             if on { mask[byte] |= bit } else { mask[byte] &= !bit }

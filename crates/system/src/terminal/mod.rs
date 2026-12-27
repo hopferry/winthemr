@@ -32,8 +32,8 @@ pub fn plan(cx: &Context, plan: &mut Plan) {
     }
     for path in files {
         let slot = Slot::File { path };
-        let text = match cx.machine.read(&slot) {
-            Ok(Some(Data::Text(text))) => text,
+        let text = match cx.read(&slot) {
+            Some(Data::Text(text)) => text,
             _ => {
                 plan.warn("The Windows Terminal settings could not be read, so WinThemr left them alone.");
                 continue;

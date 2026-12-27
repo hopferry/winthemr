@@ -1,7 +1,7 @@
 //! Turns one colour into everything Windows stores for its accent colour.
 use crate::areas::{ACCENT, DESKTOP, DWM};
 use crate::commit::Plan;
-use crate::slot::{Data, Machine, Slot};
+use crate::slot::Data;
 use winthemr_theme::Rgba;
 
 pub type Rgb = [u8; 3];
@@ -51,12 +51,9 @@ fn abgr([r, g, b]: Rgb) -> u32 {
     u32::from_be_bytes([0xff, b, g, r])
 }
 
-pub fn plan(machine: &dyn Machine, base: Rgb, plan: &mut Plan) {
+pub fn plan(old_palette: Option<Data>, base: Rgb, plan: &mut Plan) {
     let shades = Shades::of(base);
-    let last = machine
-        .read(&Slot::reg(ACCENT, "AccentPalette"))
-        .ok()
-        .flatten()
+    let last = old_palette
         .and_then(|d| d.reg_bytes())
         .and_then(|b| b.get(28..32)?.try_into().ok())
         .unwrap_or([0xf7, 0x63, 0x0c, 0]);
@@ -119,7 +116,7 @@ fn from_oklch(l: f32, chroma: f32, hue: f32) -> Rgb {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::fake::Fake;
+    use crate::slot::Slot;
 
     #[test]
     fn windows_blue_comes_close_to_windows_own_shades() {
@@ -149,7 +146,7 @@ mod tests {
     #[test]
     fn registry_layout() {
         let mut p = Plan::default();
-        plan(&Fake::default(), [0x11, 0x22, 0x33], &mut p);
+        plan(None, [0x11, 0x22, 0x33], &mut p);
         let get = |name: &str| p.changes.iter().find(|(s, _)| matches!(s, Slot::Reg { name: n, .. } if n == name)).unwrap().1.clone().unwrap();
         assert_eq!(get("AccentColorMenu").as_dword(), Some(0xff33_2211));
         assert_eq!(get("ColorizationColor").as_dword(), Some(0xc411_2233));

@@ -1,12 +1,11 @@
 //! Puts settings back.
 use crate::areas::{label, leader};
 use crate::commit::{note, refused};
-use crate::journal::Entry;
+use crate::leftovers::changed_by_user;
 use crate::merge::{is_layout, without_ours};
 use crate::point::{RestorePoint, Store};
-use crate::slot::{announce, topic, Data, Live, Machine, Slot};
+use crate::slot::{announce, topic, Data, Machine, Slot};
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::Path;
 
 struct Step {
     slot: Slot,
@@ -34,16 +33,10 @@ pub fn undo(machine: &mut dyn Machine, store: &Store, point: &RestorePoint) -> V
     }
 
     // Decided up front, as the loop below forgets entries it is done with.
-    let theirs: BTreeSet<Slot> = journal.entries.iter().filter(|e| changed_by_user(machine, e)).map(|e| e.slot.clone()).collect();
+    let theirs = changed_by_user(machine, &journal);
     let mut steps = vec![];
-    for (slot, mut target) in targets {
-        if let (Slot::Live { what: Live::LockScreen }, Some(Data::Text(path))) = (&slot, &mut target) {
-            // Windows deletes some of its own pictures, so there is a copy.
-            let copy = store.copy_of(path);
-            if !Path::new(path.as_str()).exists() && copy.exists() {
-                *path = copy.to_string_lossy().into_owned();
-            }
-        }
+    for (slot, target) in targets {
+        let target = store.usable(&slot, target);
         let entry = journal.get(&slot);
         // Never touched by WinThemr, now or when the point was taken.
         if entry.is_none() && !lost && !point.get(&slot).is_some_and(|s| s.ours) {
@@ -127,8 +120,4 @@ pub fn undo(machine: &mut dyn Machine, store: &Store, point: &RestorePoint) -> V
         notes.push(format!("WinThemr could not update its notes. ({e})"));
     }
     notes
-}
-
-fn changed_by_user(machine: &dyn Machine, entry: &Entry) -> bool {
-    matches!(machine.read(&entry.slot), Ok(now) if now != entry.before && !entry.is_ours(&now))
 }

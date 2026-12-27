@@ -22,12 +22,12 @@ function Invoke-Settings {
   $lines | ForEach-Object { Write-Host "  | $_" }
   , @($lines | Where-Object { $_ })
 }
-function Compare-Snapshot([string]$What, $Before, $After) {
+function Compare-Snapshot([string]$What, $Before, $After, [string]$Except = '^$') {
   foreach ($area in $Before.Registry.Keys) {
-    $diff = Compare-Object $Before.Registry[$area] $After.Registry[$area]
+    $diff = Compare-Object $Before.Registry[$area] $After.Registry[$area] | Where-Object { $_.InputObject -notmatch $Except }
     Check "$What $area" @($diff | ForEach-Object { "$($_.SideIndicator) $($_.InputObject)" }) @()
   }
-  foreach ($name in $Before.Live.Keys) { Check "$What $name" $After.Live[$name] $Before.Live[$name] }
+  foreach ($name in $Before.Live.Keys -notmatch $Except) { Check "$What $name" $After.Live[$name] $Before.Live[$name] }
 }
 
 Clear-Desktop
@@ -78,6 +78,29 @@ foreach ($writes in 0, 1, 9, 25, 45, 60) {
   Compare-Snapshot 'after crash' $before (Get-Snapshot)
 }
 
+Write-Host 'Switch to a theme that sets almost nothing'
+$little = Join-Path $env:RUNNER_TEMP 'little'
+New-Item -ItemType Directory -Force $little | Out-Null
+[IO.File]::WriteAllText("$little\theme.json", '{ "mouse": { "speed": 3 } }')
+[void](Invoke-Settings apply $theme)
+Check 'big theme is on' (Get-Snapshot).Live.IconSize 96
+Check 'warnings' (Invoke-Settings apply $little) @()
+Start-Sleep 2
+$after = Get-Snapshot
+Check 'its own setting' $after.Live.PointerSpeed 3
+Compare-Snapshot 'no leftovers' $before $after 'PointerSpeed|MouseSensitivity'
+Check 'real pointer' (Invoke-Settings pointer) $pointer
+Save-Screenshot "$Out\4-switched.png"
+Check 'notes' (Invoke-Settings restore) @()
+Compare-Snapshot 'restored after switching' $before (Get-Snapshot)
+
+Write-Host 'Crash while switching'
+[void](Invoke-Settings apply $theme)
+[void](Invoke-Settings crash $little 20)
+Check 'crashed' ($script:exit -ne 0) $true
+Check 'notes' (Invoke-Settings restore) @()
+Compare-Snapshot 'after that crash' $before (Get-Snapshot)
+
 Write-Host 'The user changes something after WinThemr did'
 [void](Invoke-Settings apply $theme)
 [WinSettings]::SetPointerSpeed(4)
@@ -92,7 +115,7 @@ Check 'kept the terminal edit' ($after.Live.Terminal -eq $before.Live.Terminal.R
 [IO.File]::WriteAllText($terminal, $before.Live.Terminal)
 Compare-Snapshot 'everything else' $before (Get-Snapshot)
 
-Save-Screenshot "$Out\4-end.png"
+Save-Screenshot "$Out\5-end.png"
 Copy-Item "$env:WINTHEMR_DATA\restore" "$Out\restore" -Recurse -Force
 if ($script:failed) { throw "$script:failed checks failed" }
 Write-Host 'All good.'

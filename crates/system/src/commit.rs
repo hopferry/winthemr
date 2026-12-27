@@ -1,6 +1,8 @@
 //! Writes a planned set of changes, journal first.
 use crate::areas;
 use crate::journal::{Entry, Journal};
+use crate::leftovers;
+use crate::merge::is_layout;
 use crate::point::{RestorePoint, Saved, Store};
 use crate::slot::{announce, missing_keys, topic, Data, Live, Machine, Slot};
 use std::collections::BTreeSet;
@@ -76,6 +78,7 @@ pub fn commit(machine: &mut dyn Machine, store: &Store, original: &RestorePoint,
             Err(_) => refused(&mut warnings, &slot),
         }
     }
+    journal.watch_leaders(machine);
     if let Err(e) = store.save_journal(&journal) {
         warnings.push(format!("WinThemr could not save how to undo its changes, so it left Windows settings alone. ({e})"));
         return warnings;
@@ -99,9 +102,14 @@ pub fn commit(machine: &mut dyn Machine, store: &Store, original: &RestorePoint,
             break;
         }
         announce(machine, &topics);
-        open.retain(|(slot, before, _)| matches!(machine.read(slot), Ok(now) if now == *before));
+        open.retain(|(slot, before, value)| match machine.read(slot) {
+            // Icons may still have been moving because of their new size.
+            Ok(now) if is_layout(slot) => now != *value,
+            Ok(now) => now == *before,
+            Err(_) => false,
+        });
     }
-    open.iter().for_each(|(slot, ..)| refused(&mut warnings, slot));
+    open.iter().filter(|(slot, ..)| !is_layout(slot)).for_each(|(slot, ..)| refused(&mut warnings, slot));
 
     // Windows adjusts some values, and derives others from what was written.
     // Those are WinThemr's doing too, so they belong in the journal.
@@ -119,6 +127,8 @@ pub fn commit(machine: &mut dyn Machine, store: &Store, original: &RestorePoint,
             _ => {}
         }
     }
+    journal.watch_leaders(machine);
+    leftovers::forget(machine, &mut journal);
     if let Err(e) = store.save_journal(&journal) {
         warnings.push(format!("WinThemr could not finish its undo notes. ({e})"));
     }

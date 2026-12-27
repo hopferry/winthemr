@@ -130,7 +130,18 @@ impl Store {
         }
     }
 
-    pub fn copy_of(&self, path: &str) -> PathBuf {
+    /// Windows deletes some of its own lock screen pictures, so there is a copy.
+    pub fn usable(&self, slot: &Slot, value: Option<Data>) -> Option<Data> {
+        if let (Slot::Live { what: Live::LockScreen }, Some(Data::Text(path))) = (slot, &value) {
+            let copy = self.copy_of(path);
+            if !Path::new(path).exists() && copy.exists() {
+                return Some(Data::Text(copy.to_string_lossy().into_owned()));
+            }
+        }
+        value
+    }
+
+    fn copy_of(&self, path: &str) -> PathBuf {
         let name = path.rsplit(['\\', '/']).next().unwrap_or("file");
         self.dir.join("files").join(format!("{:016x}-{name}", crate::data::fingerprint(path.as_bytes())))
     }

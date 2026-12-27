@@ -25,10 +25,9 @@ pub fn plan(cx: &Context, plan: &mut Plan) {
             Ok(path) => {
                 let icon = Data::expand_string(&format!("{},0", path.display()));
                 let slot = Slot::reg(&icon_key(class), value);
-                let read = |s: &Slot| cx.machine.read(s).ok().flatten();
                 if *value == "full" || *value == "empty" {
-                    let shown = read(&recycle_bin(""));
-                    if shown.is_some() && shown == read(&slot) || shown.is_none() && *value == "empty" {
+                    let shown = cx.read(&recycle_bin(""));
+                    if shown.is_some() && shown == cx.read(&slot) || shown.is_none() && *value == "empty" {
                         plan.set(recycle_bin(""), icon.clone());
                     }
                 }

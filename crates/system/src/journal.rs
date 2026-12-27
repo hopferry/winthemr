@@ -3,6 +3,7 @@
 //! It is saved before any setting is touched. After a crash at any moment each
 //! setting therefore still holds either `before` or something in `wrote`, and
 //! can be put back. A value that is neither was changed by the user.
+use crate::areas::leader;
 use crate::merge::without_ours;
 use crate::slot::{missing_keys, Data, Machine, Slot};
 use serde::{Deserialize, Serialize};
@@ -54,6 +55,19 @@ impl Journal {
             }
         }
         self.record(slot, current, new);
+    }
+
+    /// Leaders decide whether their followers are still ours, so they are
+    /// watched even when WinThemr did not have to change them.
+    pub fn watch_leaders(&mut self, machine: &dyn Machine) {
+        let leaders: Vec<Slot> = self.entries.iter().map(|e| leader(&e.slot)).collect();
+        for slot in leaders {
+            if self.get(&slot).is_none() {
+                if let Ok(now) = machine.read(&slot) {
+                    self.entries.push(Entry { slot, before: now.clone(), wrote: vec![now] });
+                }
+            }
+        }
     }
 
     /// Notes that Windows is about to change `slot` in a way nobody can predict.

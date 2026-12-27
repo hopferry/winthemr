@@ -10,7 +10,8 @@ mod taskbar;
 
 use crate::commit::Plan;
 use crate::data::{fingerprint, write_atomic};
-use crate::slot::{Machine, Slot};
+use crate::leftovers::Own;
+use crate::slot::{Data, Machine, Slot};
 use crate::terminal;
 use std::path::{Path, PathBuf};
 use winthemr_theme::Theme;
@@ -18,6 +19,8 @@ use winthemr_theme::Theme;
 /// What every planner needs.
 pub struct Context<'a> {
     pub machine: &'a dyn Machine,
+    /// The user's own values behind an earlier theme.
+    pub own: &'a Own,
     pub theme: &'a Theme,
     /// The unpacked theme.
     pub root: &'a Path,
@@ -38,11 +41,18 @@ pub fn plan(cx: &Context) -> Plan {
 }
 
 impl Context<'_> {
+    /// The setting as it is without any theme.
+    pub fn read(&self, slot: &Slot) -> Option<Data> {
+        match self.own.get(slot) {
+            Some(value) => value.clone(),
+            None => self.machine.read(slot).ok()?,
+        }
+    }
     pub fn text(&self, key: &str, name: &str) -> Option<String> {
-        self.machine.read(&Slot::reg(key, name)).ok()??.as_string()
+        self.read(&Slot::reg(key, name))?.as_string()
     }
     pub fn dword(&self, key: &str, name: &str) -> Option<u32> {
-        self.machine.read(&Slot::reg(key, name)).ok()??.as_dword()
+        self.read(&Slot::reg(key, name))?.as_dword()
     }
 
     /// Copies an asset to a place that outlives the theme's own folder, after

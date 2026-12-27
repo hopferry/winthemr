@@ -374,3 +374,98 @@ fn files_of_older_themes_are_tidied_but_never_ones_in_use() {
     dir.apply(&mut pc, &accent("#00ff00"));
     assert_eq!(made(), 0);
 }
+
+fn cursors(id: &str) -> Theme {
+    let mut theme = Theme::default();
+    theme.mouse.cursors = Some(CursorSet { builtin: Some(id.into()), ..Default::default() });
+    theme
+}
+
+#[test]
+fn the_next_theme_leaves_nothing_of_the_last_one_behind() {
+    let (dir, start) = (Folder::new(), pc());
+    let mut pc = start.clone();
+    let mut full = theme();
+    full.mouse.cursors = cursors("blade").mouse.cursors;
+    full.sounds.pack = Some("silent".into());
+    assert_eq!(dir.apply(&mut pc, &full), Vec::<String>::new());
+    assert_ne!(pc, start);
+
+    // Only one thing differs from the user's own settings afterwards.
+    let mut little = Theme::default();
+    little.mouse.speed = Some(3);
+    assert_eq!(dir.apply(&mut pc, &little), Vec::<String>::new());
+    let mut expected = start.clone();
+    expected.put(Slot::reg(MOUSE, "MouseSensitivity"), Data::string("3"));
+    expected.put(Slot::live(Live::PointerSpeed), Data::number(3));
+    assert_eq!(pc, expected);
+
+    // And an empty theme is the same as none.
+    assert_eq!(dir.apply(&mut pc, &Theme::default()), Vec::<String>::new());
+    assert_eq!(pc, start);
+    assert!(dir.store().journal().unwrap().entries.is_empty());
+    assert_eq!(dir.restore(&mut pc), Vec::<String>::new());
+    assert_eq!(pc, start);
+}
+
+#[test]
+fn a_theme_looks_the_same_whatever_came_before() {
+    let start = pc();
+    // Its options match what `theme` already set, or build on the same file.
+    let mut next = Theme::default();
+    next.mouse.acceleration = Some(false);
+    next.terminal = Some(TerminalScheme { font: Some("Mono".into()), ..Default::default() });
+    let (fresh, after) = (Folder::new(), Folder::new());
+    let (mut direct, mut switched) = (start.clone(), start.clone());
+    fresh.apply(&mut direct, &next);
+    after.apply(&mut switched, &theme());
+    after.apply(&mut switched, &next);
+    assert_eq!(switched, direct);
+    after.restore(&mut switched);
+    assert_eq!(switched, start);
+}
+
+#[test]
+fn switching_themes_never_writes_the_stock_value_first() {
+    let dir = Folder::new();
+    let mut pc = pc();
+    dir.apply(&mut pc, &theme());
+    let mode = Slot::reg(PERSONALIZE, "AppsUseLightTheme");
+    // Any write to it would fail and give a warning.
+    pc.locked = vec![mode.clone()];
+    let mut next = accent("#ff0000");
+    next.windows.dark_apps = Some(true);
+    assert_eq!(dir.apply(&mut pc, &next), Vec::<String>::new());
+    assert_eq!(pc.get(&mode), Some(&Data::dword(0)));
+}
+
+#[test]
+fn switching_themes_keeps_what_the_user_changed() {
+    let dir = Folder::new();
+    let mut pc = pc();
+    dir.apply(&mut pc, &theme());
+    let speed = Slot::live(Live::PointerSpeed);
+    pc.put(speed.clone(), Data::number(7));
+    pc.put(Slot::reg(ACCENT, "AccentColorMenu"), Data::dword(5));
+    let palette = pc.get(&Slot::reg(ACCENT, "AccentPalette")).cloned();
+    dir.apply(&mut pc, &Theme::default());
+    assert_eq!(pc.get(&speed), Some(&Data::number(7)));
+    assert_eq!(pc.get(&Slot::reg(ACCENT, "AccentPalette")).cloned(), palette);
+    assert_eq!(pc.get(&Slot::reg(PERSONALIZE, "AppsUseLightTheme")), Some(&Data::dword(1)));
+}
+
+#[test]
+fn icons_go_back_with_their_size() {
+    let dir = Folder::new();
+    let mut pc = pc();
+    let (size, layout) = (Slot::live(Live::DesktopIconSize), Slot::live(Live::DesktopIconLayout));
+    pc.put(size, Data::number(48));
+    pc.put(layout.clone(), Data::Text("0,0 a\n0,100 b".into()));
+    let start = pc.clone();
+    let mut theme = Theme::default();
+    theme.icons.desktop_size = Some(96);
+    pc.side_effects = vec![(layout, Data::Text("0,0 a\n0,150 b".into()))];
+    dir.apply(&mut pc, &theme);
+    assert_eq!(dir.apply(&mut pc, &Theme::default()), Vec::<String>::new());
+    assert_eq!(pc, start);
+}
