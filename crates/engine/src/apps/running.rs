@@ -82,7 +82,7 @@ pub fn is_cloaked(hwnd: HWND) -> bool {
     cloaked != 0
 }
 
-fn describe(hwnd: HWND) -> Window {
+pub fn describe(hwnd: HWND) -> Window {
     let exe = program_of(hwnd);
     let app = window_app_id(hwnd).unwrap_or_else(|| {
         if exe.ends_with("\\explorer.exe") { EXPLORER_ID.into() } else { exe.clone() }

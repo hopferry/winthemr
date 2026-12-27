@@ -53,6 +53,31 @@ pub fn list() -> Result<Vec<App>> {
     Ok(apps)
 }
 
+/// Reads the list on its own thread and sends it as an `InstalledApps`.
+pub fn list_for(poster: &crate::render::Poster, component: &'static str) {
+    let poster = poster.clone();
+    std::thread::spawn(move || {
+        super::watch::init_com();
+        match list() {
+            Ok(apps) => poster.to(component, InstalledApps(apps)),
+            Err(e) => crate::log!("could not list apps: {e}"),
+        }
+    });
+}
+pub struct InstalledApps(pub Vec<App>);
+
+/// Finds the app a theme or shortcut means: an id, a path, a file name such as
+/// `notepad.exe`, or simply the app's name.
+pub fn find<'a>(apps: &'a [App], target: &str) -> Option<&'a App> {
+    let wanted = target.to_lowercase();
+    let wanted = wanted.strip_prefix("shell:appsfolder\\").unwrap_or(&wanted);
+    let exe_is = |a: &App, name: &str| a.exe.as_deref().is_some_and(|e| e == name || (!name.contains('\\') && e.rsplit('\\').next() == Some(name)));
+    apps.iter()
+        .find(|a| a.id.to_lowercase() == wanted)
+        .or_else(|| apps.iter().find(|a| exe_is(a, wanted)))
+        .or_else(|| apps.iter().find(|a| a.name.to_lowercase() == wanted))
+}
+
 unsafe fn describe(item: &IShellItem) -> Option<App> {
     let id = take_string(item.GetDisplayName(SIGDN_PARENTRELATIVEPARSING).ok()?);
     let name = take_string(item.GetDisplayName(SIGDN_NORMALDISPLAY).ok()?);
@@ -98,6 +123,19 @@ mod tests {
         assert!(is_clutter(&app("https://example.com/", "Help")));
         assert!(is_clutter(&app(r"{GUID}\Tool\readme.txt", "Read me")));
         assert!(!is_clutter(&app("Microsoft.Paint_8wekyb3d8bbwe!App", "Paint")));
+    }
+
+    #[test]
+    fn finds_apps_however_they_are_written() {
+        let apps = [
+            App { id: "{G}\\Paint.exe".into(), name: "Paint".into(), exe: Some("c:\\windows\\paint.exe".into()) },
+            app("Contoso.Notes!App", "Notes"),
+        ];
+        for (target, name) in [("shell:AppsFolder\\Contoso.Notes!App", "Notes"), ("notes", "Notes"), ("paint.exe", "Paint"),
+            ("C:\\Windows\\Paint.exe", "Paint"), ("{g}\\paint.exe", "Paint")] {
+            assert_eq!(find(&apps, target).map(|a| a.name.as_str()), Some(name), "{target}");
+        }
+        assert!(find(&apps, "other.exe").is_none());
     }
 
     #[test]

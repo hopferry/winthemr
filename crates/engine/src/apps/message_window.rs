@@ -61,8 +61,13 @@ pub struct WinEvent(HWINEVENTHOOK);
 
 impl WinEvent {
     pub fn new(event: u32, handler: impl Fn(u32, HWND) + 'static) -> Self {
+        Self::on_thread(event, 0, handler)
+    }
+
+    /// Only events of one thread, which keeps busy events such as "show" cheap.
+    pub fn on_thread(event: u32, thread: u32, handler: impl Fn(u32, HWND) + 'static) -> Self {
         let hook = unsafe {
-            SetWinEventHook(event, event, None, Some(on_event), 0, 0, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS)
+            SetWinEventHook(event, event, None, Some(on_event), 0, thread, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS)
         };
         HOOKS.with_borrow_mut(|h| h.push((hook.0 as isize, Rc::new(handler))));
         Self(hook)

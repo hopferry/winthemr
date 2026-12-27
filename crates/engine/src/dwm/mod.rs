@@ -3,6 +3,7 @@
 //! undone even after a crash.
 use crate::apps::message_window::WinEvent;
 use crate::apps::running;
+use crate::render::RectI;
 use std::cell::Cell;
 use std::ffi::c_void;
 use std::rc::Rc;
@@ -265,6 +266,14 @@ unsafe fn is_elevated(process: HANDLE) -> windows::core::Result<bool> {
     let result = GetTokenInformation(token, TokenElevation, Some(&mut info as *mut _ as *mut c_void), size_of::<TOKEN_ELEVATION>() as u32, &mut len);
     let _ = CloseHandle(token);
     result.map(|_| info.TokenIsElevated != 0)
+}
+
+/// Whether the window in front fills this monitor.
+pub fn is_fullscreen_on(hwnd: isize, monitor: RectI) -> bool {
+    let hwnd = HWND(hwnd as *mut _);
+    let mut window = RECT::default();
+    let on_it = unsafe { GetWindowRect(hwnd, &mut window) }.is_ok() && monitor.contains((window.left + window.right) / 2, (window.top + window.bottom) / 2);
+    on_it && !is_shell_window(hwnd) && is_fullscreen(hwnd)
 }
 
 /// Covers its whole monitor, taskbar included: a game, a film, a slideshow.
