@@ -22,7 +22,7 @@ use std::time::{Duration, Instant};
 use view::Look;
 pub use win_key::take_focus;
 use win_key::WinKey;
-use windows::Win32::Foundation::{HWND, LRESULT, POINT};
+use windows::Win32::Foundation::{LRESULT, POINT};
 use windows::Win32::Graphics::Direct2D::ID2D1Bitmap1;
 use windows::Win32::UI::WindowsAndMessaging::{GetCursorPos, WM_APP};
 use winthemr_theme::{Action, LaunchItem, StartMenu};
@@ -232,12 +232,6 @@ fn window_size(layout: Layout, menu: &StartMenu, screen: (f32, f32)) -> (f32, f3
     }
 }
 
-fn stock_start_is_open() -> bool {
-    let front = HWND(running::foreground() as *mut _);
-    let program = running::program_of(front);
-    ["\\startmenuexperiencehost.exe", "\\searchhost.exe"].iter().any(|p| program.ends_with(p)) && !running::is_cloaked(front)
-}
-
 fn open_page(open: &Open) -> usize { open.scene.page.map_or(0, |w| (open.scroll.to / w).round() as usize) }
 
 impl Start {
@@ -257,7 +251,7 @@ impl Start {
             // just closed the menu: the same click must not open it again.
             _ if self.closed_at.is_some_and(|t| t.elapsed() < Duration::from_millis(250)) => {}
             // Ctrl+Esc opened the Windows menu: the same key closes it, as always.
-            _ if stock_start_is_open() => win_key::press_escape(),
+            _ if running::stock_start_is_open() => win_key::press_escape(),
             _ => if let Err(e) = self.show(cx) { crate::log!("start: {e:#}"); },
         }
     }

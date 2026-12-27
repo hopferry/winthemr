@@ -1,9 +1,9 @@
 //! Hides the Windows taskbar while the dock replaces it, and makes sure it
 //! comes back: on quit, after a crash, and at the next start at the latest.
-use crate::apps::message_window::WinEvent;
+use crate::apps::{message_window::WinEvent, running};
 use std::os::windows::process::CommandExt;
 use std::path::PathBuf;
-use windows::core::{w, BOOL};
+use windows::core::w;
 use windows::Win32::Foundation::{CloseHandle, HWND, LPARAM};
 use windows::Win32::System::Threading::{
     GetCurrentProcessId, OpenProcess, WaitForSingleObject, CREATE_BREAKAWAY_FROM_JOB, CREATE_NO_WINDOW, INFINITE,
@@ -11,7 +11,7 @@ use windows::Win32::System::Threading::{
 };
 use windows::Win32::UI::Shell::{SHAppBarMessage, ABM_GETSTATE, ABM_SETSTATE, ABS_AUTOHIDE, APPBARDATA};
 use windows::Win32::UI::WindowsAndMessaging::{
-    EnumWindows, FindWindowW, GetClassNameW, GetWindowThreadProcessId, ShowWindow, EVENT_OBJECT_SHOW, SW_HIDE, SW_SHOWNA,
+    FindWindowExW, FindWindowW, GetClassNameW, GetWindowThreadProcessId, IsWindowVisible, ShowWindow, EVENT_OBJECT_SHOW, SW_HIDE, SW_SHOWNA,
 };
 
 /// `winthemr-engine.exe --guard <pid>` waits for that process to end and
@@ -39,12 +39,20 @@ impl HiddenTaskbar {
     pub fn hide(&mut self) {
         // Auto-hide makes Windows give the taskbar's space back to windows.
         set_state(ABS_AUTOHIDE);
-        taskbars().into_iter().for_each(conceal);
+        self.keep_hidden();
         // Explorer shows it again now and then, for example for notifications.
         let thread = unsafe { FindWindowW(w!("Shell_TrayWnd"), None).map_or(0, |t| GetWindowThreadProcessId(t, None)) };
         self.on_show = (thread != 0).then(|| {
-            WinEvent::on_thread(EVENT_OBJECT_SHOW, thread, |_, hwnd| if is_taskbar(hwnd) { conceal(hwnd) })
+            WinEvent::on_thread(EVENT_OBJECT_SHOW, thread, |_, hwnd| if is_taskbar(hwnd) && !running::stock_start_is_open() { conceal(hwnd) })
         });
+    }
+
+    /// Call when another window comes to the front. While the Windows Start
+    /// menu is open Explorer insists on its taskbar; hiding it then would be
+    /// an endless argument, so it goes once Start closes.
+    pub fn keep_hidden(&self) {
+        if running::stock_start_is_open() { return; }
+        taskbars().into_iter().filter(|t| unsafe { IsWindowVisible(*t) }.as_bool()).for_each(conceal);
     }
 }
 
@@ -122,16 +130,16 @@ fn is_taskbar(hwnd: HWND) -> bool {
     name == "Shell_TrayWnd" || name == "Shell_SecondaryTrayWnd"
 }
 
+/// Not `EnumWindows`: it leaves the taskbar out while Start or search is open,
+/// because Windows then keeps it on a layer of its own.
 fn taskbars() -> Vec<HWND> {
-    unsafe extern "system" fn add(hwnd: HWND, found: LPARAM) -> BOOL {
-        if is_taskbar(hwnd) {
-            (*(found.0 as *mut Vec<HWND>)).push(hwnd);
-        }
-        true.into()
-    }
     let mut found = vec![];
-    unsafe {
-        let _ = EnumWindows(Some(add), LPARAM(&mut found as *mut _ as isize));
+    for class in [w!("Shell_TrayWnd"), w!("Shell_SecondaryTrayWnd")] {
+        let mut last = None;
+        while let Ok(next) = unsafe { FindWindowExW(None, last, class, None) } {
+            found.push(next);
+            last = Some(next);
+        }
     }
     found
 }

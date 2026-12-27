@@ -183,7 +183,10 @@ impl Component for Dock {
                 self.bar = None;
                 self.refresh_place(cx);
             }
-            SystemEvent::ForegroundChanged => self.check_full_screen(cx),
+            SystemEvent::ForegroundChanged => {
+                if let Some(t) = &self.taskbar { t.keep_hidden(); }
+                self.check_full_screen(cx);
+            }
             SystemEvent::ColorsChanged => { let _ = self.apply(cx); cx.redraw(); }
             _ => {}
         }

@@ -41,7 +41,6 @@ public static class In {
   public static string Class(IntPtr h) { var s = new StringBuilder(256); GetClassName(h, s, 256); return s.ToString(); }
   public static uint Pid(IntPtr h) { uint p; GetWindowThreadProcessId(h, out p); return p; }
   public static IntPtr[] Windows(uint pid, string cls) { var l = new List<IntPtr>(); EnumWindows((h, x) => { if ((pid == 0 || Pid(h) == pid) && IsWindowVisible(h) && (string.IsNullOrEmpty(cls) || Class(h) == cls)) l.Add(h); return true; }, IntPtr.Zero); return l.ToArray(); }
-  public static IntPtr[] All(string cls) { var l = new List<IntPtr>(); EnumWindows((h, x) => { if (Class(h) == cls) l.Add(h); return true; }, IntPtr.Zero); return l.ToArray(); }
   static void Send(I i) { SendInput(1, new[] { i }, Marshal.SizeOf(typeof(I))); }
   public static void Move(int x, int y) { var i = new I(); i.u.m.dx = (x * 65536 + 32768) / GetSystemMetrics(0); i.u.m.dy = (y * 65536 + 32768) / GetSystemMetrics(1); i.u.m.flags = 0x8001; Send(i); }
   public static void Glide(int x0, int y0, int x1, int y1, int ms) { int n = Math.Max(2, ms / 12); for (int k = 1; k <= n; k++) { Move(x0 + (x1 - x0) * k / n, y0 + (y1 - y0) * k / n); Thread.Sleep(12); } }
@@ -84,7 +83,7 @@ function Taskbar { [In]::FindWindow('Shell_TrayWnd', $null) }
 # What the taskbar does, for the log when a check about it fails.
 function Watch-Taskbar([string]$When) {
   foreach ($i in 1..6) {
-    $bars = [In]::All('Shell_TrayWnd') | ForEach-Object { $r = [In]::Rect($_); "$_ visible=$([In]::IsWindowVisible($_)) at $($r.L),$($r.T) $($r.W)x$($r.H)" }
+    $bars = @(Taskbar) | ForEach-Object { $r = [In]::Rect($_); "$_ visible=$([In]::IsWindowVisible($_)) at $($r.L),$($r.T) $($r.W)x$($r.H)" }
     $front = [In]::GetForegroundWindow()
     Write-Host "  $When`: state $([In]::TaskbarState()), $($bars -join '; '), marker $(Test-Path (Join-Path $work 'taskbar-hidden')), explorer $((Get-Process explorer -ErrorAction SilentlyContinue).Id), guards $(@(Get-Process extras -ErrorAction SilentlyContinue).Count), front $([In]::Class($front)) '$([In]::Text($front))'"
     Start-Sleep -Milliseconds 400
@@ -192,8 +191,12 @@ function Test-Dock {
   Shot 'dock-hidden'
   Check 'auto-hide leaves the whole screen to windows' ([In]::WorkArea().B -eq $screen.Height)
   [In]::Glide($cx, 300, $cx, $screen.Height - 1, 200); Start-Sleep -Milliseconds 700; Shot 'dock-shown'
-  # The hard case: the engine is killed.
+  # Explorer shows its taskbar together with its own Start menu.
   Set-Theme @{ dock = $dock }; Start-Sleep -Milliseconds 1500
+  [In]::Press(0x11, 0x1B); [void](Wait-For { Test-StockStart } 5000); Start-Sleep -Milliseconds 700
+  [In]::Press(0x1B); [void](Wait-For { -not (Test-StockStart) } 3000); Start-Sleep -Milliseconds 500
+  Check 'after the stock Start menu the taskbar hides again' ($null -ne (Wait-For { -not [In]::IsWindowVisible((Taskbar)) } 3000))
+  # The hard case: the engine is killed.
   $script:engine.Kill(); $script:engine.WaitForExit()
   $back = Wait-For { [In]::IsWindowVisible((Taskbar)) } 5000
   Check 'the taskbar comes back after the engine is killed' ($null -ne $back)
@@ -343,9 +346,13 @@ foreach ($title in 'System Properties', 'Performance Options', 'System Propertie
   [In]::Windows(0, '#32770') | Where-Object { [In]::Text($_) -eq $title } | ForEach-Object { [void][In]::SetForegroundWindow($_); [In]::Press(0x1B); Start-Sleep -Milliseconds 400 }
 }
 # A new Windows 11 account starts with Start open and an offer to install WSL.
-Get-Process wsl -ErrorAction SilentlyContinue | Stop-Process -Force
 function Test-StockStart { (Get-Process -Id ([In]::Pid([In]::GetForegroundWindow())) -ErrorAction SilentlyContinue).ProcessName -match 'StartMenuExperienceHost|SearchHost' }
-if (Wait-For { Test-StockStart } 3000) { [In]::Press(0x1B); [void](Wait-For { -not (Test-StockStart) } 2000) }
+if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') {
+  [void](Wait-For { Test-StockStart } 25000)
+  [void](Wait-For { if (Test-StockStart) { [In]::Press(0x1B); Start-Sleep -Milliseconds 700 }; -not (Test-StockStart) } 10000)
+  Get-Process wsl -ErrorAction SilentlyContinue | Stop-Process -Force
+  Write-Host "  settled, front is '$([In]::Text([In]::GetForegroundWindow()))'"
+}
 Clear-Desktop; Add-Type -AssemblyName System.Windows.Forms, System.Drawing; Show-Backdrop
 Start-Engine
 try { switch ($Part) { 'dock' { Test-Dock } 'start' { Test-Start } 'fx' { Test-Fx } 'windows' { Test-Windows } } }
