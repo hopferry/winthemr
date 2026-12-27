@@ -1,0 +1,302 @@
+//! Colours, corners and see-through for other apps' windows, using only
+//! documented calls. Every window touched carries a mark, so everything can be
+//! undone even after a crash.
+use crate::apps::message_window::WinEvent;
+use crate::apps::running;
+use std::cell::Cell;
+use std::ffi::c_void;
+use std::rc::Rc;
+use windows::core::{w, BOOL, PCWSTR};
+use windows::Win32::Foundation::{CloseHandle, COLORREF, HANDLE, HWND, LPARAM, RECT};
+use windows::Win32::Graphics::Dwm::*;
+use windows::Win32::Graphics::Gdi::{
+    GetMonitorInfoW, MonitorFromWindow, RedrawWindow, MONITORINFO, MONITOR_DEFAULTTONEAREST, RDW_ALLCHILDREN,
+    RDW_ERASE, RDW_FRAME, RDW_INVALIDATE,
+};
+use windows::Win32::Security::{GetTokenInformation, TokenElevation, TOKEN_ELEVATION, TOKEN_QUERY};
+use windows::Win32::System::Threading::{
+    GetCurrentProcess, GetCurrentProcessId, OpenProcess, OpenProcessToken, PROCESS_QUERY_LIMITED_INFORMATION,
+};
+use windows::Win32::UI::WindowsAndMessaging::*;
+
+const MARK: PCWSTR = w!("WinThemr.Styled");
+const STYLED: isize = 1;
+/// We made the window layered, so we also have to take that away.
+const LAYERED: isize = 2;
+
+const COLOR_DEFAULT: u32 = 0xFFFF_FFFF;
+const COLOR_NONE: u32 = 0xFFFF_FFFE;
+
+/// `None` means the app decides. Colours are `0x00BBGGRR`.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Look {
+    pub border: Option<u32>,
+    pub title_bar: Option<u32>,
+    pub title_text: Option<u32>,
+    pub corners: Option<i32>,
+    pub backdrop: Option<i32>,
+    /// 0..255 for windows without focus.
+    pub inactive_alpha: Option<u8>,
+}
+
+impl Look {
+    /// `color` resolves a theme colour to red, green, blue, alpha.
+    pub fn from_theme(style: &winthemr_theme::WindowStyle, color: impl Fn(&str) -> [u8; 4]) -> Self {
+        let resolve = |c: &Option<String>| c.as_deref().map(|c| colorref(color(c)));
+        Self {
+            border: resolve(&style.border_color),
+            title_bar: resolve(&style.title_bar_color),
+            title_text: resolve(&style.title_text_color),
+            corners: style.corners.as_deref().and_then(|c| Some(match c {
+                "square" => DWMWCP_DONOTROUND.0,
+                "round" => DWMWCP_ROUND.0,
+                "roundSmall" => DWMWCP_ROUNDSMALL.0,
+                _ => return None,
+            })),
+            backdrop: style.backdrop.as_deref().and_then(|b| Some(match b {
+                "none" => DWMSBT_NONE.0,
+                "mica" => DWMSBT_MAINWINDOW.0,
+                "acrylic" => DWMSBT_TRANSIENTWINDOW.0,
+                "tabbed" => DWMSBT_TABBEDWINDOW.0,
+                _ => return None,
+            })),
+            inactive_alpha: style.inactive_opacity.filter(|o| *o < 100).map(|o| (o.max(20) * 255 / 100) as u8),
+        }
+    }
+
+    pub fn is_empty(&self) -> bool {
+        *self == Self::default()
+    }
+}
+
+/// Fully transparent means "no border" rather than black.
+fn colorref([r, g, b, a]: [u8; 4]) -> u32 {
+    if a == 0 { COLOR_NONE } else { u32::from_le_bytes([r, g, b, 0]) }
+}
+
+/// Keeps every suitable window styled until dropped. Must live on a thread
+/// that pumps messages.
+pub struct WindowStyler {
+    look: Rc<Look>,
+    _focus: WinEvent,
+    _uncloak: WinEvent,
+}
+
+impl WindowStyler {
+    pub fn new(look: Look) -> Self {
+        let front = running::foreground();
+        for hwnd in all_windows() {
+            style(hwnd, &look, hwnd.0 as isize == front);
+        }
+        let look = Rc::new(look);
+        let last = Rc::new(Cell::new(front));
+        let on_focus = {
+            let look = look.clone();
+            move |_: u32, hwnd: HWND| {
+                let before = HWND(last.replace(hwnd.0 as isize) as *mut _);
+                if before != hwnd && unsafe { IsWindow(Some(before)) }.as_bool() {
+                    style(before, &look, false);
+                }
+                style(hwnd, &look, true);
+            }
+        };
+        // Focus catches nearly every new window. Uncloaking catches the ones
+        // that open behind others, without the flood of plain "show" events.
+        let on_uncloak = {
+            let look = look.clone();
+            move |_: u32, hwnd: HWND| style(hwnd, &look, hwnd.0 as isize == running::foreground())
+        };
+        Self {
+            look,
+            _focus: WinEvent::new(EVENT_SYSTEM_FOREGROUND, on_focus),
+            _uncloak: WinEvent::new(EVENT_OBJECT_UNCLOAKED, on_uncloak),
+        }
+    }
+
+    /// For windows the shell announces (`AppEvent::Opened`) before they have focus.
+    pub fn window_opened(&self, hwnd: isize) {
+        style(HWND(hwnd as *mut _), &self.look, hwnd == running::foreground());
+    }
+}
+
+impl Drop for WindowStyler {
+    fn drop(&mut self) {
+        undo_all();
+    }
+}
+
+/// Puts every window we touched back, also those left by a crashed engine.
+/// Returns how many there were.
+pub fn undo_all() -> usize {
+    all_windows().into_iter().filter(|h| undo(*h)).count()
+}
+
+fn all_windows() -> Vec<HWND> {
+    unsafe extern "system" fn add(hwnd: HWND, found: LPARAM) -> BOOL {
+        (*(found.0 as *mut Vec<HWND>)).push(hwnd);
+        true.into()
+    }
+    let mut found = vec![];
+    unsafe {
+        let _ = EnumWindows(Some(add), LPARAM(&mut found as *mut _ as isize));
+    }
+    found
+}
+
+fn mark(hwnd: HWND) -> isize {
+    unsafe { GetPropW(hwnd, MARK).0 as isize }
+}
+
+fn set_mark(hwnd: HWND, value: isize) -> bool {
+    unsafe { SetPropW(hwnd, MARK, Some(HANDLE(value as *mut _))).is_ok() }
+}
+
+fn style(hwnd: HWND, look: &Look, active: bool) {
+    if !is_suitable(hwnd) {
+        return;
+    }
+    if mark(hwnd) == 0 {
+        // The mark goes on first: if it cannot be set we could never undo.
+        if !set_mark(hwnd, STYLED) {
+            return;
+        }
+        let attributes = [
+            (DWMWA_BORDER_COLOR, look.border),
+            (DWMWA_CAPTION_COLOR, look.title_bar.map(|c| if c == COLOR_NONE { COLOR_DEFAULT } else { c })),
+            (DWMWA_TEXT_COLOR, look.title_text.filter(|c| *c != COLOR_NONE)),
+            (DWMWA_WINDOW_CORNER_PREFERENCE, look.corners.map(|c| c as u32)),
+            (DWMWA_SYSTEMBACKDROP_TYPE, look.backdrop.map(|b| b as u32)),
+        ];
+        for (attribute, value) in attributes {
+            if let Some(value) = value {
+                set(hwnd, attribute, value);
+            }
+        }
+    }
+    if let Some(alpha) = look.inactive_alpha {
+        set_alpha(hwnd, if active { 255 } else { alpha });
+    }
+}
+
+fn set(hwnd: HWND, attribute: DWMWINDOWATTRIBUTE, value: u32) {
+    unsafe {
+        let _ = DwmSetWindowAttribute(hwnd, attribute, &value as *const u32 as *const c_void, 4);
+    }
+}
+
+fn set_alpha(hwnd: HWND, alpha: u8) {
+    unsafe {
+        let ours = mark(hwnd) & LAYERED != 0;
+        let style = GetWindowLongW(hwnd, GWL_EXSTYLE);
+        if !ours {
+            // Windows that are already layered manage their own see-through.
+            if alpha == 255 || style as u32 & WS_EX_LAYERED.0 != 0 {
+                return;
+            }
+            set_mark(hwnd, STYLED | LAYERED);
+            SetWindowLongW(hwnd, GWL_EXSTYLE, style | WS_EX_LAYERED.0 as i32);
+        }
+        let _ = SetLayeredWindowAttributes(hwnd, COLORREF(0), alpha, LWA_ALPHA);
+    }
+}
+
+fn undo(hwnd: HWND) -> bool {
+    let mark = mark(hwnd);
+    if mark == 0 {
+        return false;
+    }
+    set(hwnd, DWMWA_BORDER_COLOR, COLOR_DEFAULT);
+    set(hwnd, DWMWA_CAPTION_COLOR, COLOR_DEFAULT);
+    set(hwnd, DWMWA_TEXT_COLOR, COLOR_DEFAULT);
+    set(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_DEFAULT.0 as u32);
+    set(hwnd, DWMWA_SYSTEMBACKDROP_TYPE, DWMSBT_AUTO.0 as u32);
+    unsafe {
+        if mark & LAYERED != 0 {
+            let _ = SetLayeredWindowAttributes(hwnd, COLORREF(0), 255, LWA_ALPHA);
+            SetWindowLongW(hwnd, GWL_EXSTYLE, GetWindowLongW(hwnd, GWL_EXSTYLE) & !(WS_EX_LAYERED.0 as i32));
+            let _ = RedrawWindow(Some(hwnd), None, None, RDW_ERASE | RDW_INVALIDATE | RDW_FRAME | RDW_ALLCHILDREN);
+        }
+        let _ = RemovePropW(hwnd, MARK);
+    }
+    true
+}
+
+fn is_suitable(hwnd: HWND) -> bool {
+    unsafe {
+        let style = GetWindowLongW(hwnd, GWL_STYLE) as u32;
+        let framed = style & (WS_CAPTION.0 | WS_THICKFRAME.0) != 0 && style & WS_CHILD.0 == 0;
+        framed
+            && IsWindowVisible(hwnd).as_bool()
+            && !running::is_cloaked(hwnd)
+            && !is_shell_window(hwnd)
+            && !is_ours_or_elevated(hwnd)
+            && !is_fullscreen(hwnd)
+    }
+}
+
+fn is_shell_window(hwnd: HWND) -> bool {
+    let mut name = [0u16; 64];
+    let len = unsafe { GetClassNameW(hwnd, &mut name) } as usize;
+    let name = String::from_utf16_lossy(&name[..len]);
+    ["Progman", "WorkerW", "Shell_TrayWnd", "Shell_SecondaryTrayWnd", "XamlExplorerHostIslandWindow",
+        "Windows.UI.Core.CoreWindow", "TopLevelWindowForOverflowXamlIsland"].contains(&name.as_str())
+}
+
+/// Elevated windows ignore us, and half-styled windows look broken.
+fn is_ours_or_elevated(hwnd: HWND) -> bool {
+    unsafe {
+        let mut pid = 0;
+        GetWindowThreadProcessId(hwnd, Some(&mut pid));
+        if pid == GetCurrentProcessId() {
+            return true;
+        }
+        let Ok(process) = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) else { return true };
+        let elevated = is_elevated(process).unwrap_or(true);
+        let _ = CloseHandle(process);
+        elevated && !is_elevated(GetCurrentProcess()).unwrap_or(false)
+    }
+}
+
+unsafe fn is_elevated(process: HANDLE) -> windows::core::Result<bool> {
+    let mut token = HANDLE::default();
+    OpenProcessToken(process, TOKEN_QUERY, &mut token)?;
+    let mut info = TOKEN_ELEVATION::default();
+    let mut len = 0;
+    let result = GetTokenInformation(token, TokenElevation, Some(&mut info as *mut _ as *mut c_void), size_of::<TOKEN_ELEVATION>() as u32, &mut len);
+    let _ = CloseHandle(token);
+    result.map(|_| info.TokenIsElevated != 0)
+}
+
+/// Covers its whole monitor, taskbar included: a game, a film, a slideshow.
+pub fn is_fullscreen(hwnd: HWND) -> bool {
+    unsafe {
+        let mut window = RECT::default();
+        let mut info = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() };
+        if GetWindowRect(hwnd, &mut window).is_err() || !GetMonitorInfoW(MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST), &mut info).as_bool() {
+            return false;
+        }
+        let m = info.rcMonitor;
+        let covers = window.left <= m.left && window.top <= m.top && window.right >= m.right && window.bottom >= m.bottom;
+        // A maximised window can reach past the edges but keeps its caption.
+        covers && !(IsZoomed(hwnd).as_bool() && GetWindowLongW(hwnd, GWL_STYLE) as u32 & WS_CAPTION.0 == WS_CAPTION.0)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use winthemr_theme::WindowStyle;
+
+    #[test]
+    fn reads_a_theme() {
+        let style = WindowStyle { border_color: Some("x".into()), corners: Some("square".into()), backdrop: Some("default".into()),
+            inactive_opacity: Some(5), ..Default::default() };
+        let look = Look::from_theme(&style, |_| [0x11, 0x22, 0x33, 255]);
+        assert_eq!(look.border, Some(0x332211));
+        assert_eq!(look.corners, Some(DWMWCP_DONOTROUND.0));
+        assert_eq!(look.backdrop, None);
+        assert_eq!(look.inactive_alpha, Some(51), "never below 20 percent");
+        assert!(Look::from_theme(&WindowStyle { inactive_opacity: Some(100), ..Default::default() }, |_| [0; 4]).is_empty());
+        assert_eq!(colorref([9, 9, 9, 0]), COLOR_NONE);
+    }
+}
