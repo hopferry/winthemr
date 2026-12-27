@@ -1,0 +1,59 @@
+//! Messages between the studio and the engine: one JSON object per line over
+//! the per-user named pipe `\\.\pipe\winthemr-<user SID>`.
+use crate::model::Theme;
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(tag = "cmd", rename_all = "camelCase", rename_all_fields = "camelCase")]
+pub enum Request {
+    Ping,
+    /// Show a theme without touching Windows settings or saving it.
+    /// `root` is the unpacked theme folder that asset paths resolve against.
+    Preview { theme: Box<Theme>, root: String },
+    /// Take a restore point, apply everything, and remember it for next start.
+    Apply { theme: Box<Theme>, root: String },
+    /// Go back to the last applied theme after a preview.
+    CancelPreview,
+    /// Undo everything WinThemr changed.
+    RestoreWindows,
+    /// Let the user drag and resize widgets on the real desktop.
+    EditMode { on: bool },
+    Pause { on: bool },
+    Stats,
+    Quit,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
+pub enum Response {
+    Ok,
+    Pong { version: String },
+    Error { message: String },
+    /// Things that could not be applied, in plain words. The rest was applied.
+    Applied { warnings: Vec<String> },
+    Stats(Stats),
+}
+
+/// Pushed to a connected studio without being asked.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(tag = "event", rename_all = "camelCase", rename_all_fields = "camelCase")]
+pub enum Event {
+    WidgetMoved { id: String, x: f32, y: f32, width: f32, height: f32, monitor: u32 },
+    WidgetSelected { id: String },
+    HookDisabled { reason: String },
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Stats {
+    pub cpu_percent: f32,
+    pub memory_mb: f32,
+    pub fps: f32,
+    pub paused: bool,
+    pub hook_active: bool,
+    pub widgets: Vec<WidgetCost>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct WidgetCost { pub id: String, pub ms_per_second: f32 }
