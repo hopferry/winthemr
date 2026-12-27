@@ -1,0 +1,38 @@
+[workspace]
+resolver = "2"
+members = [".", "core", "dummy"]
+
+[workspace.dependencies]
+winthemr-theme = { path = "../../../crates/theme" }
+winthemr-system = { path = "../../../crates/system" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[package]
+name = "winthemr-setup"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-only"
+description = "WinThemr Setup"
+
+[dependencies]
+winthemr-setup-core = { path = "core" }
+winthemr-theme.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tauri = { version = "2", features = [] }
+
+[build-dependencies]
+tauri-build = "2"
+
+[features]
+default = ["custom-protocol"]
+# Serves the built pages from inside the exe instead of a dev server.
+custom-protocol = ["tauri/custom-protocol"]
+
+[profile.release]
+lto = "thin"
+codegen-units = 4
+opt-level = "s"
+strip = true
+panic = "abort"

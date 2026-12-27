@@ -1,0 +1,58 @@
+//! The setup window.
+use crate::{commands, plain};
+use std::{sync::{atomic::{AtomicBool, Ordering}, Mutex}, time::Duration};
+use tauri::{Manager, WebviewUrl, WebviewWindowBuilder, WindowEvent};
+use winthemr_setup_core::{cleanup, cli::Args, error::Code, log};
+
+pub struct State {
+    pub args: Args,
+    /// Files are being changed: the window must stay open.
+    pub busy: AtomicBool,
+    pub exit_code: Mutex<i32>,
+}
+
+pub fn run(args: Args) -> i32 {
+    if let Err(e) = tauri::webview_version() {
+        log::line(format!("no WebView2: {e}"));
+        return plain::run(&args);
+    }
+    // Closing the window before anything was done is not a success.
+    let state = State { args: args.clone(), busy: AtomicBool::new(false), exit_code: Mutex::new(Code::Failed as i32) };
+    let app = tauri::Builder::default()
+        .manage(state)
+        .invoke_handler(tauri::generate_handler![commands::info, commands::ready, commands::check_folder, commands::pick_folder, commands::install, commands::uninstall, commands::finish])
+        .setup(|app| {
+            let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
+                .title("WinThemr Setup")
+                .inner_size(920.0, 580.0)
+                .center().resizable(false).maximizable(false).decorations(false).shadow(true).visible(false)
+                .background_color(tauri::window::Color(14, 15, 26, 255))
+                // Must not leave anything in the user's profile.
+                .data_directory(cleanup::scratch().join("webview"))
+                .build()?;
+            // The page shows the window once it is drawn; don't hide for ever if it can't.
+            std::thread::spawn(move || {
+                std::thread::sleep(Duration::from_secs(8));
+                let _ = window.show();
+            });
+            Ok(())
+        })
+        .on_window_event(|window, event| {
+            if let WindowEvent::CloseRequested { api, .. } = event {
+                if window.state::<State>().busy.load(Ordering::SeqCst) { api.prevent_close(); }
+            }
+        })
+        .build(tauri::generate_context!());
+    match app {
+        Ok(app) => {
+            let handle = app.handle().clone();
+            app.run_return(|_, _| ());
+            let code = *handle.state::<State>().exit_code.lock().unwrap();
+            code
+        }
+        Err(e) => {
+            log::line(format!("no window: {e}"));
+            plain::run(&args)
+        }
+    }
+}
