@@ -1,0 +1,71 @@
+<#
+.SYNOPSIS
+  Uses the finished setup exe like a person would: install with a look, switch
+  looks, open the studio, uninstall, and check that Windows is as it was.
+  It changes the PC it runs on, so it is only for CI.
+#>
+param([Parameter(Mandatory)][string]$Setup, [string]$Out = 'full-out', [string[]]$Looks = @('dunes', 'night-drive', 'paper-hills'))
+$ErrorActionPreference = 'Stop'
+. $PSScriptRoot/desktop.ps1
+$Setup = (Resolve-Path $Setup).Path
+$Out = (New-Item -ItemType Directory -Force $Out).FullName
+$dir = "$env:LOCALAPPDATA\Programs\WinThemr"
+$script:bad = 0
+function Check([string]$What, [bool]$Ok, [string]$More = '') {
+  if ($Ok) { "  ok    $What $More" } else { $script:bad++; "::error::$What $More" }
+}
+function Run([string]$Exe, [string[]]$Arguments, [int]$Seconds = 90) {
+  $p = Start-Process $Exe $Arguments -PassThru -RedirectStandardOutput "$Out\last.txt" -RedirectStandardError "$Out\last-err.txt"
+  $null = $p.Handle # keeps the exit code readable
+  if (-not $p.WaitForExit($Seconds * 1000)) { $p.Kill(); return 'timeout' }
+  $p.ExitCode
+}
+# What a person would notice if it did not come back.
+function Get-Look {
+  $values = [ordered]@{}
+  foreach ($at in @('Control Panel\Desktop', 'WallPaper'), @('Control Panel\Cursors', 'Arrow'), @('Control Panel\Cursors', 'Hand'),
+    @('Control Panel\Mouse', 'MouseSensitivity'), @('Software\Microsoft\Windows\DWM', 'AccentColor'), @('Software\Microsoft\Windows\DWM', 'ColorPrevalence'),
+    @('Software\Microsoft\Windows\CurrentVersion\Themes\Personalize', 'AppsUseLightTheme'), @('Software\Microsoft\Windows\CurrentVersion\Themes\Personalize', 'SystemUsesLightTheme'),
+    @('Software\Microsoft\Windows\CurrentVersion\Themes\Personalize', 'EnableTransparency'), @('Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced', 'TaskbarAl'),
+    @('AppEvents\Schemes\Apps\.Default\SystemNotification\.Current', '(default)'), @('Software\Microsoft\Windows\CurrentVersion\Run', 'WinThemr')) {
+    $values[$at -join ' > '] = "$((Get-ItemProperty "HKCU:\$($at[0])" -ErrorAction SilentlyContinue).($at[1]))"
+  }
+  $values
+}
+function Save-Look([string]$Name) { Clear-Desktop; Start-Sleep 1; Save-Screenshot "$Out\$Name.png" }
+
+Save-Look '00-before'
+$before = Get-Look
+$explorer = (Get-Process explorer | Sort-Object StartTime | Select-Object -First 1).Id
+
+$code = Run $Setup @('--silent', '--theme', $Looks[0])
+Check 'setup installs' ($code -eq 0) "(exit code $code)"
+foreach ($f in 'WinThemr.exe', 'winthemr-engine.exe', 'winthemr-hook.exe', 'winthemr_shell.dll') { Check "$f is installed" (Test-Path "$dir\$f") }
+Start-Sleep 6
+Check 'the engine is running' ([bool](Get-Process winthemr-engine -ErrorAction SilentlyContinue))
+Save-Look "01-$($Looks[0])"
+foreach ($look in $Looks | Select-Object -Skip 1) {
+  $code = Run "$dir\winthemr-engine.exe" @('apply', "builtin:$look")
+  Check "$look applies" ($code -eq 0) "(exit code $code)"
+  Start-Sleep 5; Save-Look "02-$look"
+}
+"hook: $(Run "$dir\winthemr-hook.exe" @('status') 20)"; Get-Content "$Out\last.txt"
+"engine: $(Run "$dir\winthemr-engine.exe" @('stats') 20)"; Get-Content "$Out\last.txt"
+
+$studio = Start-Process "$dir\WinThemr.exe" -PassThru
+Start-Sleep 10
+Check 'the studio stays open' (-not $studio.HasExited)
+Save-Screenshot "$Out\03-studio.png"
+if (-not $studio.HasExited) { [void]$studio.CloseMainWindow(); Check 'the studio closes completely' ($studio.WaitForExit(10000)) }
+
+$code = Run "$dir\uninstall.exe" @('--uninstall', '--silent', '--remove-data') 120
+Check 'uninstall works' ($code -eq 0) "(exit code $code)"
+Start-Sleep 5
+Check 'no WinThemr program is left running' (-not (Get-Process WinThemr, winthemr-engine, winthemr-hook -ErrorAction SilentlyContinue))
+Check 'the program folder is gone' (-not (Test-Path $dir))
+Check 'the data folder is gone' (-not (Test-Path "$env:LOCALAPPDATA\WinThemr"))
+$after = Get-Look
+foreach ($key in $before.Keys) { Check "$key is back" ($before[$key] -eq $after[$key]) "($($before[$key]) -> $($after[$key]))" }
+Check 'Explorer never restarted' ([bool](Get-Process -Id $explorer -ErrorAction SilentlyContinue))
+Save-Look '04-after'
+"$($script:bad) failed"; exit [int]($script:bad -gt 0)

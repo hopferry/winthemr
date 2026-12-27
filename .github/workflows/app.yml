@@ -1,0 +1,121 @@
+# The whole app: builds every part, packs one setup exe, and tests that exe the
+# way a person would use it. A v* tag also publishes the exes as a pre-release.
+name: App
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+    paths: [.github/workflows/app.yml, scripts/ci/full.ps1, scripts/ci/package.ps1]
+  workflow_dispatch:
+permissions: { contents: read }
+concurrency: { group: "app-${{ github.ref }}", cancel-in-progress: true }
+
+jobs:
+  engine:
+    strategy: &both
+      fail-fast: false
+      matrix: { include: [{ os: windows-2025, arch: x64 }, { os: windows-11-arm, arch: arm64 }] }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: app-engine-${{ matrix.arch }}-${{ hashFiles('Cargo.lock') }}
+          restore-keys: app-engine-${{ matrix.arch }}-
+      - run: cargo build --release -p winthemr-engine --bin winthemr-engine
+      - uses: actions/upload-artifact@v4
+        with: { name: "part-engine-${{ matrix.arch }}", path: target/release/winthemr-engine.exe, retention-days: 3 }
+
+  hook:
+    strategy: *both
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: cmake -S native/shellhook -B build -A ${{ matrix.arch }}
+      - run: cmake --build build --config Release --parallel
+      - uses: actions/upload-artifact@v4
+        with:
+          name: part-hook-${{ matrix.arch }}
+          path: |
+            build/Release/winthemr-hook.exe
+            build/Release/winthemr_shell.dll
+          if-no-files-found: error
+          retention-days: 3
+
+  studio:
+    strategy: *both
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    env: { TAURI_ENV_PLATFORM: windows }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm, cache-dependency-path: apps/studio/package-lock.json }
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            apps/studio/src-tauri/target
+          key: app-studio-${{ matrix.arch }}-${{ hashFiles('apps/studio/src-tauri/Cargo.lock') }}
+          restore-keys: app-studio-${{ matrix.arch }}-
+      - run: npm --prefix apps/studio ci --no-audit --no-fund
+      - run: npm --prefix apps/studio run build
+      - run: cargo build --release --manifest-path apps/studio/src-tauri/Cargo.toml
+      - uses: actions/upload-artifact@v4
+        with: { name: "part-studio-${{ matrix.arch }}", path: apps/studio/src-tauri/target/release/WinThemr.exe, retention-days: 3 }
+
+  package:
+    needs: [engine, hook, studio]
+    strategy: *both
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm, cache-dependency-path: apps/setup/package-lock.json }
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            apps/setup/src-tauri/target
+          key: app-setup-${{ matrix.arch }}-${{ hashFiles('apps/setup/src-tauri/Cargo.lock') }}
+          restore-keys: app-setup-${{ matrix.arch }}-
+      - uses: actions/download-artifact@v4
+        with: { pattern: "part-*-${{ matrix.arch }}", path: payload, merge-multiple: true }
+      - shell: pwsh
+        run: ./scripts/ci/package.ps1 -Payload payload -Arch ${{ matrix.arch }} -Out WinThemr-Setup-${{ matrix.arch }}.exe
+      - uses: actions/upload-artifact@v4
+        with: { name: "WinThemr-Setup-${{ matrix.arch }}", path: "WinThemr-Setup-${{ matrix.arch }}.exe", compression-level: 0 }
+
+  full:
+    needs: package
+    strategy: *both
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: "WinThemr-Setup-${{ matrix.arch }}" }
+      - shell: pwsh
+        run: ./scripts/ci/full.ps1 -Setup WinThemr-Setup-${{ matrix.arch }}.exe
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "full-${{ matrix.arch }}", path: full-out }
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: full
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { pattern: "WinThemr-Setup-*", path: out, merge-multiple: true }
+      - run: cd out && sha256sum *.exe | tee SHA256SUMS.txt
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: gh release create "$GITHUB_REF_NAME" out/* --prerelease --title "WinThemr ${GITHUB_REF_NAME#v}" --notes-file docs/RELEASE_NOTES.md
