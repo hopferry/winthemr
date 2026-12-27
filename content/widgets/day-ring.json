@@ -1,0 +1,21 @@
+{
+ "id": "day-ring",
+ "name": "Day Ring",
+ "category": "clock",
+ "description": "A ring that fills as the day goes by.",
+ "widget": {
+  "id": "day-ring",
+  "name": "Day Ring",
+  "width": 220,
+  "height": 220,
+  "anchor": "topLeft",
+  "x": 40,
+  "y": 40,
+  "layers": [
+   {"x": 0, "y": 0, "width": 220, "height": 220, "content": {"type": "shape", "shape": "ellipse", "fill": {"type": "glass", "blur": 28, "tint": "$surface"}, "radius": 0}},
+   {"x": 14, "y": 14, "width": 192, "height": 192, "content": {"type": "gauge", "value": "{day.percent}", "style": "ring", "fill": {"type": "linear", "stops": ["$accent", "$accent2"], "angle": 90}, "thickness": 12}},
+   {"x": 30, "y": 74, "width": 160, "height": 52, "content": {"type": "text", "text": "{time:HH:mm}", "style": {"font": "Segoe UI Variable Display", "size": 44, "weight": 600, "italic": false, "fill": {"type": "solid", "color": "$text"}, "align": "center", "valign": "middle", "letterSpacing": 0, "glow": 0}}},
+   {"x": 30, "y": 126, "width": 160, "height": 22, "content": {"type": "text", "text": "{day.percent:0}% of today", "style": {"font": "Segoe UI Variable Text", "size": 13, "weight": 500, "italic": false, "fill": {"type": "solid", "color": "$muted"}, "align": "center", "valign": "middle", "letterSpacing": 0, "glow": 0}}}
+  ]
+ }
+}

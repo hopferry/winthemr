@@ -1,0 +1,21 @@
+{
+ "id": "calendar",
+ "name": "Calendar",
+ "category": "productivity",
+ "description": "This month at a glance.",
+ "widget": {
+  "id": "calendar",
+  "name": "Calendar",
+  "width": 300,
+  "height": 320,
+  "anchor": "topLeft",
+  "x": 40,
+  "y": 40,
+  "layers": [
+   {"x": 0, "y": 0, "width": 300, "height": 320, "content": {"type": "shape", "shape": "rect", "fill": {"type": "glass", "blur": 28, "tint": "$surface"}, "radius": 24}},
+   {"x": 24, "y": 18, "width": 200, "height": 36, "content": {"type": "text", "text": "{date:MMMM}", "style": {"font": "Segoe UI Variable Display", "size": 24, "weight": 700, "italic": false, "fill": {"type": "solid", "color": "$text"}, "align": "left", "valign": "middle", "letterSpacing": 0, "glow": 0}}},
+   {"x": 196, "y": 18, "width": 80, "height": 36, "content": {"type": "text", "text": "{date:yyyy}", "style": {"font": "Segoe UI Variable Display", "size": 18, "weight": 400, "italic": false, "fill": {"type": "solid", "color": "$muted"}, "align": "right", "valign": "middle", "letterSpacing": 0, "glow": 0}}},
+   {"x": 18, "y": 62, "width": 264, "height": 240, "content": {"type": "calendar", "style": {"font": "Segoe UI Variable Text", "size": 14, "weight": 500, "fill": {"type": "solid", "color": "$text"}, "align": "center"}, "today": "$accent"}}
+  ]
+ }
+}

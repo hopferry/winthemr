@@ -1,0 +1,19 @@
+{
+ "id": "greeting",
+ "name": "Greeting",
+ "category": "productivity",
+ "description": "Says hello, whatever the hour.",
+ "widget": {
+  "id": "greeting",
+  "name": "Greeting",
+  "width": 480,
+  "height": 110,
+  "anchor": "topLeft",
+  "x": 40,
+  "y": 40,
+  "layers": [
+   {"x": 0, "y": 0, "width": 480, "height": 60, "content": {"type": "text", "text": "{greeting}, {user}", "style": {"font": "Segoe UI Variable Display", "size": 42, "weight": 600, "italic": false, "fill": {"type": "solid", "color": "$text"}, "align": "left", "valign": "middle", "letterSpacing": 0, "glow": 0}}},
+   {"x": 2, "y": 62, "width": 478, "height": 32, "content": {"type": "text", "text": "It is {date:dddd}, {time:HH:mm}.", "style": {"font": "Segoe UI Variable Text", "size": 20, "weight": 400, "italic": false, "fill": {"type": "solid", "color": "$text"}, "align": "left", "valign": "middle", "letterSpacing": 0, "glow": 0}}}
+  ]
+ }
+}

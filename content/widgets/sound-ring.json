@@ -1,0 +1,20 @@
+{
+ "id": "sound-ring",
+ "name": "Sound Ring",
+ "category": "media",
+ "description": "A clock wearing its music.",
+ "widget": {
+  "id": "sound-ring",
+  "name": "Sound Ring",
+  "width": 260,
+  "height": 260,
+  "anchor": "topLeft",
+  "x": 40,
+  "y": 40,
+  "layers": [
+   {"x": 0, "y": 0, "width": 260, "height": 260, "content": {"type": "visualizer", "style": "ring", "bars": 72, "fill": {"type": "linear", "stops": ["$accent", "$accent2"], "angle": 90}}},
+   {"x": 60, "y": 96, "width": 140, "height": 48, "content": {"type": "text", "text": "{time:HH:mm}", "style": {"font": "Segoe UI Variable Display", "size": 40, "weight": 600, "italic": false, "fill": {"type": "solid", "color": "$text"}, "align": "center", "valign": "middle", "letterSpacing": 0, "glow": 0}}},
+   {"x": 60, "y": 142, "width": 140, "height": 22, "content": {"type": "text", "text": "{media.title:cut18}", "style": {"font": "Segoe UI Variable Text", "size": 12, "weight": 500, "italic": false, "fill": {"type": "solid", "color": "$text"}, "align": "center", "valign": "middle", "letterSpacing": 0, "glow": 0}}}
+  ]
+ }
+}

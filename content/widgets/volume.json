@@ -1,0 +1,21 @@
+{
+ "id": "volume",
+ "name": "Volume",
+ "category": "media",
+ "description": "Loudness as a dial.",
+ "widget": {
+  "id": "volume",
+  "name": "Volume",
+  "width": 150,
+  "height": 160,
+  "anchor": "topLeft",
+  "x": 40,
+  "y": 40,
+  "layers": [
+   {"x": 0, "y": 0, "width": 150, "height": 160, "content": {"type": "shape", "shape": "rect", "fill": {"type": "glass", "blur": 28, "tint": "$surface"}, "radius": 24}},
+   {"x": 20, "y": 16, "width": 110, "height": 110, "content": {"type": "gauge", "value": "{volume}", "style": "arc", "fill": {"type": "linear", "stops": ["$accent", "$accent2"], "angle": 90}, "thickness": 10}},
+   {"x": 20, "y": 44, "width": 110, "height": 48, "content": {"type": "text", "text": "{volume:0|--}", "style": {"font": "Segoe UI Variable Display", "size": 32, "weight": 600, "italic": false, "fill": {"type": "solid", "color": "$text"}, "align": "center", "valign": "middle", "letterSpacing": 0, "glow": 0}}},
+   {"x": 20, "y": 122, "width": 110, "height": 22, "content": {"type": "text", "text": "{muted:Muted/Volume}", "style": {"font": "Segoe UI Variable Text", "size": 13, "weight": 500, "italic": false, "fill": {"type": "solid", "color": "$muted"}, "align": "center", "valign": "middle", "letterSpacing": 0, "glow": 0}}}
+  ]
+ }
+}

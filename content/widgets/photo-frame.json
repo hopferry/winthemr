@@ -1,0 +1,21 @@
+{
+ "id": "photo-frame",
+ "name": "Photo Frame",
+ "category": "decor",
+ "description": "Swap in a picture you love.",
+ "widget": {
+  "id": "photo-frame",
+  "name": "Photo Frame",
+  "width": 260,
+  "height": 220,
+  "anchor": "topLeft",
+  "x": 40,
+  "y": 40,
+  "rotation": 2,
+  "layers": [
+   {"x": 0, "y": 0, "width": 260, "height": 220, "shadow": {"color": "#00000055", "blur": 24, "y": 10}, "content": {"type": "shape", "shape": "rect", "fill": {"type": "solid", "color": "#FBFAF6"}, "radius": 4}},
+   {"x": 14, "y": 14, "width": 232, "height": 162, "content": {"type": "image", "asset": "builtin:image/dunes", "fit": "cover", "radius": 2}},
+   {"x": 14, "y": 180, "width": 232, "height": 32, "content": {"type": "text", "text": "Somewhere warm", "style": {"font": "Segoe Print", "size": 16, "weight": 400, "italic": false, "fill": {"type": "solid", "color": "#4A463C"}, "align": "center", "valign": "middle", "letterSpacing": 0, "glow": 0}}}
+  ]
+ }
+}

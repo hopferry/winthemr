@@ -1,0 +1,38 @@
+{
+ "id": "forecast",
+ "name": "Five Days",
+ "category": "weather",
+ "description": "The week ahead in one strip.",
+ "widget": {
+  "id": "forecast",
+  "name": "Five Days",
+  "width": 400,
+  "height": 130,
+  "anchor": "topLeft",
+  "x": 40,
+  "y": 40,
+  "layers": [
+   {"x": 0, "y": 0, "width": 400, "height": 130, "content": {"type": "shape", "shape": "rect", "fill": {"type": "glass", "blur": 28, "tint": "$surface"}, "radius": 24}},
+   {"x": 16, "y": 14, "width": 72, "height": 22, "content": {"type": "text", "text": "{weather.day1.date:ddd|--}", "style": {"font": "Segoe UI Variable Text", "size": 13, "weight": 600, "italic": false, "fill": {"type": "solid", "color": "$muted"}, "align": "center", "valign": "middle", "letterSpacing": 0, "glow": 0}}},
+   {"x": 16, "y": 36, "width": 72, "height": 40, "content": {"type": "text", "text": "{weather.day1.icon|⛅}", "style": {"font": "Segoe UI Emoji", "size": 28, "weight": 400, "italic": false, "fill": {"type": "solid", "color": "$text"}, "align": "center", "valign": "middle", "letterSpacing": 0, "glow": 0}}},
+   {"x": 16, "y": 78, "width": 72, "height": 22, "content": {"type": "text", "text": "{weather.day1.high:0|--}°", "style": {"font": "Segoe UI Variable Text", "size": 16, "weight": 600, "italic": false, "fill": {"type": "solid", "color": "$text"}, "align": "center", "valign": "middle", "letterSpacing": 0, "glow": 0}}},
+   {"x": 16, "y": 98, "width": 72, "height": 20, "content": {"type": "text", "text": "{weather.day1.low:0|--}°", "style": {"font": "Segoe UI Variable Text", "size": 13, "weight": 400, "italic": false, "fill": {"type": "solid", "color": "$muted"}, "align": "center", "valign": "middle", "letterSpacing": 0, "glow": 0}}},
+   {"x": 90, "y": 14, "width": 72, "height": 22, "content": {"type": "text", "text": "{weather.day2.date:ddd|--}", "style": {"font": "Segoe UI Variable Text", "size": 13, "weight": 600, "italic": false, "fill": {"type": "solid", "color": "$muted"}, "align": "center", "valign": "middle", "letterSpacing": 0, "glow": 0}}},
+   {"x": 90, "y": 36, "width": 72, "height": 40, "content": {"type": "text", "text": "{weather.day2.icon|⛅}", "style": {"font": "Segoe UI Emoji", "size": 28, "weight": 400, "italic": false, "fill": {"type": "solid", "color": "$text"}, "align": "center", "valign": "middle", "letterSpacing": 0, "glow": 0}}},
+   {"x": 90, "y": 78, "width": 72, "height": 22, "content": {"type": "text", "text": "{weather.day2.high:0|--}°", "style": {"font": "Segoe UI Variable Text", "size": 16, "weight": 600, "italic": false, "fill": {"type": "solid", "color": "$text"}, "align": "center", "valign": "middle", "letterSpacing": 0, "glow": 0}}},
+   {"x": 90, "y": 98, "width": 72, "height": 20, "content": {"type": "text", "text": "{weather.day2.low:0|--}°", "style": {"font": "Segoe UI Variable Text", "size": 13, "weight": 400, "italic": false, "fill": {"type": "solid", "color": "$muted"}, "align": "center", "valign": "middle", "letterSpacing": 0, "glow": 0}}},
+   {"x": 164, "y": 14, "width": 72, "height": 22, "content": {"type": "text", "text": "{weather.day3.date:ddd|--}", "style": {"font": "Segoe UI Variable Text", "size": 13, "weight": 600, "italic": false, "fill": {"type": "solid", "color": "$muted"}, "align": "center", "valign": "middle", "letterSpacing": 0, "glow": 0}}},
+   {"x": 164, "y": 36, "width": 72, "height": 40, "content": {"type": "text", "text": "{weather.day3.icon|⛅}", "style": {"font": "Segoe UI Emoji", "size": 28, "weight": 400, "italic": false, "fill": {"type": "solid", "color": "$text"}, "align": "center", "valign": "middle", "letterSpacing": 0, "glow": 0}}},
+   {"x": 164, "y": 78, "width": 72, "height": 22, "content": {"type": "text", "text": "{weather.day3.high:0|--}°", "style": {"font": "Segoe UI Variable Text", "size": 16, "weight": 600, "italic": false, "fill": {"type": "solid", "color": "$text"}, "align": "center", "valign": "middle", "letterSpacing": 0, "glow": 0}}},
+   {"x": 164, "y": 98, "width": 72, "height": 20, "content": {"type": "text", "text": "{weather.day3.low:0|--}°", "style": {"font": "Segoe UI Variable Text", "size": 13, "weight": 400, "italic": false, "fill": {"type": "solid", "color": "$muted"}, "align": "center", "valign": "middle", "letterSpacing": 0, "glow": 0}}},
+   {"x": 238, "y": 14, "width": 72, "height": 22, "content": {"type": "text", "text": "{weather.day4.date:ddd|--}", "style": {"font": "Segoe UI Variable Text", "size": 13, "weight": 600, "italic": false, "fill": {"type": "solid", "color": "$muted"}, "align": "center", "valign": "middle", "letterSpacing": 0, "glow": 0}}},
+   {"x": 238, "y": 36, "width": 72, "height": 40, "content": {"type": "text", "text": "{weather.day4.icon|⛅}", "style": {"font": "Segoe UI Emoji", "size": 28, "weight": 400, "italic": false, "fill": {"type": "solid", "color": "$text"}, "align": "center", "valign": "middle", "letterSpacing": 0, "glow": 0}}},
+   {"x": 238, "y": 78, "width": 72, "height": 22, "content": {"type": "text", "text": "{weather.day4.high:0|--}°", "style": {"font": "Segoe UI Variable Text", "size": 16, "weight": 600, "italic": false, "fill": {"type": "solid", "color": "$text"}, "align": "center", "valign": "middle", "letterSpacing": 0, "glow": 0}}},
+   {"x": 238, "y": 98, "width": 72, "height": 20, "content": {"type": "text", "text": "{weather.day4.low:0|--}°", "style": {"font": "Segoe UI Variable Text", "size": 13, "weight": 400, "italic": false, "fill": {"type": "solid", "color": "$muted"}, "align": "center", "valign": "middle", "letterSpacing": 0, "glow": 0}}},
+   {"x": 312, "y": 14, "width": 72, "height": 22, "content": {"type": "text", "text": "{weather.day5.date:ddd|--}", "style": {"font": "Segoe UI Variable Text", "size": 13, "weight": 600, "italic": false, "fill": {"type": "solid", "color": "$muted"}, "align": "center", "valign": "middle", "letterSpacing": 0, "glow": 0}}},
+   {"x": 312, "y": 36, "width": 72, "height": 40, "content": {"type": "text", "text": "{weather.day5.icon|⛅}", "style": {"font": "Segoe UI Emoji", "size": 28, "weight": 400, "italic": false, "fill": {"type": "solid", "color": "$text"}, "align": "center", "valign": "middle", "letterSpacing": 0, "glow": 0}}},
+   {"x": 312, "y": 78, "width": 72, "height": 22, "content": {"type": "text", "text": "{weather.day5.high:0|--}°", "style": {"font": "Segoe UI Variable Text", "size": 16, "weight": 600, "italic": false, "fill": {"type": "solid", "color": "$text"}, "align": "center", "valign": "middle", "letterSpacing": 0, "glow": 0}}},
+   {"x": 312, "y": 98, "width": 72, "height": 20, "content": {"type": "text", "text": "{weather.day5.low:0|--}°", "style": {"font": "Segoe UI Variable Text", "size": 13, "weight": 400, "italic": false, "fill": {"type": "solid", "color": "$muted"}, "align": "center", "valign": "middle", "letterSpacing": 0, "glow": 0}}}
+  ]
+ }
+}

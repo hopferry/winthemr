@@ -1,0 +1,23 @@
+{
+ "id": "tear-off",
+ "name": "Tear-off Calendar",
+ "category": "productivity",
+ "description": "One page for each day.",
+ "widget": {
+  "id": "tear-off",
+  "name": "Tear-off Calendar",
+  "width": 180,
+  "height": 210,
+  "anchor": "topLeft",
+  "x": 40,
+  "y": 40,
+  "layers": [
+   {"x": 0, "y": 0, "width": 180, "height": 210, "shadow": {"color": "#00000055", "blur": 24, "y": 8}, "content": {"type": "shape", "shape": "rect", "fill": {"type": "solid", "color": "#FFFFFF"}, "radius": 18}},
+   {"x": 0, "y": 0, "width": 180, "height": 52, "content": {"type": "shape", "shape": "rect", "fill": {"type": "solid", "color": "$accent"}, "radius": 18}},
+   {"x": 0, "y": 30, "width": 180, "height": 22, "content": {"type": "shape", "shape": "rect", "fill": {"type": "solid", "color": "$accent"}, "radius": 0}},
+   {"x": 0, "y": 8, "width": 180, "height": 38, "content": {"type": "text", "text": "{date:MMMM}", "style": {"font": "Segoe UI Variable Text", "size": 18, "weight": 700, "italic": false, "fill": {"type": "solid", "color": "#FFFFFF"}, "align": "center", "valign": "middle", "letterSpacing": 0, "glow": 0}}},
+   {"x": 0, "y": 56, "width": 180, "height": 104, "content": {"type": "text", "text": "{date:d}", "style": {"font": "Segoe UI Variable Display", "size": 92, "weight": 700, "italic": false, "fill": {"type": "solid", "color": "#1B1D26"}, "align": "center", "valign": "middle", "letterSpacing": 0, "glow": 0}}},
+   {"x": 0, "y": 164, "width": 180, "height": 28, "content": {"type": "text", "text": "{date:dddd}", "style": {"font": "Segoe UI Variable Text", "size": 16, "weight": 500, "italic": false, "fill": {"type": "solid", "color": "#5A5F70"}, "align": "center", "valign": "middle", "letterSpacing": 0, "glow": 0}}}
+  ]
+ }
+}

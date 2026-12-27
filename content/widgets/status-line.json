@@ -1,0 +1,19 @@
+{
+ "id": "status-line",
+ "name": "Status Line",
+ "category": "system",
+ "description": "One quiet row of numbers.",
+ "widget": {
+  "id": "status-line",
+  "name": "Status Line",
+  "width": 560,
+  "height": 44,
+  "anchor": "topLeft",
+  "x": 40,
+  "y": 40,
+  "layers": [
+   {"x": 0, "y": 0, "width": 560, "height": 44, "content": {"type": "shape", "shape": "pill", "fill": {"type": "glass", "blur": 28, "tint": "$surface"}, "radius": 0}},
+   {"x": 20, "y": 0, "width": 520, "height": 44, "content": {"type": "text", "text": "CPU {cpu.percent:0}%    RAM {ram.percent:0}%    {disk.free:size} free    up {uptime:h'h' mm'm'}", "style": {"font": "Segoe UI Variable Text", "size": 15, "weight": 500, "italic": false, "fill": {"type": "solid", "color": "$text"}, "align": "center", "valign": "middle", "letterSpacing": 0, "glow": 0}}}
+  ]
+ }
+}

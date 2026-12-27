@@ -1,0 +1,23 @@
+{
+ "id": "flip-clock",
+ "name": "Flip Clock",
+ "category": "clock",
+ "description": "Two cards, like the old station boards.",
+ "widget": {
+  "id": "flip-clock",
+  "name": "Flip Clock",
+  "width": 312,
+  "height": 160,
+  "anchor": "topLeft",
+  "x": 40,
+  "y": 40,
+  "layers": [
+   {"x": 0, "y": 0, "width": 152, "height": 160, "shadow": {"color": "#00000066", "blur": 18, "y": 6}, "content": {"type": "shape", "shape": "rect", "fill": {"type": "linear", "stops": ["#2B2D36", "#1C1D24"], "angle": 180}, "radius": 20}},
+   {"x": 0, "y": 0, "width": 152, "height": 160, "content": {"type": "text", "text": "{time:HH}", "style": {"font": "Bahnschrift", "size": 112, "weight": 600, "italic": false, "fill": {"type": "solid", "color": "#F5F6FA"}, "align": "center", "valign": "middle", "letterSpacing": 0, "glow": 0}}},
+   {"x": 0, "y": 79, "width": 152, "height": 2, "content": {"type": "shape", "shape": "rect", "fill": {"type": "solid", "color": "#0B0C10"}, "radius": 0}},
+   {"x": 160, "y": 0, "width": 152, "height": 160, "shadow": {"color": "#00000066", "blur": 18, "y": 6}, "content": {"type": "shape", "shape": "rect", "fill": {"type": "linear", "stops": ["#2B2D36", "#1C1D24"], "angle": 180}, "radius": 20}},
+   {"x": 160, "y": 0, "width": 152, "height": 160, "content": {"type": "text", "text": "{time:mm}", "style": {"font": "Bahnschrift", "size": 112, "weight": 600, "italic": false, "fill": {"type": "solid", "color": "#F5F6FA"}, "align": "center", "valign": "middle", "letterSpacing": 0, "glow": 0}}},
+   {"x": 160, "y": 79, "width": 152, "height": 2, "content": {"type": "shape", "shape": "rect", "fill": {"type": "solid", "color": "#0B0C10"}, "radius": 0}}
+  ]
+ }
+}

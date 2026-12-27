@@ -1,0 +1,23 @@
+{
+ "id": "battery",
+ "name": "Battery",
+ "category": "system",
+ "description": "Charge, drawn as a battery.",
+ "widget": {
+  "id": "battery",
+  "name": "Battery",
+  "width": 220,
+  "height": 104,
+  "anchor": "topLeft",
+  "x": 40,
+  "y": 40,
+  "layers": [
+   {"x": 0, "y": 0, "width": 220, "height": 104, "content": {"type": "shape", "shape": "rect", "fill": {"type": "glass", "blur": 28, "tint": "$surface"}, "radius": 24}},
+   {"x": 24, "y": 24, "width": 86, "height": 42, "content": {"type": "shape", "shape": "rect", "fill": {"type": "none"}, "radius": 12, "stroke": {"color": "$text", "width": 3}}},
+   {"x": 112, "y": 37, "width": 6, "height": 16, "content": {"type": "shape", "shape": "rect", "fill": {"type": "solid", "color": "$text"}, "radius": 3}},
+   {"x": 30, "y": 30, "width": 74, "height": 30, "content": {"type": "gauge", "value": "{battery.percent}", "style": "bar", "fill": {"type": "linear", "stops": ["$accent", "$accent2"], "angle": 90}, "thickness": 8}},
+   {"x": 134, "y": 22, "width": 76, "height": 44, "content": {"type": "text", "text": "{battery.percent:0|--}%", "style": {"font": "Segoe UI Variable Display", "size": 26, "weight": 600, "italic": false, "fill": {"type": "solid", "color": "$text"}, "align": "left", "valign": "middle", "letterSpacing": 0, "glow": 0}}},
+   {"x": 24, "y": 74, "width": 172, "height": 20, "content": {"type": "text", "text": "{battery.charging:Charging/On battery|No battery}", "style": {"font": "Segoe UI Variable Text", "size": 13, "weight": 400, "italic": false, "fill": {"type": "solid", "color": "$muted"}, "align": "left", "valign": "middle", "letterSpacing": 0, "glow": 0}}}
+  ]
+ }
+}

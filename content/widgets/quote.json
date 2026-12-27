@@ -1,0 +1,19 @@
+{
+ "id": "quote",
+ "name": "Daily Line",
+ "category": "productivity",
+ "description": "A new short thought every day.",
+ "widget": {
+  "id": "quote",
+  "name": "Daily Line",
+  "width": 400,
+  "height": 130,
+  "anchor": "topLeft",
+  "x": 40,
+  "y": 40,
+  "layers": [
+   {"x": 0, "y": 12, "width": 4, "height": 100, "content": {"type": "shape", "shape": "rect", "fill": {"type": "solid", "color": "$accent"}, "radius": 2}},
+   {"x": 24, "y": 0, "width": 376, "height": 124, "content": {"type": "text", "text": "{quote}", "style": {"font": "Georgia", "size": 26, "weight": 400, "italic": true, "fill": {"type": "solid", "color": "$text"}, "align": "left", "valign": "middle", "letterSpacing": 0, "glow": 0}}}
+  ]
+ }
+}

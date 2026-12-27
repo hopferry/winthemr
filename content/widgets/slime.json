@@ -1,0 +1,18 @@
+{
+ "id": "slime",
+ "name": "Slime",
+ "category": "fun",
+ "description": "Bounces when it feels like it.",
+ "widget": {
+  "id": "slime",
+  "name": "Slime",
+  "width": 120,
+  "height": 100,
+  "anchor": "topLeft",
+  "x": 40,
+  "y": 40,
+  "layers": [
+   {"x": 0, "y": 0, "width": 120, "height": 100, "content": {"type": "pet", "kind": "slime", "speed": 1}}
+  ]
+ }
+}

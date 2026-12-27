@@ -1,0 +1,20 @@
+{
+ "id": "moon",
+ "name": "Moon",
+ "category": "weather",
+ "description": "Tonight’s moon.",
+ "widget": {
+  "id": "moon",
+  "name": "Moon",
+  "width": 170,
+  "height": 170,
+  "anchor": "topLeft",
+  "x": 40,
+  "y": 40,
+  "layers": [
+   {"x": 0, "y": 0, "width": 170, "height": 116, "animation": {"kind": "float", "seconds": 7, "amount": 4, "when": "always"}, "content": {"type": "text", "text": "{moon.icon}", "style": {"font": "Segoe UI Emoji", "size": 84, "weight": 400, "italic": false, "fill": {"type": "solid", "color": "$text"}, "align": "center", "valign": "middle", "letterSpacing": 0, "glow": 0}}},
+   {"x": 0, "y": 116, "width": 170, "height": 26, "content": {"type": "text", "text": "{moon.name}", "style": {"font": "Segoe UI Variable Text", "size": 16, "weight": 600, "italic": false, "fill": {"type": "solid", "color": "$text"}, "align": "center", "valign": "middle", "letterSpacing": 0, "glow": 0}}},
+   {"x": 0, "y": 142, "width": 170, "height": 22, "content": {"type": "text", "text": "{moon.percent:0}% lit", "style": {"font": "Segoe UI Variable Text", "size": 13, "weight": 400, "italic": false, "fill": {"type": "solid", "color": "$text"}, "align": "center", "valign": "middle", "letterSpacing": 0, "glow": 0}}}
+  ]
+ }
+}

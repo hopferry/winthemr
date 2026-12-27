@@ -1,0 +1,22 @@
+{
+ "id": "weather",
+ "name": "Weather",
+ "category": "weather",
+ "description": "What to wear today.",
+ "widget": {
+  "id": "weather",
+  "name": "Weather",
+  "width": 280,
+  "height": 160,
+  "anchor": "topLeft",
+  "x": 40,
+  "y": 40,
+  "layers": [
+   {"x": 0, "y": 0, "width": 280, "height": 160, "content": {"type": "shape", "shape": "rect", "fill": {"type": "glass", "blur": 28, "tint": "$surface"}, "radius": 24}},
+   {"x": 24, "y": 18, "width": 150, "height": 72, "content": {"type": "text", "text": "{weather.temp:0|--}°", "style": {"font": "Segoe UI Variable Display", "size": 62, "weight": 300, "italic": false, "fill": {"type": "solid", "color": "$text"}, "align": "left", "valign": "middle", "letterSpacing": 0, "glow": 0}}},
+   {"x": 176, "y": 18, "width": 80, "height": 70, "content": {"type": "text", "text": "{weather.icon|⛅}", "style": {"font": "Segoe UI Emoji", "size": 46, "weight": 400, "italic": false, "fill": {"type": "solid", "color": "$text"}, "align": "right", "valign": "middle", "letterSpacing": 0, "glow": 0}}},
+   {"x": 24, "y": 92, "width": 232, "height": 26, "content": {"type": "text", "text": "{weather.text|Waiting for weather}", "style": {"font": "Segoe UI Variable Text", "size": 17, "weight": 600, "italic": false, "fill": {"type": "solid", "color": "$text"}, "align": "left", "valign": "middle", "letterSpacing": 0, "glow": 0}}},
+   {"x": 24, "y": 118, "width": 232, "height": 22, "content": {"type": "text", "text": "{weather.city|Your city}  ↑{weather.high:0|--}°  ↓{weather.low:0|--}°", "style": {"font": "Segoe UI Variable Text", "size": 13, "weight": 400, "italic": false, "fill": {"type": "solid", "color": "$muted"}, "align": "left", "valign": "middle", "letterSpacing": 0, "glow": 0}}}
+  ]
+ }
+}
