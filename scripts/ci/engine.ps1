@@ -176,6 +176,25 @@ function Test-Desktop {
   $change = [Pic]::DiffIn($before, $shot, 0, 0, 1024, 580, 12)
   Check "restore brings the old desktop back ($([Math]::Round($change, 1))% differs)" ($change -lt 3)
 
+  # Writing in a note, live weather, and the way out that always works.
+  $note = @{ id = 'note'; name = 'Note'; x = 500; y = 200; width = 200; height = 120; layers = @(@{ id = 'paper'; x = 0; y = 0; width = 200; height = 120; content = @{ type = 'note'; placeholder = 'Write' } }) }
+  $sky = @{ id = 'sky'; name = 'Sky'; x = 800; y = 200; width = 200; height = 120; props = @{ on = $false; city = 'Lisbon' }; layers = @((Shape '#0000FF' @{ visible = '{prop.on}' })); script = 'fn tick() { set("on", get("weather.temp") != ()); }' }
+  Engine apply (New-Theme 'living' @{ wallpapers = @(Color '#101010'); widgets = @($note, $sky) }) | Out-Null
+  Start-Sleep 2; Hide-Others
+  [Win]::Move(600, 260); [Win]::Mouse(2); [Win]::Mouse(4); Start-Sleep 1
+  foreach ($key in [Text.Encoding]::ASCII.GetBytes('MILK')) { [Win]::Keys($key) }
+  Shot '09-writing' -AsIs | Out-Null
+  [Win]::Move(700, 600); [Win]::Mouse(2); [Win]::Mouse(4); Start-Sleep 1
+  $notes = Get-Content (Join-Path $env:WINTHEMR_DATA 'notes.json') -Raw -ErrorAction SilentlyContinue
+  Check 'a note keeps what was typed' ($notes -match 'milk')
+  Start-Sleep 6
+  $shot = Shot '10-living'
+  # The weather service is not ours, so this only warns.
+  if ([Pic]::Share($shot, 0x0000FF, 802, 202, 196, 116) -gt 98) { Write-Host '  ok    the weather arrived' } else { Write-Host '::warning::desktop: no weather within 10 seconds' }
+  [Win]::Keys(0x11, 0x12, 0x10, 0x5A); Start-Sleep 5
+  $change = [Pic]::DiffIn($before, (Shot '11-panic'), 0, 0, 1024, 580, 12)
+  Check "Ctrl+Alt+Shift+Z puts everything back ($([Math]::Round($change, 1))% differs)" ($change -lt 3)
+
   # A killed engine must not leave a dead desktop behind.
   Engine apply $magenta | Out-Null; Start-Sleep 2
   Stop-Process -Id (Get-Engine).Id -Force; Start-Sleep 3
