@@ -1,8 +1,7 @@
 //! The icon next to the clock.
 use crate::render::{Poster, RUNTIME, TRAY_MESSAGE};
-use windows::{core::HSTRING, Win32::{Foundation::HWND, UI::{Shell::*, WindowsAndMessaging::*}}};
+use windows::{core::{HSTRING, PCWSTR}, Win32::{Foundation::HWND, System::LibraryLoader::GetModuleHandleW, UI::{Shell::*, WindowsAndMessaging::*}}};
 
-const ICON: &[u8] = include_bytes!("../../../../assets/brand/winthemr.ico");
 const ID: u32 = 1;
 
 pub struct Tray { owner: HWND, icon: HICON }
@@ -64,16 +63,11 @@ fn copy(to: &mut [u16], text: &str) {
     to[n] = 0;
 }
 
-/// Picks the best size out of the .ico file for this screen.
+/// The program's own icon (see `build.rs`), in the size the taskbar uses.
 fn load_icon() -> Option<HICON> {
     unsafe {
         let size = GetSystemMetrics(SM_CXSMICON).max(16);
-        // The directory: 6 bytes, then 16 bytes per picture.
-        let count = u16::from_le_bytes([ICON[4], ICON[5]]) as usize;
-        let entries = (0..count).filter_map(|i| ICON.get(6 + i * 16..22 + i * 16));
-        let width = |e: &[u8]| if e[0] == 0 { 256 } else { i32::from(e[0]) };
-        let best = entries.min_by_key(|e| { let w = width(e); if w >= size { w - size } else { 1000 + size - w } })?;
-        let number = |at: usize| u32::from_le_bytes([best[at], best[at + 1], best[at + 2], best[at + 3]]) as usize;
-        CreateIconFromResourceEx(ICON.get(number(12)..number(12) + number(8))?, true, 0x0003_0000, size, size, LR_DEFAULTCOLOR).ok()
+        let program = GetModuleHandleW(None).ok()?;
+        LoadImageW(Some(program.into()), PCWSTR(1 as _), IMAGE_ICON, size, size, LR_DEFAULTCOLOR).ok().map(|h| HICON(h.0))
     }
 }

@@ -115,6 +115,7 @@ function Test-Desktop {
   Engine apply $magenta | Out-Null
   Start-Sleep 2
   $shot = Shot '01-magenta'
+  Check 'the program has its icon and name' ((Get-Item $Exe).VersionInfo.FileDescription -eq 'WinThemr')
   $share = [Pic]::Share($shot, 0xFF00FF, 400, 100, 500, 400)
   Check "the wallpaper fills the desktop ($([int]$share)%)" ($share -gt 97)
   $icons = [Pic]::Share($shot, 0xFF00FF, 0, 0, 100, 300)
@@ -194,6 +195,18 @@ function Test-Desktop {
   [Win]::Keys(0x11, 0x12, 0x10, 0x5A); Start-Sleep 5
   $change = [Pic]::DiffIn($before, (Shot '11-panic'), 0, 0, 1024, 580, 12)
   Check "Ctrl+Alt+Shift+Z puts everything back ($([Math]::Round($change, 1))% differs)" ($change -lt 3)
+
+  Check 'nothing is left on the undo list' (@((Get-Content (Join-Path $env:WINTHEMR_DATA 'restore\journal.json') -Raw -ErrorAction SilentlyContinue | ConvertFrom-Json).entries).Where({ $_ }).Count -eq 0)
+
+  # Started by Windows: no arguments, and the last theme is back.
+  Engine apply $magenta | Out-Null
+  Engine quit | Out-Null; (Get-Engine)?.WaitForExit(5000) | Out-Null
+  Check 'quit ends the engine' (-not (Get-Engine))
+  Start-Process $Exe; Start-Sleep 4
+  Check 'a plain start brings the last theme back' ([Pic]::Share((Shot '12-autostart'), 0xFF00FF, 400, 100, 500, 400) -gt 97)
+  Engine quit | Out-Null; (Get-Engine)?.WaitForExit(5000) | Out-Null
+  Engine restore | Out-Null
+  Check 'restore works without a running engine' ($LASTEXITCODE -eq 0 -and -not (Get-Engine))
 
   # A killed engine must not leave a dead desktop behind.
   Engine apply $magenta | Out-Null; Start-Sleep 2

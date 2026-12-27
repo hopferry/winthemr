@@ -49,7 +49,7 @@ fn command(words: &[&str]) -> Result<String> {
         ["restore"] => match ipc::ask(&Request::RestoreWindows) {
             Ok(answer) => show(answer),
             // Works without a running engine too, for the uninstaller.
-            Err(_) => Ok(runtime::restore_offline().join("\n")),
+            Err(_) => runtime::restore_offline(),
         },
         ["edit", on @ ("on" | "off")] => tell(Request::EditMode { on: *on == "on" }, false),
         ["pause", on @ ("on" | "off")] => tell(Request::Pause { on: *on == "on" }, false),

@@ -8,7 +8,7 @@ mod stats;
 mod tray;
 
 use crate::{ipc::{Answerer, Call, Server}, render::*, trust};
-use anyhow::Result;
+use anyhow::{bail, Result};
 use state::State;
 use std::{any::Any, path::{Path, PathBuf}, time::{Duration, Instant}};
 use tray::{Choice, Tray};
@@ -35,7 +35,7 @@ pub struct Runtime {
 }
 
 /// The slow part of applying or restoring finished.
-struct Done { warnings: Vec<String>, answer: Option<Answerer> }
+struct Done { warnings: Vec<String>, failed: bool, answer: Option<Answerer> }
 
 /// Runs the engine until it is told to quit.
 pub fn run(components: Vec<Box<dyn Component>>) -> Result<()> {
@@ -86,7 +86,7 @@ impl Runtime {
         std::thread::spawn(move || {
             let mut warnings = winthemr_system::apply(&context.theme, &context.root);
             warnings.extend(hook::sync(&context));
-            poster.to_controller(Done { warnings, answer });
+            poster.to_controller(Done { warnings, failed: false, answer });
         });
     }
 
@@ -111,9 +111,8 @@ impl Runtime {
         self.show(host, Theme::default(), Path::new(""));
         let poster = host.cx.poster.clone();
         std::thread::spawn(move || {
-            hook::detach();
-            let warnings = winthemr_system::restore_windows();
-            poster.to_controller(Done { warnings, answer });
+            let (warnings, failed) = restore_windows();
+            poster.to_controller(Done { warnings, failed, answer });
         });
     }
 
@@ -184,7 +183,7 @@ impl Controller for Runtime {
         let message = match message.downcast::<Done>() {
             Ok(done) => {
                 for w in &done.warnings { crate::log!("apply: {w}"); }
-                if let Some(answer) = done.answer { answer.send(Response::Applied { warnings: done.warnings }); }
+                if let Some(answer) = done.answer { answer.send(if done.failed { Response::Error { message: done.warnings.join("\n") } } else { Response::Applied { warnings: done.warnings } }); }
                 return;
             }
             Err(m) => m,
@@ -236,10 +235,32 @@ fn open_studio() {
 }
 
 /// Undoes everything without a running engine.
-pub fn restore_offline() -> Vec<String> {
+pub fn restore_offline() -> Result<String> {
     let mut state = State::load();
     (state.theme, state.root) = (None, PathBuf::new());
     state.save();
-    hook::detach();
-    winthemr_system::restore_windows()
+    let (notes, failed) = restore_windows();
+    if failed { bail!(notes.join("\n")); }
+    Ok(notes.join("\n"))
+}
+
+/// Returns notes for the user, and whether something could not be put back.
+fn restore_windows() -> (Vec<String>, bool) {
+    let hook = hook::detach();
+    let mut notes = winthemr_system::restore_windows();
+    let failed = hook.is_some() || still_changed();
+    notes.extend(hook);
+    if failed && notes.is_empty() { notes.push("Some Windows settings could not be put back".into()); }
+    (notes, failed)
+}
+
+/// Whether the undo records still list settings WinThemr changed. Notes alone
+/// do not tell: some only say that a choice of the user was kept.
+fn still_changed() -> bool {
+    let read = |name: &str| std::fs::read(winthemr_system::data_dir().join("restore").join(name)).ok().map(|b| serde_json::from_slice::<serde_json::Value>(&b).ok());
+    match (read("journal.json"), read("original.json")) {
+        (Some(Some(journal)), _) => journal["entries"].as_array().is_some_and(|e| !e.is_empty()),
+        (Some(None), _) | (None, Some(None)) => true,
+        (None, _) => false,
+    }
 }

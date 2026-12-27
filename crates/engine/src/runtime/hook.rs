@@ -42,7 +42,8 @@ pub fn sync(theme: &ThemeCtx) -> Option<String> {
     if let Err(e) = write { return Some(format!("The taskbar style could not be saved: {e}")); }
     run(if was { "reload" } else { "attach" })
 }
-pub fn detach() { let _turn = TURN.lock().unwrap(); if helper().is_some() { run("detach"); } }
+/// Returns a sentence when the shell still has our style.
+pub fn detach() -> Option<String> { let _turn = TURN.lock().unwrap(); run("detach") }
 
 fn run(command: &str) -> Option<String> {
     const NO_WINDOW: u32 = 0x0800_0000;
@@ -53,5 +54,6 @@ fn run(command: &str) -> Option<String> {
     // The hook explains itself in this file when it switched itself off.
     let reason = std::fs::read_to_string(folder().join("disabled")).ok().map(|r| r.trim().to_string()).filter(|r| !r.is_empty());
     crate::log!("hook {command}: {:?} {}", result.as_ref().map(|o| o.status), reason.clone().unwrap_or_default());
+    if command == "detach" { return Some("The taskbar and Start menu keep their style until you sign out".into()); }
     Some(reason.unwrap_or_else(|| "The taskbar and Start menu could not be restyled on this version of Windows".into()))
 }
