@@ -48,24 +48,27 @@ jobs:
       - name: Unit tests
         run: ctest --test-dir build -C Release --output-on-failure
 
-  explore:
+  desktop:
     needs: build
-    if: ${{ !cancelled() }}
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { arch: x64, os: windows-2025 }
-          - { arch: arm64, os: windows-11-arm }
-    name: Explore ${{ matrix.arch }}
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 10
+        arch: [x64, arm64]
+        test: [looks, stability]
+    name: Desktop ${{ matrix.test }} ${{ matrix.arch }}
+    runs-on: ${{ matrix.arch == 'x64' && 'windows-2025' || 'windows-11-arm' }}
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v5
-        with: { name: 'shellhook-${{ matrix.arch }}', path: bin }
-      - shell: pwsh
-        run: native/shellhook/ci/explore.ps1 -Bin bin -Out out
+        with:
+          name: shellhook-${{ matrix.arch }}
+          path: bin
+      - name: Test on the live desktop
+        shell: pwsh
+        run: native/shellhook/ci/${{ matrix.test }}.ps1 -Bin bin -Out out
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: 'explore-${{ matrix.arch }}', path: out }
+        with:
+          name: ${{ matrix.test }}-${{ matrix.arch }}
+          path: out

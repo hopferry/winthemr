@@ -58,3 +58,40 @@ function Show-CrashDumps([string]$Folder, [string]$Symbols) {
     }
   }
 }
+
+# Share of pixels (0-100) that differ clearly between two screenshots, within
+# an area. A negative Y counts from the bottom.
+function Compare-Area([string]$A, [string]$B, [int]$X, [int]$Y, [int]$W, [int]$H) {
+  $one = [Drawing.Bitmap]::new((Resolve-Path $A).Path); $two = [Drawing.Bitmap]::new((Resolve-Path $B).Path)
+  if ($Y -lt 0) { $Y += $one.Height }
+  $different = 0; $total = 0
+  for ($py = $Y; $py -lt $Y + $H; $py += 2) {
+    for ($px = $X; $px -lt $X + $W; $px += 3) {
+      $p = $one.GetPixel($px, $py); $q = $two.GetPixel($px, $py); $total++
+      if ([Math]::Abs($p.R - $q.R) + [Math]::Abs($p.G - $q.G) + [Math]::Abs($p.B - $q.B) -gt 40) { $different++ }
+    }
+  }
+  $one.Dispose(); $two.Dispose()
+  [Math]::Round(100 * $different / $total, 2)
+}
+$script:Failures = @()
+function Assert-That([bool]$Ok, [string]$What) {
+  Write-Host "$(if ($Ok) { 'ok  ' } else { 'FAIL' }) $What"
+  if (-not $Ok) { $script:Failures += $What }
+}
+function Wait-Taskbar([uint32]$NotPid = 0) {
+  foreach ($i in 1..120) {
+    $now = [WtShell]::TaskbarPid()
+    if ($now -and $now -ne $NotPid) { Start-Sleep 3; return [WtShell]::TaskbarPid() }
+    Start-Sleep -Milliseconds 250
+  }
+  throw 'The taskbar did not come back'
+}
+function Complete-Test([string]$Out, [string]$Bin) {
+  Copy-Item "$env:WINTHEMR_DATA/logs" "$Out/logs" -Recurse -Force -ErrorAction SilentlyContinue
+  if ($script:Failures) {
+    Get-Content "$Out/logs/*" -Tail 60 -ErrorAction SilentlyContinue | Write-Host
+    Show-CrashDumps "$Out/dumps" $Bin
+    throw "$($script:Failures.Count) checks failed: $($script:Failures -join '; ')"
+  }
+}

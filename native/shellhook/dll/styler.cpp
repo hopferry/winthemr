@@ -329,6 +329,23 @@ std::vector<wux::FrameworkElement> Styler::elements(std::string_view label) cons
     return out;
 }
 
+void Styler::set(const wux::FrameworkElement& element, Property property, const Value& value) {
+    auto it = tracked_.find(handleOf(element));
+    if (it == tracked_.end()) return;
+    auto t = it->second;
+    for (auto& s : t->slots) {
+        if (s.property != property || s.options.empty()) continue;
+        // The first option is the built-in one; a rule after it still wins.
+        auto& option = s.options.front();
+        if (option.value == value) return;
+        option.value = value;
+        if (s.current != 0) return;
+        s.applied = toXaml(property, value);
+        t->write(s, s.applied);
+        return;
+    }
+}
+
 json::Value Styler::status() const {
     auto matched = json::Value::object();
     for (size_t i = 0; i < plan_.rules.size(); ++i) matched.set(plan_.rules[i].label, hits_[i]);

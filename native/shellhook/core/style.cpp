@@ -157,6 +157,9 @@ Style parseStyle(std::string_view text) {
         return v;
     };
 
+    if (const auto* accent = palette ? palette->find("accent") : nullptr; accent && accent->is(Type::String))
+        style.taskbar.accent = parseColor(accent->string()).value_or(style.taskbar.accent);
+
     if (const auto* v = section("taskbar")) {
         Reader r(*v, palette, "taskbar", style.warnings);
         auto& t = style.taskbar;

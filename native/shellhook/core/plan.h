@@ -26,10 +26,13 @@ struct Plan {
     std::vector<std::string> warnings;
 };
 
+inline constexpr double kBarHeight = 48;  // the taskbar window, fixed by Windows
+
+// Where the bar sits inside the taskbar window.
+struct BarLayout { double height = kBarHeight, top = 0, bottom = 0, side = 0; };
+BarLayout layoutBar(const TaskbarStyle& style);
+
 Plan planTaskbar(const TaskbarStyle& style, int build);
 Plan planStart(const StartStyle& style, int build);
-
-// Selector text for a part the hook also uses outside of rules.
-std::string partSelector(std::string_view part, int build);
 
 }  // namespace wt

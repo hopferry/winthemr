@@ -10,6 +10,7 @@
 #include "protocol.h"
 #include "style.h"
 #include "styler.h"
+#include "taskbar.h"
 #include "tree.h"
 
 namespace wt {
@@ -17,10 +18,10 @@ namespace {
 
 struct Session {
     Styler styler;
+    std::unique_ptr<Taskbar> taskbar;  // empty in Start
     std::vector<std::string> warnings;
     int build = 0;
     unsigned reloads = 0;
-    bool taskbar = false;
 };
 
 HWND g_window = nullptr;
@@ -67,13 +68,20 @@ void applyStyle(const Request& request, std::string_view text) {
     if (first) g_session = new Session;
     auto& s = *g_session;
     s.build = static_cast<int>(request.build);
-    s.taskbar = inExplorer();
     wcscpy_s(g_record, request.record);
     openLog(request.logs);
     log("apply: build %d, %zu bytes, %s", s.build, text.size(), first ? "first" : "again");
-    Plan plan = s.taskbar ? planTaskbar(style.taskbar, s.build) : planStart(style.start, s.build);
+    Plan plan = inExplorer() ? planTaskbar(style.taskbar, s.build) : planStart(style.start, s.build);
     s.warnings = std::move(style.warnings);
     s.warnings.insert(s.warnings.end(), plan.warnings.begin(), plan.warnings.end());
+    // The old one lets go of the elements before their values are put back.
+    s.styler.onChange = nullptr;
+    s.taskbar.reset();
+    s.styler.clear();
+    if (inExplorer()) {
+        s.taskbar = std::make_unique<Taskbar>(s.styler, style.taskbar);
+        s.styler.onChange = [bar = s.taskbar.get()] { bar->refresh(); };
+    }
     s.styler.use(std::move(plan));
     if (first) startWatching(&s.styler);
     else ++s.reloads;
@@ -82,6 +90,8 @@ void applyStyle(const Request& request, std::string_view text) {
 void detach() {
     stopWatching();
     if (auto* s = std::exchange(g_session, nullptr)) {
+        s->styler.onChange = nullptr;
+        guarded([&] { s->taskbar.reset(); });
         guarded([&] { s->styler.clear(); });
         delete s;
     }
@@ -103,7 +113,8 @@ json::Value status() {
     auto warnings = json::Value::array();
     if (g_session) {
         v.set("reloads", g_session->reloads);
-        for (const auto& [key, value] : g_session->styler.status().members()) v.set(key, value);
+        auto styler = g_session->styler.status();
+        for (const auto& [key, value] : styler.members()) v.set(key, value);
         for (const auto& w : g_session->warnings) warnings.push(w);
     }
     v.set("warnings", std::move(warnings));

@@ -34,6 +34,7 @@ struct TaskbarStyle {
     std::optional<Color> text;
     Indicator indicator = Indicator::Line;
     std::optional<Color> indicatorColor;
+    Color accent{0x7C, 0x5C, 0xFF, 255};  // from the palette
     std::string clockFormat;
     std::vector<RawRule> rules;
 };

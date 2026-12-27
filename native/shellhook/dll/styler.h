@@ -34,6 +34,8 @@ public:
 
     // Elements matched by a built-in part, for behaviour beyond plain values.
     std::vector<wux::FrameworkElement> elements(std::string_view label) const;
+    // Gives one element another value for a property its rules already set.
+    void set(const wux::FrameworkElement& element, Property property, const Value& value);
     // Runs after elements were matched or lost.
     std::function<void()> onChange;
 

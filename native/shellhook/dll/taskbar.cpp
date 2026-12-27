@@ -1,0 +1,146 @@
+#include "taskbar.h"
+
+#include <commctrl.h>
+
+#include <algorithm>
+#include <cmath>
+#include <limits>
+
+#include "styler.h"
+
+namespace wt {
+namespace {
+
+constexpr UINT_PTR kSubclassId = 0x57544842;
+
+// Explorer never paints the window below the XAML taskbar, so after a display
+// change old white pixels can show through a see-through bar. Black with zero
+// alpha is what GDI writes and what the compositor shows as nothing. The cause
+// was found by the Windhawk taskbar styler; see THIRD_PARTY.md.
+void clearSurface(HWND window) {
+    RECT r;
+    if (!GetWindowRect(window, &r)) return;
+    if (HDC dc = GetDCEx(window, nullptr, DCX_WINDOW | DCX_CACHE)) {
+        RECT all{0, 0, r.right - r.left, r.bottom - r.top};
+        FillRect(dc, &all, static_cast<HBRUSH>(GetStockObject(BLACK_BRUSH)));
+        ReleaseDC(window, dc);
+    }
+}
+
+// An empty region hides the window and lets clicks reach what is behind it.
+void hideWindow(HWND window) {
+    RECT box;
+    HRGN now = CreateRectRgn(0, 0, 0, 0);
+    bool hidden = GetWindowRgn(window, now) != ERROR && GetRgnBox(now, &box) == NULLREGION;
+    DeleteObject(now);
+    if (!hidden) SetWindowRgn(window, CreateRectRgn(0, 0, 0, 0), TRUE);
+}
+
+LRESULT CALLBACK barProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam, UINT_PTR, DWORD_PTR hidden) {
+    if (message == WM_PAINT) clearSurface(window);
+    LRESULT result = DefSubclassProc(window, message, wParam, lParam);
+    // Explorer resets the region when the bar moves or slides in.
+    if (hidden && (message == WM_WINDOWPOSCHANGED || message == WM_SHOWWINDOW)) hideWindow(window);
+    if (message == WM_NCDESTROY) RemoveWindowSubclass(window, barProc, kSubclassId);
+    return result;
+}
+
+template <class F>
+void eachBarWindow(F f) {
+    EnumThreadWindows(GetCurrentThreadId(), [](HWND window, LPARAM p) -> BOOL {
+        wchar_t name[40];
+        if (GetClassNameW(window, name, 40) && (wcscmp(name, L"Shell_TrayWnd") == 0 || wcscmp(name, L"Shell_SecondaryTrayWnd") == 0))
+            (*reinterpret_cast<F*>(p))(window);
+        return TRUE;
+    }, reinterpret_cast<LPARAM>(&f));
+}
+
+bool isType(const wux::DependencyObject& o, std::wstring_view type) { return winrt::get_class_name(o) == type; }
+
+// The tray can sit among the icons on newer builds; it has an island of its own.
+bool holdsTray(const wux::DependencyObject& item) {
+    if (!isType(item, L"Taskbar.TaskbarExtensionElement")) return false;
+    wux::DependencyObject at = item;
+    for (int i = 0; i < 3 && wuxm::VisualTreeHelper::GetChildrenCount(at) > 0; ++i) {
+        at = wuxm::VisualTreeHelper::GetChild(at, 0);
+        if (isType(at, L"SystemTray.SystemTrayFrame")) return true;
+    }
+    return false;
+}
+
+}  // namespace
+
+Taskbar::Taskbar(Styler& styler, const TaskbarStyle& style)
+    : styler_(styler), mode_(style.mode), layout_(layoutBar(style)), padding_(std::max(4.0, std::min(style.radius, layout_.height / 2) / 2)) {
+    if (!style.clockFormat.empty() && mode_ != BarMode::Hidden) clock_ = std::make_unique<ClockText>(style.clockFormat);
+    watchWindows();
+}
+
+Taskbar::~Taskbar() {
+    for (auto& island : islands_) guarded([&] { island.items.LayoutUpdated(island.token); });
+    eachBarWindow([&](HWND window) {
+        RemoveWindowSubclass(window, barProc, kSubclassId);
+        if (mode_ == BarMode::Hidden) SetWindowRgn(window, nullptr, TRUE);
+    });
+}
+
+void Taskbar::watchWindows() {
+    eachBarWindow([&](HWND window) {
+        bool hidden = mode_ == BarMode::Hidden;
+        SetWindowSubclass(window, barProc, kSubclassId, hidden);
+        clearSurface(window);
+        if (hidden) hideWindow(window);
+    });
+}
+
+void Taskbar::refresh() {
+    guarded([&] { watchWindows(); });  // a new monitor brings a new bar
+    if (clock_) guarded([&] { clock_->use(styler_.elements("clock.time"), styler_.elements("clock.date")); });
+    if (mode_ == BarMode::Islands) guarded([&] { placeIslands(); });
+}
+
+void Taskbar::placeIslands() {
+    auto lists = styler_.elements("bar.items");
+    std::erase_if(islands_, [&](Island& island) {
+        if (std::find(lists.begin(), lists.end(), island.items) != lists.end()) return false;
+        guarded([&] { island.items.LayoutUpdated(island.token); });
+        return true;
+    });
+    for (const auto& items : lists) {
+        if (std::none_of(islands_.begin(), islands_.end(), [&](const Island& i) { return i.items == items; })) {
+            auto weak = winrt::make_weak(items);
+            islands_.push_back({items, items.LayoutUpdated([this, weak](auto&&, auto&&) {
+                guarded([&] { if (auto list = weak.get()) placeIsland(list); });
+            })});
+        }
+        guarded([&] { placeIsland(items); });
+    }
+}
+
+// Sizes the bar's background to the icons, from the first to the last.
+void Taskbar::placeIsland(const wux::FrameworkElement& items) {
+    auto root = wuxm::VisualTreeHelper::GetParent(items).try_as<wux::FrameworkElement>();
+    if (!root) return;
+    double left = std::numeric_limits<double>::max(), right = 0, width = root.ActualWidth();
+    int count = wuxm::VisualTreeHelper::GetChildrenCount(items);
+    for (int i = 0; i < count; ++i) {
+        auto item = wuxm::VisualTreeHelper::GetChild(items, i).try_as<wux::FrameworkElement>();
+        if (!item || item.ActualWidth() < 1 || item.Visibility() != wux::Visibility::Visible) continue;
+        if (isType(item, L"Taskbar.AugmentedEntryPointButton") || holdsTray(item)) continue;
+        double x = item.TransformToVisual(root).TransformPoint({0, 0}).X;
+        if (x < 0 || x > width) continue;  // parked for reuse, far outside
+        left = std::min(left, x);
+        right = std::max(right, x + item.ActualWidth());
+    }
+    if (right <= left) return;
+    // Half pixels are enough; anything finer could keep the layout busy.
+    auto round = [](double v) { return std::round(v * 2) / 2; };
+    Thickness margin{round(std::max(0.0, left - padding_)), layout_.top, round(std::max(0.0, width - right - padding_)), layout_.bottom};
+    for (const auto& surface : styler_.elements("bar.surface")) {
+        wux::DependencyObject up = surface;
+        for (int i = 0; i < 3 && up && up != root; ++i) up = wuxm::VisualTreeHelper::GetParent(up);
+        if (up == root) styler_.set(surface, Property::Margin, margin);
+    }
+}
+
+}  // namespace wt
