@@ -4,7 +4,7 @@
   import type { Diagnostic } from '@codemirror/lint';
   import type { EditorView } from '@codemirror/view';
   import { backend } from '$lib/backend';
-  import { completeTheme, schema, type FieldSchema, type StyleRule } from '$lib/model';
+  import { completeTheme, schema, type FieldSchema, type Problem, type StyleRule } from '$lib/model';
   import { assets } from '$lib/render/images';
   import { shaders } from '$lib/render/shader';
   import { app } from '$lib/state/app.svelte';
@@ -20,12 +20,13 @@
 
   // ------------------------------------------------------------------ theme
   const text = $derived(JSON.stringify(theme, null, 2));
-  let mistakes = $state(0);
+  let mistakes = $state.raw<Problem[]>([]);
+  let editor = $state<Editor>();
   function read(next: string) {
     let raw: unknown;
     try { raw = JSON.parse(next); } catch { return; } // The editor underlines it.
     const { value, problems } = completeTheme(raw);
-    mistakes = problems.length;
+    mistakes = problems;
     if (problems.length) return;
     value.meta.id = theme.meta.id; // Its folder is named after it.
     if (JSON.stringify(value) !== JSON.stringify(theme)) doc.theme = value;
@@ -49,6 +50,9 @@
   const source = $derived.by(() => { void version; return wall.type === 'shader' ? assets.text(wall.asset, theme.meta.id) : null; });
   // An edit is saved as a new file; keep the old text until that has loaded.
   let draft = $state<string | null>(null);
+  // A new editor for each shader, but not each time this one is saved.
+  let ours = '', kept = '';
+  const page = $derived.by(() => { const now = wall.type === 'shader' ? wall.asset : ''; return now === ours ? kept : (kept = ours = now); });
   $effect(() => { if (wall.type !== 'shader') draft = null; else if (source !== null) draft = source; });
   const errors = (t: string): Diagnostic[] => {
     const lines = t.split('\n');
@@ -62,6 +66,7 @@
       try {
         const own = !wall.asset.startsWith('builtin:'), name = own ? wall.asset.split('/').pop()! : `${wall.asset.split('/').pop()}.hlsl`;
         const ref = await backend.addAsset(theme.meta.id, name, new TextEncoder().encode(next));
+        ours = ref;
         if (wall.type === 'shader') wall.asset = ref;
       } catch (e) { app.toast(`Could not save the shader. ${e instanceof Error ? e.message : e}`, 'bad'); }
     }, 400);
@@ -89,10 +94,11 @@
 </script>
 
 <section aria-label="Code">
-  <div class="tabs" role="tablist" aria-label="Files">{#each TABS as [id, name] (id)}<button role="tab" aria-selected={tab === id} onclick={() => (tab = id)}>{name}{#if id === 'theme' && mistakes}<i>{mistakes}</i>{/if}</button>{/each}</div>
-  {#if tab === 'theme'}<Editor lang="json" label="Theme" value={text} check={checkTheme} complete={suggest} onchange={read} />
+  <div class="tabs" role="tablist" aria-label="Files">{#each TABS as [id, name] (id)}<button role="tab" aria-selected={tab === id} onclick={() => (tab = id)}>{name}{#if id === 'theme' && mistakes.length}<i>{mistakes.length}</i>{/if}</button>{/each}</div>
+  {#if tab === 'theme'}<Editor lang="json" label="Theme" value={text} check={checkTheme} complete={suggest} onchange={read} bind:this={editor} />
+    {#if mistakes.length}<p class="foot wrong" role="alert"><span><b>{mistakes[0].path}</b> {mistakes[0].message}</span><button class="btn small" onclick={() => editor?.show((v) => posOf(syntaxTree(v.state).topNode, v.state.doc.toString(), mistakes[0].path))}>Show me</button></p>{/if}
   {:else if tab === 'shader'}
-    {#if wall.type === 'shader' && draft !== null}{#key wall.asset.startsWith('builtin:') ? wall.asset : 'own'}<Editor lang="hlsl" label="Shader" value={draft} check={errors} onchange={writeShader} />{/key}<p class="foot">{wall.asset.startsWith('builtin:') ? 'Change anything and it becomes your own copy.' : 'Saved while you type, whenever it compiles.'} <button class="btn small" onclick={newShader}>New shader</button></p>
+    {#if wall.type === 'shader' && draft !== null}{#key page}<Editor lang="hlsl" label="Shader" value={draft} check={errors} onchange={writeShader} />{/key}<p class="foot">{wall.asset.startsWith('builtin:') ? 'Change anything and it becomes your own copy.' : 'Saved while you type, whenever it compiles.'} <button class="btn small" onclick={newShader}>New shader</button></p>
     {:else}<div class="none"><h2>Paint with maths</h2><p>This wallpaper isn’t a shader yet.</p><button class="btn main" onclick={newShader}><Icon name="plus" size={16} />Start one</button></div>{/if}
   {:else if tab === 'script'}
     {#if theme.widgets.length}
@@ -115,6 +121,6 @@
 <style>
   section { display: flex; flex-direction: column; min-height: 0; min-width: 0; background: var(--panel); border-right: 1px solid var(--line); } section > :global(.cm) { flex: 1; }
   .tabs { display: flex; gap: 2px; padding: 7px 10px; border-bottom: 1px solid var(--line); } .tabs button { padding: 6px 12px; border-radius: 9px; font-weight: 650; color: var(--ink-2); } .tabs button:hover { background: var(--hover); } .tabs [aria-selected='true'], .tabs [aria-selected='true']:hover { background: var(--ink); color: var(--panel); } i { margin-left: 6px; padding: 1px 6px; border-radius: 6px; font: 700 11px var(--font); background: #d92d20; color: #fff; }
-  .foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; padding: 6px 14px; border-top: 1px solid var(--line); color: var(--ink-2); font-size: 12.5px; } .none { flex: 1; display: grid; place-content: center; justify-items: center; gap: 12px; text-align: center; padding: 20px; } .pick { padding: 10px 12px; } .rules { flex: 1; padding: 0 4px 20px; } .rules > .hint, .note { margin: 6px 14px; } .note { display: flex; gap: 8px; font-weight: 600; }
+  .foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; padding: 6px 14px; border-top: 1px solid var(--line); color: var(--ink-2); font-size: 12.5px; } .wrong { background: var(--bad-bg); color: var(--bad); } .wrong b { font-family: var(--mono); font-size: 12px; } .wrong .btn { color: var(--ink); flex: none; } .none { flex: 1; display: grid; place-content: center; justify-items: center; gap: 12px; text-align: center; padding: 20px; } .pick { padding: 10px 12px; } .rules { flex: 1; padding: 0 4px 20px; } .rules > .hint, .note { margin: 6px 14px; } .note { display: flex; gap: 8px; font-weight: 600; }
   .rule { margin: 0 12px 12px; padding: 10px; border-radius: 12px; background: var(--hover); } .set { margin: 6px 0 0 16px; } .code { font: 12.5px var(--mono); }
 </style>

@@ -24,7 +24,7 @@
 <p class="hint">Work anywhere in Windows while the theme is on.</p>
 {#each list as h, i (i)}
   <div class="key">
-    <div class="row"><button class={['btn', 'grow', { on: hearing === i }]} onclick={() => (hearing = hearing === i ? -1 : i)} onkeydown={(e) => hear(e, i)} onblur={() => { if (hearing === i) hearing = -1; }} aria-label="Change keys, now {h.keys}">{#if hearing === i}Press the keys…{:else}{#each h.keys.split('+') as k, n (n)}<kbd>{k}</kbd>{/each}{/if}</button><button class="btn flat square" aria-label="Remove {h.keys}" onclick={() => list.splice(i, 1)}><Icon name="close" size={16} /></button></div>
+    <div class="row"><button class={['btn', 'grow', { on: hearing === i }]} onclick={() => (hearing = hearing === i ? -1 : i)} onkeydown={(e) => hear(e, i)} onblur={() => { if (hearing === i) hearing = -1; }} aria-label="{h.keys.split('+').join(' ')}, change these keys">{#if hearing === i}Press the keys…{:else}{#each h.keys.split('+') as k, n (n)}<kbd>{k}</kbd>{' '}{/each}{/if}</button><button class="btn flat square" aria-label="Remove {h.keys}" onclick={() => list.splice(i, 1)}><Icon name="close" size={16} /></button></div>
     {#if twice(h.keys)}<p class="twice">These keys are used twice.</p>{/if}
     <ActionField label="Does" bind:action={h.action} />
   </div>

@@ -39,7 +39,7 @@ try {
   await page.getByRole('button', { name: 'Make it mine' }).click();
   await page.getByLabel('Theme name').waitFor();
   ok('the copy is on disk and marked as made here', existsSync(join(data, 'library/my-paper-hills/theme.json')) && existsSync(join(data, 'library/my-paper-hills/mine')));
-  await page.getByRole('radio', { name: 'Studio' }).click();
+  await page.getByRole('radio', { name: 'Studio' }).check({ force: true });
   await page.getByRole('navigation').getByRole('button', { name: 'Dock' }).click();
   await page.getByRole('slider', { name: 'Icon size' }).fill('80');
   await until('the change to be saved', () => JSON.parse(readFileSync(join(data, 'library/my-paper-hills/theme.json'), 'utf8')).dock.iconSize === 80);

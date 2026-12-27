@@ -13,7 +13,7 @@ const MINE: &str = "mine";
 const INCOMING: &str = "incoming-";
 const MAX_ASSET: u64 = 300 << 20;
 
-#[derive(Serialize)]
+#[derive(Clone, Serialize)]
 pub struct Incoming { pub token: String, pub file: String, pub bytes: u64, pub assets: usize, pub theme: Theme, pub problems: Vec<Problem>, pub replaces: bool }
 
 pub struct Store { data: PathBuf }

@@ -27,6 +27,8 @@ class Doc {
   private timer = 0;
   private stop: (() => void) | null = null;
   private lastSaved = '';
+  /** A finger or button is down: one drag becomes one undo step. */
+  private held = false;
 
   open(theme: Theme) {
     this.stop?.();
@@ -39,6 +41,9 @@ class Doc {
     this.history = new History(first);
     this.lastSaved = first;
     this.flags();
+    const hold = () => { this.held = true; }, release = () => { this.held = false; };
+    addEventListener('pointerdown', hold, true);
+    for (const e of ['pointerup', 'pointercancel', 'blur']) addEventListener(e, release, true);
     this.stop = $effect.root(() => {
       let seen = false;
       $effect(() => {
@@ -47,8 +52,10 @@ class Doc {
         this.onChange();
         this.saving = true;
         clearTimeout(this.timer);
-        this.timer = window.setTimeout(() => void this.settle(), SETTLE);
+        const later = () => { if (this.held) this.timer = window.setTimeout(later, 60); else void this.settle(); };
+        this.timer = window.setTimeout(later, SETTLE);
       });
+      return () => { removeEventListener('pointerdown', hold, true); for (const e of ['pointerup', 'pointercancel', 'blur']) removeEventListener(e, release, true); };
     });
   }
 

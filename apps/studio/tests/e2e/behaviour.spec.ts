@@ -38,7 +38,7 @@ test('widgets are dragged, nudged, resized, copied and deleted, and undo brings 
   await open();
   await edit(page, 'Mission Control');
   await panel(page, 'Widgets');
-  const now = async () => (await stored(page)).library[0].widgets;
+  const now = async () => (await stored(page)).library[0].widgets.map((w: any) => [w.id, w.x, w.y, w.width, w.height, w.scale]);
   const before = await now();
   const thing = page.locator('.stage .thing').first(), box = (await thing.boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
@@ -61,11 +61,13 @@ test('easy sliders reshape everything and go back', async ({ page, open }) => {
   await open({ level: 'easy' });
   await edit(page, 'Paper Hills');
   const read = async () => (await stored(page)).library[0];
+  // Opening a theme gives nameless parts an id.
+  const plain = (t: unknown) => JSON.stringify(t).replace(/"id":"[^"]*"/g, '');
   const before = await read();
   await page.getByRole('slider', { name: 'Roundness' }).fill('0');
   await expect.poll(async () => (await read()).start.radius).toBe(0);
   await page.getByRole('slider', { name: 'Roundness' }).fill('1');
-  await expect.poll(async () => JSON.stringify(await read())).toBe(JSON.stringify(before));
+  await expect.poll(async () => plain(await read())).toBe(plain(before));
   await page.getByRole('button', { name: /colours$/ }).nth(2).click();
   await expect.poll(async () => (await read()).palette.accent).not.toBe(before.palette.accent);
 });
@@ -78,6 +80,8 @@ test('the code level explains mistakes and applies good edits at once', async ({
   const theme = (await stored(page)).library[0];
   await set(JSON.stringify({ ...theme, dock: { ...theme.dock, iconSize: 'huge' } }, null, 2));
   await expect(page.getByRole('tab', { name: /Theme/ }).locator('i')).toHaveText('1');
+  await expect(page.getByRole('alert')).toContainText('dock.iconSize');
+  await page.getByRole('button', { name: 'Show me' }).click();
   await expect(page.locator('.cm-lintRange-error').first()).toContainText('iconSize');
   expect((await stored(page)).library[0].dock.iconSize).toBe(theme.dock.iconSize);
   await set(JSON.stringify({ ...theme, dock: { ...theme.dock, iconSize: 77 } }, null, 2));
@@ -105,8 +109,9 @@ test('hotkeys are heard, not typed', async ({ page, open }) => {
   await edit(page, 'Dunes');
   await panel(page, 'Hotkeys');
   await page.getByRole('button', { name: 'Add a hotkey' }).click();
-  const key = page.getByRole('button', { name: /^Change keys/ }).last();
-  await key.focus();
+  await page.keyboard.press('Escape');
+  const key = page.getByRole('button', { name: /change these keys$/ }).last();
+  await key.click();
   await page.keyboard.press('Control+Shift+Digit1');
   await expect(key).toHaveText(/Ctrl\s*Shift\s*1/);
 });
@@ -151,6 +156,7 @@ test('deleting a theme can be undone', async ({ page, open }) => {
 test('everything can be reached with the keyboard, and focus shows', async ({ page, open }) => {
   await open();
   await edit(page, 'Dunes');
+  await page.getByRole('button', { name: 'Back to the gallery' }).focus();
   const seen = new Set<string>();
   for (let i = 0; i < 40; i++) {
     await page.keyboard.press('Tab');

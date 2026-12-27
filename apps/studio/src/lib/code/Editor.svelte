@@ -41,8 +41,11 @@
     '.cm-tooltip': { background: 'var(--raise)', color: 'var(--ink)', border: '1px solid var(--line-2)', borderRadius: '10px', overflow: 'hidden' }, '.cm-tooltip-autocomplete > ul > li': { padding: '3px 10px', fontFamily: 'var(--mono)' }, '.cm-tooltip-autocomplete ul li[aria-selected]': { background: 'var(--sun)', color: 'var(--on-sun)' }, '.cm-diagnostic': { padding: '6px 10px', fontFamily: 'var(--font)' }, '.cm-foldPlaceholder': { background: 'var(--sink)', color: 'var(--ink-2)', border: '0', padding: '0 6px' },
   });
   const colors = HighlightStyle.define([
-    { tag: [t.propertyName, t.function(t.variableName)], color: 'var(--code-name)' }, { tag: [t.string], color: 'var(--code-text)' }, { tag: [t.number, t.bool, t.null, t.atom], color: 'var(--code-number)' }, { tag: t.keyword, color: 'var(--code-word)', fontWeight: '600' }, { tag: t.comment, color: 'var(--ink-3)', fontStyle: 'italic' },
+    { tag: [t.propertyName, t.function(t.variableName)], color: 'var(--code-name)' }, { tag: [t.string], color: 'var(--code-text)' }, { tag: [t.number, t.bool, t.null, t.atom], color: 'var(--code-number)' }, { tag: t.keyword, color: 'var(--code-word)', fontWeight: '600' }, { tag: t.comment, color: 'var(--ink-2)', fontStyle: 'italic' },
   ]);
+
+  /** Selects a place and scrolls to it. */
+  export function show(find: (view: EditorView) => { from: number; to: number }) { if (!view) return; const { from, to } = find(view); view.dispatch({ selection: { anchor: from, head: to }, effects: EditorView.scrollIntoView(from, { y: 'center' }) }); view.focus(); }
 
   onMount(() => {
     const root = host.attachShadow({ mode: 'open' });
@@ -52,7 +55,7 @@
       state: EditorState.create({ doc: value, extensions: [
         lineNumbers(), foldGutter(), highlightActiveLine(), highlightActiveLineGutter(), history(), drawSelection(), indentOnInput(), bracketMatching(), closeBrackets(), autocompletion(complete ? { override: [complete] } : {}), lintGutter(),
         linter((v) => { for (const s of sources) { const d = s(v); if (d.length) return d; } return []; }, { delay: 350 }),
-        lang === 'json' ? json() : simple(WORDS[lang]), syntaxHighlighting(colors), look, EditorView.lineWrapping, EditorView.contentAttributes.of({ 'aria-label': label }), EditorState.tabSize.of(2),
+        lang === 'json' ? json() : simple(WORDS[lang]), syntaxHighlighting(colors), look, EditorView.lineWrapping, EditorView.contentAttributes.of({ 'aria-label': label, tabindex: '0' }), EditorState.tabSize.of(2),
         keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...historyKeymap, ...foldKeymap, ...completionKeymap, ...lintKeymap, indentWithTab]),
         EditorView.updateListener.of((u) => { if (u.docChanged) onchange(u.state.doc.toString()); }),
       ] }),

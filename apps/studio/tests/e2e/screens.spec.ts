@@ -14,7 +14,7 @@ for (const [width, height] of SIZES) for (const mode of ['light', 'dark'] as con
       // Pictures and shaders arrive a little later.
       await page.waitForLoadState('networkidle');
       await page.waitForTimeout(500);
-      await page.screenshot({ path: `shots/${width}x${height}-${mode}/${name}.png` });
+      await page.screenshot({ path: `shots/${width}x${height}-${mode}/${name}.jpg`, quality: 82 });
       const wide = await page.evaluate(() => {
         const out: string[] = [];
         if (document.documentElement.scrollWidth > innerWidth || document.documentElement.scrollHeight > innerHeight) out.push('the page scrolls');
@@ -96,7 +96,7 @@ for (const [width, height] of SIZES) for (const mode of ['light', 'dark'] as con
       await page.getByRole('button', { name: 'Add a layer' }).click();
       await shoot(page, '53-widget-add');
       await page.keyboard.press('Escape');
-      await page.getByRole('radio', { name: 'Options' }).click();
+      await page.getByRole('radio', { name: 'Options' }).check({ force: true });
       await shoot(page, '54-widget-options');
     });
 

@@ -47,7 +47,7 @@ jobs:
       - run: npx playwright test ${{ matrix.width && 'screens' || 'behaviour' }}
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: "screens-${{ matrix.width || 'behaviour' }}", path: "apps/studio/shots\napps/studio/test-results", if-no-files-found: ignore }
+        with: { name: "screens-${{ matrix.width || 'behaviour' }}", path: apps/studio/shots, if-no-files-found: ignore }
 
   behaviour:
     name: Behaviour
