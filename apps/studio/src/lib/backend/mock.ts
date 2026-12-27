@@ -1,0 +1,124 @@
+// A pretend PC, so the whole studio runs in a plain browser with `npm run dev`
+// and in the browser tests. Reads the real built-in content from disk.
+import { clone, completeTheme, complete, defaultOf, slug, type Stats, type Theme, type Event as EngineEvent, type Widget, type Wallpaper, type Dock, type StartMenu, type Taskbar } from '$lib/model';
+import type { CursorArt } from '$lib/render/cursors';
+import { noise } from '$lib/render/rand';
+import type { AssetKind, Backend, Content, Incoming, LaunchPreset, SoundPack, WallpaperPreset, WidgetPreset } from './types';
+
+const json = <T>(files: Record<string, unknown>) => Object.values(files) as T[];
+const themes = import.meta.glob('../../../../../content/themes/*.json', { eager: true, import: 'default' });
+const widgets = import.meta.glob('../../../../../content/widgets/*.json', { eager: true, import: 'default' });
+const wallpapers = import.meta.glob('../../../../../content/wallpapers/*.json', { eager: true, import: 'default' });
+const docks = import.meta.glob('../../../../../content/docks/*.json', { eager: true, import: 'default' });
+const cursors = import.meta.glob('../../../../../content/cursors/*.json', { eager: true, import: 'default' });
+const sounds = import.meta.glob('../../../../../content/sounds/*.json', { eager: true, import: 'default' });
+const shaders = import.meta.glob('../../../../../content/shaders/*.hlsl', { eager: true, query: '?raw', import: 'default' }) as Record<string, string>;
+const files = import.meta.glob('../../../../../content/{images,icons,sounds}/**/*.{jpg,png,svg,wav}', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+
+const idOf = (path: string) => path.split('/').pop()!.replace(/\.\w+$/, '');
+const names = (folder: string) => Object.keys(files).filter((p) => new RegExp(`content/${folder}/[^/]+$`).test(p)).map(idOf);
+const byRef = new Map<string, string>();
+for (const [path, url] of Object.entries(files)) {
+  const [folder, ...rest] = path.split('content/')[1].replace(/\.\w+$/, '').split('/');
+  const kind = { images: 'image', icons: 'icon', sounds: 'sound' }[folder]!;
+  byRef.set(rest[0] === 'preview' ? `builtin:preview/${rest.slice(1).join('/')}` : `builtin:${kind}/${rest.join('/')}`, url);
+}
+const shaderById = new Map(Object.entries(shaders).map(([p, s]) => [idOf(p), s]));
+
+const STORE = 'winthemr.mock';
+interface Store { library: Theme[]; applied: string | null; assets: Record<string, string> }
+const store: Store = { library: [], applied: null, assets: {}, ...JSON.parse(localStorage.getItem(STORE) ?? '{}') };
+const keep = () => { try { localStorage.setItem(STORE, JSON.stringify(store)); } catch { /* Big pictures may not fit; fine for a pretend PC. */ } };
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** A theme "from a friend" with everything the import screen has to explain. */
+function sample(file: string): Incoming {
+  const base = clone(allThemes()[2 % Math.max(1, allThemes().length)] ?? defaultOf<Theme>('Theme'));
+  base.meta = { ...base.meta, id: 'rainy-window', name: 'Rainy Window', author: 'Mika', description: 'For slow Sundays. Turn the lights down.', tags: ['cosy', 'dark'], preview: null };
+  base.widgets.push({ ...defaultOf<Widget>('Widget'), id: 'rain-radar', name: 'Rain radar', script: 'fn tick() { set("dry", 20); }', permissions: ['network', 'launch'], x: 60, y: 420 });
+  base.hotkeys = [{ keys: 'Ctrl+Alt+R', action: { type: 'open', target: 'https://example.org/radar' } }];
+  return { token: `t${Date.now()}`, file, bytes: 4_310_000, assets: 7, theme: base, problems: [], replaces: store.library.some((t) => t.meta.id === 'rainy-window') };
+}
+
+let cachedThemes: Theme[] | undefined;
+const allThemes = () => (cachedThemes ??= json(themes).map((t) => completeTheme(t).value));
+const listeners: ((e: EngineEvent) => void)[] = [];
+let paused = false, current: Theme | null = null;
+
+export const backend: Backend = {
+  async content(): Promise<Content> {
+    return {
+      themes: allThemes(),
+      widgets: json<WidgetPreset>(widgets).map((w) => ({ ...w, widget: complete<Widget>('Widget', w.widget).value })),
+      wallpapers: json<WallpaperPreset>(wallpapers).map((w) => ({ ...w, tags: w.tags ?? [], wallpaper: complete<Wallpaper>('Wallpaper', w.wallpaper).value })),
+      launchers: json<LaunchPreset>(docks).map((d) => ({ ...d, taskbar: d.taskbar ? complete<Taskbar>('Taskbar', d.taskbar).value : null, start: d.start ? complete<StartMenu>('StartMenu', d.start).value : null, dock: d.dock ? complete<Dock>('Dock', d.dock).value : null })),
+      cursors: json<CursorArt>(cursors), sounds: json<SoundPack>(sounds).map((s) => ({ ...s, silent: !!s.silent })),
+      shaders: [...shaderById].map(([id, source]) => ({ id, source })), images: names('images'), icons: names('icons'),
+    };
+  },
+  library: async () => store.library.map((t) => completeTheme(t).value),
+  applied: async () => store.applied,
+  async save(theme) {
+    const at = store.library.findIndex((t) => t.meta.id === theme.meta.id);
+    if (at < 0) store.library.unshift(clone(theme)); else store.library[at] = clone(theme);
+    keep();
+  },
+  async duplicate(from, theme) {
+    for (const [k, v] of Object.entries(store.assets)) if (k.startsWith(`${from}/`)) store.assets[theme.meta.id + k.slice(from.length)] = v;
+    await this.save(theme);
+  },
+  async remove(id) { store.library = store.library.filter((t) => t.meta.id !== id); keep(); },
+  assetUrl: (ref, root) => byRef.get(ref) ?? store.assets[`${root}/${ref}`] ?? null,
+  async assetText(ref, root) {
+    const text = ref.startsWith('builtin:shader/') ? shaderById.get(ref.slice(15)) : decode(store.assets[`${root}/${ref}`]);
+    if (text === undefined) throw new Error(`${ref} is missing`);
+    return text;
+  },
+  async addAsset(root, name, bytes) {
+    const ref = `assets/${name}`;
+    store.assets[`${root}/${ref}`] = `data:${mime(name)};base64,${btoa(Array.from(bytes, (b) => String.fromCharCode(b)).join(''))}`;
+    keep();
+    return ref;
+  },
+  async pickAsset(root, kind: AssetKind) {
+    const input = Object.assign(document.createElement('input'), { type: 'file', accept: { image: 'image/*', video: 'video/*', shader: '.hlsl', cursor: '.cur,.ani', icon: '.ico', sound: '.wav', font: '.ttf,.otf' }[kind] });
+    const file = await new Promise<File | null>((r) => { input.onchange = () => r(input.files?.[0] ?? null); input.oncancel = () => r(null); input.click(); });
+    return file && this.addAsset(root, file.name.replace(/[^\w.-]+/g, '-'), new Uint8Array(await file.arrayBuffer()));
+  },
+  async exportTheme(theme, preview) { await wait(500); void preview; return `Documents\\${slug(theme.meta.name)}.winthemr`; },
+  async pickImport() { await wait(150); return sample('rainy-window.winthemr'); },
+  async acceptImport() { const t = sample('').theme; await this.save(t); return t; },
+  async dropImport() {},
+  onIncoming(got, failed, dragging) {
+    let depth = 0;
+    addEventListener('dragenter', (e) => { if (e.dataTransfer?.types.includes('Files')) { depth++; dragging(true); } });
+    addEventListener('dragleave', () => { if (depth && !--depth) dragging(false); });
+    addEventListener('dragover', (e) => e.preventDefault());
+    addEventListener('drop', (e) => {
+      e.preventDefault(); depth = 0; dragging(false);
+      const f = e.dataTransfer?.files[0];
+      if (f) if (f.name.endsWith('.winthemr')) got(sample(f.name)); else failed('That isn’t a .winthemr file.');
+    });
+  },
+  engine: {
+    state: async () => 'on',
+    async preview(theme) { current = theme; },
+    async cancelPreview() { current = null; },
+    async apply(theme) { await wait(650); store.applied = theme.meta.id; current = theme; keep(); return []; },
+    async restore() { await wait(500); store.applied = null; keep(); return []; },
+    async editMode() {},
+    async pause(on) { paused = on; },
+    async stats(): Promise<Stats> {
+      const t = performance.now() / 1000, list = current?.widgets ?? [];
+      return {
+        cpuPercent: paused ? 0 : 0.5 + (noise(t * 0.4, 2) + 1) * 0.5, memoryMb: 61 + list.length * 1.8 + noise(t * 0.2, 4) * 3, fps: paused ? 0 : 30, paused, hookActive: true,
+        widgets: list.map((w, i) => ({ id: w.id, msPerSecond: paused ? 0 : (0.4 + (i % 4) * 0.9) * (1 + noise(t * 0.5, i) * 0.3) })),
+      };
+    },
+    onEvent(fn) { listeners.push(fn); },
+  },
+  window: { minimize() {}, toggleMaximize() {}, async close() {}, onMaximized() {}, onClose() {} },
+};
+
+const decode = (url: string | undefined) => (url === undefined ? undefined : new TextDecoder().decode(Uint8Array.from(atob(url.split(',')[1]), (c) => c.charCodeAt(0))));
+const mime = (n: string) => ({ png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', svg: 'image/svg+xml', mp4: 'video/mp4', webm: 'video/webm' })[n.split('.').pop()!.toLowerCase()] ?? 'application/octet-stream';

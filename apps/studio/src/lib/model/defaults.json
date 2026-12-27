@@ -1,0 +1,431 @@
+{
+  "Action": {
+    "type": "none"
+  },
+  "Animation": {
+    "amount": 0.0,
+    "kind": "",
+    "seconds": 0.0,
+    "when": ""
+  },
+  "ClickEffect": {
+    "colors": [
+      "$accent"
+    ],
+    "size": 48.0,
+    "style": "ripple"
+  },
+  "Content": {
+    "fill": {
+      "color": "$surface",
+      "type": "solid"
+    },
+    "radius": 16.0,
+    "shape": "rect",
+    "stroke": null,
+    "type": "shape"
+  },
+  "CursorSet": {
+    "builtin": null,
+    "files": {},
+    "fill": null,
+    "outline": null
+  },
+  "Dock": {
+    "autoHide": false,
+    "background": {
+      "blur": 24.0,
+      "tint": "$surface",
+      "type": "glass"
+    },
+    "border": null,
+    "edge": "bottom",
+    "enabled": false,
+    "iconSize": 48.0,
+    "indicator": "dot",
+    "items": [],
+    "labels": true,
+    "magnify": 1.4,
+    "margin": 12.0,
+    "padding": 10.0,
+    "radius": 22.0,
+    "replaceTaskbar": false,
+    "showRunning": true,
+    "spacing": 8.0
+  },
+  "Fill": {
+    "color": "$surface",
+    "type": "solid"
+  },
+  "Hotkey": {
+    "action": {
+      "type": "none"
+    },
+    "keys": ""
+  },
+  "Icons": {
+    "desktopSize": null,
+    "hideShortcutArrow": null,
+    "showDesktopIcons": null,
+    "system": {}
+  },
+  "LaunchItem": {
+    "action": {
+      "type": "none"
+    },
+    "icon": null,
+    "name": ""
+  },
+  "Layer": {
+    "animation": null,
+    "content": {
+      "fill": {
+        "color": "$surface",
+        "type": "solid"
+      },
+      "radius": 16.0,
+      "shape": "rect",
+      "stroke": null,
+      "type": "shape"
+    },
+    "height": 100.0,
+    "id": "",
+    "onClick": null,
+    "opacity": 1.0,
+    "rotation": 0.0,
+    "shadow": null,
+    "visible": null,
+    "width": 100.0,
+    "x": 0.0,
+    "y": 0.0
+  },
+  "LockScreen": {
+    "image": null
+  },
+  "Meta": {
+    "author": "",
+    "description": "",
+    "id": "",
+    "name": "",
+    "preview": null,
+    "tags": [],
+    "version": ""
+  },
+  "Mouse": {
+    "acceleration": null,
+    "click": null,
+    "cursors": null,
+    "doubleClickMs": null,
+    "scrollLines": null,
+    "size": null,
+    "speed": null,
+    "swapButtons": null,
+    "trail": null
+  },
+  "Particles": {
+    "audio": 0.0,
+    "background": [
+      "$bg"
+    ],
+    "colors": [
+      "$accent",
+      "$accent2"
+    ],
+    "count": 120,
+    "mouse": "repel",
+    "size": 3.0,
+    "speed": 1.0,
+    "style": "dots"
+  },
+  "Performance": {
+    "batteryFps": 15,
+    "maxFps": 30,
+    "pauseOnBatterySaver": true,
+    "pauseOnFullscreen": true,
+    "pauseWhenCovered": true
+  },
+  "Shadow": {
+    "blur": 0.0,
+    "color": "",
+    "x": 0.0,
+    "y": 0.0
+  },
+  "Sounds": {
+    "events": {},
+    "pack": null
+  },
+  "StartMenu": {
+    "animation": "slide",
+    "background": {
+      "blur": 30.0,
+      "tint": "$surface",
+      "type": "glass"
+    },
+    "border": null,
+    "columns": 6,
+    "height": 720.0,
+    "iconSize": 40.0,
+    "layout": "grid",
+    "mode": "windows",
+    "pinned": [],
+    "radius": 20.0,
+    "rules": [],
+    "showPower": true,
+    "showRecent": true,
+    "showSearch": true,
+    "showUser": true,
+    "text": null,
+    "width": 640.0
+  },
+  "Stroke": {
+    "color": "",
+    "width": 0.0
+  },
+  "StyleRule": {
+    "selector": "",
+    "set": {}
+  },
+  "Taskbar": {
+    "alignment": null,
+    "autoHide": null,
+    "background": {
+      "blur": 20.0,
+      "tint": "$surface",
+      "type": "glass"
+    },
+    "border": null,
+    "clockFormat": "",
+    "height": 0.0,
+    "iconSize": 0.0,
+    "indicator": "line",
+    "indicatorColor": null,
+    "itemSpacing": 0.0,
+    "margin": 0.0,
+    "mode": "full",
+    "radius": 0.0,
+    "rules": [],
+    "showSearch": null,
+    "showTaskView": null,
+    "showWidgetsButton": null,
+    "styled": false,
+    "text": null
+  },
+  "TerminalScheme": {
+    "ansi": [],
+    "background": "",
+    "cursor": "",
+    "font": null,
+    "foreground": "",
+    "opacity": null,
+    "selection": ""
+  },
+  "TextStyle": {
+    "align": "left",
+    "fill": {
+      "color": "$text",
+      "type": "solid"
+    },
+    "font": "Segoe UI Variable Display",
+    "glow": 0.0,
+    "italic": false,
+    "letterSpacing": 0.0,
+    "size": 16.0,
+    "valign": "middle",
+    "weight": 400
+  },
+  "Theme": {
+    "dock": {
+      "autoHide": false,
+      "background": {
+        "blur": 24.0,
+        "tint": "$surface",
+        "type": "glass"
+      },
+      "border": null,
+      "edge": "bottom",
+      "enabled": false,
+      "iconSize": 48.0,
+      "indicator": "dot",
+      "items": [],
+      "labels": true,
+      "magnify": 1.4,
+      "margin": 12.0,
+      "padding": 10.0,
+      "radius": 22.0,
+      "replaceTaskbar": false,
+      "showRunning": true,
+      "spacing": 8.0
+    },
+    "format": 1,
+    "hotkeys": [],
+    "icons": {
+      "desktopSize": null,
+      "hideShortcutArrow": null,
+      "showDesktopIcons": null,
+      "system": {}
+    },
+    "lockScreen": {
+      "image": null
+    },
+    "meta": {
+      "author": "",
+      "description": "",
+      "id": "",
+      "name": "",
+      "preview": null,
+      "tags": [],
+      "version": ""
+    },
+    "mouse": {
+      "acceleration": null,
+      "click": null,
+      "cursors": null,
+      "doubleClickMs": null,
+      "scrollLines": null,
+      "size": null,
+      "speed": null,
+      "swapButtons": null,
+      "trail": null
+    },
+    "palette": {
+      "accent": "#7C5CFF",
+      "accent2": "#22D3EE",
+      "bg": "#0E0F1A",
+      "muted": "#9AA0BF",
+      "surface": "#1B1D2ECC",
+      "text": "#F4F5FF"
+    },
+    "performance": {
+      "batteryFps": 15,
+      "maxFps": 30,
+      "pauseOnBatterySaver": true,
+      "pauseOnFullscreen": true,
+      "pauseWhenCovered": true
+    },
+    "sounds": {
+      "events": {},
+      "pack": null
+    },
+    "start": {
+      "animation": "slide",
+      "background": {
+        "blur": 30.0,
+        "tint": "$surface",
+        "type": "glass"
+      },
+      "border": null,
+      "columns": 6,
+      "height": 720.0,
+      "iconSize": 40.0,
+      "layout": "grid",
+      "mode": "windows",
+      "pinned": [],
+      "radius": 20.0,
+      "rules": [],
+      "showPower": true,
+      "showRecent": true,
+      "showSearch": true,
+      "showUser": true,
+      "text": null,
+      "width": 640.0
+    },
+    "taskbar": {
+      "alignment": null,
+      "autoHide": null,
+      "background": {
+        "blur": 20.0,
+        "tint": "$surface",
+        "type": "glass"
+      },
+      "border": null,
+      "clockFormat": "",
+      "height": 0.0,
+      "iconSize": 0.0,
+      "indicator": "line",
+      "indicatorColor": null,
+      "itemSpacing": 0.0,
+      "margin": 0.0,
+      "mode": "full",
+      "radius": 0.0,
+      "rules": [],
+      "showSearch": null,
+      "showTaskView": null,
+      "showWidgetsButton": null,
+      "styled": false,
+      "text": null
+    },
+    "terminal": null,
+    "wallpapers": [],
+    "widgets": [],
+    "windows": {
+      "accent": null,
+      "accentOnTaskbar": null,
+      "accentOnTitleBars": null,
+      "animations": null,
+      "backdrop": null,
+      "borderColor": null,
+      "corners": null,
+      "darkApps": null,
+      "darkSystem": null,
+      "inactiveOpacity": null,
+      "titleBarColor": null,
+      "titleTextColor": null,
+      "transparency": null
+    }
+  },
+  "Trail": {
+    "colors": [
+      "$accent",
+      "$accent2"
+    ],
+    "length": 0.4,
+    "size": 6.0,
+    "style": "comet"
+  },
+  "Wallpaper": {
+    "color": "$bg",
+    "type": "color"
+  },
+  "WallpaperSlot": {
+    "monitor": null,
+    "source": {
+      "color": "$bg",
+      "type": "color"
+    }
+  },
+  "Widget": {
+    "anchor": "topLeft",
+    "clickThrough": false,
+    "height": 120.0,
+    "id": "",
+    "layer": "desktop",
+    "layers": [],
+    "locked": false,
+    "monitor": 0,
+    "name": "Widget",
+    "opacity": 1.0,
+    "permissions": [],
+    "props": {},
+    "rotation": 0.0,
+    "scale": 1.0,
+    "script": null,
+    "width": 240.0,
+    "x": 40.0,
+    "y": 40.0
+  },
+  "WindowStyle": {
+    "accent": null,
+    "accentOnTaskbar": null,
+    "accentOnTitleBars": null,
+    "animations": null,
+    "backdrop": null,
+    "borderColor": null,
+    "corners": null,
+    "darkApps": null,
+    "darkSystem": null,
+    "inactiveOpacity": null,
+    "titleBarColor": null,
+    "titleTextColor": null,
+    "transparency": null
+  }
+}

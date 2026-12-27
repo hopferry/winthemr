@@ -1,0 +1,41 @@
+{
+  "name": "winthemr-studio",
+  "private": true,
+  "version": "0.1.0",
+  "license": "GPL-3.0-only",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview --port 4173 --strictPort",
+    "check": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
+    "test": "vitest run",
+    "types": "node scripts/gen-types.mjs",
+    "e2e": "playwright test",
+    "tauri": "tauri"
+  },
+  "dependencies": {
+    "@codemirror/autocomplete": "^6.20.0",
+    "@codemirror/commands": "^6.10.0",
+    "@codemirror/lang-json": "^6.0.2",
+    "@codemirror/language": "^6.12.0",
+    "@codemirror/lint": "^6.9.0",
+    "@codemirror/state": "^6.5.0",
+    "@codemirror/view": "^6.39.0",
+    "@fontsource-variable/anybody": "^5.0.0",
+    "@fontsource-variable/instrument-sans": "^5.0.0",
+    "@lezer/highlight": "^1.2.0",
+    "@tauri-apps/api": "^2.9.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.60.0",
+    "@sveltejs/vite-plugin-svelte": "^7.0.0",
+    "@tauri-apps/cli": "^2.9.0",
+    "@types/node": "^24.0.0",
+    "svelte": "^5.55.0",
+    "svelte-check": "^4.4.0",
+    "typescript": "~6.0.3",
+    "vite": "^8.0.0",
+    "vitest": "^5.0.0"
+  }
+}
