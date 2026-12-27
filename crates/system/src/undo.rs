@@ -4,8 +4,9 @@ use crate::commit::{note, refused};
 use crate::journal::Entry;
 use crate::merge::{is_layout, without_ours};
 use crate::point::{RestorePoint, Store};
-use crate::slot::{topic, Data, Machine, Slot};
+use crate::slot::{topic, Data, Live, Machine, Slot};
 use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
 
 struct Step {
     slot: Slot,
@@ -35,7 +36,14 @@ pub fn undo(machine: &mut dyn Machine, store: &Store, point: &RestorePoint) -> V
     // Decided up front, as the loop below forgets entries it is done with.
     let theirs: BTreeSet<Slot> = journal.entries.iter().filter(|e| changed_by_user(machine, e)).map(|e| e.slot.clone()).collect();
     let mut steps = vec![];
-    for (slot, target) in targets {
+    for (slot, mut target) in targets {
+        if let (Slot::Live { what: Live::LockScreen }, Some(Data::Text(path))) = (&slot, &mut target) {
+            // Windows deletes some of its own pictures, so there is a copy.
+            let copy = store.copy_of(path);
+            if !Path::new(path.as_str()).exists() && copy.exists() {
+                *path = copy.to_string_lossy().into_owned();
+            }
+        }
         let entry = journal.get(&slot);
         // Never touched by WinThemr, now or when the point was taken.
         if entry.is_none() && !lost && !point.get(&slot).is_some_and(|s| s.ours) {

@@ -202,6 +202,24 @@ fn icons_return_to_their_places() {
 }
 
 #[test]
+fn a_deleted_lock_screen_picture_comes_back_from_the_copy() {
+    let (dir, mut pc) = (Folder::new(), pc());
+    let slot = Slot::live(Live::LockScreen);
+    let old = dir.0.join("old.jpg");
+    for name in ["old.jpg", "new.jpg"] {
+        std::fs::write(dir.0.join(name), [&[0xff, 0xd8][..], name.as_bytes()].concat()).unwrap();
+    }
+    pc.put(slot.clone(), Data::Text(old.to_string_lossy().into_owned()));
+    let mut theme = Theme::default();
+    theme.lock_screen.image = Some("new.jpg".into());
+    assert_eq!(dir.apply(&mut pc, &theme), Vec::<String>::new());
+    std::fs::remove_file(&old).unwrap();
+    assert_eq!(dir.restore(&mut pc), Vec::<String>::new());
+    let Some(Data::Text(path)) = pc.get(&slot) else { panic!() };
+    assert!(std::fs::read(path).unwrap().ends_with(b"old.jpg"), "{path}");
+}
+
+#[test]
 fn an_older_point_brings_its_theme_back() {
     let (dir, start) = (Folder::new(), pc());
     let mut pc = start.clone();

@@ -114,7 +114,7 @@ pub fn remove(text: &str, path: &[&str]) -> Option<String> {
     let Kind::Object(members) = &root.at(parents)?.kind else { return None };
     let i = members.iter().rposition(|m| m.key == *last)?;
     let previous = i.checked_sub(1).map(|p| members[p].node.span.end);
-    Some(cut(text, members[i].start..members[i].node.span.end, previous))
+    close_up(&cut(text, members[i].start..members[i].node.span.end, previous), parents)
 }
 
 /// Takes out one item of the array at `path`.
@@ -122,7 +122,16 @@ pub fn remove_item(text: &str, path: &[&str], index: usize) -> Option<String> {
     let root = Node::parse(text)?;
     let items = root.at(path)?.items();
     let previous = index.checked_sub(1).map(|p| items[p].span.end);
-    Some(cut(text, items.get(index)?.span.clone(), previous))
+    close_up(&cut(text, items.get(index)?.span.clone(), previous), path)
+}
+
+/// Turns brackets with only white space left between them into `{}` or `[]`.
+fn close_up(text: &str, path: &[&str]) -> Option<String> {
+    let root = Node::parse(text)?;
+    let node = root.at(path)?;
+    let inside = node.span.start + 1..node.span.end - 1;
+    let blank = node.is_empty() && text[inside.clone()].trim().is_empty();
+    Some(if blank { splice(text, inside, "") } else { text.to_string() })
 }
 
 fn cut(text: &str, span: Range<usize>, previous_end: Option<usize>) -> String {
