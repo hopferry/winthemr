@@ -31,7 +31,7 @@ if (-not $SkipBuild) {
   Invoke-Checked npm @('--prefix', $setup, 'run', 'build')
   # Gives the exe itself the right version under Properties > Details.
   $env:TAURI_CONFIG = @{ version = $Version } | ConvertTo-Json -Compress
-  try { Invoke-Checked cargo @('build', '--release', '--locked', '--manifest-path', "$setup/src-tauri/Cargo.toml", '-p', 'winthemr-setup', '-p', 'winthemr-setup-core') }
+  try { Invoke-Checked cargo @('build', '--release', '--manifest-path', "$setup/src-tauri/Cargo.toml", '-p', 'winthemr-setup', '-p', 'winthemr-setup-core') }
   finally { Remove-Item Env:TAURI_CONFIG }
 }
 

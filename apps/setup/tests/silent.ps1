@@ -137,7 +137,8 @@ Check 'working data is gone' (-not (Test-Path "$data\hook") -and -not (Test-Path
 Test-NothingLeft
 
 Part 'Odd folder name, then remove everything'
-$odd = "$env:SystemDrive\Some & Where (é)\100% mine"
+# Written as a code so that Windows PowerShell reads it right.
+$odd = "$env:SystemDrive\Some & Where ($([char]0xE9))\100% mine"
 Check 'install' ((Invoke-Exe $v2 "--silent --dir `"$odd`"") -eq 0)
 Check 'files are there' (Test-Path "$odd\WinThemr.exe")
 Set-Content "$odd\keep me.txt" 'x'

@@ -12,15 +12,15 @@ const defaults = {
 }
 
 const invented: Theme[] = [
-  ['Aurora', 'Northern lights over a quiet night.', '#6EE7B7', '#818CF8', '#07111F'],
-  ['Peach fuzz', 'Warm, soft and a little silly.', '#FF9E7D', '#FF5C8A', '#2B1420'],
-  ['Deep sea', 'Slow blue water.', '#22D3EE', '#2563EB', '#051225'],
-  ['Matcha', 'Calm greens for long days.', '#B5D99C', '#4D8B5A', '#101A12'],
-  ['Night shift', 'Neon signs after rain.', '#F0F', '#0FF', '#0D0518'],
-].map(([name, description, accent, accent2, bg]) => ({
+  ['Aurora', 'Northern lights over a quiet night.', '#6EE7B7', '#818CF8', '#07111F', 'aurora'],
+  ['Peach fuzz', 'Warm, soft and a little silly.', '#FF9E7D', '#FF5C8A', '#2B1420', 'silk'],
+  ['Deep sea', 'Slow blue water.', '#22D3EE', '#2563EB', '#051225', 'abyss'],
+  ['Matcha', 'Calm greens for long days.', '#B5D99C', '#4D8B5A', '#101A12', 'pond'],
+  ['Night shift', 'Neon signs after rain.', '#FF4FD8', '#22E6FF', '#0D0518', 'nightdrive'],
+].map(([name, description, accent, accent2, bg, shader]) => ({
   meta: { id: name.toLowerCase().replace(' ', '-'), name, description },
   palette: { accent, accent2, bg, surface: '#1B1D2ECC', text: '#F4F5FF', muted: '#9AA0BF' },
-  wallpapers: [{ source: { type: 'gradient', stops: ['$bg', '$accent2', '$accent'], angle: 40 } }],
+  wallpapers: [{ source: { type: 'shader', asset: `builtin:shader/${shader}` } }],
 }) as unknown as Theme)
 
 const found = Object.values(themes)

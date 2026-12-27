@@ -37,8 +37,8 @@ jobs:
           restore-keys: setup-${{ matrix.arch }}-
       - run: npm --prefix apps/setup ci --no-fund --no-audit
       - run: npm --prefix apps/setup run build
-      - run: cargo build --release --locked --workspace --manifest-path apps/setup/src-tauri/Cargo.toml
-      - run: cargo test --release --locked -p winthemr-setup-core --manifest-path apps/setup/src-tauri/Cargo.toml
+      - run: cargo build --release --workspace --manifest-path apps/setup/src-tauri/Cargo.toml
+      - run: cargo test --release -p winthemr-setup-core --manifest-path apps/setup/src-tauri/Cargo.toml
       - shell: powershell
         run: ./apps/setup/tests/dummies.ps1 -Arch ${{ matrix.arch }}
       - uses: actions/upload-artifact@v4
