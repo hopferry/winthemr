@@ -1,0 +1,234 @@
+// Tests for everything that does not need Windows: the style file, selectors,
+// values, plan, clock and crash guard. Exit code = number of failed checks.
+#include <cstdio>
+#include <functional>
+#include <map>
+#include <string>
+
+#include "clock.h"
+#include "guard.h"
+#include "json.h"
+#include "plan.h"
+#include "selector.h"
+#include "style.h"
+#include "values.h"
+
+using namespace wt;
+
+static int failures = 0;
+static int checks = 0;
+#define CHECK(x) do { ++checks; if (!(x)) { ++failures; std::printf("%s:%d: failed: %s\n", __FILE__, __LINE__, #x); } } while (0)
+
+static bool rejects(std::string_view text) {
+    try { json::parse(text); return false; } catch (const json::Error&) { return true; }
+}
+static std::string styleError(std::string_view text) {
+    try { parseStyle(text); return ""; } catch (const json::Error& e) { return e.what(); }
+}
+static std::optional<Value> value(Property p, std::string_view text) {
+    std::string error;
+    auto v = parseValue(p, text, error);
+    CHECK(v.has_value() == error.empty());
+    return v;
+}
+
+struct FakeNode : Node {
+    std::string t, n, id;
+    int i = 1;
+    const FakeNode* up = nullptr;
+    FakeNode(std::string type, std::string name = "", const FakeNode* parent = nullptr, int idx = 1, std::string autoId = "")
+        : t(std::move(type)), n(std::move(name)), id(std::move(autoId)), i(idx), up(parent) {}
+    std::string_view type() const override { return t; }
+    std::string_view name() const override { return n; }
+    std::string_view automationId() const override { return id; }
+    int index() const override { return i; }
+    const Node* parent() const override { return up; }
+};
+
+static bool hits(std::string_view selector, const Node& node) {
+    std::string error;
+    for (const auto& s : parseSelectors(selector, error))
+        if (s.matches(node)) return true;
+    CHECK(error.empty());
+    return false;
+}
+static bool badSelector(std::string_view s) {
+    std::string error;
+    return parseSelectors(s, error).empty() && !error.empty();
+}
+
+static void testJson() {
+    auto v = json::parse("\xEF\xBB\xBF {\"a\":[1,-2.5e1,true,null],\"b\":{\"c\":\"x\\u00e9\\ud83d\\ude00\\n\"}} ");
+    CHECK(v.find("a")->items().size() == 4);
+    CHECK(v.find("a")->items()[1].number() == -25);
+    CHECK(v.find("b")->find("c")->string() == "x\xC3\xA9\xF0\x9F\x98\x80\n");
+    CHECK(json::write(json::parse(json::write(v))) == json::write(v));
+    for (const char* bad : {"", "{", "[1,]", "{\"a\":1,}", "01", ".5", "1.", "+1", "nul", "\"\\x\"", "\"\\ud800\"", "\"a\nb\"", "[1] 2",
+                            "{\"a\":1,\"a\":2}", "\"\xC0\x80\"", "\"\xED\xA0\x80\"", "1e999", "'a'", "//x\n1"})
+        CHECK(rejects(bad));
+    CHECK(rejects(std::string(json::kMaxDepth + 2, '[') + std::string(json::kMaxDepth + 2, ']')));
+    CHECK(rejects(std::string(json::kMaxBytes + 1, ' ')));
+    std::string many = "[0";
+    for (size_t i = 0; i < json::kMaxValues; ++i) many += ",0";
+    CHECK(rejects(many + "]"));
+}
+
+static void testValues() {
+    CHECK(*parseColor("#7C5CFF") == (Color{0x7C, 0x5C, 0xFF, 255}));
+    CHECK(*parseColor("#7C5CFF80") == (Color{0x7C, 0x5C, 0xFF, 0x80}));
+    CHECK(*parseColor("#fff") == (Color{255, 255, 255, 255}));
+    for (const char* bad : {"7C5CFF", "#12", "#12345", "#GG0000", "red", "$accent", "#1234567"}) CHECK(!parseColor(bad));
+
+    CHECK(std::get<Thickness>(*value(Property::Margin, "4")) == (Thickness{4, 4, 4, 4}));
+    CHECK(std::get<Thickness>(*value(Property::Margin, " 1, -2 ")) == (Thickness{1, -2, 1, -2}));
+    CHECK(std::get<Thickness>(*value(Property::Margin, "1 2 3 4")) == (Thickness{1, 2, 3, 4}));
+    CHECK(!value(Property::Margin, "1,2,3"));
+    CHECK(!value(Property::Margin, "1,2,3,4,5"));
+    CHECK(!value(Property::Padding, "-1"));
+    CHECK(!value(Property::Margin, "1e9"));
+    CHECK(!value(Property::Margin, "nan"));
+    CHECK(std::holds_alternative<Auto>(*value(Property::Width, "Auto")));
+    CHECK(!value(Property::MaxWidth, "Auto"));
+    CHECK(std::get<Choice>(*value(Property::Visibility, "collapsed")).index == 1);
+    CHECK(!value(Property::Visibility, "1"));
+    CHECK(std::get<Font>(*value(Property::FontFamily, "Segoe UI, Arial")).family == "Segoe UI, Arial");
+    for (const char* bad : {"ms-appx:///x.ttf#A", "C:\\x.ttf", "//server/f", ""}) CHECK(!value(Property::FontFamily, bad));
+
+    auto linear = std::get<Brush>(*value(Property::Background,
+        "<LinearGradientBrush StartPoint=\"0,0\" EndPoint=\"1,0\"><GradientStop Color=\"#ff0000\" Offset=\"0\"/><GradientStop Color='#0000ff80' Offset='1' /></LinearGradientBrush>"));
+    CHECK(linear.kind == Brush::Kind::Linear && linear.stops.size() == 2 && linear.stops[1].color.a == 0x80 && linear.angle > 89.9 && linear.angle < 90.1);
+    auto acrylic = std::get<Brush>(*value(Property::Fill, "<AcrylicBrush TintColor=\"#102030\" TintOpacity=\"0.5\"/>"));
+    CHECK(acrylic.kind == Brush::Kind::Glass && acrylic.color.a == 128);
+    CHECK(value(Property::Fill, "<Glass Tint=\"#10203080\" Blur=\"12\"/>"));
+    CHECK(value(Property::Fill, "<RadialGradientBrush Center=\"0.5,1\" RadiusX=\"1\"><RadialGradientBrush.GradientStops><GradientStop Color=\"#fff\"/></RadialGradientBrush.GradientStops></RadialGradientBrush>"));
+    // Nothing outside the allowlist gets through, however it is dressed up.
+    for (const char* bad : {
+             "<ImageBrush ImageSource=\"http://example.com/a.png\"/>", "<WebView2 Source=\"x\"/>",
+             "<SolidColorBrush Color=\"{ThemeResource X}\"/>", "<SolidColorBrush Color=\"{Binding}\"/>",
+             "<SolidColorBrush xmlns:x=\"y\" Color=\"#fff\"/>", "<SolidColorBrush Color=\"#fff\" Foo=\"1\"/>",
+             "<SolidColorBrush Color=\"#fff\"><Button/></SolidColorBrush>", "<SolidColorBrush Color=\"#fff\"/><Button/>",
+             "<LinearGradientBrush/>", "<LinearGradientBrush><Button/></LinearGradientBrush>", "<!--x--><SolidColorBrush Color=\"#fff\"/>",
+             "<SolidColorBrush Color=\"&#35;fff\"/>", "<SolidColorBrush Color=\"#fff\"", "Red", "{StaticResource A}", "<"})
+        CHECK(!value(Property::Background, bad));
+    CHECK(!findProperty("Text"));
+    CHECK(!findProperty("Source"));
+    CHECK(!findProperty("Tag"));
+    for (int i = 0; i < static_cast<int>(Property::Count); ++i) CHECK(*findProperty(propertyName(static_cast<Property>(i))) == static_cast<Property>(i));
+}
+
+static void testSelectors() {
+    FakeNode frame("Taskbar.TaskbarFrame", "TaskbarFrame");
+    FakeNode root("Windows.UI.Xaml.Controls.Grid", "RootGrid", &frame);
+    FakeNode button("Taskbar.ExperienceToggleButton", "LaunchListButton", &root, 2, "StartButton");
+    FakeNode panel("Taskbar.TaskListButtonPanel", "Panel", &button);
+    FakeNode border("Windows.UI.Xaml.Controls.Border", "BackgroundElement", &panel, 3);
+
+    CHECK(hits("Border", border));
+    CHECK(hits("Windows.UI.Xaml.Controls.Border#BackgroundElement", border));
+    CHECK(!hits("order", border));
+    CHECK(!hits("Controls.Border", border));
+    CHECK(hits("Taskbar.TaskListButtonPanel > Border", border));
+    CHECK(!hits("Taskbar.TaskbarFrame > Border", border));
+    CHECK(hits("Taskbar.TaskbarFrame Border", border));
+    CHECK(hits("TaskbarFrame > Grid ExperienceToggleButton > * > Border[3]", border));
+    CHECK(!hits("Border[2]", border));
+    CHECK(hits("*[AutomationProperties.AutomationId=StartButton] Border", border));
+    CHECK(!hits("*[AutomationProperties.AutomationId=Search] Border", border));
+    CHECK(hits(":root > Grid", root));
+    CHECK(!hits(":root > Border", border));
+    CHECK(hits("Rectangle, Border#Nope, Border", border));
+    CHECK(hits("#BackgroundElement", border));
+
+    std::string error, group;
+    auto s = parseSelectors("Taskbar.TaskListButtonPanel@CommonStates > Border", error);
+    CHECK(s.size() == 1 && s[0].stateOwner(border, group) == &panel && group == "CommonStates");
+    for (const char* bad : {"", ">", "A >", "A,,B", "A#", "A[0]", "A[x]", "A[1", "A@", "A{B}", "A@X > B@Y", "A[Text=hello]", "A;B"}) CHECK(badSelector(bad));
+    CHECK(badSelector(std::string(kMaxSelectorBytes + 1, 'a')));
+    std::string deep = "A";
+    for (size_t i = 0; i < kMaxCompounds; ++i) deep += " > A";
+    CHECK(badSelector(deep));
+}
+
+static void testStyle() {
+    auto s = parseStyle(R"({"palette":{"accent":"#ff0000"},"taskbar":{"styled":true,"mode":"islands","background":{"type":"linear","stops":["$accent","#00ff0080","#0000ff"],"angle":90},
+        "border":{"color":"#ffffff40","width":1},"radius":14,"margin":9999,"indicator":"dot","unknownField":[1],"clockFormat":"HH:mm"},
+        "start":{"mode":"styled","showRecent":false,"background":{"type":"none"},"rules":[{"selector":"Grid","set":{"Opacity":"0.5"}}]}})");
+    CHECK(s.taskbar.styled && s.taskbar.mode == BarMode::Islands && s.taskbar.background->stops.size() == 3);
+    CHECK(s.taskbar.background->stops[0].color == (Color{255, 0, 0, 255}) && s.taskbar.background->stops[1].offset == 0.5);
+    CHECK(s.taskbar.margin == 400 && s.warnings.size() == 1);
+    CHECK(s.start.styled && !s.start.showRecent && s.start.background->color.a == 0 && s.start.rules.size() == 1);
+    CHECK(!parseStyle("{}").taskbar.styled && !parseStyle("{}").start.styled);
+    CHECK(parseStyle(R"({"taskbar":{"border":null,"text":null}})").taskbar.background->kind == Brush::Kind::Glass);
+    CHECK(styleError(R"([])") != "");
+    CHECK(styleError(R"({"taskbar":{"styled":"yes"}})") == "taskbar.styled must be true or false");
+    CHECK(styleError(R"({"taskbar":{"text":"$nope"}})") != "");
+    CHECK(styleError(R"({"taskbar":{"background":{"type":"image"}}})") != "");
+    CHECK(styleError(R"({"taskbar":{"background":{"type":"linear","stops":[]}}})") != "");
+    CHECK(styleError(R"({"taskbar":{"rules":[{"selector":"A","set":{"Width":4}}]}})") != "");
+}
+
+static void testPlan() {
+    auto s = parseStyle(R"({"taskbar":{"styled":true,"mode":"floating","radius":12,"margin":6,"height":60,"text":"#ffffff","rules":[
+        {"selector":"Grid#A","set":{"Opacity":"0.5","Source":"x","Width":"wide","Background@PointerOver":"#fff"}},{"selector":"??","set":{}}]},"start":{"mode":"styled","showRecent":false}})");
+    for (int build : {26100, 26200, 28000}) {
+        auto bar = planTaskbar(s.taskbar, build);
+        CHECK(bar.rules.size() > 5);
+        CHECK(bar.rules.back().setters.size() == 2 && bar.rules.back().setters.back().state == "PointerOver");
+        CHECK(bar.warnings.size() >= 4);  // height, Source, Width, selector
+        CHECK(planStart(s.start, build).rules.size() > 3);
+    }
+    CHECK(planTaskbar({}, 26100).rules.empty());
+    CHECK(planStart({}, 26100).rules.empty());
+}
+
+static void testClock() {
+    ClockTime t{2026, 3, 7, 6, 15, 4, 9};
+    auto names = [](char kind, int n) -> std::string {
+        switch (kind) {
+            case 'd': return "Sat";
+            case 'D': return "Saturday";
+            case 'm': return "Mar";
+            case 'M': return "March";
+            default: return n ? "PM" : "AM";
+        }
+    };
+    CHECK(formatClock("HH:mm", t, names) == "15:04");
+    CHECK(formatClock("h:mm tt", t, names) == "3:04 PM");
+    CHECK(formatClock("ddd d MMM yyyy", t, names) == "Sat 7 Mar 2026");
+    CHECK(formatClock("dddd dd MMMM MM yy", t, names) == "Saturday 07 March 03 26");
+    CHECK(formatClock("H 'h' mm \\m ss", t, names) == "15 h 04 m 09");
+    CHECK(formatClock("HH 'open", t, names) == "15 open");
+    CHECK(clockShowsSeconds("HH:mm:ss"));
+    CHECK(!clockShowsSeconds("HH:mm 'secs'"));
+    ClockTime midnight;
+    CHECK(formatClock("h t", midnight, names) == "12 A");
+}
+
+static void testGuard() {
+    AttachRecord r{42, 133'000'000'000'000'123, 1000, 100, 0};
+    auto copy = AttachRecord::decode(r.encode());
+    CHECK(copy && copy->pid == 42 && copy->processStart == r.processStart && copy->attachedAt == 1000 && copy->bootAt == 100);
+    CHECK(!AttachRecord::decode("nonsense") && !AttachRecord::decode("{}"));
+    CHECK(judge({}).crashes == 0);
+    CHECK(judge({r, false, 1010, 1012, 100}).crashes == 1);
+    CHECK(!judge({r, false, 1010, 1012, 100}).disable);
+    r.crashes = 1;
+    CHECK(judge({r, false, 1010, 1012, 100}).disable);
+    CHECK(judge({r, false, 1200, 1201, 100}).crashes == 0);       // lived long enough
+    CHECK(judge({r, false, 1010, 5000, 4900}).crashes == 0);      // Windows was restarted
+    CHECK(judge({r, true, 0, 1050, 100}).crashes == 1);           // still in the danger period
+    CHECK(judge({r, true, 0, 1200, 100}).crashes == 0);
+    CHECK(!judge({r, true, 0, 1050, 100}).disable);
+}
+
+int main() {
+    testJson();
+    testValues();
+    testSelectors();
+    testStyle();
+    testPlan();
+    testClock();
+    testGuard();
+    std::printf("%d checks, %d failed\n", checks, failures);
+    return failures > 100 ? 100 : failures;
+}

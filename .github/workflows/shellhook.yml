@@ -1,0 +1,70 @@
+name: Shell hook
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - native/shellhook/**
+      - scripts/ci/desktop.ps1
+      - .github/workflows/shellhook.yml
+  pull_request:
+    paths:
+      - native/shellhook/**
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: shellhook-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x64, os: windows-2025 }
+          - { arch: arm64, os: windows-11-arm }
+    name: Build ${{ matrix.arch }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build
+        shell: pwsh
+        run: |
+          cmake -S native/shellhook -B build -A ${{ matrix.arch }}
+          cmake --build build --config Release --parallel
+      - name: Unit tests
+        run: ctest --test-dir build -C Release --output-on-failure
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shellhook-${{ matrix.arch }}
+          path: |
+            build/Release/winthemr_shell.dll
+            build/Release/winthemr-hook.exe
+            build/Release/*.pdb
+          if-no-files-found: error
+
+  explore:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x64, os: windows-2025 }
+          - { arch: arm64, os: windows-11-arm }
+    name: Explore ${{ matrix.arch }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
+        with: { name: 'shellhook-${{ matrix.arch }}', path: bin }
+      - shell: pwsh
+        run: native/shellhook/ci/explore.ps1 -Bin bin -Out out
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'explore-${{ matrix.arch }}', path: out }
