@@ -41,6 +41,7 @@ public static class In {
   public static string Class(IntPtr h) { var s = new StringBuilder(256); GetClassName(h, s, 256); return s.ToString(); }
   public static uint Pid(IntPtr h) { uint p; GetWindowThreadProcessId(h, out p); return p; }
   public static IntPtr[] Windows(uint pid, string cls) { var l = new List<IntPtr>(); EnumWindows((h, x) => { if ((pid == 0 || Pid(h) == pid) && IsWindowVisible(h) && (string.IsNullOrEmpty(cls) || Class(h) == cls)) l.Add(h); return true; }, IntPtr.Zero); return l.ToArray(); }
+  public static IntPtr[] All(string cls) { var l = new List<IntPtr>(); EnumWindows((h, x) => { if (Class(h) == cls) l.Add(h); return true; }, IntPtr.Zero); return l.ToArray(); }
   static void Send(I i) { SendInput(1, new[] { i }, Marshal.SizeOf(typeof(I))); }
   public static void Move(int x, int y) { var i = new I(); i.u.m.dx = (x * 65536 + 32768) / GetSystemMetrics(0); i.u.m.dy = (y * 65536 + 32768) / GetSystemMetrics(1); i.u.m.flags = 0x8001; Send(i); }
   public static void Glide(int x0, int y0, int x1, int y1, int ms) { int n = Math.Max(2, ms / 12); for (int k = 1; k <= n; k++) { Move(x0 + (x1 - x0) * k / n, y0 + (y1 - y0) * k / n); Thread.Sleep(12); } }
@@ -80,6 +81,15 @@ function Set-Theme([hashtable]$Theme, [string]$Name = 'theme') {
 function Stop-Engine { Send-Line 'quit'; if (-not $script:engine.WaitForExit(8000)) { Check 'quits when asked' $false; $script:engine.Kill() } }
 function Ours([string]$Class = 'WinThemrSurface') { [In]::Windows($script:engine.Id, $Class) }
 function Taskbar { [In]::FindWindow('Shell_TrayWnd', $null) }
+# What the taskbar does, for the log when a check about it fails.
+function Watch-Taskbar([string]$When) {
+  foreach ($i in 1..6) {
+    $bars = [In]::All('Shell_TrayWnd') | ForEach-Object { $r = [In]::Rect($_); "$_ visible=$([In]::IsWindowVisible($_)) at $($r.L),$($r.T) $($r.W)x$($r.H)" }
+    $front = [In]::GetForegroundWindow()
+    Write-Host "  $When`: state $([In]::TaskbarState()), $($bars -join '; '), marker $(Test-Path (Join-Path $work 'taskbar-hidden')), explorer $((Get-Process explorer -ErrorAction SilentlyContinue).Id), guards $(@(Get-Process extras -ErrorAction SilentlyContinue).Count), front $([In]::Class($front)) '$([In]::Text($front))'"
+    Start-Sleep -Milliseconds 400
+  }
+}
 function Show-Cost([string]$What) {
   $script:engine.Refresh(); $before = $script:engine.TotalProcessorTime.TotalMilliseconds
   Start-Sleep 6
@@ -115,7 +125,9 @@ function Test-Dock {
   $window = Wait-For { @(Ours)[0] }
   Check 'the dock appears' ($null -ne $window)
   if ($null -eq $window) { return }
-  Check 'the taskbar is hidden' ($null -ne (Wait-For { -not [In]::IsWindowVisible((Taskbar)) }))
+  $gone = Wait-For { -not [In]::IsWindowVisible((Taskbar)) }
+  Check 'the taskbar is hidden' ($null -ne $gone)
+  if (-not $gone) { Watch-Taskbar 'not hidden' }
   Start-Sleep -Milliseconds 2500
   $r = [In]::Rect($window); $area = [In]::WorkArea()
   $screen = [Windows.Forms.SystemInformation]::PrimaryMonitorSize
@@ -183,7 +195,9 @@ function Test-Dock {
   # The hard case: the engine is killed.
   Set-Theme @{ dock = $dock }; Start-Sleep -Milliseconds 1500
   $script:engine.Kill(); $script:engine.WaitForExit()
-  Check 'the taskbar comes back after the engine is killed' ($null -ne (Wait-For { [In]::IsWindowVisible((Taskbar)) } 5000))
+  $back = Wait-For { [In]::IsWindowVisible((Taskbar)) } 5000
+  Check 'the taskbar comes back after the engine is killed' ($null -ne $back)
+  if (-not $back) { Watch-Taskbar 'not back' }
   Check 'with its old settings' ($null -ne (Wait-For { [In]::TaskbarState() -eq $state } 3000))
   Check "and the old work area ($([In]::WorkArea().B) of $($before.B))" ($null -ne (Wait-For { [In]::WorkArea().B -eq $before.B } 8000))
   Shot 'dock-killed'
@@ -249,7 +263,8 @@ function Test-Start {
   $stock = Wait-For { $p = [In]::Pid([In]::GetForegroundWindow()); (Get-Process -Id $p).ProcessName -match 'StartMenuExperienceHost|SearchHost' } 5000
   Shot 'start-stock'
   Check 'Ctrl+Esc opens the Windows Start menu' ($null -ne $stock -and $null -eq (& $wins))
-  [In]::Press(0x1B); Start-Sleep -Milliseconds 500
+  [In]::Press(0x5B)
+  Check 'and the Windows key closes that one' ($null -ne (Wait-For { -not (Test-StockStart) } 3000) -and $null -eq (& $wins))
   $idle = Show-Cost 'Start waiting'
   Check 'waits without using the processor' ($idle -lt 1)
   Stop-Engine
@@ -286,7 +301,7 @@ function Test-Fx {
   # A full-screen window: no overlay on top of games and films.
   Set-Theme @{ mouse = @{ trail = @{ style = 'comet' } } } 'trail-full'
   $film = Start-Process powershell -PassThru -ArgumentList '-NoProfile', '-Command', "Add-Type -AssemblyName System.Windows.Forms; `$f = New-Object Windows.Forms.Form; `$f.FormBorderStyle = 'None'; `$f.WindowState = 'Maximized'; `$f.BackColor = 'Black'; `$f.Text = 'Film'; `$f.TopMost = `$true; `$f.Add_Shown({ `$f.Activate() }); [Windows.Forms.Application]::Run(`$f)"
-  [void](Wait-For { [In]::Text([In]::GetForegroundWindow()) -eq 'Film' } 15000); Start-Sleep -Milliseconds 1500
+  [void](Wait-For { [In]::Text([In]::GetForegroundWindow()) -eq 'Film' } 45000); Start-Sleep -Milliseconds 1500
   & $wave 250 700
   Check 'stays off over a full-screen app' (-not (Ours))
   $film | Stop-Process -Force; Start-Sleep -Milliseconds 3500
@@ -297,7 +312,7 @@ function Test-Fx {
 
 function Test-Windows {
   $form = { param($title, $x) Start-Process powershell -PassThru -ArgumentList '-NoProfile', '-Command', "Add-Type -AssemblyName System.Windows.Forms; `$f = New-Object Windows.Forms.Form; `$f.Text = '$title'; `$f.StartPosition = 'Manual'; `$f.Left = $x; `$f.Top = 160; `$f.Width = 420; `$f.Height = 300; `$f.TopMost = `$true; [Windows.Forms.Application]::Run(`$f)" }
-  $find = { param($title) Wait-For { [In]::Windows(0, $null) | Where-Object { [In]::Text($_) -eq $title } } 20000 }
+  $find = { param($title) Wait-For { [In]::Windows(0, $null) | Where-Object { [In]::Text($_) -eq $title } } 45000 }
   # The colour in the middle of a title bar, read from the screen.
   $colour = { param($h) [void][In]::SetForegroundWindow($h); $r = [In]::Rect($h); $b = [Drawing.Bitmap]::new(1, 1); $g = [Drawing.Graphics]::FromImage($b); $g.CopyFromScreen($r.L + 210, $r.T + 16, 0, 0, [Drawing.Size]::new(1, 1)); $c = $b.GetPixel(0, 0); $g.Dispose(); $b.Dispose(); '{0:X2}{1:X2}{2:X2}' -f $c.R, $c.G, $c.B }
   $one = & $form 'Window one' 120; $first = & $find 'Window one'
@@ -327,6 +342,10 @@ function Test-Windows {
 foreach ($title in 'System Properties', 'Performance Options', 'System Properties') {
   [In]::Windows(0, '#32770') | Where-Object { [In]::Text($_) -eq $title } | ForEach-Object { [void][In]::SetForegroundWindow($_); [In]::Press(0x1B); Start-Sleep -Milliseconds 400 }
 }
+# A new Windows 11 account starts with Start open and an offer to install WSL.
+Get-Process wsl -ErrorAction SilentlyContinue | Stop-Process -Force
+function Test-StockStart { (Get-Process -Id ([In]::Pid([In]::GetForegroundWindow())) -ErrorAction SilentlyContinue).ProcessName -match 'StartMenuExperienceHost|SearchHost' }
+if (Wait-For { Test-StockStart } 3000) { [In]::Press(0x1B); [void](Wait-For { -not (Test-StockStart) } 2000) }
 Clear-Desktop; Add-Type -AssemblyName System.Windows.Forms, System.Drawing; Show-Backdrop
 Start-Engine
 try { switch ($Part) { 'dock' { Test-Dock } 'start' { Test-Start } 'fx' { Test-Fx } 'windows' { Test-Windows } } }

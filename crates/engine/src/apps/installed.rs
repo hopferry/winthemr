@@ -9,6 +9,11 @@ use windows::Win32::UI::Shell::{
 };
 use windows::core::{Interface, GUID};
 
+/// System.Link.Arguments of a desktop app.
+const LINK_ARGUMENTS: PROPERTYKEY = PROPERTYKEY {
+    fmtid: GUID::from_u128(0x436f2667_14e2_4feb_b30a_146c53b5b674),
+    pid: 100,
+};
 /// System.Link.TargetParsingPath: the program behind a desktop app.
 const LINK_TARGET: PROPERTYKEY = PROPERTYKEY {
     fmtid: GUID::from_u128(0xb9b4b3fc_2b51_4a42_b5d8_324146afcf25),
@@ -20,10 +25,10 @@ pub struct App {
     /// AppUserModelID, which is also the name inside `shell:AppsFolder`.
     pub id: String,
     pub name: String,
-    /// Lowercase path of the program, for desktop apps.
+    /// Lowercase path of the program, for desktop apps. Not for shortcuts that
+    /// pass it something: a developer prompt is not *the* Command Prompt.
     pub exe: Option<String>,
 }
-
 
 /// Every app a person could want to open, sorted by name. COM must be ready.
 pub fn list() -> Result<Vec<App>> {
@@ -68,6 +73,8 @@ pub fn find<'a>(apps: &'a [App], target: &str) -> Option<&'a App> {
     let wanted = wanted.strip_prefix("shell:appsfolder\\").unwrap_or(&wanted);
     // Many shortcuts lead through Explorer; only one of them is Explorer.
     let wanted = if wanted == "explorer.exe" { "microsoft.windows.explorer" } else { wanted };
+    let store = super::alias::app_id(wanted).map(|id| id.to_lowercase());
+    let wanted = store.as_deref().filter(|id| apps.iter().any(|a| a.id.to_lowercase() == *id)).unwrap_or(wanted);
     let exe_is = |a: &App, name: &str| a.exe.as_deref().is_some_and(|e| e == name || (!name.contains('\\') && e.rsplit('\\').next() == Some(name)));
     apps.iter()
         .find(|a| a.id.to_lowercase() == wanted)
@@ -78,12 +85,9 @@ pub fn find<'a>(apps: &'a [App], target: &str) -> Option<&'a App> {
 unsafe fn describe(item: &IShellItem) -> Option<App> {
     let id = take_string(item.GetDisplayName(SIGDN_PARENTRELATIVEPARSING).ok()?);
     let name = take_string(item.GetDisplayName(SIGDN_NORMALDISPLAY).ok()?);
-    let exe = item
-        .cast::<IShellItem2>()
-        .and_then(|i| i.GetString(&LINK_TARGET))
-        .ok()
-        .map(|s| take_string(s).to_lowercase())
-        .filter(|s| !s.is_empty());
+    let link = item.cast::<IShellItem2>().ok();
+    let read = |key| link.as_ref().and_then(|l| l.GetString(key).ok()).map(|s| take_string(s)).filter(|s| !s.trim().is_empty());
+    let exe = read(&LINK_TARGET).filter(|_| read(&LINK_ARGUMENTS).is_none()).map(|s| s.to_lowercase());
     (!id.is_empty() && !name.is_empty()).then_some(App { id, name, exe })
 }
 

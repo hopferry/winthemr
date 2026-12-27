@@ -124,6 +124,10 @@ pub fn send_win_x() {
     send(&[(VK_LWIN, false), (x, false), (x, true), (VK_LWIN, true)]);
 }
 
+pub fn press_escape() {
+    send(&[(VK_ESCAPE, false), (VK_ESCAPE, true)]);
+}
+
 /// Windows only lets a process take focus when it had the last input. An
 /// empty mouse event counts, and moves nothing.
 pub fn take_focus(hwnd: HWND) {

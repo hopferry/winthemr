@@ -1,5 +1,6 @@
 //! What can be opened and what is open: installed apps, running windows and
 //! recent files. Nothing here polls; `watch` turns shell messages into events.
+mod alias;
 pub mod announce;
 pub mod comfort;
 pub mod icon;
