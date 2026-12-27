@@ -59,7 +59,10 @@ pub fn list_for(poster: &crate::render::Poster, component: &'static str) {
     std::thread::spawn(move || {
         super::watch::init_com();
         match list() {
-            Ok(apps) => poster.to(component, InstalledApps(apps)),
+            Ok(apps) => {
+                crate::log!("{component}: {} apps", apps.len());
+                poster.to(component, InstalledApps(apps));
+            }
             Err(e) => crate::log!("could not list apps: {e}"),
         }
     });

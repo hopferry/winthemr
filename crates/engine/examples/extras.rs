@@ -1,6 +1,6 @@
 //! Runs the dock, Start, mouse effects, hotkeys and window styling without the
 //! rest of the engine, for the desktop tests in `scripts/ci/extras.ps1`.
-//! Reads commands from standard input: `theme <file>`, `start`, `quit`.
+//! Reads commands from standard input: `theme <file>`, `start`, `stats`, `quit`.
 #![cfg_attr(not(windows), allow(unused))]
 #![allow(dead_code, unused_imports, unused_macros)]
 
@@ -54,6 +54,7 @@ impl render::Controller for Runner {
                 host.set_theme(render::ThemeCtx { theme, trusted: true, ..Default::default() });
                 println!("theme {file}");
             }
+            ("stats", _) => println!("  since the last look: {} frames, {} wake-ups, ms {:?}", std::mem::take(&mut host.frames), std::mem::take(&mut host.wakeups), host.take_costs()),
             ("start", _) => host.cx.send(render::Command::ToggleStart),
             _ => host.quit(),
         }

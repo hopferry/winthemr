@@ -90,11 +90,13 @@ function Watch-Taskbar([string]$When) {
   }
 }
 function Show-Cost([string]$What) {
+  Send-Line 'stats'; Start-Sleep -Milliseconds 200
   $script:engine.Refresh(); $before = $script:engine.TotalProcessorTime.TotalMilliseconds
   Start-Sleep 6
   $script:engine.Refresh()
   $cpu = ($script:engine.TotalProcessorTime.TotalMilliseconds - $before) / 6000 * 100
   $mb = $script:engine.PrivateMemorySize64 / 1MB
+  Send-Line 'stats'
   "{0}: {1:n2}% of one core, {2:n0} MB private" -f $What, $cpu, $mb | Tee-Object -Append (Join-Path $Out 'cost.txt') | Write-Host
   $cpu
 }
@@ -173,7 +175,7 @@ function Test-Dock {
   # A file dropped on the dock stays there.
   $note = Join-Path $work 'Shopping list.txt'; 'milk' | Set-Content $note
   $source = Start-Process powershell -PassThru -ArgumentList '-NoProfile', '-Command', "Add-Type -AssemblyName System.Windows.Forms; `$f = New-Object Windows.Forms.Form; `$f.Text = 'Drag source'; `$f.StartPosition = 'Manual'; `$f.Left = 600; `$f.Top = 200; `$f.TopMost = `$true; `$f.Add_MouseDown({ `$d = New-Object Windows.Forms.DataObject; `$c = New-Object Collections.Specialized.StringCollection; [void]`$c.Add('$note'); `$d.SetFileDropList(`$c); [void]`$f.DoDragDrop(`$d, 'All') }); [Windows.Forms.Application]::Run(`$f)"
-  $from = Wait-For { [In]::FindWindow($null, 'Drag source') | Where-Object { $_ -ne 0 } } 45000
+  $from = Wait-For { [In]::Windows(0, $null) | Where-Object { [In]::Text($_) -eq 'Drag source' } } 45000
   if ($from) {
     Start-Sleep -Milliseconds 800; $f = [In]::Rect($from); $fx = [int](($f.L + $f.Rt) / 2); $fy = [int](($f.T + $f.B) / 2)
     [In]::Move($fx, $fy); [In]::Button(2); [In]::Glide($fx, $fy, (& $third 4), $y, 600); Start-Sleep -Milliseconds 300; Shot 'dock-drop'; [In]::Button(4)
@@ -307,7 +309,7 @@ function Test-Fx {
     Set-Theme @{ mouse = @{ trail = @{ style = $t; length = 0.7; size = 9; colors = @('$accent', '$accent2') } } } "trail-$t"; Start-Sleep -Milliseconds 500
     & $wave 250 850 "fx-trail-$t"
     if ($t -eq 'line') {
-      $w = @(Ours)[0]
+      $w = Wait-For { @(Ours)[0] } 2000
       Check 'the overlay appears' ($null -ne $w)
       if ($w) { Check 'and lets clicks through' (([In]::GetWindowLong($w, -20) -band 0x20) -ne 0) }
     }
@@ -337,6 +339,7 @@ function Test-Windows {
   # The colour in the middle of a title bar, read from the screen.
   $colour = { param($h) [void][In]::SetForegroundWindow($h); $r = [In]::Rect($h); $b = [Drawing.Bitmap]::new(1, 1); $g = [Drawing.Graphics]::FromImage($b); $g.CopyFromScreen($r.L + 210, $r.T + 16, 0, 0, [Drawing.Size]::new(1, 1)); $c = $b.GetPixel(0, 0); $g.Dispose(); $b.Dispose(); '{0:X2}{1:X2}{2:X2}' -f $c.R, $c.G, $c.B }
   $one = & $form 'Window one' 120; $first = & $find 'Window one'
+  [void][In]::SetForegroundWindow($first); Start-Sleep -Milliseconds 1500
   $before = & $colour $first
   $hotkey = @{ keys = 'Ctrl+Alt+F9'; action = @{ type = 'open'; target = 'charmap.exe' } }
   Set-Theme @{ windows = @{ borderColor = '#FF3366'; titleBarColor = '#204080'; titleTextColor = '#FFE066'; corners = 'square'; inactiveOpacity = 60 }; hotkeys = @($hotkey) }
@@ -363,10 +366,6 @@ function Test-Windows {
   $one, $two | Stop-Process -Force
 }
 
-# The runner greets with a message about its paging file, then its settings.
-foreach ($title in 'System Properties', 'Performance Options', 'System Properties') {
-  [In]::Windows(0, '#32770') | Where-Object { [In]::Text($_) -eq $title } | ForEach-Object { [void][In]::SetForegroundWindow($_); [In]::Press(0x1B); Start-Sleep -Milliseconds 400 }
-}
 # A new Windows 11 account opens Start once its welcome screens are gone, and
 # offers to install WSL.
 function Test-StockStart { (Get-Process -Id ([In]::Pid([In]::GetForegroundWindow())) -ErrorAction SilentlyContinue).ProcessName -match 'StartMenuExperienceHost|SearchHost' }
@@ -374,10 +373,15 @@ Clear-Desktop
 if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') {
   [void](Wait-For { Test-StockStart } 25000)
   [void](Wait-For { if (Test-StockStart) { [In]::Press(0x1B); Start-Sleep -Milliseconds 700 }; -not (Test-StockStart) } 10000)
-  Get-Process wsl -ErrorAction SilentlyContinue | Stop-Process -Force
+  # It asks again and again, and takes the keyboard each time.
+  [void](Start-ThreadJob { while ($true) { Get-Process wsl -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep -Milliseconds 300 } })
   Write-Host "  settled, front is '$([In]::Text([In]::GetForegroundWindow()))'"
-  Clear-Desktop
 }
+# The runner greets with a message about its paging file, then its settings.
+foreach ($title in 'System Properties', 'Performance Options', 'System Properties') {
+  [In]::Windows(0, '#32770') | Where-Object { [In]::Text($_) -eq $title } | ForEach-Object { [void][In]::SetForegroundWindow($_); [In]::Press(0x1B); Start-Sleep -Milliseconds 400 }
+}
+Clear-Desktop
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing; Show-Backdrop
 Start-Engine
 try { switch ($Part) { 'dock' { Test-Dock } 'start' { Test-Start } 'fx' { Test-Fx } 'windows' { Test-Windows } } }
