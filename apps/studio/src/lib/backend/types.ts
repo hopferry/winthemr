@@ -55,6 +55,9 @@ export interface Backend {
   dropImport(token: string): Promise<void>;
   /** Files dropped on the window or double-clicked in Explorer. */
   onIncoming(got: (i: Incoming) => void, failed: (message: string) => void, dragging: (over: boolean) => void): void;
+  /** Whether the look comes back by itself after signing in to Windows. */
+  autostart(): Promise<boolean>;
+  setAutostart(on: boolean): Promise<void>;
   engine: Engine;
   window: { minimize(): void; toggleMaximize(): void; close(): Promise<void>; onMaximized(fn: (on: boolean) => void): void; onClose(fn: () => Promise<void>): void };
 }

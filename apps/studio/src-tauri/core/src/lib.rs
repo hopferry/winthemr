@@ -1,5 +1,7 @@
 //! Everything the studio does outside its window. Knows nothing about Tauri,
 //! so it can be tested on its own.
+#[cfg(windows)]
+pub mod autostart;
 pub mod content;
 #[cfg(windows)]
 pub mod engine;

@@ -174,3 +174,15 @@ test('previews adapt to a slow machine', async ({ page, open }) => {
   console.log(`gallery on a processor-only runner: ${fps} fps`);
   expect(fps).toBeGreaterThan(8);
 });
+
+test('starting with Windows is off until asked for', async ({ page, open }) => {
+  await open();
+  const boot = page.getByRole('switch', { name: /Start WinThemr with Windows/ }), options = page.getByRole('banner').getByRole('button', { name: 'Options' });
+  await options.click();
+  await expect(boot).not.toBeChecked();
+  await boot.check();
+  await page.keyboard.press('Escape');
+  await expect(boot).toBeHidden();
+  await options.click();
+  await expect(boot).toBeChecked();
+});

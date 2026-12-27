@@ -14,6 +14,7 @@
   const editing = $derived(app.screen === 'edit' && doc.theme !== null);
   let sharing = $state(false);
   let menu = $state(false);
+  $effect(() => { if (menu) void app.checkAutostart(); });
   // Drip wears whatever is being made.
   const coat = $derived.by(() => {
     if (!editing) return {};
@@ -48,6 +49,7 @@
   <Popover button={more} label="Options" bind:open={menu} width={280}>
     <Segment label="Colours of this window" wide options={[{ id: 'auto', label: 'Auto' }, { id: 'light', label: 'Light', icon: 'sun' }, { id: 'dark', label: 'Dark', icon: 'moon' }]} bind:value={() => app.mode, (m) => app.setMode(m)} />
     <Switch label="Show changes on my desktop" hint="While you edit. Nothing is kept until you apply." bind:checked={() => app.livePreview, (on) => app.setLive(on)} />
+    <Switch label="Start WinThemr with Windows" hint="Your look comes back when you sign in." bind:checked={() => app.autostart, (on) => void app.setAutostart(on)} />
     <button class="btn flat line" onclick={() => { menu = false; app.welcomed = false; void app.goHome(); }}><Icon name="help" />Show the welcome again</button>
     <p class="hint status"><i class={{ up: app.engine === 'on' }}></i>{app.engine === 'on' ? 'Engine running' : app.engine === 'starting' ? 'Engine starting' : app.engine === 'missing' ? 'Engine not found. Reinstall WinThemr to fix this.' : 'Engine asleep. It wakes when you apply a theme.'}</p>
   </Popover>

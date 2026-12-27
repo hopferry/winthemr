@@ -25,10 +25,10 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             commands::content, commands::library, commands::applied, commands::save, commands::duplicate, commands::remove, commands::bring_back, commands::asset_text, commands::add_asset, commands::pick_asset,
             commands::export_theme, commands::pick_import, commands::accept_import, commands::drop_import, commands::take_launch_files,
-            commands::engine_state, commands::engine_preview, commands::engine_cancel_preview, commands::engine_apply, commands::engine_restore, commands::engine_edit_mode, commands::engine_pause, commands::engine_stats
+            commands::autostart, commands::set_autostart, commands::engine_state, commands::engine_preview, commands::engine_cancel_preview, commands::engine_apply, commands::engine_restore, commands::engine_edit_mode, commands::engine_pause, commands::engine_stats
         ])
         .setup(|app| {
-            let exe = std::env::current_exe()?.with_file_name("winthemr-engine.exe");
+            let exe = commands::engine_path();
             let handle = app.handle().clone();
             app.manage(Engine::new(exe, move |event| { let _ = handle.emit("engine-event", event); })?);
             let store = app.state::<Store>();
@@ -48,10 +48,17 @@ pub fn run() {
             WindowEvent::DragDrop(DragDropEvent::Enter { .. }) => { let _ = window.emit("dragging", true); }
             WindowEvent::DragDrop(DragDropEvent::Leave) => { let _ = window.emit("dragging", false); }
             WindowEvent::DragDrop(DragDropEvent::Drop { paths, .. }) => { let _ = window.emit("dragging", false); open(window.app_handle(), paths.clone()); }
-            // The page saves and then closes. If it hangs, close anyway.
-            WindowEvent::CloseRequested { .. } => { let window = window.clone(); std::thread::spawn(move || { std::thread::sleep(Duration::from_secs(6)); let _ = window.destroy(); }); }
+            // The page saves and then closes. If it hangs, close anyway: setup
+            // waits ten seconds for this before it gives up on an upgrade.
+            WindowEvent::CloseRequested { .. } => {
+                let window = window.clone();
+                std::thread::spawn(move || {
+                    std::thread::sleep(Duration::from_secs(5)); let _ = window.destroy();
+                    std::thread::sleep(Duration::from_secs(2)); std::process::exit(0);
+                });
+            }
             // Nothing may stay behind in the background.
-            WindowEvent::Destroyed => { std::thread::spawn(|| { std::thread::sleep(Duration::from_secs(3)); std::process::exit(0); }); }
+            WindowEvent::Destroyed => { std::thread::spawn(|| { std::thread::sleep(Duration::from_secs(2)); std::process::exit(0); }); }
             _ => {}
         })
         .run(tauri::generate_context!())

@@ -31,6 +31,8 @@ export const backend: Backend = {
     // Files that opened the app waited for this window to be ready.
     void invoke('take_launch_files');
   },
+  autostart: () => invoke<boolean>('autostart'),
+  setAutostart: (on) => invoke('set_autostart', { on }),
   engine: {
     state: () => invoke<EngineState>('engine_state'),
     preview: (theme) => invoke('engine_preview', { theme }),

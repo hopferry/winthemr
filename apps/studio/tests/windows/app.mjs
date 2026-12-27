@@ -90,8 +90,29 @@ try {
   shoot('real-6-back-to-normal');
   const used = ps(`$all = Get-CimInstance Win32_Process; $ids = @(${app.pid}); do { $n = $ids.Count; $ids = @($ids + ($all | Where-Object { $_.ParentProcessId -in $ids -and $_.Name -like 'msedgewebview2*' }).ProcessId | Select-Object -Unique) } while ($ids.Count -gt $n); '{0:n0} MB in {1} processes' -f ((Get-Process -Id $ids | Measure-Object PrivateMemorySize64 -Sum).Sum / 1MB), $ids.Count`);
   console.log(`the open window uses ${used}`);
-  await page.getByRole('banner').getByRole('button', { name: 'Close', exact: true }).click().catch(() => {});
-  await until('the window to close', () => gone, 12_000);
+
+  // Options is a popover; its switch must match what Windows will do.
+  const run = () => ps(`(Get-ItemProperty 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run' -ErrorAction SilentlyContinue).WinThemr`);
+  await page.getByRole('banner').getByRole('button', { name: 'Options' }).click();
+  const boot = page.getByRole('switch', { name: /Start WinThemr with Windows/ });
+  ok('starting with Windows is off at first', !(await boot.isChecked()) && run() === '');
+  await boot.check();
+  await until('the start entry', () => run() === `"${join(here, 'winthemr-engine.exe')}"`);
+  await boot.uncheck();
+  await until('the start entry to go', () => run() === '');
+  await page.keyboard.press('Escape');
+
+  // Setup closes the window like this, maybe right after a change.
+  const back = page.getByRole('button', { name: 'Back to the gallery' });
+  if (await back.isVisible()) await back.click();
+  await page.getByRole('region', { name: 'All themes' }).getByRole('button', { name: 'My Paper Hills' }).first().click();
+  await page.getByRole('button', { name: /^(Edit|Make it mine)$/ }).click();
+  await page.getByLabel('Theme name').fill('Typed just before closing');
+  const asked = Date.now();
+  ps(`(Get-Process -Id ${app.pid}).CloseMainWindow() | Out-Null`);
+  await until('the window to close', () => gone, 10_000);
+  console.log(`closed in ${Date.now() - asked} ms`);
+  ok('the last change was saved', readdirSync(join(data, 'library')).some((id) => readFileSync(join(data, 'library', id, 'theme.json'), 'utf8').includes('Typed just before closing')));
   ok('nothing of the studio is left running', running('WinThemr') === 0);
   ok(`the page had no errors ${problems.join('\n')}`, problems.length === 0);
 } catch (e) {

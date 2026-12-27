@@ -40,6 +40,14 @@ class App {
   private toastId = 0;
   private previewing = false;
 
+  autostart = $state(false);
+  /** Setup and Task Manager can change it too, so it is read, not remembered. */
+  async checkAutostart() { try { this.autostart = await backend.autostart(); } catch (e) { console.warn(e); } }
+  async setAutostart(on: boolean) {
+    this.autostart = on;
+    try { await backend.setAutostart(on); } catch (e) { this.fail('Could not change that.', e); }
+    await this.checkAutostart();
+  }
   setMode(m: Mode) { this.mode = m; save('mode', m); }
   setLevel(l: Level) { this.level = l; save('level', l); }
   setLive(on: boolean) { this.livePreview = on; save('live', on); if (on) this.previewSoon(); else void this.stopPreview(); }

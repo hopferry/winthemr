@@ -28,6 +28,7 @@ const shaderById = new Map(Object.entries(shaders).map(([p, s]) => [idOf(p), s])
 const STORE = 'winthemr.mock';
 interface Store { library: Theme[]; applied: string | null; assets: Record<string, string> }
 const store: Store = { library: [], applied: null, assets: {}, ...JSON.parse(localStorage.getItem(STORE) ?? '{}') };
+let autostart = false;
 const keep = () => { try { localStorage.setItem(STORE, JSON.stringify(store)); } catch { /* Big pictures may not fit; fine for a pretend PC. */ } };
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -104,6 +105,8 @@ export const backend: Backend = {
       if (f) if (f.name.endsWith('.winthemr')) got(sample(f.name)); else failed('That isn’t a .winthemr file.');
     });
   },
+  autostart: async () => autostart,
+  async setAutostart(on) { autostart = on; },
   engine: {
     state: async () => 'on',
     async preview(theme) { current = theme; },

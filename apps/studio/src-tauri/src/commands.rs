@@ -5,7 +5,7 @@ use percent_encoding::percent_decode_str;
 use rfd::AsyncFileDialog;
 use std::path::Path;
 use tauri::{command, ipc::{InvokeBody, Request as Raw}, AppHandle, State, WebviewWindow};
-use winthemr_studio_core::{content::{self, Content}, engine::{self, Engine}, store::{Incoming, Store}, Result};
+use winthemr_studio_core::{autostart, content::{self, Content}, engine::{self, Engine}, store::{Incoming, Store}, Result};
 use winthemr_theme::{ipc::{Request, Response, Stats}, Theme};
 
 #[command(async)]
@@ -72,6 +72,13 @@ pub fn take_launch_files(app: AppHandle, window: WebviewWindow, waiting: State<'
     let _ = window.set_focus();
     window::open(&app, files);
 }
+
+/// Next to this program, where setup puts it.
+pub fn engine_path() -> std::path::PathBuf { std::env::current_exe().unwrap_or_default().with_file_name("winthemr-engine.exe") }
+#[command(async)]
+pub fn autostart() -> bool { autostart::is_on(autostart::NAME, &engine_path()) }
+#[command(async)]
+pub fn set_autostart(on: bool) -> Result<()> { autostart::set(autostart::NAME, &engine_path(), on) }
 
 #[command]
 pub async fn engine_state(engine: State<'_, Engine>) -> Result<engine::State> { Ok(engine.state().await) }
