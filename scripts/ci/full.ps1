@@ -50,9 +50,11 @@ function Test-Look([string]$Look, [string]$Shot) {
   $wanted = $theme.taskbar.styled -eq $true
   Check "${Look}: taskbar styling is $(if ($wanted) { 'on' } else { 'off' })" ($hook.explorer.attached -eq $wanted)
 }
-function Save-Look([string]$Name) { Clear-Desktop; Start-Sleep 1; Save-Screenshot "$Out\$Name.png" }
+function Save-Look([string]$Name) { Clear-Desktop; Set-Start $false; Start-Sleep 1; Save-Screenshot "$Out\$Name.png" }
 
-Save-Look '00-before'
+function Save-Start([string]$Name) { Set-Start $true; Start-Sleep 1; Save-Screenshot "$Out\$Name.png"; Set-Start $false }
+
+Save-Look '00-before'; Save-Start '00-before-start'
 $before = Get-Look
 $explorer = (Get-Process explorer | Sort-Object StartTime | Select-Object -First 1).Id
 
@@ -88,5 +90,8 @@ foreach ($key in $before.Keys) { Check "$key is back" ($before[$key] -eq $after[
 Check 'Explorer never restarted' ([bool](Get-Process -Id $explorer -ErrorAction SilentlyContinue))
 Save-Look '04-after'
 $left = Get-Change '00-before' '04-after' 0.1 0.9
+Save-Start '04-after-start'
+$start = Get-Change '00-before-start' '04-after-start' 0.1 0.9
+Check 'Start looks as it did' ($start -lt 6) "(average change $start)"
 Check 'the desktop looks as it did' ($left -lt 6) "(average change $left)"
 "$($script:bad) failed"; exit [int]($script:bad -gt 0)
