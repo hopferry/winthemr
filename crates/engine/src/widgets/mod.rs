@@ -27,6 +27,8 @@ pub struct Item {
     refresh: Refresh,
     place: Option<Place>,
     script: Option<Script>,
+    /// When the script last loaded something from the internet.
+    fetched: Option<Instant>,
     hover: bool,
     /// Hidden with a hotkey or button.
     gone: bool,
@@ -57,6 +59,8 @@ pub struct WidgetsPart {
 #[derive(Debug, Clone, PartialEq)]
 enum Target { Act(Action), Note(usize), Script(String) }
 
+/// A script may load something from the internet this often.
+const FETCH_PAUSE: Duration = Duration::from_secs(10);
 /// Creatures are charming at a low frame rate and cost half as much.
 const PET_FRAME: Duration = Duration::from_millis(66);
 
@@ -119,7 +123,9 @@ impl WidgetsPart {
                 Wish::Media(command) => cx.run(&Action::Media { command }),
                 Wish::Open(target) => cx.run(&Action::Open { target }),
                 Wish::Copy(text) => copy_text(cx, &text),
+                Wish::Fetch { .. } if item.fetched.is_some_and(|t| t.elapsed() < FETCH_PAUSE) => crate::log!("script of {}: only one fetch every 10 seconds", item.widget.name),
                 Wish::Fetch { url, callback } => {
+                    item.fetched = Some(Instant::now());
                     let (poster, widget) = (cx.poster.clone(), widget.clone());
                     let _ = std::thread::Builder::new().stack_size(256 << 10).spawn(move || {
                         let body = sources::http::get(&url).unwrap_or_else(|e| { crate::log!("fetch: {e:#}"); String::new() });
@@ -237,9 +243,9 @@ impl Component for WidgetsPart {
             // While the studio previews changes, windows are kept so nothing flickers.
             let reuse = old.iter().position(|o| o.widget.id == w.id && o.widget.layer == w.layer && o.window.belongs_to(&cx.gfx)).map(|i| old.remove(i));
             let same_script = reuse.as_ref().is_some_and(|o| o.widget.script == w.script && o.widget.permissions == w.permissions && o.script.is_some());
-            let (window, history, script, gone, hover) = match reuse {
-                Some(o) => { o.window.set_rect(frame.window); (o.window, o.values.into_iter().map(|v| v.history).collect(), o.script, o.gone, o.hover) }
-                None => (cx.create_window(&WindowOptions { name: "WinThemr Widget", rect: frame.window, z, click_through: true, focusable: false, parent: None })?, vec![], None, false, false),
+            let (window, history, script, fetched, gone, hover) = match reuse {
+                Some(o) => { o.window.set_rect(frame.window); (o.window, o.values.into_iter().map(|v| v.history).collect(), o.script, o.fetched, o.gone, o.hover) }
+                None => (cx.create_window(&WindowOptions { name: "WinThemr Widget", rect: frame.window, z, click_through: true, focusable: false, parent: None })?, vec![], None, None, false, false),
             };
             let mut values: Vec<_> = w.layers.iter().map(LayerValues::new).collect();
             for (v, h) in values.iter_mut().zip(history) { v.history = h; }
@@ -250,7 +256,7 @@ impl Component for WidgetsPart {
             if let Some(s) = &script { widget.props = s.shared.borrow().props.clone(); }
             let refresh = values.iter().zip(&w.layers).map(|(v, l)| v.refresh(l)).fold(if script.as_ref().is_some_and(|s| s.has("tick")) { Refresh::Second } else { Refresh::Never }, Refresh::max);
             window.set_opacity(w.opacity);
-            let item = Item { monitor: w.monitor as usize, frame, values, refresh, place, script, hover, gone, glass: draw::uses_glass(w), fresh: true, widget, window };
+            let item = Item { monitor: w.monitor as usize, frame, values, refresh, place, script, fetched, hover, gone, glass: draw::uses_glass(w), fresh: true, widget, window };
             self.update_input(&item);
             self.items.push(item);
         }

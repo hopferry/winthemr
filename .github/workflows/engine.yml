@@ -12,7 +12,8 @@ on:
 permissions: { contents: read }
 concurrency:
   group: engine-${{ github.ref }}
-  cancel-in-progress: true
+  # Several people push here; a run that has started gets to finish.
+  cancel-in-progress: false
 
 jobs:
   build:

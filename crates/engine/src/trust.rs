@@ -29,7 +29,9 @@ pub fn ask(poster: &Poster, component: Option<&'static str>, key: String, questi
         let allowed = unsafe { MessageBoxW(None, &HSTRING::from(question), w!("WinThemr"), flags) } == IDYES;
         {
             let mut m = memory();
-            m.asking.remove(&key);
+            // Scripts are looked at after every change of the theme; a refusal
+            // lasts until the engine starts again. A click may ask again.
+            if allowed || component.is_none() { m.asking.remove(&key); }
             if allowed {
                 m.allowed.insert(key.clone());
                 if let Ok(json) = serde_json::to_vec_pretty(&m.allowed) { let _ = std::fs::write(file(), json); }
