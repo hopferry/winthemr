@@ -1,5 +1,6 @@
 <script lang="ts">
   import { untrack } from 'svelte';
+  import { backend } from '$lib/backend';
   import type { Theme } from '$lib/model';
   import Thumb from '$lib/controls/Thumb.svelte';
   import Desktop from '$lib/render/Desktop.svelte';
@@ -28,6 +29,8 @@
   const mine = $derived(app.library.filter(fits)), theirs = $derived(app.content.themes.filter(fits));
   const long = $derived((shown?.meta.name.length ?? 0) > 12);
 
+  /** Drawing every built-in look at start would take seconds on a PC without a graphics card. */
+  const picture = (t: Theme) => (app.content.themes.includes(t) ? backend.assetUrl(`builtin:preview/theme/${t.meta.id}`, '') : null);
   function choose(t: Theme) { mix = null; mixes = []; pickedId = t.meta.id; startOpen = false; }
   function step(d: number) { const i = all.findIndex((t) => t.meta.id === base?.meta.id); choose(all[(i + d + all.length) % all.length]); }
   function roll() {
@@ -84,7 +87,7 @@
 
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
   <section class="strip scroll" aria-label="All themes" bind:this={strip} onkeydown={arrows}>
-    {#each all as t (t.meta.id)}<div class="cell" data-id={t.meta.id}><Thumb theme={t} name={t.meta.name} on={!mix && base?.meta.id === t.meta.id} onpick={() => choose(t)} /></div>{/each}
+    {#each all as t (t.meta.id)}<div class="cell" data-id={t.meta.id}><Thumb theme={t} still={picture(t)} name={t.meta.name} on={!mix && base?.meta.id === t.meta.id} onpick={() => choose(t)} /></div>{/each}
   </section>
 
   <section class="shelf">
@@ -96,7 +99,7 @@
     {#if mine.length}
       <h3>Yours</h3>
       <ul class="wall">{#each mine as t (t.meta.id)}
-        <li><Thumb theme={t} name={t.meta.name} caption={false} on={base?.meta.id === t.meta.id} onpick={() => { choose(t); document.querySelector('.home')?.scrollTo({ top: 0, behavior: app.calm ? 'auto' : 'smooth' }); }} />
+        <li><Thumb theme={t} still={picture(t)} name={t.meta.name} caption={false} on={base?.meta.id === t.meta.id} onpick={() => { choose(t); document.querySelector('.home')?.scrollTo({ top: 0, behavior: app.calm ? 'auto' : 'smooth' }); }} />
           <div class="row foot"><span class="grow cut name">{t.meta.name}</span>
             <button class="btn small" onclick={() => app.edit(t)}>Edit</button>
             <Popover button={dots} label="More for {t.meta.name}" width={180}>
@@ -107,7 +110,7 @@
     {#if theirs.length}
       <h3>Built in</h3>
       <ul class="wall">{#each theirs as t (t.meta.id)}
-        <li><Thumb theme={t} name={t.meta.name} caption={false} on={base?.meta.id === t.meta.id} onpick={() => { choose(t); document.querySelector('.home')?.scrollTo({ top: 0, behavior: app.calm ? 'auto' : 'smooth' }); }} />
+        <li><Thumb theme={t} still={picture(t)} name={t.meta.name} caption={false} on={base?.meta.id === t.meta.id} onpick={() => { choose(t); document.querySelector('.home')?.scrollTo({ top: 0, behavior: app.calm ? 'auto' : 'smooth' }); }} />
           <div class="row foot"><span class="grow cut name">{t.meta.name}</span><span class="chips" aria-hidden="true">{#each ['accent', 'accent2', 'bg', 'text'] as c (c)}<i style:background={t.palette[c]}></i>{/each}</span></div></li>
       {/each}</ul>
     {/if}

@@ -15,9 +15,11 @@
     const read = async () => { now = await backend.engine.stats().catch(() => null); if (now) cpu = [...cpu.slice(1 - LONG), now.cpuPercent]; };
     void read(); const t = setInterval(read, 1000); return () => clearInterval(t);
   });
+  // What the engine calls its own parts.
+  const PARTS: Record<string, string> = { wallpaper: 'Wallpaper', widgets: 'Widgets', dwm: 'Window borders', hotkeys: 'Hotkeys', dock: 'Dock', start: 'Start', fx: 'Mouse effects' };
   const top = $derived(Math.max(3, ...cpu) * 1.15);
   const line = $derived(cpu.map((v, i) => `${i ? 'L' : 'M'}${((i + LONG - cpu.length) / (LONG - 1)) * 300} ${70 - (v / top) * 64}`).join(''));
-  const costs = $derived([...(now?.widgets ?? [])].sort((a, b) => b.msPerSecond - a.msPerSecond)), most = $derived(Math.max(4, ...costs.map((c) => c.msPerSecond)));
+  const costs = $derived((now?.widgets ?? []).filter((c) => c.id && c.msPerSecond >= 0.05).sort((a, b) => b.msPerSecond - a.msPerSecond)), most = $derived(Math.max(4, ...costs.map((c) => c.msPerSecond)));
   const say = $derived(!now ? '' : now.cpuPercent < 1.5 ? 'Light as a feather.' : now.cpuPercent < 5 ? 'Fine for any PC.' : 'Working hard. A still wallpaper or fewer moving widgets will help.');
 </script>
 
@@ -29,7 +31,7 @@
   </div>
   <p class="hint">{say}</p>
   <Switch label="Pause everything" bind:checked={() => now?.paused ?? false, (on) => { void backend.engine.pause(on); if (now) now = { ...now, paused: on }; }} />
-  <Group title="Busiest widgets"><ul>{#each costs as c (c.id)}<li><span class="cut">{doc.widget(c.id)?.name ?? c.id}</span><i style:--w="{(c.msPerSecond / most) * 100}%"></i><small>{(c.msPerSecond / 10).toFixed(2)}%</small></li>{:else}<li class="hint">Nothing is running.</li>{/each}</ul></Group>
+  <Group title="What costs most"><ul>{#each costs as c (c.id)}<li><span class="cut">{doc.widget(c.id)?.name || PARTS[c.id] || c.id}</span><i style:--w="{(c.msPerSecond / most) * 100}%"></i><small>{(c.msPerSecond / 10).toFixed(2)}%</small></li>{:else}<li class="hint">Nothing worth mentioning.</li>{/each}</ul></Group>
 {:else}<div class="off"><p>The engine is {app.engine === 'missing' ? 'missing' : 'asleep'}, so there is nothing to measure.</p>{#if app.engine !== 'missing'}<button class="btn" onclick={() => { app.setLive(true); }}>Wake it with a preview</button>{/if}</div>{/if}
 <Group title="Limits"><Slider label="Smoothness" min={10} max={144} unit="fps" bind:value={p.maxFps} /><Slider label="On battery" min={5} max={60} unit="fps" bind:value={p.batteryFps} /></Group>
 <Group title="Take a break"><Switch label="When windows cover it" bind:checked={p.pauseWhenCovered} /><Switch label="In full-screen games and films" bind:checked={p.pauseOnFullscreen} /><Switch label="In battery saver" bind:checked={p.pauseOnBatterySaver} /></Group>

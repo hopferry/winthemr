@@ -34,7 +34,12 @@ input, textarea, .selectable { user-select: text; }
 :focus-visible { outline: 2.5px solid var(--focus); outline-offset: 2px; }
 ::selection { background: var(--sun); color: var(--on-sun); }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.scroll { overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
+.scroll { overflow: auto; overscroll-behavior: contain; }
+/* Not scrollbar-width: that brings back arrows and a thick track on Windows. */
+::-webkit-scrollbar { width: 11px; height: 11px; }
+::-webkit-scrollbar-thumb { border: 3px solid transparent; border-radius: 9px; background: var(--line-2) content-box; }
+::-webkit-scrollbar-thumb:hover { background-color: var(--ink-3); }
+::-webkit-scrollbar-corner { background: none; }
 .row { display: flex; align-items: center; gap: 8px; }
 .grow { flex: 1; min-width: 0; }
 .cut { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

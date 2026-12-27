@@ -83,16 +83,22 @@ pub fn set_autostart(on: bool) -> Result<()> { autostart::set(autostart::NAME, &
 #[command]
 pub async fn engine_state(engine: State<'_, Engine>) -> Result<engine::State> { Ok(engine.state().await) }
 #[command]
-pub async fn engine_preview(store: State<'_, Store>, engine: State<'_, Engine>, theme: Theme) -> Result<()> {
+pub async fn engine_preview(store: State<'_, Store>, engine: State<'_, Engine>, window: WebviewWindow, theme: Theme) -> Result<()> {
     let root = store.engine_root(&theme)?;
-    engine.preview(&Request::Preview { theme: Box::new(theme), root }).await
+    engine.preview(&Request::Preview { theme: Box::new(theme), root }).await?;
+    make_room(window);
+    Ok(())
 }
+/// Windows tells everyone about a new dock a moment later.
+fn make_room(window: WebviewWindow) { tauri::async_runtime::spawn(async move { tokio::time::sleep(std::time::Duration::from_millis(700)).await; window::fit(&window); }); }
 #[command]
 pub async fn engine_cancel_preview(engine: State<'_, Engine>) -> Result<()> { engine.cancel_preview().await }
 #[command]
-pub async fn engine_apply(store: State<'_, Store>, engine: State<'_, Engine>, theme: Theme) -> Result<Vec<String>> {
+pub async fn engine_apply(store: State<'_, Store>, engine: State<'_, Engine>, window: WebviewWindow, theme: Theme) -> Result<Vec<String>> {
     let root = store.engine_root(&theme)?;
-    engine.ask(&Request::Apply { theme: Box::new(theme), root }, true).await.map(engine::warnings)
+    let done = engine.ask(&Request::Apply { theme: Box::new(theme), root }, true).await.map(engine::warnings);
+    make_room(window);
+    done
 }
 #[command]
 pub async fn engine_restore(engine: State<'_, Engine>) -> Result<Vec<String>> { engine.restore().await }

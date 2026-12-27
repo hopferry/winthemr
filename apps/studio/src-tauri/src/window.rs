@@ -38,13 +38,14 @@ pub fn run() {
             store.tidy_all();
             let mut window = WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
                 .title("WinThemr")
-                .inner_size(1280.0, 800.0).min_inner_size(1000.0, 640.0)
+                .inner_size(1280.0, 800.0).min_inner_size(1000.0, 640.0).prevent_overflow()
                 .center().decorations(false).shadow(true).visible(false)
                 .data_directory(store.data().join("webview"))
                 .on_navigation(|url| url.host_str() == Some("tauri.localhost") || cfg!(debug_assertions) && url.host_str() == Some("localhost"));
             // The first part is what Tauri passes by itself.
             if let Some(port) = port { window = window.additional_browser_args(&format!("--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --remote-debugging-port={port}")); }
             let window = window.build()?;
+            fit(&window);
             // The page shows the window once it is drawn; don't hide for ever if it can't.
             std::thread::spawn(move || { std::thread::sleep(Duration::from_secs(8)); let _ = window.show(); });
             Ok(())
@@ -68,6 +69,30 @@ pub fn run() {
         })
         .run(tauri::generate_context!())
         .expect("the WinThemr window could not open");
+}
+
+/// Keeps the window on the part of the screen that is free: small laptops have
+/// less than the usual minimum, and a previewed dock can take a side away.
+pub fn fit(window: &tauri::WebviewWindow) {
+    if window.is_maximized().unwrap_or(true) || window.is_minimized().unwrap_or(true) { return; }
+    let (Ok(Some(monitor)), Ok(at), Ok(outer), Ok(inner)) = (window.current_monitor(), window.outer_position(), window.outer_size(), window.inner_size()) else { return };
+    let free = monitor.work_area();
+    // Only when the free area itself is in the way; people may park a window half off the screen.
+    static LAST: Mutex<Option<(i32, i32, u32, u32)>> = Mutex::new(None);
+    let area = (free.position.x, free.position.y, free.size.width, free.size.height);
+    if LAST.lock().unwrap().replace(area) == Some(area) { return; }
+    // A resizable window has an invisible border around what is seen.
+    let edge = (outer.width.saturating_sub(inner.width), outer.height.saturating_sub(inner.height));
+    let scale = monitor.scale_factor();
+    let least = tauri::PhysicalSize::new(((1000.0 * scale) as u32).min(area.2), ((640.0 * scale) as u32).min(area.3));
+    let _ = window.set_min_size(Some(least));
+    let size = tauri::PhysicalSize::new(inner.width.min(area.2), inner.height.min(area.3));
+    if size != inner { let _ = window.set_size(size); }
+    let (w, h) = ((size.width + edge.0) as i32, (size.height + edge.1) as i32);
+    let half = (edge.0 / 2) as i32;
+    let x = at.x.min(area.0 + area.2 as i32 - w + half).max(area.0 - half);
+    let y = at.y.min(area.1 + area.3 as i32 - h + edge.1 as i32).max(area.1);
+    if (x, y) != (at.x, at.y) { let _ = window.set_position(tauri::PhysicalPosition::new(x, y)); }
 }
 
 /// Shows the first theme file in the page, now or as soon as it is ready.

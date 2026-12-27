@@ -107,7 +107,7 @@
 
 <style>
   .back { margin: -6px 0 8px -8px; } .head { margin-top: 14px; gap: 2px; } h3 { font-size: 14px; } .wide { width: 100%; margin-top: 8px; }
-  .list { margin: 6px -8px 10px; max-height: 210px; overflow: auto; scrollbar-width: thin; } .list button { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 32px; padding: 0 8px; border-radius: 8px; font-weight: 550; } .list button:hover { background: var(--hover); } .list .on, .list .on:hover { background: var(--sun); color: var(--on-sun); } .list .hint { padding: 6px 8px; }
+  .list { margin: 6px -8px 10px; max-height: 210px; overflow: auto; } .list button { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 32px; padding: 0 8px; border-radius: 8px; font-weight: 550; } .list button:hover { background: var(--hover); } .list .on, .list .on:hover { background: var(--sun); color: var(--on-sun); } .list .hint { padding: 6px 8px; }
   .kinds { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; } .kinds button { display: grid; justify-items: center; gap: 6px; padding: 11px 4px 9px; border-radius: 11px; font-weight: 600; font-size: 12.5px; } .kinds button:hover { background: var(--sun); color: var(--on-sun); }
   .glyphs { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; } .glyphs button { display: grid; place-items: center; aspect-ratio: 1; border-radius: 8px; } .glyphs button:hover { background: var(--hover); } .glyphs .on { background: var(--sun); color: var(--on-sun); }
   .xy { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 6px 0 8px; } .xy label { font-size: 12.5px; font-weight: 550; } .xy input { margin-top: 3px; }

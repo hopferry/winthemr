@@ -35,7 +35,7 @@ try {
   page.on('pageerror', (e) => problems.push(e.message)); page.on('console', (m) => { if (m.type() === 'error') problems.push(m.text()); });
   await page.getByRole('button', { name: 'Skip' }).click();
   await page.locator('.hero h1').waitFor();
-  console.log(`started in ${Date.now() - begin} ms`);
+  console.log(`started in ${Date.now() - begin} ms, the page itself took ${Math.round(await page.evaluate(() => performance.getEntriesByType('paint')[0]?.startTime ?? 0))} ms to draw`);
   await wait(2500);
   shoot('real-1-gallery');
 
@@ -52,9 +52,12 @@ try {
   await wait(4000);
   shoot('real-2-live-preview');
   await page.getByRole('navigation').getByRole('button', { name: 'Speed' }).click();
-  await page.getByText('processor', { exact: true }).waitFor();
+  await page.getByRole('img', { name: /^Processor/ }).waitFor();
   await wait(3000);
   shoot('real-3-speed');
+  const free = ps('Add-Type -AssemblyName System.Windows.Forms; $a=[Windows.Forms.Screen]::PrimaryScreen.WorkingArea; "$($a.X) $($a.Width)"').split(' ').map(Number), seen = await page.evaluate(() => [screenX, innerWidth]);
+  console.log(`free ${free}, window ${seen}`);
+  ok('the dock does not cover the window', seen[0] >= free[0] - 9 && seen[0] + seen[1] <= free[0] + free[1] + 9);
 
   await page.getByRole('navigation').getByRole('button', { name: 'Widgets' }).click();
   await page.getByRole('button', { name: 'Arrange on my desktop' }).click();
