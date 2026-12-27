@@ -170,6 +170,24 @@ function Test-Dock {
   [In]::Button(2); [In]::Glide($x, $y, (& $third 0) - 10, $y, 500); Start-Sleep -Milliseconds 200; Shot 'dock-drag'; [In]::Button(4); Start-Sleep -Milliseconds 500
   $saved = Join-Path $work 'pins-dock.json'
   Check 'dragging changes the order and remembers it' ((Test-Path $saved) -and (Get-Content $saved -Raw | ConvertFrom-Json).theme.mine[0].name -eq 'Characters')
+  # A file dropped on the dock stays there.
+  $note = Join-Path $work 'Shopping list.txt'; 'milk' | Set-Content $note
+  $source = Start-Process powershell -PassThru -ArgumentList '-NoProfile', '-Command', "Add-Type -AssemblyName System.Windows.Forms; `$f = New-Object Windows.Forms.Form; `$f.Text = 'Drag source'; `$f.StartPosition = 'Manual'; `$f.Left = 600; `$f.Top = 200; `$f.TopMost = `$true; `$f.Add_MouseDown({ `$d = New-Object Windows.Forms.DataObject; `$c = New-Object Collections.Specialized.StringCollection; [void]`$c.Add('$note'); `$d.SetFileDropList(`$c); [void]`$f.DoDragDrop(`$d, 'All') }); [Windows.Forms.Application]::Run(`$f)"
+  $from = Wait-For { [In]::FindWindow($null, 'Drag source') | Where-Object { $_ -ne 0 } } 45000
+  if ($from) {
+    Start-Sleep -Milliseconds 800; $f = [In]::Rect($from); $fx = [int](($f.L + $f.Rt) / 2); $fy = [int](($f.T + $f.B) / 2)
+    [In]::Move($fx, $fy); [In]::Button(2); [In]::Glide($fx, $fy, (& $third 4), $y, 600); Start-Sleep -Milliseconds 300; Shot 'dock-drop'; [In]::Button(4)
+  }
+  Check 'a dropped file is pinned' ($null -ne (Wait-For { (Get-Content $saved -Raw) -match 'Shopping list' } 3000))
+  $source | Stop-Process -Force; [In]::Move($cx, 200); Start-Sleep -Milliseconds 600; Shot 'dock-dropped'
+  # Without a mouse: a hotkey, arrows and Enter.
+  Remove-Item $saved
+  Set-Theme @{ dock = $dock; hotkeys = @(@{ keys = 'Ctrl+Alt+D'; action = @{ type = 'system'; command = 'dock' } }) } 'dock-keys'; Start-Sleep -Milliseconds 1000
+  [In]::Press(0x11, 0x12, 0x44); Start-Sleep -Milliseconds 500; [In]::Press(0x27); [In]::Press(0x27); Start-Sleep -Milliseconds 400; Shot 'dock-keys'
+  [In]::Press(0x0D)
+  $app = Wait-For { Get-Process charmap -ErrorAction SilentlyContinue } 10000
+  Check 'a hotkey, arrows and Enter open an app' ($null -ne $app)
+  $app | Stop-Process -Force -ErrorAction SilentlyContinue
   # Other edges and looks.
   $styles = @(
     @{ edge = 'left'; indicator = 'line'; background = @{ type = 'linear'; stops = @('#2A1B5ECC', '#0B3B5ECC'); angle = 180 } },
@@ -320,14 +338,18 @@ function Test-Windows {
   $colour = { param($h) [void][In]::SetForegroundWindow($h); $r = [In]::Rect($h); $b = [Drawing.Bitmap]::new(1, 1); $g = [Drawing.Graphics]::FromImage($b); $g.CopyFromScreen($r.L + 210, $r.T + 16, 0, 0, [Drawing.Size]::new(1, 1)); $c = $b.GetPixel(0, 0); $g.Dispose(); $b.Dispose(); '{0:X2}{1:X2}{2:X2}' -f $c.R, $c.G, $c.B }
   $one = & $form 'Window one' 120; $first = & $find 'Window one'
   $before = & $colour $first
-  $taken = @{ keys = 'Ctrl+Alt+F9'; action = @{ type = 'system'; command = 'showDesktop' } }
-  Set-Theme @{ windows = @{ borderColor = '#FF3366'; titleBarColor = '#204080'; titleTextColor = '#FFE066'; corners = 'square'; inactiveOpacity = 60 }; hotkeys = @($taken) }
+  $hotkey = @{ keys = 'Ctrl+Alt+F9'; action = @{ type = 'open'; target = 'charmap.exe' } }
+  Set-Theme @{ windows = @{ borderColor = '#FF3366'; titleBarColor = '#204080'; titleTextColor = '#FFE066'; corners = 'square'; inactiveOpacity = 60 }; hotkeys = @($hotkey) }
   Check 'windows that were open are styled' ($null -ne (Wait-For { (& $colour $first) -eq '204080' } 3000))
   $two = & $form 'Window two' 600; $second = & $find 'Window two'
   Check 'and new ones too' ($null -ne (Wait-For { (& $colour $second) -eq '204080' } 3000))
   [void][In]::SetForegroundWindow($second); Start-Sleep -Milliseconds 800
   Shot 'windows-styled'
   Check 'the window without focus is see-through' (([In]::GetWindowLong($first, -20) -band 0x80000) -ne 0)
+  [In]::Press(0x11, 0x12, 0x78)
+  $app = Wait-For { Get-Process charmap -ErrorAction SilentlyContinue } 10000
+  Check 'a theme hotkey opens an app' ($null -ne $app)
+  $app | Stop-Process -Force -ErrorAction SilentlyContinue
   Stop-Engine
   Start-Sleep -Milliseconds 500; Shot 'windows-undone'
   foreach ($h in $first, $second) { Check "everything is undone in $([In]::Text($h))" ([In]::GetProp($h, 'WinThemr.Styled') -eq 0 -and ([In]::GetWindowLong($h, -20) -band 0x80000) -eq 0) }
@@ -345,15 +367,18 @@ function Test-Windows {
 foreach ($title in 'System Properties', 'Performance Options', 'System Properties') {
   [In]::Windows(0, '#32770') | Where-Object { [In]::Text($_) -eq $title } | ForEach-Object { [void][In]::SetForegroundWindow($_); [In]::Press(0x1B); Start-Sleep -Milliseconds 400 }
 }
-# A new Windows 11 account starts with Start open and an offer to install WSL.
+# A new Windows 11 account opens Start once its welcome screens are gone, and
+# offers to install WSL.
 function Test-StockStart { (Get-Process -Id ([In]::Pid([In]::GetForegroundWindow())) -ErrorAction SilentlyContinue).ProcessName -match 'StartMenuExperienceHost|SearchHost' }
+Clear-Desktop
 if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') {
   [void](Wait-For { Test-StockStart } 25000)
   [void](Wait-For { if (Test-StockStart) { [In]::Press(0x1B); Start-Sleep -Milliseconds 700 }; -not (Test-StockStart) } 10000)
   Get-Process wsl -ErrorAction SilentlyContinue | Stop-Process -Force
   Write-Host "  settled, front is '$([In]::Text([In]::GetForegroundWindow()))'"
+  Clear-Desktop
 }
-Clear-Desktop; Add-Type -AssemblyName System.Windows.Forms, System.Drawing; Show-Backdrop
+Add-Type -AssemblyName System.Windows.Forms, System.Drawing; Show-Backdrop
 Start-Engine
 try { switch ($Part) { 'dock' { Test-Dock } 'start' { Test-Start } 'fx' { Test-Fx } 'windows' { Test-Windows } } }
 catch { Write-Host "::error::$Part stopped: $_"; Write-Host $_.ScriptStackTrace; Shot "$Part-stopped"; $script:failed++ }

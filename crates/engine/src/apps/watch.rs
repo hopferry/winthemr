@@ -42,7 +42,7 @@ impl Watcher {
             let window = MessageWindow::new(move |hwnd, msg, w, l| {
                 match msg {
                     // An installer causes dozens of notifications; answer the last one.
-                    WM_APPS_CHANGED => drop(SetTimer(Some(hwnd), TIMER_APPS, 1500, None)),
+                    WM_APPS_CHANGED => drop(SetTimer(Some(hwnd), TIMER_APPS, 3000, None)),
                     WM_TIMER if w.0 == TIMER_APPS => {
                         let _ = KillTimer(Some(hwnd), TIMER_APPS);
                         on_event(AppEvent::AppsChanged);
