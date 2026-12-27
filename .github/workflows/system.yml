@@ -5,7 +5,7 @@ on:
     paths: [crates/system/**, crates/theme/src/cursor.rs, crates/theme/src/model.rs, content/cursors/**, content/sounds/**, .github/workflows/system.yml]
   workflow_dispatch:
 permissions: { contents: read }
-concurrency: { group: system-${{ github.ref }}, cancel-in-progress: true }
+concurrency: { group: "system-${{ github.ref }}", cancel-in-progress: true }
 
 jobs:
   unit:
