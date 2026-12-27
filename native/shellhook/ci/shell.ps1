@@ -13,9 +13,19 @@ public static class WtShell {
   public static void ThemeChanged() { IntPtr r; SendMessageTimeoutW((IntPtr)0xffff, 0x1A, IntPtr.Zero, "ImmersiveColorSet", 2, 3000, out r); }
   public struct RECT { public int L, T, R, B; }
   public static void Tap(byte vk) { keybd_event(vk, 0, 0, UIntPtr.Zero); keybd_event(vk, 0, 2, UIntPtr.Zero); }
+  [DllImport("user32", CharSet=CharSet.Unicode)] static extern IntPtr FindWindowExW(IntPtr parent, IntPtr after, string c, string t);
+  [DllImport("user32", CharSet=CharSet.Unicode)] static extern int GetClassNameW(IntPtr h, System.Text.StringBuilder s, int n);
+  // The taskbar's window exists a while before its content.
+  public static bool TaskbarReady() { return FindWindowExW(FindWindowW("Shell_TrayWnd", null), IntPtr.Zero, "Windows.UI.Composition.DesktopWindowContentBridge", null) != IntPtr.Zero; }
+  public static string TaskbarChildren() {
+    var names = new System.Collections.Generic.List<string>(); IntPtr bar = FindWindowW("Shell_TrayWnd", null), child = IntPtr.Zero;
+    while (bar != IntPtr.Zero && (child = FindWindowExW(bar, child, null, null)) != IntPtr.Zero) { var s = new System.Text.StringBuilder(200); GetClassNameW(child, s, 200); names.Add(s.ToString()); }
+    return string.Join(", ", names);
+  }
   public static uint TaskbarPid() { uint pid; GetWindowThreadProcessId(FindWindowW("Shell_TrayWnd", null), out pid); return pid; }
 }
 '@
+Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 [void][WtDesktop]::SetProcessDPIAware()
 
 function Invoke-Hook([string]$Command) {
@@ -90,11 +100,13 @@ function Assert-That([bool]$Ok, [string]$What) {
   if (-not $Ok) { $script:Failures += $What }
 }
 function Wait-Taskbar([uint32]$NotPid = 0) {
-  foreach ($i in 1..120) {
+  foreach ($i in 1..240) {
     $now = [WtShell]::TaskbarPid()
-    if ($now -and $now -ne $NotPid) { Start-Sleep 3; return [WtShell]::TaskbarPid() }
+    if ($now -and $now -ne $NotPid -and [WtShell]::TaskbarReady()) { Start-Sleep 2; return }
     Start-Sleep -Milliseconds 250
   }
+  Write-Host "Explorer $(Get-Process explorer -ErrorAction SilentlyContinue | ForEach-Object Id), taskbar of $([WtShell]::TaskbarPid()) holds: $([WtShell]::TaskbarChildren())"
+  Save-Screenshot "$Out/no-taskbar.png"
   throw 'The taskbar did not come back'
 }
 function Complete-Test([string]$Out, [string]$Bin) {

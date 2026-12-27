@@ -55,7 +55,7 @@ foreach ($round in 1, 2) {
   $old = [WtShell]::TaskbarPid()
   # Killed from outside, which looks the same to the guard as a crash.
   Stop-Process -Id $old -Force
-  [void](Wait-Taskbar $old)
+  Wait-Taskbar $old
 }
 $r = Invoke-Hook attach
 Assert-That ($script:HookExit -eq 3) 'refuses after the second crash'

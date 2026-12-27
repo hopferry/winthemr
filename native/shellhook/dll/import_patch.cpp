@@ -95,6 +95,7 @@ CompositionDiagnosticsOff::~CompositionDiagnosticsOff() {
     g_openSlot = g_querySlot = nullptr;
 }
 
+// XAML asks once per process; a later attach gets the answer it remembered.
 bool CompositionDiagnosticsOff::used() const { return g_used; }
 bool CompositionDiagnosticsOff::asked() const { return g_asked; }
 
