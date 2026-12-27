@@ -37,8 +37,6 @@ jobs:
         run: |
           cmake -S native/shellhook -B build -A ${{ matrix.arch }}
           cmake --build build --config Release --parallel
-      - name: Unit tests
-        run: ctest --test-dir build -C Release --output-on-failure
       - uses: actions/upload-artifact@v4
         with:
           name: shellhook-${{ matrix.arch }}
@@ -47,9 +45,12 @@ jobs:
             build/Release/winthemr-hook.exe
             build/Release/*.pdb
           if-no-files-found: error
+      - name: Unit tests
+        run: ctest --test-dir build -C Release --output-on-failure
 
   explore:
     needs: build
+    if: ${{ !cancelled() }}
     strategy:
       fail-fast: false
       matrix:

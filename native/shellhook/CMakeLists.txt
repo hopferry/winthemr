@@ -25,7 +25,7 @@ add_test(NAME shellhook_tests COMMAND shellhook_tests)
 
 if(WIN32)
     add_library(winthemr_shell SHARED
-        dll/brushes.cpp dll/diagnostics.cpp dll/dllmain.cpp dll/host.cpp dll/import_patch.cpp dll/properties.cpp
+        dll/brushes.cpp dll/clock_text.cpp dll/diagnostics.cpp dll/dllmain.cpp dll/host.cpp dll/import_patch.cpp dll/properties.cpp
         dll/styler.cpp dll/tree.cpp dll/xaml_node.cpp dll/winthemr_shell.def)
     target_include_directories(winthemr_shell PRIVATE . dll)
     target_precompile_headers(winthemr_shell PRIVATE dll/common.h)
