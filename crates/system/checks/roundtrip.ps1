@@ -75,6 +75,7 @@ foreach ($writes in 0, 1, 9, 25, 45, 60) {
   [void](Invoke-Settings crash $theme $writes)
   Check 'crashed' ($script:exit -ne 0) $true
   Check 'notes' (Invoke-Settings restore) @()
+  Start-Sleep 1
   Compare-Snapshot 'after crash' $before (Get-Snapshot)
 }
 
@@ -92,6 +93,7 @@ Compare-Snapshot 'no leftovers' $before $after 'PointerSpeed|MouseSensitivity'
 Check 'real pointer' (Invoke-Settings pointer) $pointer
 Save-Screenshot "$Out\4-switched.png"
 Check 'notes' (Invoke-Settings restore) @()
+Start-Sleep 1
 Compare-Snapshot 'restored after switching' $before (Get-Snapshot)
 
 Write-Host 'Crash while switching'
@@ -99,6 +101,7 @@ Write-Host 'Crash while switching'
 [void](Invoke-Settings crash $little 20)
 Check 'crashed' ($script:exit -ne 0) $true
 Check 'notes' (Invoke-Settings restore) @()
+Start-Sleep 1
 Compare-Snapshot 'after that crash' $before (Get-Snapshot)
 
 Write-Host 'The user changes something after WinThemr did'
@@ -107,6 +110,7 @@ Write-Host 'The user changes something after WinThemr did'
 $edited = [IO.File]::ReadAllText($terminal).Replace('"copyOnSelect": true', '"copyOnSelect": false')
 [IO.File]::WriteAllText($terminal, $edited)
 $notes = Invoke-Settings restore
+Start-Sleep 1
 Check 'says so' @($notes | Where-Object { $_ -match 'You changed the pointer speed|You edited the Windows Terminal' }).Count 2
 $after = Get-Snapshot
 Check 'kept the pointer speed' $after.Live.PointerSpeed 4

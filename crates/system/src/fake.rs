@@ -12,6 +12,8 @@ pub struct Fake {
     pub side_effects: Vec<(Slot, Data)>,
     /// Stop dead after this many writes, like a crash.
     pub writes_left: Option<usize>,
+    /// Every slot written, in order, once a test asks for it.
+    pub log: Option<Vec<Slot>>,
 }
 
 impl Fake {
@@ -59,6 +61,9 @@ impl Machine for Fake {
             *left -= 1;
         }
         anyhow::ensure!(!self.locked.contains(slot), "access denied");
+        if let Some(log) = &mut self.log {
+            log.push(slot.clone());
+        }
         match (slot, value) {
             (Slot::Key { key }, None) if self.key_is_used(key) => {}
             (Slot::Key { key }, Some(_)) => self.add_keys(&key.clone()),

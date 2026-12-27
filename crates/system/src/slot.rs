@@ -150,15 +150,34 @@ pub trait Machine {
     fn settle(&mut self);
 }
 
-/// Tells Windows what changed and waits for it to catch up.
-pub fn announce(machine: &mut dyn Machine, topics: &BTreeSet<Topic>) {
-    topics.iter().for_each(|t| machine.notify(*t));
-    machine.settle();
-    // Going from dark to light, the taskbar changes its text the first time it
-    // hears about new colours, but its background only the second time.
-    if topics.contains(&Topic::Colors) {
-        machine.notify(Topic::Colors);
+/// Writes values, tells Windows about them and waits for it to catch up.
+/// Returns which ones were accepted, in the same order.
+pub fn write_all(machine: &mut dyn Machine, values: &[(&Slot, Option<&Data>)]) -> Vec<bool> {
+    // A hidden taskbar ignores new colours and keeps showing the old ones. So
+    // it comes out before the colours change, and only hides after that.
+    let hide = Slot::live(Live::TaskbarAutoHide);
+    let step = |slot: &Slot, value: Option<&Data>| match (*slot == hide, value) {
+        (false, _) => 1,
+        (true, Some(v)) if *v == Data::number(1) => 2,
+        (true, _) => 0,
+    };
+    let mut accepted = vec![false; values.len()];
+    for now in 0..3 {
+        let mut topics = BTreeSet::new();
+        let mut wrote = false;
+        for (i, (slot, value)) in values.iter().enumerate().filter(|(_, (s, v))| step(s, *v) == now) {
+            accepted[i] = machine.write(slot, *value).is_ok();
+            if accepted[i] {
+                wrote = true;
+                topics.extend(topic(slot));
+            }
+        }
+        topics.into_iter().for_each(|t| machine.notify(t));
+        if wrote {
+            machine.settle();
+        }
     }
+    accepted
 }
 
 /// The key's ancestors that do not exist yet, outermost first, itself included.
@@ -180,7 +199,7 @@ pub fn missing_keys(machine: &dyn Machine, key: &str) -> Vec<Slot> {
 }
 
 /// Which announcement a changed setting needs.
-pub fn topic(slot: &Slot) -> Option<Topic> {
+fn topic(slot: &Slot) -> Option<Topic> {
     let Slot::Reg { key, .. } = slot else { return None };
     let key = key.to_ascii_lowercase();
     if key.starts_with("control panel\\cursors") || key.ends_with("\\accessibility") {

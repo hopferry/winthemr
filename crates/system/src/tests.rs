@@ -474,3 +474,17 @@ fn icons_go_back_with_their_size() {
     assert_eq!(dir.apply(&mut pc, &Theme::default()), Vec::<String>::new());
     assert_eq!(pc, start);
 }
+
+#[test]
+fn the_taskbar_is_visible_while_colours_change() {
+    let hide = Slot::live(Live::TaskbarAutoHide);
+    let mode = Slot::reg(PERSONALIZE, "AppsUseLightTheme");
+    for (value, order) in [(0, ["hide", "mode"]), (1, ["mode", "hide"])] {
+        let mut pc = pc();
+        pc.log = Some(vec![]);
+        let (new, dark) = (Data::number(value), Data::dword(0));
+        crate::slot::write_all(&mut pc, &[(&mode, Some(&dark)), (&hide, Some(&new))]);
+        let names: Vec<&str> = pc.log.unwrap().iter().map(|s| if *s == hide { "hide" } else { "mode" }).collect();
+        assert_eq!(names, order);
+    }
+}

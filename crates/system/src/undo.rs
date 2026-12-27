@@ -4,8 +4,8 @@ use crate::commit::{note, refused};
 use crate::leftovers::changed_by_user;
 use crate::merge::{is_layout, without_ours};
 use crate::point::{RestorePoint, Store};
-use crate::slot::{announce, topic, Data, Live, Machine, Slot};
-use std::collections::{BTreeMap, BTreeSet};
+use crate::slot::{write_all, Data, Live, Machine, Slot};
+use std::collections::BTreeMap;
 
 struct Step {
     slot: Slot,
@@ -86,19 +86,13 @@ pub fn undo(machine: &mut dyn Machine, store: &Store, point: &RestorePoint) -> V
     // Windows may answer one change by adjusting another value, so check and
     // write again before giving up on anything.
     for round in 0..3 {
-        let mut topics = BTreeSet::new();
-        let mut wrote = false;
         for step in steps.iter_mut().filter(|s| !matches!(s.slot, Slot::Key { .. })) {
             step.done = matches!(machine.read(&step.slot), Ok(now) if now == step.target);
-            if !step.done && round < 2 && machine.write(&step.slot, step.target.as_ref()).is_ok() {
-                topics.extend(topic(&step.slot));
-                wrote = true;
-            }
         }
-        if !wrote {
+        let open: Vec<_> = steps.iter().filter(|s| !s.done && !matches!(s.slot, Slot::Key { .. })).map(|s| (&s.slot, s.target.as_ref())).collect();
+        if round == 2 || !write_all(machine, &open).contains(&true) {
             break;
         }
-        announce(machine, &topics);
     }
 
     // Longest path first, so children go before their parents. A key that got

@@ -4,7 +4,7 @@ use crate::journal::{Entry, Journal};
 use crate::leftovers;
 use crate::merge::is_layout;
 use crate::point::{RestorePoint, Saved, Store};
-use crate::slot::{announce, missing_keys, topic, Data, Live, Machine, Slot};
+use crate::slot::{missing_keys, write_all, Data, Live, Machine, Slot};
 use std::collections::BTreeSet;
 
 /// What a theme wants changed, and what it wants that cannot be done.
@@ -87,20 +87,15 @@ pub fn commit(machine: &mut dyn Machine, store: &Store, original: &RestorePoint,
     // one, so what fell back is written a second time.
     let mut open: Vec<&(Slot, Option<Data>, Option<Data>)> = todo.iter().collect();
     for _ in 0..2 {
-        let mut topics = BTreeSet::new();
-        open.retain(|(slot, _, value)| {
-            let written = machine.write(slot, value.as_ref()).is_ok();
-            if written {
-                topics.extend(topic(slot));
-            } else {
+        let values: Vec<_> = open.iter().map(|(slot, _, value)| (slot, value.as_ref())).collect();
+        let mut accepted = write_all(machine, &values).into_iter();
+        open.retain(|(slot, ..)| {
+            let accepted = accepted.next() == Some(true);
+            if !accepted {
                 refused(&mut warnings, slot);
             }
-            written
+            accepted
         });
-        if open.is_empty() {
-            break;
-        }
-        announce(machine, &topics);
         open.retain(|(slot, before, value)| match machine.read(slot) {
             // Icons may still have been moving because of their new size.
             Ok(now) if is_layout(slot) => now != *value,

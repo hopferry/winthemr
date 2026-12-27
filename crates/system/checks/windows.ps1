@@ -72,6 +72,7 @@ public static class WinSettings {
 [void][Windows.UI.ViewManagement.UISettings, Windows.UI.ViewManagement, ContentType = WindowsRuntime]
 [void][Windows.System.UserProfile.LockScreen, Windows.System.UserProfile, ContentType = WindowsRuntime]
 
+Add-Type -AssemblyName System.Drawing
 $areas = [ordered]@{
   Cursors = 'HKCU\Control Panel\Cursors'; Mouse = 'HKCU\Control Panel\Mouse'; Desktop = 'HKCU\Control Panel\Desktop'
   Accent = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Accent'
@@ -81,6 +82,13 @@ $areas = [ordered]@{
   Dwm = 'HKCU\Software\Microsoft\Windows\DWM'; Accessibility = 'HKCU\Software\Microsoft\Accessibility'
   Sounds = 'HKCU\AppEvents'
   LockScreen = 'HKCU\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+}
+
+# What is really on the screen, not what a setting says.
+function Get-PixelBrightness([int]$X, [int]$Y) {
+  $bmp = New-Object Drawing.Bitmap 1, 1
+  $g = [Drawing.Graphics]::FromImage($bmp); $g.CopyFromScreen($X, $Y, 0, 0, $bmp.Size); $g.Dispose()
+  $bmp.GetPixel(0, 0).GetBrightness()
 }
 
 function Get-Snapshot {
@@ -109,13 +117,13 @@ function Get-Snapshot {
     AccentDark1 = "$($ui.GetColorValue('AccentDark1'))"; UiAnimations = $ui.AnimationsEnabled; Transparency = $ui.AdvancedEffectsEnabled
     IconPlaces = [WinSettings]::IconPlaces(); IconSize = $desktop.IconSize; IconsHidden = ($desktop.FolderFlags -band 0x1000) -ne 0
     LockScreen = "$([Windows.System.UserProfile.LockScreen]::OriginalImageFile)"
+    TaskbarIsLight = (Get-PixelBrightness 800 766) -ge 0.5
     Terminal = [IO.File]::ReadAllText("$env:LOCALAPPDATA\Microsoft\Windows Terminal\settings.json")
   }
   @{ Registry = $registry; Live = $live }
 }
 
 function New-EverythingTheme([string]$Folder) {
-  Add-Type -AssemblyName System.Drawing
   New-Item -ItemType Directory -Force "$Folder\assets" | Out-Null
   $bmp = New-Object Drawing.Bitmap 640, 360
   $g = [Drawing.Graphics]::FromImage($bmp); $g.Clear([Drawing.Color]::Purple); $g.Dispose()
