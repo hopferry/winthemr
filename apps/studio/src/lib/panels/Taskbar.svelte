@@ -10,6 +10,7 @@
   import Switch from '$lib/controls/Switch.svelte';
   import Tri from '$lib/controls/Tri.svelte';
   import { doc } from '$lib/state/doc.svelte';
+  import ReadyMade from './ReadyMade.svelte';
   import RulesHint from './RulesHint.svelte';
   const t = $derived(doc.theme!.taskbar);
   const MODES: [string, string][] = [['full', 'Edge to edge'], ['floating', 'Floating bar'], ['islands', 'Islands'], ['hidden', 'Hidden']];
@@ -36,4 +37,5 @@
   <Field label="Icons sit"><Segment label="Icons sit" bind:value={t.alignment} options={[{ id: null, label: 'Leave' }, { id: 'left', label: 'Left' }, { id: 'center', label: 'Middle' }]} /></Field>
   <Tri label="Hide when not used" bind:value={t.autoHide} /><Tri label="Search" yes="Show" no="Hide" bind:value={t.showSearch} /><Tri label="Task view" yes="Show" no="Hide" bind:value={t.showTaskView} /><Tri label="Widgets button" yes="Show" no="Hide" bind:value={t.showWidgetsButton} />
 </Group>
+<ReadyMade part="taskbar" />
 <RulesHint count={t.rules.length} />

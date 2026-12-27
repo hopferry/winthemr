@@ -101,7 +101,7 @@
 
   {#if solo && !solo.locked}
     <div class="frame" style="{css(solo.box)};transform:rotate({solo.turn}deg)">
-      {#each HANDLES as h (h)}<span class="handle {h}" role="presentation" onpointerdown={(e) => pull(e, solo, h)}></span>{/each}
+      {#each HANDLES.filter((h) => h.length > 1 || Math.min(solo.box.w, solo.box.h) * zoom > 58) as h (h)}<span class="handle {h}" role="presentation" onpointerdown={(e) => pull(e, solo, h)}></span>{/each}
       <span class="spin" role="presentation" onpointerdown={(e) => turn(e, solo)}></span>
     </div>
   {/if}

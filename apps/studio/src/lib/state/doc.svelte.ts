@@ -41,7 +41,7 @@ class Doc {
     this.history = new History(first);
     this.lastSaved = first;
     this.flags();
-    const hold = () => { this.held = true; }, release = () => { this.held = false; };
+    const hold = () => { this.held = true; }, release = (e: Event) => { if (e.type !== 'blur' || e.target === window) this.held = false; };
     addEventListener('pointerdown', hold, true);
     for (const e of ['pointerup', 'pointercancel', 'blur']) addEventListener(e, release, true);
     this.stop = $effect.root(() => {

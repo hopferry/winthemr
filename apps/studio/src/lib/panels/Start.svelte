@@ -9,6 +9,7 @@
   import StrokeField from '$lib/controls/StrokeField.svelte';
   import Switch from '$lib/controls/Switch.svelte';
   import { doc } from '$lib/state/doc.svelte';
+  import ReadyMade from './ReadyMade.svelte';
   import RulesHint from './RulesHint.svelte';
   const s = $derived(doc.theme!.start);
 </script>
@@ -27,6 +28,7 @@
     <Group title="Pinned"><LaunchList bind:items={s.pinned} empty="Your usual apps appear by themselves." /></Group>
   {/if}
   <Group title="Look"><FillField label="Background" bind:fill={s.background} /><StrokeField bind:stroke={s.border} /><Slider label="Round corners" min={0} max={60} bind:value={s.radius} /><ColorField label="Text" clearable="Automatic" bind:value={s.text} /></Group>
-  <RulesHint count={s.rules.length} />
 {/if}
+<ReadyMade part="start" />
+{#if s.mode === 'styled'}<RulesHint count={s.rules.length} />{/if}
 <style>.say { margin: 10px 0; }</style>

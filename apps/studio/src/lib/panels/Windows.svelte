@@ -30,8 +30,8 @@
 <h2 class="top">Windows</h2>
 <p class="hint">Real Windows settings. “Leave” keeps what people already have.</p>
 <Group title="Colours">
-  <ColorField label="Accent" clearable="Leave" bind:value={w.accent} /><Tri label="Apps" yes="Dark" no="Light" bind:value={w.darkApps} /><Tri label="Taskbar and Start" yes="Dark" no="Light" bind:value={w.darkSystem} />
-  <Tri label="Accent on title bars" bind:value={w.accentOnTitleBars} /><Tri label="Accent on taskbar" bind:value={w.accentOnTaskbar} /><Tri label="See-through effects" bind:value={w.transparency} /><Tri label="Animations" bind:value={w.animations} />
+  <ColorField label="Accent" clearable="Leave" bind:value={w.accent} /><Tri label="Apps" yes="Dark" no="Light" bind:value={w.darkApps} /><Tri label="Taskbar, Start" yes="Dark" no="Light" bind:value={w.darkSystem} />
+  <Tri label="Accent title bars" bind:value={w.accentOnTitleBars} /><Tri label="Accent taskbar" bind:value={w.accentOnTaskbar} /><Tri label="See-through" bind:value={w.transparency} /><Tri label="Animations" bind:value={w.animations} />
 </Group>
 <Group title="Windows of other apps">
   <ColorField label="Border" clearable="Leave" bind:value={w.borderColor} /><ColorField label="Title bar" clearable="Leave" bind:value={w.titleBarColor} /><ColorField label="Title text" clearable="Leave" bind:value={w.titleTextColor} />

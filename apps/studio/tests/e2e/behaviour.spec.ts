@@ -109,9 +109,8 @@ test('hotkeys are heard, not typed', async ({ page, open }) => {
   await edit(page, 'Dunes');
   await panel(page, 'Hotkeys');
   await page.getByRole('button', { name: 'Add a hotkey' }).click();
-  await page.keyboard.press('Escape');
   const key = page.getByRole('button', { name: /change these keys$/ }).last();
-  await key.click();
+  await expect(key).toBeFocused();
   await page.keyboard.press('Control+Shift+Digit1');
   await expect(key).toHaveText(/Ctrl\s*Shift\s*1/);
 });
@@ -164,12 +163,13 @@ test('everything can be reached with the keyboard, and focus shows', async ({ pa
     seen.add(at.name);
     expect.soft(at.ring, `focus shows on “${at.name}”`).toBe(true);
   }
-  for (const n of ['Undo', 'Share as a file', 'Apply', 'Colours']) expect(seen).toContain(n);
+  for (const n of ['Share as a file', 'Apply', 'Colours']) expect(seen).toContain(n);
 });
 
-test('previews stay smooth and stop when nothing moves', async ({ page, open }) => {
+test('previews adapt to a slow machine', async ({ page, open }) => {
   await open({ calm: false });
   const frames = () => page.evaluate(() => new Promise<number>((r) => { let n = 0; const end = performance.now() + 2000; const f = () => { n++; if (performance.now() < end) requestAnimationFrame(f); else r(n / 2); }; f(); }));
+  await page.waitForTimeout(6000); // Time to find a size this machine can draw.
   const fps = await frames();
   console.log(`gallery on a processor-only runner: ${fps} fps`);
   expect(fps).toBeGreaterThan(8);

@@ -90,6 +90,10 @@
   // ------------------------------------------------------------------ rules
   let part = $state<'taskbar' | 'start'>('taskbar');
   const rules = $derived(theme[part].rules);
+  const TRY: Record<'taskbar' | 'start', [string, StyleRule][]> = {
+    taskbar: [['Bold clock', { selector: 'SystemTray.DateTimeIconContent TextBlock#TimeInnerTextBlock', set: { FontWeight: 'Bold' } }], ['Bigger clock', { selector: 'SystemTray.DateTimeIconContent TextBlock#TimeInnerTextBlock', set: { FontSize: '15' } }], ['Round app buttons', { selector: 'Taskbar.TaskListButton > *#IconPanel > Border#BackgroundElement', set: { CornerRadius: '14' } }]],
+    start: [['No tint', { selector: 'StartDocked.LauncherFrame Border#AcrylicOverlay', set: { Opacity: '0' } }], ['Square search', { selector: 'StartDocked.SearchBoxToggleButton Border#BorderElement', set: { CornerRadius: '0' } }]],
+  };
   const setKey = (r: StyleRule, from: string, to: string) => { r.set = Object.fromEntries(Object.entries(r.set).map(([k, v]) => [k === from ? to : k, v])); };
 </script>
 
@@ -113,7 +117,8 @@
       {#each rules as r, i (i)}<div class="rule"><div class="row"><input class="input code" aria-label="Selector" placeholder="Taskbar.TaskListButton > Border" spellcheck="false" bind:value={r.selector} /><button class="btn flat small square" aria-label="Remove rule" onclick={() => rules.splice(i, 1)}><Icon name="close" size={14} /></button></div>
         {#each Object.entries(r.set) as [k, v] (k)}<div class="row set"><input class="input code" aria-label="Property" spellcheck="false" value={k} onchange={(e) => setKey(r, k, e.currentTarget.value.trim() || k)} /><input class="input code" aria-label="Value of {k}" spellcheck="false" value={v} oninput={(e) => (r.set[k] = e.currentTarget.value)} /><button class="btn flat small square" aria-label="Remove {k}" onclick={() => { delete r.set[k]; }}><Icon name="close" size={14} /></button></div>{/each}
         <button class="btn flat small" onclick={() => { let n = 1; while (`Property${n}` in r.set) n++; r.set[`Property${n}`] = ''; }}><Icon name="plus" size={13} />Property</button></div>
-      {:else}<p class="hint">Rules change single parts of the real taskbar or Start menu, for people who know their XAML.</p>{/each}
+      {:else}<p class="hint">Rules change single parts of the real taskbar or Start menu, for people who know their XAML. Start from one of these:</p>
+        <div class="tries">{#each TRY[part] as [name, rule] (name)}<button class="btn small" onclick={() => rules.push({ selector: rule.selector, set: { ...rule.set } })}>{name}</button>{/each}</div>{/each}
     </div>
   {/if}
 </section>
@@ -122,5 +127,5 @@
   section { display: flex; flex-direction: column; min-height: 0; min-width: 0; background: var(--panel); border-right: 1px solid var(--line); } section > :global(.cm) { flex: 1; }
   .tabs { display: flex; gap: 2px; padding: 7px 10px; border-bottom: 1px solid var(--line); } .tabs button { padding: 6px 12px; border-radius: 9px; font-weight: 650; color: var(--ink-2); } .tabs button:hover { background: var(--hover); } .tabs [aria-selected='true'], .tabs [aria-selected='true']:hover { background: var(--ink); color: var(--panel); } i { margin-left: 6px; padding: 1px 6px; border-radius: 6px; font: 700 11px var(--font); background: #d92d20; color: #fff; }
   .foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; padding: 6px 14px; border-top: 1px solid var(--line); color: var(--ink-2); font-size: 12.5px; } .wrong { background: var(--bad-bg); color: var(--bad); } .wrong b { font-family: var(--mono); font-size: 12px; } .wrong .btn { color: var(--ink); flex: none; } .none { flex: 1; display: grid; place-content: center; justify-items: center; gap: 12px; text-align: center; padding: 20px; } .pick { padding: 10px 12px; } .rules { flex: 1; padding: 0 4px 20px; } .rules > .hint, .note { margin: 6px 14px; } .note { display: flex; gap: 8px; font-weight: 600; }
-  .rule { margin: 0 12px 12px; padding: 10px; border-radius: 12px; background: var(--hover); } .set { margin: 6px 0 0 16px; } .code { font: 12.5px var(--mono); }
+  .tries { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 14px; } .rule { margin: 0 12px 12px; padding: 10px; border-radius: 12px; background: var(--hover); } .set { margin: 6px 0 0 16px; } .code { font: 12.5px var(--mono); }
 </style>

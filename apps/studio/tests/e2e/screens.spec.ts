@@ -73,6 +73,7 @@ for (const [width, height] of SIZES) for (const mode of ['light', 'dark'] as con
       await edit(page, 'Night Drive');
       for (const [i, name] of PANELS.entries()) {
         await panel(page, name);
+        if (name === 'Speed') await page.waitForTimeout(4000);
         await shoot(page, `${30 + i}-${name.toLowerCase()}`);
       }
       await panel(page, 'Mouse');
@@ -80,6 +81,7 @@ for (const [width, height] of SIZES) for (const mode of ['light', 'dark'] as con
       await page.getByRole('button', { name: 'Start from this set' }).click();
       await shoot(page, '42-pointer-maker');
       await page.getByRole('button', { name: 'Share as a file' }).click();
+      await page.getByRole('img', { name: 'Preview of My Night Drive' }).last().waitFor();
       await shoot(page, '43-share');
     });
 

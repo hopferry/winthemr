@@ -6,6 +6,7 @@
   import Slider from '$lib/controls/Slider.svelte';
   import StrokeField from '$lib/controls/StrokeField.svelte';
   import Switch from '$lib/controls/Switch.svelte';
+  import ReadyMade from './ReadyMade.svelte';
   import { doc } from '$lib/state/doc.svelte';
   const d = $derived(doc.theme!.dock);
 </script>
@@ -26,3 +27,4 @@
   <Group title="Shortcuts"><LaunchList bind:items={d.items} empty="Starts with your pinned apps." /></Group>
   <p class="hint">Move your pointer over the dock to try it.</p>
 {/if}
+<ReadyMade part="dock" />

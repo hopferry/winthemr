@@ -10,7 +10,7 @@ permissions:
   contents: read
 concurrency:
   group: studio-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 defaults:
   run:
     working-directory: apps/studio

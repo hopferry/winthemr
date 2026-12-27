@@ -76,5 +76,5 @@
   .line { width: 100%; justify-content: flex-start; margin: 4px 0; }
   .status { display: flex; gap: 8px; align-items: baseline; padding: 6px 4px 0; border-top: 1px solid var(--line); }
   .status i { width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--ink-3); } .status .up { background: #22b573; }
-  @media (max-width: 1180px) { .editing .normal span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } .editing .normal { width: 34px; padding: 0; } }
+  @media (max-width: 1180px) { .editing { gap: 2px; } .editing .title { width: 138px; } .editing .normal { padding-inline: 8px; } .wins button { width: 38px; } }
 </style>

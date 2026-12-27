@@ -3,6 +3,7 @@
 import type { Color, Dock, Fill, LaunchItem, StartMenu, Stroke } from '$lib/model';
 import { paintIcon, type IconName } from '$lib/ui/icons';
 import { render } from './bindings';
+import { mix, resolve, css } from './color';
 import { fillPath, paint, roundRect, type Box, type Ctx, type Scene } from './scene';
 import { ellipsis, fontOf } from './text';
 import { appIcon } from './widget';
@@ -51,6 +52,15 @@ export function taskbarHeight(s: Pick<Scene, 'theme'>): number {
   const t = s.theme.taskbar, d = s.theme.dock;
   if ((d.enabled && d.replaceTaskbar) || (t.styled && t.mode === 'hidden') || t.autoHide) return 0;
   return (t.styled && t.height > 0 ? t.height : 48) + (t.styled && t.mode !== 'full' ? t.margin : 0);
+}
+
+/** What the taskbar and a dock that stays in place leave free, as in Windows. */
+export function workArea(s: Pick<Scene, 'theme' | 'w' | 'h'>): Box {
+  const d = s.theme.dock, bar = taskbarHeight(s), area = { x: 0, y: 0, w: s.w, h: s.h - bar };
+  if (!d.enabled || d.autoHide) return area;
+  const deep = d.margin + d.padding * 2 + d.iconSize;
+  if (d.edge === 'left' || d.edge === 'right') { area.w -= deep; if (d.edge === 'left') area.x = deep; } else { area.h -= deep; if (d.edge === 'top') area.y = deep; }
+  return area;
 }
 
 export function paintTaskbar(ctx: Ctx, s: Scene, base: DOMMatrix, startOpen: boolean) {
@@ -187,7 +197,7 @@ export function paintStart(ctx: Ctx, s: Scene, base: DOMMatrix) {
   const plain = stock(s), own = m.mode !== 'windows';
   const fg: Color = own ? m.text ?? '$text' : plain.text;
   const layout = m.mode === 'replacement' ? m.layout : 'grid';
-  const floor = Math.max(taskbarHeight(s), 0);
+  const free = workArea(s);
   if (layout === 'radial') { radial(ctx, s, m, fg, base); return; }
   if (layout === 'launchpad') {
     surface(ctx, s, { x: 0, y: 0, w: s.w, h: s.h }, m.background, null, 0, base);
@@ -196,10 +206,14 @@ export function paintStart(ctx: Ctx, s: Scene, base: DOMMatrix) {
     grid(ctx, s, appsOf(m), { x: (s.w - cw * cols) / 2, y: s.h * 0.5 - (rows * ch) / 2 + 20, w: cw * cols, h: rows * ch }, cols, size, fg, 14);
     return;
   }
-  const w = Math.min(s.w - 24, own ? m.width : 640), wanted = own ? m.height : 700;
-  const spotlight = layout === 'spotlight', h = Math.min(s.h - floor - 24, spotlight ? Math.min(wanted, 420) : wanted);
-  const left = s.theme.taskbar.alignment === 'left' && !spotlight;
-  const b: Box = { x: left ? 12 : (s.w - w) / 2, y: spotlight ? s.h * 0.2 : s.h - floor - h - 12, w, h };
+  const w = Math.min(free.w - 24, own ? m.width : 640), wanted = own ? m.height : 700;
+  const spotlight = layout === 'spotlight', h = Math.min(free.h - 24, spotlight ? Math.min(wanted, 420) : wanted);
+  const middle = { x: free.x + (free.w - w) / 2, y: free.y + (free.h - h) / 2 }, end = { x: free.x + free.w - w - 12, y: free.y + free.h - h - 12 };
+  const x0 = s.theme.taskbar.alignment === 'left' ? free.x + 12 : middle.x;
+  // It opens beside whatever holds the Start button.
+  const edge = s.theme.dock.enabled && s.theme.dock.replaceTaskbar ? s.theme.dock.edge : 'bottom';
+  const spot = spotlight ? { x: middle.x, y: free.y + free.h / 6 } : edge === 'top' ? { x: x0, y: free.y + 12 } : edge === 'left' ? { x: free.x + 12, y: middle.y } : edge === 'right' ? { x: end.x, y: middle.y } : { x: x0, y: end.y };
+  const b: Box = { ...spot, w, h };
   surface(ctx, s, b, own ? m.background : plain.fill, own ? m.border : { color: plain.dark ? '#FFFFFF22' : '#00000018', width: 1 }, own ? m.radius : 9, base, 34);
   const pad = 28;
   let y = b.y + pad;
@@ -214,7 +228,10 @@ export function paintStart(ctx: Ctx, s: Scene, base: DOMMatrix) {
   const area = { x: b.x + pad, y, w: b.w - pad * 2, h: b.y + b.h - y - footer };
   ctx.save(); ctx.beginPath(); ctx.rect(b.x, b.y, b.w, b.h - footer + 6); ctx.clip();
   if (layout === 'list') list(ctx, s, appsOf(m), area, m.iconSize, fg);
-  else if (layout === 'tiles') tiles(ctx, s, appsOf(m), area, Math.max(2, Math.min(6, m.columns)), fg);
+  else if (layout === 'tiles') {
+    label(ctx, s, 'Pinned', area.x + 4, area.y + 6, 13, paint(s, fg), 'left', 600);
+    tiles(ctx, s, appsOf(m), { ...area, y: area.y + 28, h: area.h - 28 }, Math.max(4, Math.min(8, m.columns)), m.radius);
+  }
   else {
     const cols = own ? Math.max(3, m.columns) : 6, size = own ? m.iconSize : 32, ch = size + 44;
     const recent = !own || m.showRecent, rows = Math.max(1, Math.min(3, Math.floor((area.h - (recent ? 150 : 0)) / ch)));
@@ -263,18 +280,29 @@ function list(ctx: Ctx, s: Scene, items: LaunchItem[], b: Box, size: number, fg:
     appIcon(ctx, s, it, b.x + 12, y + 7, icon); label(ctx, s, it.name, b.x + icon + 28, y + rh / 2, 14, paint(s, fg), 'left', i ? 400 : 600, b.w - icon - 40);
   });
 }
-function tiles(ctx: Ctx, s: Scene, items: LaunchItem[], b: Box, cols: number, fg: Color) {
-  const gap = 8, cw = (b.w - gap * (cols - 1)) / cols, spans = [2, 1, 1, 1, 1, 2, 1, 2, 1, 1, 1, 1, 1, 2];
-  let col = 0, row = 0;
-  items.forEach((it, i) => {
-    const span = Math.min(cols, spans[i % spans.length]);
-    if (col + span > cols) { col = 0; row++; }
-    const t = { x: b.x + col * (cw + gap), y: b.y + row * (cw * 0.82 + gap), w: cw * span + gap * (span - 1), h: cw * 0.82 };
-    col += span;
-    if (t.y + t.h > b.y + b.h) return;
-    ctx.fillStyle = paint(s, i % 3 === 1 ? '$accent2' : i % 3 ? '$surface' : '$accent', 0.85); ctx.fill(roundRect(t, 10));
-    appIcon(ctx, s, it, t.x + t.w / 2 - 18, t.y + t.h / 2 - 24, 36); label(ctx, s, it.name, t.x + 10, t.y + t.h - 13, 12, paint(s, fg), 'left', 500, t.w - 16);
+/** Mixed sizes packed into the first free place, coloured between the two
+ *  accents. The same pattern as the engine's `start/scene.rs`. */
+function tiles(ctx: Ctx, s: Scene, items: LaunchItem[], b: Box, cols: number, radius: number) {
+  const gap = 8, unit = (b.w + gap) / cols, taken = new Set<string>(), pal = s.theme.palette;
+  const cells = (x: number, y: number, w: number, h: number) => Array.from({ length: w * h }, (_, i) => `${x + (i % w)},${y + Math.floor(i / w)}`);
+  ctx.save(); ctx.beginPath(); ctx.rect(b.x, b.y, b.w, b.h); ctx.clip();
+  items.forEach((it, n) => {
+    const [tw, th] = n % 11 === 0 ? [2, 2] : n % 11 === 3 || n % 11 === 8 ? [2, 1] : [1, 1];
+    let x = 0, y = 0;
+    while (x + tw > cols || cells(x, y, tw, th).some((c) => taken.has(c))) { x++; if (x + tw > cols) { x = 0; y++; } }
+    cells(x, y, tw, th).forEach((c) => taken.add(c));
+    const t = { x: b.x + x * unit, y: b.y + y * unit, w: tw * unit - gap, h: th * unit - gap };
+    if (t.y > b.y + b.h) return;
+    const base = mix(resolve(pal, '$accent'), resolve(pal, '$accent2'), [0, 0.7, 0.35, 1, 0.15, 0.55, 0.85][n % 7]), deep = mix(base, resolve(pal, '$bg'), 0.35);
+    const g = ctx.createLinearGradient(t.x + t.w * 0.33, t.y, t.x + t.w * 0.67, t.y + t.h);
+    g.addColorStop(0, css(base)); g.addColorStop(1, css(deep));
+    ctx.fillStyle = g; ctx.fill(roundRect(t, Math.min(radius * 0.6, t.h * 0.22)));
+    const named = t.h > 90 || t.w > t.h * 1.5, icon = t.h * (t.h > 120 ? 0.4 : 0.46);
+    appIcon(ctx, s, it, t.x + (t.w - icon) / 2, t.y + (t.h - icon) / 2 - (named ? 8 : 0), icon);
+    const light = (0.2126 * deep.r + 0.7152 * deep.g + 0.0722 * deep.b) / 255 > 0.6;
+    if (named) label(ctx, s, it.name, t.x + 10, t.y + t.h - 16, 12.5, light ? '#101018' : '#FFFFFF', 'left', 500, t.w - 20);
   });
+  ctx.restore();
 }
 function radial(ctx: Ctx, s: Scene, m: StartMenu, fg: Color, base: DOMMatrix) {
   const cx = s.w / 2, cy = s.h / 2, items = appsOf(m).slice(0, 8), r = Math.min(s.h * 0.4, m.width / 2);

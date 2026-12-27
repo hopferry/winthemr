@@ -16,7 +16,7 @@
 
 <style>
   .seg { display: inline-flex; padding: 3px; gap: 2px; border-radius: var(--r); background: var(--sink); box-shadow: inset 0 0 0 1px var(--line); }
-  .wide { display: flex; } .wide label { flex: 1; }
+  .wide { display: flex; } .wide > label { flex: 1 1 auto; padding: 0 5px; }
   label { position: relative; display: grid; place-items: center; min-height: 27px; padding: 0 10px; border-radius: 8px; font-weight: 600; font-size: 12.5px; color: var(--ink-2); white-space: nowrap; transition: background-color .15s, color .15s; }
   label:hover { color: var(--ink); background: var(--hover); }
   .on, .on:hover { background: var(--raise); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line-2), inset 0 -2px 0 var(--line); }

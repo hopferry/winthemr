@@ -2,7 +2,7 @@ name: theme
 on:
   push:
     branches: [main]
-    paths: [crates/theme/**, content/**, docs/BINDINGS.md, .github/workflows/theme.yml]
+    paths: [crates/theme/**, content/**, apps/studio/src/lib/render/**, docs/BINDINGS.md, .github/workflows/theme.yml]
   workflow_dispatch:
 permissions: { contents: read }
 concurrency:

@@ -18,7 +18,8 @@
   import TextInput from '$lib/controls/TextInput.svelte';
   import TextStyleField from '$lib/controls/TextStyleField.svelte';
   import { GLYPHS } from '$lib/render/glyphs';
-  import { app } from '$lib/state/app.svelte';
+  import { render } from '$lib/render/bindings';
+  import { app, sample } from '$lib/state/app.svelte';
   import { doc } from '$lib/state/doc.svelte';
   import Icon from '$lib/ui/Icon.svelte';
   import type { IconName } from '$lib/ui/icons';
@@ -32,7 +33,7 @@
     { type: 'calendar', label: 'Calendar', icon: 'calendar', first: { style: { ...defaultOf<object>('TextStyle'), size: 13 } }, w: 220, h: 190 }, { type: 'note', label: 'Note', icon: 'note', first: { placeholder: 'Write something…' }, w: 200, h: 100 }, { type: 'launcher', label: 'Shortcuts', icon: 'rocket', first: { items: [{ name: 'Files', icon: 'builtin:icon/files', action: { type: 'open', target: 'explorer.exe' } }, { name: 'Web', icon: 'builtin:icon/browser', action: { type: 'open', target: 'https://example.org' } }] }, w: 120, h: 60 }, { type: 'pet', label: 'Pet', icon: 'paw', first: { kind: 'cat' }, w: 200, h: 90 },
   ];
   const kindOf = (x: Layer) => KINDS.find((k) => k.type === x.content.type)!;
-  const nameOf = (x: Layer) => (x.content.type === 'text' ? x.content.text || 'Text' : kindOf(x).label);
+  const nameOf = (x: Layer) => (x.content.type === 'text' ? render(x.content.text, sample.at(20, w.props)).trim() || x.content.text || 'Text' : kindOf(x).label);
   let adding = $state(false), glyphs = $state(false);
   function add(k: (typeof KINDS)[number]) {
     const width = k.w ?? 100, height = k.h ?? 100;

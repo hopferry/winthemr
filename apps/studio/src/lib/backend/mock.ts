@@ -113,7 +113,7 @@ export const backend: Backend = {
     async editMode() {},
     async pause(on) { paused = on; },
     async stats(): Promise<Stats> {
-      const t = performance.now() / 1000, list = current?.widgets ?? [];
+      const t = performance.now() / 1000, list = (current ?? store.library[0])?.widgets ?? [];
       return {
         cpuPercent: paused ? 0 : 0.5 + (noise(t * 0.4, 2) + 1) * 0.5, memoryMb: 61 + list.length * 1.8 + noise(t * 0.2, 4) * 3, fps: paused ? 0 : 30, paused, hookActive: true,
         widgets: list.map((w, i) => ({ id: w.id, msPerSecond: paused ? 0 : (0.4 + (i % 4) * 0.9) * (1 + noise(t * 0.5, i) * 0.3) })),

@@ -59,7 +59,8 @@
 <style>
   .easy, .studio, .code { height: 100%; display: grid; min-height: 0; } .easy { grid-template-columns: clamp(300px, 27vw, 380px) minmax(0, 1fr); } .studio { grid-template-columns: 76px clamp(280px, 24vw, 350px) minmax(0, 1fr); } .code { grid-template-columns: minmax(380px, 1fr) minmax(0, 1fr); }
   .panel { background: var(--panel); border-right: 1px solid var(--line); padding: 16px 16px 40px; min-height: 0; }
-  .panel :global(.top) { font-size: 25px; margin-bottom: 12px; }
+  .panel :global(.top) { font-size: 25px; margin-bottom: 12px; } .panel > :global(details) { margin-top: 8px; } .panel > :global(.hint:has(+ details)) { margin-bottom: 14px; }
+  @media (max-height: 700px) { nav { gap: 0; padding-block: 5px; } nav button { padding: 5px 2px 4px; gap: 2px; } }
   nav { display: flex; flex-direction: column; gap: 2px; padding: 8px 6px; background: var(--panel); border-right: 1px solid var(--line); scrollbar-width: none; }
   nav button { display: grid; justify-items: center; gap: 3px; padding: 7px 2px 6px; border-radius: 10px; font-size: 11.5px; font-weight: 600; color: var(--ink-2); flex: none; transition: background-color .12s; } nav button :global(svg) { transition: transform .25s var(--spring); }
   nav button:hover { background: var(--hover); color: var(--ink); } nav button:hover :global(svg) { transform: translateY(-1px) scale(1.08); } nav .on, nav .on:hover { background: var(--sun); color: var(--on-sun); }

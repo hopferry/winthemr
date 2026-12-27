@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { newWidget } from '$lib/model';
+import { defaultOf, newWidget, type Theme } from '$lib/model';
 import { contrast, fromHsv, parseHex, paletteFrom, resolve, toHex, toHsv } from '$lib/render/color';
 import { moveTo, nearestAnchor, place, reanchor, ANCHORS } from '$lib/render/place';
+import { workArea } from '$lib/render/shell';
 import { paramValues, shaderParams, toGlsl } from '$lib/render/shader';
 import { encodeCur } from '$lib/render/cursors';
 import { align, angleTo, bounds, resize, snap, spread } from '$lib/canvas/geometry';
@@ -96,4 +97,15 @@ it('undoes and redoes', () => {
 it('moves things up and down a stack', () => {
   const go = (ids: string[], how: Parameters<typeof restack>[2]) => { const l = 'abcd'.split('').map((id) => ({ id })); restack(l, ids, how); return l.map((x) => x.id).join(''); };
   expect([go(['b'], 'up'), go(['b', 'c'], 'up'), go(['d'], 'up'), go(['c'], 'back'), go(['a', 'b'], 'front')]).toEqual(['acbd', 'adbc', 'abcd', 'cabd', 'cdab']);
+});
+
+describe('what Start may cover', () => {
+  const area = (dock: object, taskbar: object = {}) => { const theme = defaultOf<Theme>('Theme'); Object.assign(theme.dock, { enabled: true, autoHide: false, margin: 10, padding: 8, iconSize: 48, replaceTaskbar: true, ...dock }); Object.assign(theme.taskbar, taskbar); return workArea({ theme, w: 1366, h: 768 }); };
+  it('leaves out a dock that stays, on any edge', () => {
+    expect(area({ edge: 'bottom' })).toEqual({ x: 0, y: 0, w: 1366, h: 768 - 74 });
+    expect(area({ edge: 'top' })).toEqual({ x: 0, y: 74, w: 1366, h: 694 });
+    expect(area({ edge: 'left' })).toEqual({ x: 74, y: 0, w: 1292, h: 768 });
+    expect(area({ edge: 'bottom', replaceTaskbar: false }).h).toBe(768 - 48 - 74);
+  });
+  it('ignores a dock that hides', () => expect(area({ autoHide: true }).h).toBe(768));
 });

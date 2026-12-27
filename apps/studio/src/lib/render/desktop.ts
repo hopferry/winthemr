@@ -64,7 +64,7 @@ export class DesktopPainter {
   time(now = performance.now() / 1000) { return this.playing ? now - this.started : STILL_AT; }
 
   private scene(time: number): Scene {
-    return { theme: this.theme!, root: this.root, w: this.w, h: this.h, px: this.canvas.width / this.w, time, data: this.data, mouse: this.mouse, backdrop: this.backdrop, shaderWidth: this.shaderWidth, still: !this.playing };
+    return { theme: this.theme!, root: this.root, w: this.w, h: this.h, px: this.canvas.width / this.w, time, data: this.data, mouse: this.mouse, backdrop: this.backdrop, shaderWidth: Math.round(this.shaderWidth * loop.quality), still: !this.playing };
   }
 
   /** Called every animation frame; returns true while it wants more. */
@@ -74,7 +74,7 @@ export class DesktopPainter {
     const wallMoves = this.show.wallpaper && wallpaperMoves(wp), fxMoves = this.show.mouse && this.fx.busy;
     const moves = this.playing && (wallMoves || (this.show.widgets && this.theme.widgets.some(widgetMoves)));
     const second = Math.floor(now) !== Math.floor(this.last);
-    const due = this.dirty || fxMoves || (moves && now - this.last >= 0.94 / this.maxFps) || (this.playing && second);
+    const due = this.dirty || fxMoves || (moves && now - this.last >= 0.94 / Math.min(this.maxFps, loop.fps())) || (this.playing && second);
     if (due) { this.paint(now, wallMoves); this.last = now; }
     return moves || this.playing || fxMoves;
   }
@@ -132,14 +132,28 @@ export async function snapshot(theme: Theme, root: string, data: DataSource, wid
 export function paintAlone(ctx: Ctx, s: Scene, w: Widget, b: Box, hover = false) { paintWidget(ctx, s, w, b, hover, ctx.getTransform()); }
 
 class Loop {
+  /** Share of the full shader size. Drops on a PC that cannot keep up. */
+  quality = 1;
+  private before = 0;
+  private slow = 0;
   private all = new Set<DesktopPainter>();
   private id = 0;
   add(p: DesktopPainter) { this.all.add(p); this.wake(); }
   delete(p: DesktopPainter) { this.all.delete(p); }
+  /** Behind another window a preview need not be smooth. */
+  fps() { return !document.hasFocus() ? 10 : this.quality <= 0.25 ? 15 : 60; }
+  private measure(now: number) {
+    const took = now - this.before;
+    this.before = now;
+    // A long gap means the window slept, not that it was busy.
+    this.slow = took > 0.045 && took < 1.5 ? this.slow + 1 : Math.max(0, this.slow - 1);
+    if (this.slow >= 5 && this.quality > 0.25) { this.quality = Math.max(0.25, this.quality * 0.6); this.slow = 0; }
+  }
   wake() { this.id ||= requestAnimationFrame(this.run); }
   private run = () => {
     this.id = 0;
     const now = performance.now() / 1000;
+    this.measure(now);
     let more = false;
     for (const p of this.all) { try { more = p.tick(now) || more; } catch (e) { console.error('Preview failed', e); } }
     if (more) this.wake();

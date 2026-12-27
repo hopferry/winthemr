@@ -24,11 +24,11 @@
 <p class="hint">Work anywhere in Windows while the theme is on.</p>
 {#each list as h, i (i)}
   <div class="key">
-    <div class="row"><button class={['btn', 'grow', { on: hearing === i }]} onclick={() => (hearing = hearing === i ? -1 : i)} onkeydown={(e) => hear(e, i)} onblur={() => { if (hearing === i) hearing = -1; }} aria-label="{h.keys.split('+').join(' ')}, change these keys">{#if hearing === i}Press the keys…{:else}{#each h.keys.split('+') as k, n (n)}<kbd>{k}</kbd>{' '}{/each}{/if}</button><button class="btn flat square" aria-label="Remove {h.keys}" onclick={() => list.splice(i, 1)}><Icon name="close" size={16} /></button></div>
+    <div class="row"><button class={['btn', 'grow', { on: hearing === i }]} {@attach (el) => { if (hearing === i) el.focus(); }} onclick={() => (hearing = hearing === i ? -1 : i)} onkeydown={(e) => hear(e, i)} onblur={() => { if (hearing === i) hearing = -1; }} aria-label="{h.keys.split('+').join(' ')}, change these keys">{#if hearing === i}Press the keys…{:else}{#each h.keys.split('+') as k, n (n)}<kbd>{k}</kbd>{' '}{/each}{/if}</button><button class="btn flat square" aria-label="Remove {h.keys}" onclick={() => list.splice(i, 1)}><Icon name="close" size={16} /></button></div>
     {#if twice(h.keys)}<p class="twice">These keys are used twice.</p>{/if}
     <ActionField label="Does" bind:action={h.action} />
   </div>
 {:else}<p class="none">None yet. Try one that opens Start, or switches to another theme.</p>{/each}
 <button class="btn main" onclick={add}><Icon name="plus" size={16} />Add a hotkey</button>
 
-<style>.key { padding: 12px 0; border-bottom: 1px solid var(--line); } .on { background: var(--sun); color: var(--on-sun); } .twice { color: var(--bad); font-weight: 600; margin-top: 6px; } .none { margin: 18px 0; } .btn.main { margin-top: 16px; }</style>
+<style>.key > .row { margin-bottom: 8px; } .key { padding: 12px 0; border-bottom: 1px solid var(--line); } .on { background: var(--sun); color: var(--on-sun); } .twice { color: var(--bad); font-weight: 600; margin-top: 6px; } .none { margin: 18px 0; } .btn.main { margin-top: 16px; }</style>
