@@ -15,17 +15,20 @@ const ps = (code) => execFileSync('powershell', ['-NoProfile', '-Command', code]
 const desktop = resolve('../../scripts/ci/desktop.ps1');
 const shoot = (name) => ps(`. '${desktop}'; Save-Screenshot '${join(shots, name)}.png'`);
 const running = (name) => Number(ps(`@(Get-Process '${name}' -ErrorAction SilentlyContinue).Count`));
-const until = async (what, test, ms = 20_000) => { const end = Date.now() + ms; for (;;) { try { const v = await test(); if (v) return v; } catch { /* not yet */ } if (Date.now() > end) throw new Error(`Waited too long for: ${what}`); await wait(150); } };
+const until = async (what, test, ms = 20_000) => { const end = Date.now() + ms; let last = ''; for (;;) { try { const v = await test(); if (v) return v; } catch (e) { last = e.message; } if (Date.now() > end) throw new Error(`Waited too long for: ${what}. ${last}`); await wait(150); } };
 const ok = (what, good) => { if (!good) throw new Error(`Failed: ${what}`); console.log(`ok  ${what}`); };
 
-ps(`. '${desktop}'; Clear-Desktop`);
+ps(`Get-Process wsl, WindowsTerminal -ErrorAction SilentlyContinue | Stop-Process -Force; . '${desktop}'; Clear-Desktop`);
+// Some WebView2 versions read only the registry, others only the environment.
+const policy = 'HKCU:\\Software\\Policies\\Microsoft\\Edge\\WebView2\\AdditionalBrowserArguments';
+ps(`New-Item -Force '${policy}' | Out-Null; Set-ItemProperty '${policy}' 'WinThemr.exe' '--remote-debugging-port=${port}'`);
 const begin = Date.now();
 const app = spawn(join(here, 'WinThemr.exe'), [], { env, stdio: 'inherit' });
 let gone = false;
 app.on('exit', () => (gone = true));
 let browser;
 try {
-  browser = await until('the window', () => chromium.connectOverCDP(`http://127.0.0.1:${port}`), 40_000);
+  browser = await until('the window', () => chromium.connectOverCDP(`http://127.0.0.1:${port}`, { timeout: 5000 }), 40_000);
   const page = await until('the page', () => browser.contexts()[0].pages().find((p) => p.url().startsWith('http://tauri.localhost')));
   const problems = [];
   page.on('pageerror', (e) => problems.push(e.message)); page.on('console', (m) => { if (m.type() === 'error') problems.push(m.text()); });
@@ -51,6 +54,12 @@ try {
   await page.getByText('processor', { exact: true }).waitFor();
   await wait(3000);
   shoot('real-3-speed');
+
+  await page.getByRole('navigation').getByRole('button', { name: 'Widgets' }).click();
+  await page.getByRole('button', { name: 'Arrange on my desktop' }).click();
+  await page.getByRole('button', { name: 'Done arranging' }).click();
+  await page.getByRole('button', { name: 'Arrange on my desktop' }).waitFor();
+  ok('widgets can be arranged on the desktop', true);
 
   await page.getByRole('button', { name: 'Apply', exact: true }).click();
   await until('the theme to be applied', () => JSON.parse(readFileSync(join(data, 'state.json'), 'utf8')).theme?.meta.id === 'my-paper-hills', 60_000);
@@ -85,6 +94,7 @@ try {
 } catch (e) {
   try { shoot('real-failed'); } catch { /* the first error matters more */ }
   console.error(e);
+  if (!browser) console.log(ps(`Get-CimInstance Win32_Process -Filter "Name like 'msedgewebview2%'" | Select-Object -First 2 -ExpandProperty CommandLine; Get-NetTCPConnection -State Listen -LocalAddress 127.0.0.1 | Out-String; Get-ItemProperty 'HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\EdgeUpdate\\Clients\\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}' -ErrorAction SilentlyContinue | Select-Object -ExpandProperty pv`));
   process.exitCode = 1;
 } finally {
   if (!gone) app.kill();

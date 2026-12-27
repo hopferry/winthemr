@@ -23,7 +23,8 @@
   }
 </script>
 
-<svelte:window onkeydown={key} />
+<!-- A page menu with Reload and Print has no place in an app. -->
+<svelte:window onkeydown={key} oncontextmenu={(e) => { if (!(e.target as HTMLElement).closest('input, textarea, .selectable, .cm')) e.preventDefault(); }} />
 
 <div class="app">
   <TopBar />

@@ -30,6 +30,7 @@ class App {
   working = $state<'apply' | 'restore' | 'export' | null>(null);
   incoming = $state.raw<Incoming | null>(null);
   dragging = $state(false);
+  arranging = $state(false);
   maximized = $state(false);
   livePreview = $state(remember('live', true));
   toasts = $state<Toast[]>([]);
@@ -67,6 +68,8 @@ class App {
   private async copyOf(theme: Theme, name: string) {
     const copy = clone(theme);
     Object.assign(copy.meta, this.fresh(name || 'My theme'), { preview: null });
+    // Yours now; a theme from someone else keeps its maker's name.
+    if (!this.isMine(theme.meta.id)) copy.meta.author = '';
     await backend.duplicate(theme.meta.id, copy);
     this.library = [copy, ...this.library];
     return copy;
@@ -115,7 +118,19 @@ class App {
       backend.engine.preview(doc.plain()).then(() => this.checkEngine(), (e) => { console.warn('Live preview', e); void this.checkEngine(); });
     }, 180);
   }
+  /** Widgets are being dragged on the real desktop. Moves come back as events. */
+  async arrange(on: boolean) {
+    try {
+      if (on) { this.previewing = true; await backend.engine.preview(doc.plain()); }
+      await backend.engine.editMode(on);
+      this.arranging = on;
+      if (on) this.toast('Drag widgets on your desktop. Moves show up here too.');
+    } catch (e) { this.arranging = false; this.fail('Could not do that.', e); }
+    void this.checkEngine();
+  }
+
   async stopPreview() {
+    if (this.arranging) { this.arranging = false; await backend.engine.editMode(false).catch((e) => console.warn(e)); }
     clearTimeout(this.previewTimer);
     if (!this.previewing) return;
     this.previewing = false;

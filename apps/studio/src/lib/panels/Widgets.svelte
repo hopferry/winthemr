@@ -7,6 +7,7 @@
   import Switch from '$lib/controls/Switch.svelte';
   import TextInput from '$lib/controls/TextInput.svelte';
   import { ANCHORS, reanchor } from '$lib/render/place';
+  import { app } from '$lib/state/app.svelte';
   import { doc } from '$lib/state/doc.svelte';
   import Icon from '$lib/ui/Icon.svelte';
   import AddWidgets from './AddWidgets.svelte';
@@ -35,6 +36,7 @@
   <h2 class="top">Widgets</h2>
   {#if doc.selected.length > 1}<p class="hint many">{doc.selected.length} widgets picked. Drag any one to move them together.</p>{/if}
   <Group title="On this screen">
+    {#if here.length && app.engine !== 'missing'}<button class="btn wide" aria-pressed={app.arranging} onclick={() => app.arrange(!app.arranging)}><Icon name={app.arranging ? 'check' : 'monitor'} size={16} />{app.arranging ? 'Done arranging' : 'Arrange on my desktop'}</button>{/if}
     <ul>{#each [...here].reverse() as x (x.id)}<li class={{ on: doc.selected.includes(x.id) }}><button class="name" onclick={() => (doc.selected = [x.id])}><Icon name={x.locked ? 'lock' : 'widgets'} size={16} /><span class="cut">{x.name}</span></button><button class="btn flat small square" aria-label="Open the layers of {x.name}" title="Open its layers" onclick={() => doc.enter(x.id)}><Icon name="shape" size={15} /></button><button class="btn flat small square" aria-label="Delete {x.name}" title="Delete" onclick={() => { doc.selected = [x.id]; doc.removeSelected(); }}><Icon name="trash" size={15} /></button></li>{:else}<li class="hint none">Nothing yet. Add one below.</li>{/each}</ul>
   </Group>
   <Group title="Add one"><button class="btn wide" onclick={blank}><Icon name="plus" size={16} />Build from nothing</button><AddWidgets /></Group>

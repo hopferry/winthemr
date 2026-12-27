@@ -56,9 +56,9 @@ jobs:
     env: { CHROME: /usr/bin/google-chrome }
     steps: *browser
 
-  windows:
-    name: Windows ${{ matrix.arch }}
-    strategy:
+  build:
+    name: Build ${{ matrix.arch }}
+    strategy: &both
       fail-fast: false
       matrix: { include: [{ os: windows-2025, arch: x64 }, { os: windows-11-arm, arch: arm64 }] }
     runs-on: ${{ matrix.os }}
@@ -88,9 +88,24 @@ jobs:
           New-Item -ItemType Directory program | Out-Null
           Copy-Item src-tauri/target/release/WinThemr.exe, ../../target/release/winthemr-engine.exe program
           Get-ChildItem program | Select-Object Name, Length
+      - uses: actions/upload-artifact@v4
+        with: { name: "studio-${{ matrix.arch }}", path: apps/studio/program }
+
+  # The real window and the real engine on a real desktop.
+  windows:
+    name: Windows ${{ matrix.arch }}
+    needs: build
+    strategy: *both
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm, cache-dependency-path: apps/studio/package-lock.json }
+      - uses: actions/download-artifact@v4
+        with: { name: "studio-${{ matrix.arch }}", path: apps/studio/program }
+      - run: npm ci --no-audit --no-fund
       - run: node tests/windows/app.mjs program
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "windows-${{ matrix.arch }}", path: apps/studio/shots, if-no-files-found: ignore }
-      - uses: actions/upload-artifact@v4
-        with: { name: "studio-${{ matrix.arch }}", path: apps/studio/src-tauri/target/release/WinThemr.exe }
