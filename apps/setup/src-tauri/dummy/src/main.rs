@@ -1,5 +1,5 @@
 //! Plays the studio, engine or hook, depending on its file name, so setup can
-//! be tested on its own. It writes what it was asked to do to `WT_DUMMY_LOG`.
+//! be tested on its own. Its engine really changes Windows settings, and it writes what it was asked to do to `WT_DUMMY_LOG`.
 #![windows_subsystem = "windows"]
 
 #[cfg(windows)]
@@ -18,6 +18,7 @@ fn main() {
     match (exe.file_name().unwrap().to_str().unwrap(), args.first().map(String::as_str)) {
         ("winthemr-engine.exe", _) if broken => std::process::exit(3),
         ("winthemr-engine.exe", None) => engine(&note),
+        ("winthemr-engine.exe", Some("restore")) => { winthemr_system::restore_windows(); }
         (_, Some("--hang")) => thread::sleep(Duration::from_secs(120)),
         _ => {}
     }
@@ -41,7 +42,8 @@ fn engine(note: &dyn Fn(&str)) {
             let request: Request = serde_json::from_str(&line).unwrap();
             let answer = match &request {
                 Request::Ping => Response::Pong { version: "dummy".into() },
-                Request::Apply { theme, .. } => { note(&format!("apply {}", theme.meta.id)); Response::Applied { warnings: vec![] } }
+                Request::Apply { theme, .. } => { note(&format!("apply {}", theme.meta.id));
+                    Response::Applied { warnings: winthemr_system::apply(theme, std::path::Path::new("")) } }
                 _ => Response::Ok,
             };
             let _ = writeln!(answers, "{}", serde_json::to_string(&answer).unwrap());

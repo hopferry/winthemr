@@ -12,7 +12,11 @@ pub fn run(args: &Args) -> i32 {
     let Some(dir) = uninstall::find() else { system::message("WinThemr isn't installed."); return Code::Failed as i32 };
     if !system::ask("Remove WinThemr?\n\nYour desktop goes back to how it was. Your themes are kept.") { return Code::Failed as i32; }
     match uninstall::run(&uninstall::Options { dir, remove_data: false }, &|_| ()) {
-        Ok(_) => { system::message("WinThemr is gone and your desktop is back."); 0 }
+        Ok(removed) => {
+            let text = if removed.notes.is_empty() { "WinThemr is gone and your desktop is back.".into() } else { format!("WinThemr is gone.\n\n{}", removed.notes.join("\n")) };
+            system::message(&text);
+            removed.exit_code
+        }
         Err(fail) => { system::message(&fail.message); fail.code as i32 }
     }
 }

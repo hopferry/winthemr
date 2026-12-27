@@ -106,7 +106,7 @@
             <button class="secondary" onclick={() => finish()}>Cancel</button>
           </Message>
         {:else if screen === 'removed'}
-          <Message mood="happy" title="All clean." text="Your desktop is back how it was. Thanks for trying WinThemr." {notes}>
+          <Message mood="happy" title={notes.length ? 'WinThemr is gone.' : 'All clean.'} text={notes.length ? 'There is something you should know:' : 'Your desktop is back how it was. Thanks for trying WinThemr.'} {notes}>
             <button class="primary" onclick={() => finish()}>Close</button>
           </Message>
         {/if}

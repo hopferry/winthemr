@@ -90,15 +90,15 @@ pub struct Choices { dir: PathBuf, theme: Option<String>, autostart: bool, deskt
 #[derive(Serialize)]
 pub struct Problem { message: String, log: Option<PathBuf> }
 
-/// Runs a job on its own thread and keeps the window open meanwhile.
-async fn work(app: AppHandle, job: impl FnOnce(&State) -> Outcome<Vec<String>> + Send + 'static) -> Result<Vec<String>, Problem> {
+/// Runs a job, which gives notes and an exit code, on its own thread and keeps the window open meanwhile.
+async fn work(app: AppHandle, job: impl FnOnce(&State) -> Outcome<(Vec<String>, i32)> + Send + 'static) -> Result<Vec<String>, Problem> {
     let result = tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<State>();
         state.busy.store(true, Ordering::SeqCst);
         let result = job(&state);
         state.busy.store(false, Ordering::SeqCst);
-        *state.exit_code.lock().unwrap() = result.as_ref().map_or_else(|f| f.code as i32, |_| 0);
-        result
+        *state.exit_code.lock().unwrap() = result.as_ref().map_or_else(|f| f.code as i32, |(_, code)| *code);
+        result.map(|(notes, _)| notes)
     }).await.unwrap_or_else(|e| Err(Fail::because("Something unexpected went wrong.", e)));
     result.map_err(|fail| {
         log::line(format!("error: {fail}"));
@@ -113,13 +113,13 @@ pub async fn install(app: AppHandle, choices: Choices, progress: Channel<Progres
             dir: choices.dir, theme: choices.theme, autostart: choices.autostart, desktop_shortcut: choices.desktop_shortcut,
             allow_downgrade: choices.allow_downgrade || state.args.allow_downgrade, fail_at: state.args.fail_at.clone(),
         };
-        install::run(&options, &payload()?, &|p| { let _ = progress.send(p); })
+        install::run(&options, &payload()?, &|p| { let _ = progress.send(p); }).map(|notes| (notes, 0))
     }).await
 }
 
 #[tauri::command]
 pub async fn uninstall(app: AppHandle, dir: PathBuf, remove_data: bool, progress: Channel<Progress>) -> Result<Vec<String>, Problem> {
-    work(app, move |_| uninstall::run(&uninstall::Options { dir, remove_data }, &|p| { let _ = progress.send(p); })).await
+    work(app, move |_| uninstall::run(&uninstall::Options { dir, remove_data }, &|p| { let _ = progress.send(p); }).map(|r| (r.notes, r.exit_code))).await
 }
 
 /// The switch on the last screen.

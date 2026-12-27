@@ -22,7 +22,7 @@ One exe that installs, updates and removes WinThemr for the current user, withou
 
 If anything up to step 4 fails, all of it is undone. If setup itself is killed, the next run undoes it.
 
-Uninstalling detaches the hook, runs `winthemr-engine.exe restore`, and if that fails restores Windows from setup itself. It then removes the files listed in `install.json`. Themes stay unless you say otherwise.
+Uninstalling first detaches the hook and runs `winthemr-engine.exe restore`. If the engine fails, or `restore\journal.json` still lists changed settings afterwards, setup restores Windows itself through `crates/system`. Only then are files deleted: the ones listed in `install.json`, and the data folder except the themes. If some settings can't be put back, `restore\` and `applied\` stay, because the settings still point there and a new install can try again.
 
 ## Silent mode
 ```
@@ -39,5 +39,6 @@ uninstall.exe --uninstall --silent [--remove-data]
 | 5 | Not enough disk space |
 | 6 | Uninstalled, but some files are still in use |
 | 7 | Setup is already running |
+| 8 | Uninstalled, but some Windows settings could not be put back |
 
 The log is `%LOCALAPPDATA%\WinThemr\logs\setup.log`, or `%TEMP%\WinThemr-uninstall.log` when an uninstall fails. `--log <file>` puts it elsewhere.

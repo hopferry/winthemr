@@ -16,6 +16,8 @@ pub enum Code {
     /// Uninstalled, but some files could not be deleted yet.
     LeftOvers = 6,
     AlreadyRunning = 7,
+    /// Uninstalled, but Windows would not take back every setting.
+    NotRestored = 8,
 }
 
 #[derive(Debug, Clone)]

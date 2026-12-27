@@ -33,6 +33,10 @@ function Get-State {
   $links = foreach ($l in $startLink, $deskLink) { if (Test-Path $l) { (Get-FileHash $l).Hash } }
   @($files; $keys; $links; Get-RunValue) -join "`n"
 }
+# Settings a theme changes, as text.
+function Get-Look {
+  @(foreach ($k in 'Control Panel\Cursors', 'Software\Microsoft\Windows\CurrentVersion\Themes\Personalize', 'Software\Microsoft\Windows\DWM', 'AppEvents\Schemes') { reg query "HKCU\$k" /ve 2>$null; reg query "HKCU\$k" }) -join "`n"
+}
 function Wait-Until([scriptblock]$Condition) { foreach ($i in 1..150) { if (& $Condition) { return $true }; Start-Sleep -Milliseconds 200 }; $false }
 function Test-NothingLeft {
   Check 'registry is clean' (-not (Test-Path $uninstallKey) -and -not (Test-Path HKCU:\Software\Classes\.winthemr) -and -not (Test-Path HKCU:\Software\Classes\WinThemr.Theme) -and -not (Get-RunValue))
@@ -114,8 +118,10 @@ Check 'version is 0.1.0' ((Get-ItemProperty $uninstallKey).DisplayVersion -eq '0
 Check 'autostart and shortcut are kept' ((Get-RunValue) -and (Test-Path $deskLink))
 
 Part 'First look'
+$ownLook = Get-Look
 Check 'exit code 0' ((Invoke-Exe $v2 '--silent --theme northern-lights') -eq 0)
 Check 'engine was asked to show it' ((Get-Notes) -contains 'winthemr-engine: apply northern-lights')
+Check 'Windows settings really changed' ((Get-Look) -ne $ownLook -and (Test-Path "$data\restore\original.json"))
 
 Part 'Uninstall with a broken engine, from Settings'
 New-Item -ItemType Directory -Force "$data\library\mine", "$data\hook", "$data\webview" | Out-Null
@@ -129,10 +135,22 @@ Check 'exit code 0' ((Invoke-Exe $exe $rest) -eq 0)
 Remove-Item Env:WT_DUMMY_BROKEN
 $notes = @(Get-Notes)
 Check 'hook detached first, then the engine restores' ($notes.IndexOf('winthemr-hook: detach') -ge 0 -and $notes.IndexOf('winthemr-hook: detach') -lt $notes.IndexOf('winthemr-engine: restore'))
+Check 'setup itself put the settings back' ((Get-Look) -eq $ownLook)
 Check 'program folder is gone' (-not (Test-Path $dir))
 Check 'themes are kept' (Test-Path "$data\library\mine\theme.json")
 Check 'working data is gone' (-not (Test-Path "$data\hook") -and -not (Test-Path "$data\logs") -and -not (Test-Path "$data\state.json") -and -not (Test-Path "$data\webview"))
 Test-NothingLeft
+
+Part 'Settings that can not be put back'
+Check 'install' ((Invoke-Exe $v2 '--silent --theme night-drive') -eq 0)
+[void](New-Item -ItemType Directory -Force "$data\applied")
+Copy-Item "$data\restore" "$env:RUNNER_TEMP\restore" -Recurse
+Remove-Item "$data\restore\journal.json"; Set-Content "$data\restore\original.json" 'damaged'
+Check 'exit code 8' ((Invoke-Exe "$dir\uninstall.exe" '--uninstall --silent --remove-data') -eq 8)
+Check 'WinThemr is gone' (-not (Test-Path $dir) -and -not (Test-Path $uninstallKey))
+Check 'undo records and files in use are kept' ((Test-Path "$data\restore\original.json") -and (Test-Path "$data\applied"))
+Remove-Item "$data\restore" -Recurse; Copy-Item "$env:RUNNER_TEMP\restore" "$data\restore" -Recurse
+Check 'a new install can still put them back' ((Invoke-Exe $v2 '--silent') -eq 0 -and (Invoke-Exe "$dir\uninstall.exe" '--uninstall --silent') -eq 0 -and (Get-Look) -eq $ownLook)
 
 Part 'Odd folder name, then remove everything'
 # Written as a code so that Windows PowerShell reads it right.

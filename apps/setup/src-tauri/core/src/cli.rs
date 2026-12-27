@@ -18,7 +18,8 @@ WinThemr Setup
 
 Exit codes: 0 done, 1 failed and undone, 2 bad arguments, 3 newer version
 installed, 4 WinThemr is still open, 5 disk full, 6 uninstalled but some files
-are still in use, 7 setup is already running.";
+are still in use, 7 setup is already running, 8 uninstalled but some Windows
+settings could not be put back.";
 
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Args {

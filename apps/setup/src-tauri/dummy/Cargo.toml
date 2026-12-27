@@ -9,5 +9,6 @@ publish = false
 [target.'cfg(windows)'.dependencies]
 winthemr-setup-core = { path = "../core" }
 winthemr-theme.workspace = true
+winthemr-system.workspace = true
 serde_json.workspace = true
 windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Storage_FileSystem", "Win32_System_IO", "Win32_System_Pipes", "Win32_Security"] }

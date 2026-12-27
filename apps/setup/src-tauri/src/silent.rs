@@ -3,9 +3,9 @@ use winthemr_setup_core::{cli::Args, error::Code, install, log, looks, paths, pa
 
 pub fn run(args: &Args) -> i32 {
     system::use_parent_console();
-    let result = if args.uninstall { remove(args) } else { add(args) };
+    let result = if args.uninstall { remove(args) } else { add(args).map(|notes| (notes, 0)) };
     match result {
-        Ok(notes) => { notes.iter().for_each(|n| println!("{n}")); 0 }
+        Ok((notes, code)) => { notes.iter().for_each(|n| println!("{n}")); code }
         Err(fail) => {
             log::line(format!("error: {fail}"));
             eprintln!("{}", fail.message);
@@ -37,7 +37,7 @@ fn add(args: &Args) -> Outcome<Vec<String>> {
     install::run(&options, &payload, &|_| ())
 }
 
-fn remove(args: &Args) -> Outcome<Vec<String>> {
+fn remove(args: &Args) -> Outcome<(Vec<String>, i32)> {
     let dir = args.dir.clone().or_else(uninstall::find).ok_or_else(|| Fail::new(Code::Failed, "WinThemr isn't installed."))?;
-    uninstall::run(&uninstall::Options { dir, remove_data: args.remove_data }, &|_| ())
+    uninstall::run(&uninstall::Options { dir, remove_data: args.remove_data }, &|_| ()).map(|r| (r.notes, r.exit_code))
 }

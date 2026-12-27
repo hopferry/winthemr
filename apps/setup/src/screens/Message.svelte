@@ -18,6 +18,6 @@
   section { position: absolute; inset: 40px 0 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding-bottom: 26px; text-align: center; }
   h1 { margin-top: 26px; }
   p { margin-top: 12px; max-width: 32em; font-size: 16px; color: rgb(255 255 255 / 0.86); }
-  .note { font-size: 13.5px; color: #ffe3b8; }
+  .note { max-width: 46em; font-size: 13.5px; color: #ffe3b8; }
   .buttons { display: flex; gap: 8px; margin-top: 28px; }
 </style>
