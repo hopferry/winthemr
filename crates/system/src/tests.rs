@@ -240,8 +240,8 @@ fn an_older_point_brings_its_theme_back() {
     assert_eq!(pc, red);
     dir.restore(&mut pc);
     assert_eq!(pc, start);
-    let ids: Vec<String> = store.list().into_iter().map(|p| p.id).collect();
-    assert_eq!(ids, [point.id.as_str(), "original"]);
+    let points = store.list();
+    assert!(points.contains(&point) && points.last().unwrap().is_original());
 }
 
 #[test]
@@ -268,6 +268,15 @@ fn what_windows_does_by_itself_is_undone_too() {
     dir.apply(&mut pc, &theme());
     assert_eq!(dir.restore(&mut pc), Vec::<String>::new());
     assert_eq!(pc, start);
+}
+
+#[test]
+fn a_value_that_falls_back_is_written_again() {
+    let (dir, mut pc) = (Folder::new(), pc());
+    let mode = Slot::reg(PERSONALIZE, "AppsUseLightTheme");
+    pc.side_effects = vec![(mode.clone(), Data::dword(1))];
+    assert_eq!(dir.apply(&mut pc, &theme()), Vec::<String>::new());
+    assert_eq!(pc.get(&mode), Some(&Data::dword(0)));
 }
 
 #[test]
@@ -341,7 +350,12 @@ fn files_of_older_themes_are_tidied_but_never_ones_in_use() {
         assert!(std::fs::metadata(current).is_ok());
         assert_eq!(made(), expected);
     }
+    // Restore points still need them. Without those, they go.
     dir.restore(&mut pc);
     dir.apply(&mut pc, &accent("#ff0000"));
+    assert_eq!(made(), 2);
+    std::fs::remove_dir_all(dir.0.join("restore/points")).unwrap();
+    dir.restore(&mut pc);
+    dir.apply(&mut pc, &accent("#00ff00"));
     assert_eq!(made(), 0);
 }

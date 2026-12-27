@@ -4,7 +4,7 @@
 //!   restore point. The first one ever is kept as `restore\original.json`.
 //! * [`apply`] changes what the theme asks for. It never fails as a whole: it
 //!   returns plain-language warnings for the parts it could not do. It takes
-//!   the original restore point by itself when there is none yet.
+//!   a restore point first, so calling `capture` before it is not needed.
 //! * [`restore_windows`] undoes everything WinThemr changed ("Restore Windows"
 //!   button, uninstaller). [`restore`] goes back to one chosen restore point.
 //!
@@ -88,11 +88,9 @@ pub fn restore_windows() -> Vec<String> {
 
 fn apply_on(machine: &mut dyn Machine, store: &Store, theme: &Theme, root: &Path, made: &Path) -> anyhow::Result<Vec<String>> {
     let _lock = store.lock()?;
-    let original = match store.original() {
-        Some(point) => point,
-        None => commit::take_point(machine, store, now())
-            .map_err(|e| e.context("WinThemr could not save a restore point, so it left Windows settings alone."))?,
-    };
+    let point = commit::take_point(machine, store, now())
+        .map_err(|e| anyhow::anyhow!("WinThemr could not save a restore point, so it left Windows settings alone. ({e})"))?;
+    let original = store.original().unwrap_or(point);
     let plan = look::plan(&look::Context { machine, theme, root, made: made.to_path_buf() });
     let warnings = commit::commit(machine, store, &original, plan);
     store.tidy(made);

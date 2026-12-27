@@ -81,24 +81,32 @@ pub fn commit(machine: &mut dyn Machine, store: &Store, original: &RestorePoint,
         return warnings;
     }
 
-    let mut topics = BTreeSet::new();
-    for (slot, _, value) in &todo {
-        match machine.write(slot, value.as_ref()) {
-            Ok(()) => topics.extend(topic(slot)),
-            Err(_) => refused(&mut warnings, slot),
+    // A late answer to an earlier change can overwrite a new value with the old
+    // one, so what fell back is written a second time.
+    let mut open: Vec<&(Slot, Option<Data>, Option<Data>)> = todo.iter().collect();
+    for _ in 0..2 {
+        let mut topics = BTreeSet::new();
+        open.retain(|(slot, _, value)| {
+            let written = machine.write(slot, value.as_ref()).is_ok();
+            if written {
+                topics.extend(topic(slot));
+            } else {
+                refused(&mut warnings, slot);
+            }
+            written
+        });
+        if open.is_empty() {
+            break;
         }
-    }
-    if !todo.is_empty() {
         announce(machine, &topics);
+        open.retain(|(slot, before, _)| matches!(machine.read(slot), Ok(now) if now == *before));
     }
+    open.iter().for_each(|(slot, ..)| refused(&mut warnings, slot));
 
     // Windows adjusts some values, and derives others from what was written.
     // Those are WinThemr's doing too, so they belong in the journal.
-    for (slot, before, _) in &todo {
+    for (slot, ..) in &todo {
         if let Ok(now) = machine.read(slot) {
-            if now == *before {
-                refused(&mut warnings, slot);
-            }
             journal.also_wrote(slot, &now);
         }
     }

@@ -48,6 +48,7 @@ mod pointer {
     use windows::Win32::Graphics::Direct3D::D3D_DRIVER_TYPE_UNKNOWN;
     use windows::Win32::Graphics::Direct3D11::{D3D11CreateDevice, D3D11_CREATE_DEVICE_FLAG, D3D11_SDK_VERSION};
     use windows::Win32::Graphics::Dxgi::*;
+    use windows::Win32::UI::Input::KeyboardAndMouse::{mouse_event, MOUSEEVENTF_MOVE};
     use windows::Win32::UI::WindowsAndMessaging::SetCursorPos;
 
     pub fn on_screen() -> Result<String> {
@@ -60,6 +61,8 @@ mod pointer {
                 let mut device = None;
                 D3D11CreateDevice(&adapter, D3D_DRIVER_TYPE_UNKNOWN, Default::default(), D3D11_CREATE_DEVICE_FLAG(0), None, D3D11_SDK_VERSION, Some(&mut device), None, None)?;
                 let copy = output.cast::<IDXGIOutput1>()?.DuplicateOutput(&device.context("no device")?)?;
+                // Without a mouse, Windows hides the pointer until one moves.
+                mouse_event(MOUSEEVENTF_MOVE, 5, 5, 0, 0);
                 for i in 0..30 {
                     let _ = SetCursorPos(990 + i, 8);
                     let (mut info, mut frame) = (DXGI_OUTDUPL_FRAME_INFO::default(), None);
