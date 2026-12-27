@@ -76,6 +76,8 @@ struct Shown { slots: Vec<WallpaperSlot>, palette: BTreeMap<String, String>, roo
 
 /// Shader time starts over after this, so its fractions stay precise.
 const TIME_LIMIT: f32 = 4.0 * 3600.0;
+/// Software frames faster than this need no brake.
+const SOFTWARE_FRAME: Duration = Duration::from_millis(8);
 
 impl WallpaperPart {
     fn build(&mut self, cx: &mut Cx) -> Result<()> {
@@ -118,7 +120,7 @@ impl Screen {
         // After a pause, continue where it stopped instead of jumping ahead.
         let step = self.last.map_or(0.0, |l| cx.now.duration_since(l).as_secs_f32().min(1.0));
         self.last = Some(cx.now);
-        self.time = (self.time + if self.next == Next::Frame { step.min(0.1) } else { step }) % TIME_LIMIT;
+        self.time = (self.time + if self.next == Next::Frame { step.min(0.5) } else { step }) % TIME_LIMIT;
         let scale = self.monitor.scale;
         let frame = Frame { gfx: &cx.gfx, theme: &cx.theme, area: RectF { x: 0.0, y: 0.0, ..self.monitor.rect.to_dips(scale) }, scale, time: self.time, mouse: mouse_on(&self.monitor), audio, preview: false };
         self.source.present(&frame, &self.window)?;
@@ -180,15 +182,23 @@ impl Component for WallpaperPart {
             let hidden = cx.hidden(screen.index);
             screen.source.set_visible(!hidden);
             if hidden && !first { continue; }
-            if first || screen.next == Next::Frame || screen.due.is_some_and(|d| d <= cx.now + Duration::from_millis(1)) {
+            if first || (screen.next == Next::Frame && screen.due.is_none()) || screen.due.is_some_and(|d| d <= cx.now + Duration::from_millis(1)) {
+                let begin = Instant::now();
                 if let Err(e) = screen.draw(cx, audio) { crate::log!("wallpaper: {e:#}"); cx.gfx.note_error(&e); }
-                screen.due = match screen.next { Next::After(d) => Some(cx.now + d), _ => None };
+                let cost = begin.elapsed();
+                screen.due = match screen.next {
+                    Next::After(d) => Some(cx.now + d),
+                    // Without a graphics card the processor draws. Rather a lower
+                    // frame rate than more than a quarter of one core.
+                    Next::Frame if cx.gfx.software && cost > SOFTWARE_FRAME => Some(Instant::now() + cost * 3),
+                    _ => None,
+                };
                 if first {
                     if let Some(d) = &self.desktop { d.put_behind_icons(screen.window.hwnd); }
                     screen.window.show();
                 }
             }
-            wake = wake.or(match (screen.next, screen.due) { (Next::Frame, _) => Wake::Frame, (_, Some(at)) => Wake::At(at), _ => Wake::Idle });
+            wake = wake.or(match (screen.next, screen.due) { (_, Some(at)) => Wake::At(at), (Next::Frame, None) => Wake::Frame, _ => Wake::Idle });
         }
         wake
     }

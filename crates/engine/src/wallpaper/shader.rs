@@ -14,13 +14,15 @@ use windows::{
 };
 use winthemr_theme::shader::{color_values, param_values, HEADER};
 
-const VERTEX: &str = "struct V { float4 p : SV_Position; float2 uv : TEXCOORD0; };
+/// `uv` comes first: outputs and inputs are matched by position, and wallpaper
+/// shaders take only `uv`.
+const VERTEX: &str = "struct V { float2 uv : TEXCOORD0; float4 p : SV_Position; };
 V main(uint id : SV_VertexID) { V v; v.uv = float2((id << 1) & 2, id & 2); v.p = float4(v.uv * float2(2, -2) + float2(-1, 1), 0, 1); return v; }";
 
 /// Longest side in pixels. Soft moving pictures do not need more.
 const MAX_SIDE: f32 = 1920.0;
 /// Without a graphics card every pixel costs CPU time.
-const MAX_SIDE_SOFTWARE: f32 = 640.0;
+const MAX_SIDE_SOFTWARE: f32 = 480.0;
 
 #[repr(C)]
 #[derive(Clone, Copy, Default)]

@@ -42,10 +42,11 @@ impl Ear {
 fn fade(h: &Heard) -> f32 { h.at.map_or(0.0, |at| 1.0 - ((at.elapsed().as_secs_f32() - 0.12) / 0.5).clamp(0.0, 1.0)) }
 
 fn listen(signals: Signals) {
+    let mut told = false;
     loop {
         if let Err(e) = capture(&signals) {
             // No sound device, or it was unplugged. Look again now and then.
-            crate::log!("audio: {}", e.message());
+            if !std::mem::replace(&mut told, true) { crate::log!("audio: {}", e.message()); }
             if !signals.wait(Some(Duration::from_secs(10))) { return; }
         } else { return; }
     }

@@ -53,6 +53,10 @@ public static class Win {
     EnumWindows((h, x) => { uint p; GetWindowThreadProcessId(h, out p); if (p == pid && IsWindowVisible(h)) { var t = new StringBuilder(200); var c = new StringBuilder(200); GetWindowText(h, t, 200); GetClassName(h, c, 200); R r; GetWindowRect(h, out r); all.AppendLine(h + "|" + c + "|" + t + "|" + r.L + "," + r.T + "," + r.Rt + "," + r.B); } return true; }, IntPtr.Zero);
     return all.ToString();
   }
+  [DllImport("user32")] static extern bool ShowWindowAsync(IntPtr h, int c);
+  [DllImport("user32")] static extern int GetWindowLong(IntPtr h, int i);
+  // Puts away every ordinary window that is not ours: consoles, setup prompts.
+  public static void Tidy(uint keep) { EnumWindows((h, x) => { uint p; GetWindowThreadProcessId(h, out p); if (p != keep && IsWindowVisible(h) && (GetWindowLong(h, -16) & 0xC00000) == 0xC00000) ShowWindowAsync(h, 11); return true; }, IntPtr.Zero); }
   public static long[] Notices() { var l = new List<long>(); EnumWindows((h, x) => { var c = new StringBuilder(99); GetClassName(h, c, 99); if (IsWindowVisible(h) && c.ToString() == "#32770") l.Add((long)h); return true; }, IntPtr.Zero); return l.ToArray(); }
   public static void Mouse(uint flags) { mouse_event(flags, 0, 0, 0, IntPtr.Zero); System.Threading.Thread.Sleep(80); }
   public static void Move(int x, int y) { SetCursorPos(x, y); mouse_event(1, 0, 0, 0, IntPtr.Zero); System.Threading.Thread.Sleep(30); }
@@ -64,10 +68,13 @@ $script:failed = 0
 function Check([string]$What, [bool]$Ok) { if ($Ok) { Write-Host "  ok    $What" } else { Write-Host "::error::$Part`: $What"; $script:failed++ } }
 # Runners also show system notices and an open Start menu.
 function Clear-Screen {
-  foreach ($line in [Win]::Notices()) { [void][Win]::PostMessage([IntPtr]$line, 0x10, 0, 0) }
+  # Closing one notice can open the next.
+  1..4 | ForEach-Object { foreach ($h in [Win]::Notices()) { [void][Win]::PostMessage([IntPtr]$h, 0x10, 0, 0) }; Start-Sleep -Milliseconds 400 }
   Clear-Desktop
-  if (Get-Process StartMenuExperienceHost -ErrorAction SilentlyContinue) { [Win]::Keys(0x1B); Start-Sleep -Milliseconds 500 }
+  [Win]::Keys(0x1B)
+  Hide-Others
 }
+function Hide-Others { $e = Get-Engine; [Win]::Tidy($(if ($e) { $e.Id } else { 0 })); Start-Sleep -Milliseconds 500 }
 # Waits for the program to end and returns what it said.
 function Engine { $said = & $Exe @args 2>&1 | ForEach-Object { "$_" } | Out-String; if ($LASTEXITCODE -ne 0) { Write-Host "  engine $args said: $said" }; $said.Trim() }
 function Get-Engine { Get-Process winthemr-engine -ErrorAction SilentlyContinue | Sort-Object StartTime | Select-Object -First 1 }
@@ -76,7 +83,7 @@ function Read-Picture([string]$File) {
   $d = $b.LockBits([Drawing.Rectangle]::new(0, 0, $b.Width, $b.Height), 'ReadOnly', 'Format32bppArgb')
   [Runtime.InteropServices.Marshal]::Copy($d.Scan0, $shot.P, 0, $shot.P.Length); $b.UnlockBits($d); $b.Dispose(); $shot
 }
-function Shot([string]$Name) { $file = Join-Path $Out "$Name.png"; Save-Screenshot $file; Read-Picture $file }
+function Shot([string]$Name, [switch]$AsIs) { if (-not $AsIs) { Hide-Others }; $file = Join-Path $Out "$Name.png"; Save-Screenshot $file; Read-Picture $file }
 function New-Theme([string]$Id, [hashtable]$Theme) {
   $dir = (New-Item -ItemType Directory -Force (Join-Path $env:WINTHEMR_DATA "themes\$Id")).FullName
   $Theme.meta = @{ id = $Id; name = $Id }
@@ -138,14 +145,14 @@ function Test-Desktop {
   # A link in a theme from elsewhere must ask first.
   [Win]::Move(600, 260); [Win]::Mouse(2); [Win]::Mouse(4); Start-Sleep 2
   $asks = [Win]::List($engine.Id) -split "`n" | Where-Object { $_ -match '\|#32770\|' }
-  Shot '04-question' | Out-Null
+  Shot '04-question' -AsIs | Out-Null
   Check 'a shared theme asks before it opens a link' ([bool]$asks)
-  if ($asks) { [void][Win]::PostMessage([IntPtr][long]($asks -split '\|')[0], 0x10, 0, 0) }
+  if ($asks) { [void][Win]::PostMessage([IntPtr][long]($asks -split '\|')[0], 0x111, 7, 0) }  # No
 
   Engine edit on | Out-Null; Start-Sleep 1
   [Win]::Move(600, 260); [Win]::Mouse(2)
   1..10 | ForEach-Object { [Win]::Move(600 + 10 * $_, 260 + 12 * $_) }
-  Shot '05-arranging' | Out-Null
+  Shot '05-arranging' -AsIs | Out-Null
   [Win]::Mouse(4); Engine edit off | Out-Null; Start-Sleep 1
   $moved = ((Get-Content (Join-Path $env:WINTHEMR_DATA 'state.json') -Raw | ConvertFrom-Json).theme.widgets | Where-Object id -eq 'box')
   Check "dragging moves a widget and is remembered (500,200 -> $($moved.x),$($moved.y))" ([Math]::Abs($moved.x - 600) -lt 12 -and [Math]::Abs($moved.y - 320) -lt 12)
@@ -220,6 +227,7 @@ function Test-Cost {
   0..4 | ForEach-Object { $widgets[$_].x = 110 + 130 * $_; $widgets[$_].y = (20, 240, 240, 480, 600)[$_] }
   $still = New-Theme 'still' @{ wallpapers = @(@{ source = @{ type = 'gradient'; stops = @('#17181C', '#24262C'); angle = 160 } }); widgets = $widgets }
   $moving = New-Theme 'moving' @{ wallpapers = @(@{ source = (Get-Content content/wallpapers/aurora.json -Raw | ConvertFrom-Json -AsHashtable).wallpaper }); widgets = $widgets }
+  $light = New-Theme 'light' @{ wallpapers = @(@{ source = (Get-Content content/wallpapers/fireflies.json -Raw | ConvertFrom-Json -AsHashtable).wallpaper }); widgets = $widgets }
   Clear-Screen; Start-Sleep 1
   $before = Shot 'before'
   Engine apply $still | Out-Null; Start-Sleep 12
@@ -234,12 +242,21 @@ function Test-Cost {
   $change = [Pic]::DiffIn($first, (Shot 'moving-later'), $Bare[0], $Bare[1], $Bare[2], $Bare[3], 2)
   Check "moving: the wallpaper moves on screen ($([int]$change)% of it changed in 3 s)" ($change -gt 20)
   $row = Measure-Cost 'moving' 30
-  Check "moving: it really moves ($($row.framesPerSecond) of 30 frames per second)" ($row.framesPerSecond -ge 24)
+  # Without a graphics card a heavy shader is held to a quarter of one core.
+  Check "moving: shader frames keep coming ($($row.framesPerSecond) per second)" ($row.framesPerSecond -ge 5)
+  Check "moving: CPU $($row.cpuOfOneCorePercent)% of one core respects the software budget" ($row.cpuOfOneCorePercent -lt 40)
   Check "moving: memory $($row.privateMb) MB is under 200 MB" ($row.privateMb -lt 200)
+  Engine apply $light | Out-Null; Start-Sleep 5
+  $first = Shot 'particles'; Assert-Wallpaper 'particles' $before $first
+  $lightRow = Measure-Cost 'particles' 20
+  Check "particles: $($lightRow.framesPerSecond) of 30 frames per second" ($lightRow.framesPerSecond -ge 24)
+  Engine apply $moving | Out-Null; Start-Sleep 3
   # A window over everything pauses the animation.
-  Add-Type -AssemblyName System.Windows.Forms
-  $cover = Start-Process pwsh -PassThru -ArgumentList '-NoProfile', '-Command', 'Add-Type -AssemblyName System.Windows.Forms; $f = New-Object Windows.Forms.Form; $f.WindowState = "Maximized"; $f.Text = "Cover"; [Windows.Forms.Application]::Run($f)'
-  Start-Sleep 8; Shot 'covered' | Out-Null
+  $file = Join-Path $env:WINTHEMR_DATA 'cover.ps1'
+  'Add-Type -AssemblyName System.Windows.Forms; $f = New-Object Windows.Forms.Form; $f.WindowState = "Maximized"; $f.BackColor = "White"; [Windows.Forms.Application]::Run($f)' | Set-Content $file
+  $cover = Start-Process pwsh -PassThru -WindowStyle Hidden -ArgumentList '-NoProfile', '-File', $file
+  Start-Sleep 8
+  Check 'covered: the test window really covers the desktop' ([Pic]::Share((Shot 'covered' -AsIs), 0xFFFFFF, 10, 60, 1000, 600) -gt 98)
   $row = Measure-Cost 'covered' 20
   Check "covered: CPU $($row.cpuOfPcPercent)% is under 0.5%" ($row.cpuOfPcPercent -lt 0.5)
   Stop-Process -Id $cover.Id -Force
