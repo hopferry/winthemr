@@ -109,7 +109,7 @@ json::Value attachTo(App app, const std::string& style, DWORD build, int& exit) 
             return problem(why);
         }
     }
-    auto answer = send(target->pid, Command::Apply, style, build, app == App::Explorer ? recordFile(app).wstring() : L"");
+    auto answer = send(target->pid, Command::Apply, style, build, recordFile(app).wstring(), (hookFolder().parent_path() / L"logs").wstring());
     auto state = [&] { const auto* s = answer.value.find("state"); return s ? s->string() : std::string(); };
     for (int i = 0; i < 100 && answer.ok && state() == "starting"; ++i) {
         Sleep(100);

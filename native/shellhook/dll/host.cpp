@@ -5,6 +5,7 @@
 
 #include "diagnostics.h"
 #include "json.h"
+#include "log.h"
 #include "plan.h"
 #include "protocol.h"
 #include "style.h"
@@ -47,6 +48,7 @@ DWORD WINAPI unloadThread(void* window) {
     if (HWND w = static_cast<HWND>(window)) SendMessageTimeoutW(w, WM_NULL, 0, 0, SMTO_ABORTIFHUNG, 3000, nullptr);
     Sleep(100);
     UnregisterClassW(kHostClass, thisModule());
+    log("unload: %u objects left", static_cast<uint32_t>(winrt::get_module_lock()));
     if (winrt::get_module_lock()) return 0;
     winrt::clear_factory_cache();
     FreeLibraryAndExitThread(thisModule(), 0);
@@ -67,6 +69,8 @@ void applyStyle(const Request& request, std::string_view text) {
     s.build = static_cast<int>(request.build);
     s.taskbar = inExplorer();
     wcscpy_s(g_record, request.record);
+    openLog(request.logs);
+    log("apply: build %d, %zu bytes, %s", s.build, text.size(), first ? "first" : "again");
     Plan plan = s.taskbar ? planTaskbar(style.taskbar, s.build) : planStart(style.start, s.build);
     s.warnings = std::move(style.warnings);
     s.warnings.insert(s.warnings.end(), plan.warnings.begin(), plan.warnings.end());
@@ -82,6 +86,7 @@ void detach() {
         delete s;
     }
     g_record[0] = 0;
+    log("detached");
 }
 
 json::Value status() {

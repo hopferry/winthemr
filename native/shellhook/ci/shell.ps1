@@ -28,3 +28,25 @@ function Set-Style($Style) {
 }
 function Open-Start { [WtShell]::Tap(0x5B); Start-Sleep -Milliseconds 2000 }
 function Close-Start { [WtShell]::Tap(0x1B); Start-Sleep -Milliseconds 1200 }
+
+# Crash dumps of Explorer and Start, with a stack for the log.
+function Enable-CrashDumps([string]$Folder) {
+  New-Item -ItemType Directory -Force $Folder | Out-Null
+  foreach ($exe in 'explorer.exe', 'StartMenuExperienceHost.exe') {
+    $key = "HKLM:\SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps\$exe"
+    New-Item -Force $key | Out-Null
+    Set-ItemProperty $key DumpFolder (Resolve-Path $Folder).Path
+    Set-ItemProperty $key DumpType 1 -Type DWord
+  }
+}
+function Show-CrashDumps([string]$Folder, [string]$Symbols) {
+  $cdb = Get-ChildItem 'C:\Program Files (x86)\Windows Kits\10\Debuggers\*\cdb.exe' -ErrorAction SilentlyContinue |
+    Where-Object FullName -match $(if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { 'arm64' } else { '\\x64' }) | Select-Object -First 1
+  foreach ($dump in Get-ChildItem $Folder -Filter *.dmp -ErrorAction SilentlyContinue | Select-Object -First 2) {
+    Write-Host "== $($dump.Name)"
+    if ($cdb) {
+      $path = "$((Resolve-Path $Symbols).Path);srv*$env:RUNNER_TEMP\sym*https://msdl.microsoft.com/download/symbols"
+      & $cdb.FullName -z $dump.FullName -y $path -c '.ecxr; kc 40; lm m winthemr*; q' | Select-Object -Last 70 | Write-Host
+    }
+  }
+}

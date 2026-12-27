@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "import_patch.h"
+#include "log.h"
 #include "styler.h"
 
 namespace wt {
@@ -200,10 +201,8 @@ HRESULT connect() {
         hr = initialize(name, GetCurrentProcessId(), L"", path, kTapClsid, nullptr);
         if (hr != HRESULT_FROM_WIN32(ERROR_NOT_FOUND)) break;
     }
+    log("diagnostics: %08X, site %d", static_cast<unsigned>(hr), g_site != nullptr);
     if (FAILED(hr)) return hr;
-    // The call above loaded this DLL once more on XAML's behalf and never gives
-    // that reference back; the pin taken by the host keeps us loaded.
-    FreeLibrary(thisModule());
     return g_site ? S_OK : E_NOINTERFACE;
 }
 
@@ -222,6 +221,7 @@ DWORD WINAPI watchThread(void*) {
         }
         if (FAILED(hr)) swapWatcher(nullptr);
     });
+    log("watching: %08X, composition tracker off %d", static_cast<unsigned>(hr), g_compositionOff.load());
     g_error = hr;
     g_phase = SUCCEEDED(hr) ? Phase::Ready : Phase::Failed;
     return 0;

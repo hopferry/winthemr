@@ -152,16 +152,16 @@ std::string load(const Target& target, const std::filesystem::path& dll) {
     DWORD_PTR ignored;
     LRESULT answered = SendMessageTimeoutW(target.window, wake, 0, 0, SMTO_ABORTIFHUNG, 5000, &ignored);
     std::string problem;
-    if (!hostWindow(target.pid)) problem = answered ? "The program did not load the DLL" : "The program did not answer";
+    if (!hostWindow(target.pid)) problem = answered ? "The program did not load the DLL" : "The program did not answer while loading the DLL";
     UnhookWindowsHookEx(hook);
     return problem;
 }
 
-Answer send(DWORD pid, Command command, const std::string& input, uint32_t build, const std::wstring& record) {
+Answer send(DWORD pid, Command command, const std::string& input, uint32_t build, const std::wstring& record, const std::wstring& logs) {
     auto failed = [](std::string why) { return Answer{false, json::Value(std::move(why))}; };
     HWND window = hostWindow(pid);
     if (!window) return failed("Not attached");
-    if (input.size() > kDataBytes || record.size() >= std::size(Request{}.record)) return failed("The style is too large");
+    if (input.size() > kDataBytes || record.size() >= std::size(Request{}.record) || logs.size() >= std::size(Request{}.logs)) return failed("The style is too large");
     Handle process(OpenProcess(PROCESS_DUP_HANDLE, FALSE, pid));
     if (!process) return failed(lastError("No access"));
     Handle section(CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, kSectionBytes, nullptr));
@@ -173,6 +173,7 @@ Answer send(DWORD pid, Command command, const std::string& input, uint32_t build
     request->inputBytes = static_cast<uint32_t>(input.size());
     request->build = build;
     wcscpy_s(request->record, record.c_str());
+    wcscpy_s(request->logs, logs.c_str());
     memcpy(request->data, input.data(), input.size());
 
     Answer answer = failed("The program did not answer");

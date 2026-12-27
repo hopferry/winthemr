@@ -30,7 +30,8 @@ struct Request {
     uint32_t outputBytes;  // written by the DLL
     uint32_t ok;           // written by the DLL
     uint32_t build;        // Windows build, read once by the loader
-    // Note of this attach, removed when Explorer ends normally. Empty in Start.
+    wchar_t logs[520];
+    // Note of this attach, removed when the program ends normally.
     wchar_t record[520];
     char data[1];
 };

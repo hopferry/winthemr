@@ -34,6 +34,6 @@ bool dllLoaded(DWORD pid);
 // Gets the DLL loaded there. Empty string on success, else the reason.
 std::string load(const Target& target, const std::filesystem::path& dll);
 
-Answer send(DWORD pid, Command command, const std::string& input = {}, uint32_t build = 0, const std::wstring& record = {});
+Answer send(DWORD pid, Command command, const std::string& input = {}, uint32_t build = 0, const std::wstring& record = {}, const std::wstring& logs = {});
 
 }  // namespace wt

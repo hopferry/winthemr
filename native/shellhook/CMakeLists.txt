@@ -25,11 +25,11 @@ add_test(NAME shellhook_tests COMMAND shellhook_tests)
 
 if(WIN32)
     add_library(winthemr_shell SHARED
-        dll/brushes.cpp dll/clock_text.cpp dll/diagnostics.cpp dll/dllmain.cpp dll/host.cpp dll/import_patch.cpp dll/properties.cpp
+        dll/brushes.cpp dll/clock_text.cpp dll/diagnostics.cpp dll/dllmain.cpp dll/host.cpp dll/import_patch.cpp dll/log.cpp dll/properties.cpp
         dll/styler.cpp dll/tree.cpp dll/xaml_node.cpp dll/winthemr_shell.def)
     target_include_directories(winthemr_shell PRIVATE . dll)
     target_precompile_headers(winthemr_shell PRIVATE dll/common.h)
-    set_source_files_properties(dll/dllmain.cpp dll/import_patch.cpp PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
+    set_source_files_properties(dll/dllmain.cpp dll/import_patch.cpp dll/log.cpp PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
     target_link_libraries(winthemr_shell PRIVATE shellhook_core windowsapp d2d1 dxguid user32 advapi32 comctl32)
 
     add_executable(winthemr-hook loader/files.cpp loader/main.cpp loader/target.cpp)
