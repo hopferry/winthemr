@@ -8,6 +8,7 @@ public static class WtShell {
   [DllImport("user32", CharSet=CharSet.Unicode)] public static extern IntPtr FindWindowW(string c, string t);
   [DllImport("user32")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
   [DllImport("user32")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
+  [DllImport("user32")] public static extern bool PostMessageW(IntPtr h, uint m, IntPtr w, IntPtr l);
   public struct RECT { public int L, T, R, B; }
   public static void Tap(byte vk) { keybd_event(vk, 0, 0, UIntPtr.Zero); keybd_event(vk, 0, 2, UIntPtr.Zero); }
   public static uint TaskbarPid() { uint pid; GetWindowThreadProcessId(FindWindowW("Shell_TrayWnd", null), out pid); return pid; }
@@ -25,6 +26,13 @@ function Set-Style($Style) {
   $dir = Join-Path $env:WINTHEMR_DATA 'hook'
   New-Item -ItemType Directory -Force $dir | Out-Null
   $Style | ConvertTo-Json -Depth 20 | Set-Content -Encoding utf8NoBOM (Join-Path $dir 'style.json')
+}
+# The ARM runner starts with a message about its paging file on top.
+function Close-Messages {
+  foreach ($title in 'System Properties') {
+    $h = [WtShell]::FindWindowW('#32770', $title)
+    if ($h -ne [IntPtr]::Zero) { [void][WtShell]::PostMessageW($h, 0x10, [IntPtr]::Zero, [IntPtr]::Zero); Start-Sleep -Milliseconds 300 }
+  }
 }
 function Open-Start { [WtShell]::Tap(0x5B); Start-Sleep -Milliseconds 2000 }
 function Close-Start { [WtShell]::Tap(0x1B); Start-Sleep -Milliseconds 1200 }

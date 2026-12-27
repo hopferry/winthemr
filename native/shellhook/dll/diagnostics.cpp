@@ -45,6 +45,8 @@ SRWLOCK g_lock = SRWLOCK_INIT;
 auto& g_watcher = *new winrt::com_ptr<Watcher>;      // guarded by g_lock
 auto& g_finished = *new winrt::com_ptr<Watcher>;     // stopped, waiting for finishWatching
 auto& g_site = *new winrt::com_ptr<IXamlDiagnostics>;  // handed over by SetSite
+// Set while the watch thread waits for the site.
+std::atomic<HANDLE> g_siteArrived{nullptr};
 
 winrt::com_ptr<Watcher> currentWatcher();
 
@@ -164,7 +166,13 @@ struct Tap : winrt::implements<Tap, IObjectWithSite, winrt::non_agile> {
     HRESULT STDMETHODCALLTYPE SetSite(::IUnknown* site) noexcept override {
         return guarded([&] {
             site_.copy_from(site);
-            g_site = site ? site_.as<IXamlDiagnostics>() : nullptr;
+            HANDLE arrived = site ? g_siteArrived.exchange(nullptr) : nullptr;
+            if (!arrived) return;
+            // XAML loaded this DLL once more to get here and never gives that
+            // reference back. The host's own pin keeps us loaded.
+            FreeLibrary(thisModule());
+            g_site = site_.as<IXamlDiagnostics>();
+            SetEvent(arrived);
         }) ? S_OK : E_FAIL;
     }
     HRESULT STDMETHODCALLTYPE GetSite(REFIID iid, void** out) noexcept override { return site_ ? site_->QueryInterface(iid, out) : E_FAIL; }
@@ -193,6 +201,8 @@ HRESULT connect() {
     if (!xaml) return HRESULT_FROM_WIN32(GetLastError());
     auto initialize = reinterpret_cast<decltype(&InitializeXamlDiagnosticsEx)>(GetProcAddress(xaml, "InitializeXamlDiagnosticsEx"));
     if (!initialize) return HRESULT_FROM_WIN32(ERROR_PROC_NOT_FOUND);
+    winrt::handle arrived(CreateEventW(nullptr, TRUE, FALSE, nullptr));
+    g_siteArrived = arrived.get();
     // Each XAML thread offers one numbered end point; any of them will do.
     HRESULT hr = E_FAIL;
     for (int i = 1; i <= 1000; ++i) {
@@ -201,6 +211,9 @@ HRESULT connect() {
         hr = initialize(name, GetCurrentProcessId(), L"", path, kTapClsid, nullptr);
         if (hr != HRESULT_FROM_WIN32(ERROR_NOT_FOUND)) break;
     }
+    // The call only asks; the XAML thread answers with SetSite when it gets to it.
+    if (SUCCEEDED(hr) && WaitForSingleObject(arrived.get(), 8000) != WAIT_OBJECT_0) hr = HRESULT_FROM_WIN32(ERROR_TIMEOUT);
+    if (!g_siteArrived.exchange(nullptr) && FAILED(hr)) WaitForSingleObject(arrived.get(), 1000);  // SetSite is using it right now
     log("diagnostics: %08X, site %d", static_cast<unsigned>(hr), g_site != nullptr);
     if (FAILED(hr)) return hr;
     return g_site ? S_OK : E_NOINTERFACE;

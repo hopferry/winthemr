@@ -5,7 +5,7 @@ $script:HookExe = (Resolve-Path "$Bin/winthemr-hook.exe").Path
 $env:WINTHEMR_DATA = Join-Path $env:RUNNER_TEMP 'wt-data'
 New-Item -ItemType Directory -Force $Out | Out-Null
 Enable-CrashDumps "$Out/dumps"
-Clear-Desktop
+Clear-Desktop; Close-Messages
 Save-Screenshot "$Out/stock.png"
 Open-Start; Save-Screenshot "$Out/stock-start.png"; Close-Start
 Get-Process explorer, StartMenuExperienceHost | Format-Table Id, ProcessName, WS, Responding | Out-String | Write-Host
