@@ -225,9 +225,11 @@ struct Styler::Tracked : std::enable_shared_from_this<Tracked> {
     void changed(Slot& s) {
         if (writing || s.current < 0) return;
         auto now = element.ReadLocalValue(s.dp);
-        if (sameValue(now, s.applied)) return;
+        bool kept = sameValue(now, s.applied);
+        // A visual state leaves our value alone and lays its own on top.
+        if (kept && sameValue(element.GetValue(s.dp), s.applied)) return;
         writing = true;
-        if (!isEmptyBrushCopy(now)) s.original = readOriginal(element, s.dp);
+        if (!kept && !isEmptyBrushCopy(now)) s.original = readOriginal(element, s.dp);
         writing = false;
         s.replay = true;
         ULONGLONG tick = GetTickCount64();

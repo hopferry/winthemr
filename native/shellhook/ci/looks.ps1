@@ -12,11 +12,11 @@ notepad; Start-Sleep 2
 Set-WindowsMode
 # The first time Start takes long to open, and programs from the runner's own
 # start-up may still be closing.
-Open-Start; Close-Start
+Open-Start; Close-Start; Start-Sleep 5
 $width = [Windows.Forms.SystemInformation]::PrimaryMonitorSize.Width
 Save-Screenshot "$Out/stock.png"
 foreach ($i in 1..15) {
-  Start-Sleep 2; Copy-Item "$Out/stock.png" "$Out/earlier.png" -Force; Save-Screenshot "$Out/stock.png"
+  Close-Messages; Start-Sleep 2; Copy-Item "$Out/stock.png" "$Out/earlier.png" -Force; Save-Screenshot "$Out/stock.png"
   if ((Compare-Area "$Out/earlier.png" "$Out/stock.png" 0 -48 $width 48) -lt 0.5) { break }
 }
 Remove-Item "$Out/earlier.png"
@@ -69,7 +69,7 @@ foreach ($name in $script:Styles.Keys) {
   $bar = Compare-Area "$Out/stock.png" "$Out/$name.png" 0 -48 $width 48
   $menu = Compare-Area "$Out/stock-start.png" "$Out/$name-start.png" ([int]($width / 2) - 300) 120 600 480
   Assert-That ($bar -gt 25) "${name}: taskbar changed ($bar%)"
-  Assert-That ($menu -gt 40) "${name}: Start changed ($menu%)"
+  Assert-That ($menu -gt 60) "${name}: Start changed ($menu%)"
   $s = (Invoke-Hook status)
   Assert-That ($s.explorer.matched.'bar.surface' -ge 1) "${name}: taskbar elements found"
 }
