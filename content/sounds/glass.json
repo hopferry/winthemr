@@ -1,0 +1,25 @@
+{
+  "id": "glass",
+  "name": "Glass",
+  "description": "Small bells and clear chimes.",
+  "silent": false,
+  "events": {
+    ".Default": "builtin:sound/glass/info",
+    "SystemAsterisk": "builtin:sound/glass/info",
+    "SystemNotification": "builtin:sound/glass/notify",
+    "Notification.Default": "builtin:sound/glass/notify",
+    "Notification.IM": "builtin:sound/glass/notify",
+    "Notification.Mail": "builtin:sound/glass/mail",
+    "MailBeep": "builtin:sound/glass/mail",
+    "Notification.Reminder": "builtin:sound/glass/mail",
+    "SystemQuestion": "builtin:sound/glass/ask",
+    "WindowsUAC": "builtin:sound/glass/ask",
+    "SystemExclamation": "builtin:sound/glass/warning",
+    "SystemHand": "builtin:sound/glass/error",
+    "DeviceConnect": "builtin:sound/glass/connect",
+    "DeviceDisconnect": "builtin:sound/glass/disconnect",
+    "DeviceFail": "builtin:sound/glass/error",
+    "LowBatteryAlarm": "builtin:sound/glass/battery",
+    "CriticalBatteryAlarm": "builtin:sound/glass/battery"
+  }
+}

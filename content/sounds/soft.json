@@ -1,0 +1,25 @@
+{
+  "id": "soft",
+  "name": "Soft",
+  "description": "Round, warm notes that never startle.",
+  "silent": false,
+  "events": {
+    ".Default": "builtin:sound/soft/info",
+    "SystemAsterisk": "builtin:sound/soft/info",
+    "SystemNotification": "builtin:sound/soft/notify",
+    "Notification.Default": "builtin:sound/soft/notify",
+    "Notification.IM": "builtin:sound/soft/notify",
+    "Notification.Mail": "builtin:sound/soft/mail",
+    "MailBeep": "builtin:sound/soft/mail",
+    "Notification.Reminder": "builtin:sound/soft/mail",
+    "SystemQuestion": "builtin:sound/soft/ask",
+    "WindowsUAC": "builtin:sound/soft/ask",
+    "SystemExclamation": "builtin:sound/soft/warning",
+    "SystemHand": "builtin:sound/soft/error",
+    "DeviceConnect": "builtin:sound/soft/connect",
+    "DeviceDisconnect": "builtin:sound/soft/disconnect",
+    "DeviceFail": "builtin:sound/soft/error",
+    "LowBatteryAlarm": "builtin:sound/soft/battery",
+    "CriticalBatteryAlarm": "builtin:sound/soft/battery"
+  }
+}

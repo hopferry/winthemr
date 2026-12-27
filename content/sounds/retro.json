@@ -1,0 +1,25 @@
+{
+  "id": "retro",
+  "name": "Retro",
+  "description": "Blips from a machine with 8 sprites.",
+  "silent": false,
+  "events": {
+    ".Default": "builtin:sound/retro/info",
+    "SystemAsterisk": "builtin:sound/retro/info",
+    "SystemNotification": "builtin:sound/retro/notify",
+    "Notification.Default": "builtin:sound/retro/notify",
+    "Notification.IM": "builtin:sound/retro/notify",
+    "Notification.Mail": "builtin:sound/retro/mail",
+    "MailBeep": "builtin:sound/retro/mail",
+    "Notification.Reminder": "builtin:sound/retro/mail",
+    "SystemQuestion": "builtin:sound/retro/ask",
+    "WindowsUAC": "builtin:sound/retro/ask",
+    "SystemExclamation": "builtin:sound/retro/warning",
+    "SystemHand": "builtin:sound/retro/error",
+    "DeviceConnect": "builtin:sound/retro/connect",
+    "DeviceDisconnect": "builtin:sound/retro/disconnect",
+    "DeviceFail": "builtin:sound/retro/error",
+    "LowBatteryAlarm": "builtin:sound/retro/battery",
+    "CriticalBatteryAlarm": "builtin:sound/retro/battery"
+  }
+}

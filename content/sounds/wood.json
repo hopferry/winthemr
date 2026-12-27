@@ -1,0 +1,25 @@
+{
+  "id": "wood",
+  "name": "Wood",
+  "description": "Taps on blocks and boxes.",
+  "silent": false,
+  "events": {
+    ".Default": "builtin:sound/wood/info",
+    "SystemAsterisk": "builtin:sound/wood/info",
+    "SystemNotification": "builtin:sound/wood/notify",
+    "Notification.Default": "builtin:sound/wood/notify",
+    "Notification.IM": "builtin:sound/wood/notify",
+    "Notification.Mail": "builtin:sound/wood/mail",
+    "MailBeep": "builtin:sound/wood/mail",
+    "Notification.Reminder": "builtin:sound/wood/mail",
+    "SystemQuestion": "builtin:sound/wood/ask",
+    "WindowsUAC": "builtin:sound/wood/ask",
+    "SystemExclamation": "builtin:sound/wood/warning",
+    "SystemHand": "builtin:sound/wood/error",
+    "DeviceConnect": "builtin:sound/wood/connect",
+    "DeviceDisconnect": "builtin:sound/wood/disconnect",
+    "DeviceFail": "builtin:sound/wood/error",
+    "LowBatteryAlarm": "builtin:sound/wood/battery",
+    "CriticalBatteryAlarm": "builtin:sound/wood/battery"
+  }
+}

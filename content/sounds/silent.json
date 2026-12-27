@@ -1,0 +1,7 @@
+{
+  "id": "silent",
+  "name": "Silent",
+  "description": "No sounds at all. Bliss.",
+  "silent": true,
+  "events": {}
+}
