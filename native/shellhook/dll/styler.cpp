@@ -3,6 +3,7 @@
 #include <algorithm>
 
 #include "properties.h"
+#include "themed_value.h"
 #include "xaml_node.h"
 
 namespace wt {
@@ -27,11 +28,17 @@ struct Original {
     // between dark and light by the time it is put back.
     wux::ElementTheme theme = wux::ElementTheme::Default;
     wf::IInspectable otherValue{nullptr}, otherShown{nullptr};
-
 };
 
-// Writes the one that belongs to the theme of the moment.
-void putForTheme(const wux::FrameworkElement& e, const wux::DependencyProperty& dp, const Original& o, const wf::IInspectable& value, const wf::IInspectable& other) {
+// Follows the theme from then on if possible, and is right for the theme of the
+// moment otherwise. Start in particular hears of a new mode late, often only
+// after we are gone.
+void putForTheme(const wux::FrameworkElement& e, const wux::DependencyProperty& dp, Property property, const Original& o, const wf::IInspectable& value,
+                 const wf::IInspectable& other) {
+    if (other && !sameValue(value, other)) {
+        bool dark = o.theme == wux::ElementTheme::Dark;
+        if (putThemedValue(e, dp, propertyName(property), dark ? value : other, dark ? other : value)) return;
+    }
     e.SetValue(dp, other && e.ActualTheme() != o.theme ? other : value);
 }
 
@@ -61,7 +68,7 @@ Original readOriginal(const wux::FrameworkElement& e, const wux::DependencyPrope
     if (o.value && !o.value.try_as<wux::Data::BindingExpressionBase>()) {
         o.shown = e.GetValue(dp);
         o.covered = !sameValue(o.shown, e.GetAnimationBaseValue(dp));
-        if (o.value.try_as<wuxm::Brush>()) readOtherTheme(e, dp, o);
+        if (o.value.try_as<wuxm::Brush>() || (o.covered && o.shown.try_as<wuxm::Brush>())) readOtherTheme(e, dp, o);
         return o;
     }
     if (auto expression = e.GetBindingExpression(dp)) o.binding = expression.ParentBinding();
@@ -95,7 +102,7 @@ void putBack(const wux::FrameworkElement& e, const wux::DependencyProperty& dp, 
     if (o.templateBound && rebindToTemplate(e, dp, property, o.value)) return;
     guarded([&] {
         if (o.value == wux::DependencyProperty::UnsetValue()) e.ClearValue(dp);
-        else putForTheme(e, dp, o, o.value, o.otherValue);
+        else putForTheme(e, dp, property, o, o.value, o.otherValue);
     });
 }
 
@@ -282,7 +289,7 @@ struct Styler::Tracked : std::enable_shared_from_this<Tracked> {
         if (wanted && !replayStates(element)) {
             // Explorer drives this one by hand, so what it showed is the best guess.
             for (auto& s : slots)
-                if (s.original.covered) guarded([&] { putForTheme(element, s.dp, s.original, s.original.shown, s.original.otherShown); });
+                if (s.original.covered) guarded([&] { putForTheme(element, s.dp, s.property, s.original, s.original.shown, s.original.otherShown); });
         }
         slots.clear();
     }
