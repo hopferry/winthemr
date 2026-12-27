@@ -41,6 +41,9 @@ function Test-NothingLeft {
   Check 'temporary files are gone' (Wait-Until { -not (Get-ChildItem $env:TEMP -Filter 'WinThemr*' -Force) })
 }
 
+Part 'The exe itself'
+Check 'has a version for Properties' ((Get-Item $v1).VersionInfo.ProductVersion -like '0.1.0*')
+
 Part 'Wrong options'
 Check 'unknown option gives 2' ((Invoke-Exe $v1 '--silent --nonsense') -eq 2)
 Check 'unknown look gives 2' ((Invoke-Exe $v1 '--silent --theme no-such-look') -eq 2)

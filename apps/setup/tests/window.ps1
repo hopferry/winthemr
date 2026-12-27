@@ -69,7 +69,7 @@ Invoke-Page click 'Desktop shortcut'
 Start-Sleep 1; Save-Window 'real-choice'
 Invoke-Page click 'Install with Night Drive'
 Invoke-Page see "You're all set."
-Save-Window 'real-done'
+Start-Sleep 2; Save-Window 'real-done'
 Invoke-Page click 'Start with Windows'
 Invoke-Page click 'Close'
 if (-not $p.WaitForExit(15000) -or $p.ExitCode) { throw "Setup ended with $($p.ExitCode)" }
@@ -86,7 +86,7 @@ Stop-Setup $p
 Write-Host 'Uninstall through the window'
 $p = Start-Process "$dir\uninstall.exe" '--uninstall --test-port 9222' -PassThru; $null = $p.Handle
 Invoke-Page click 'Remove'
-Invoke-Page see 'All clean.'
+Invoke-Page see 'All clean.'; Start-Sleep 2; Save-Window 'real-removed'
 Invoke-Page click 'Close'
 if (-not $p.WaitForExit(15000) -or $p.ExitCode) { throw "Uninstall ended with $($p.ExitCode)" }
 if (Test-Path $dir) { throw 'The program folder is still there' }
