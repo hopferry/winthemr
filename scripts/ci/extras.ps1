@@ -131,12 +131,13 @@ function Test-Dock {
   [In]::Glide($cx + 260, $y - 160, $x, $y, 300); Start-Sleep -Milliseconds 400
   Shot 'dock-hover'
   [In]::Click()
-  $app = Wait-For { Get-Process charmap -ErrorAction SilentlyContinue | Where-Object MainWindowHandle } 10000
+  $app = Wait-For { Get-Process charmap -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 -and [In]::IsWindowVisible($_.MainWindowHandle) } } 15000
   Check 'a click opens the app' ($null -ne $app)
   Start-Sleep -Milliseconds 1200
   Shot 'dock-running'
   if ($app) {
     $handle = $app.MainWindowHandle
+    Check 'only once, in front' (@(Get-Process charmap).Count -eq 1 -and $null -ne (Wait-For { [In]::GetForegroundWindow() -eq $handle } 3000))
     [In]::Click()
     Check 'a second click minimises it' ($null -ne (Wait-For { [In]::IsIconic($handle) } 3000))
     Start-Sleep -Milliseconds 400; [In]::Click()
