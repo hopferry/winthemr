@@ -50,6 +50,9 @@ function Disable-FirstRun {
 }
 # The ARM runner starts with a message about its paging file on top.
 function Close-Messages {
+  # These open or close windows and tray icons of their own while we compare.
+  Get-Process wsl*, OneDrive* -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+  Get-Process | Where-Object MainWindowTitle | ForEach-Object { Write-Host "window: $($_.ProcessName) '$($_.MainWindowTitle)'" }
   foreach ($title in 'System Properties') {
     $h = [WtShell]::FindWindowW('#32770', $title)
     if ($h -ne [IntPtr]::Zero) { [void][WtShell]::PostMessageW($h, 0x10, [IntPtr]::Zero, [IntPtr]::Zero); Start-Sleep -Milliseconds 300 }

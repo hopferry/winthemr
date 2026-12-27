@@ -24,15 +24,15 @@ Open-Start; Save-Screenshot "$Out/stock-start.png"; Close-Start
 $explorer = [WtShell]::TaskbarPid()
 $startPid = (Get-Process StartMenuExperienceHost).Id
 
-function Assert-Stock([string]$Name) {
+function Assert-Stock([string]$Name, [string]$Stock = 'stock') {
   Start-Sleep 1
   [void][WtShell]::SetCursorPos(5, 300)
   Save-Screenshot "$Out/$Name.png"
   Open-Start; Save-Screenshot "$Out/$Name-start.png"; Close-Start
   # The clock moves on, so the tray gets some slack.
-  $left = Compare-Area "$Out/stock.png" "$Out/$Name.png" 0 -48 ($width - 240) 48
-  $tray = Compare-Area "$Out/stock.png" "$Out/$Name.png" ($width - 240) -48 240 48
-  $menu = Compare-Area "$Out/stock-start.png" "$Out/$Name-start.png" ([int]($width / 2) - 300) 120 600 480
+  $left = Compare-Area "$Out/$Stock.png" "$Out/$Name.png" 0 -48 ($width - 240) 48
+  $tray = Compare-Area "$Out/$Stock.png" "$Out/$Name.png" ($width - 240) -48 240 48
+  $menu = Compare-Area "$Out/$Stock-start.png" "$Out/$Name-start.png" ([int]($width / 2) - 300) 120 600 480
   Assert-That ($left -lt 0.3) "${Name}: stock taskbar is back ($left%)"
   Assert-That ($tray -lt 6) "${Name}: stock tray is back ($tray%)"
   Assert-That ($menu -lt 1) "${Name}: stock Start is back ($menu%)"
@@ -44,12 +44,16 @@ Invoke-Hook attach | Out-Null; Open-Start; Close-Start
 Invoke-Hook detach | Out-Null
 Assert-Stock 'back-light'
 
-Write-Host '== attached in dark Windows, light again after detaching'
+Write-Host '== attached in dark Windows, switched back and forth after detaching'
 Set-WindowsMode -Dark
+Save-Screenshot "$Out/stock-dark.png"; Open-Start; Save-Screenshot "$Out/stock-dark-start.png"; Close-Start
 Invoke-Hook attach | Out-Null; Open-Start; Close-Start
 Invoke-Hook detach | Out-Null
 Set-WindowsMode
 Assert-Stock 'back-later'
+Set-WindowsMode -Dark
+Assert-Stock 'back-later-dark' 'stock-dark'
+Assert-That ((Compare-Area "$Out/stock.png" "$Out/stock-dark.png" 0 -48 $width 48) -gt 50) 'dark Windows looks different'
 
 foreach ($name in $script:Styles.Keys) {
   Write-Host "== $name"

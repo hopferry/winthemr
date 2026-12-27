@@ -28,9 +28,12 @@ struct Original {
     wux::ElementTheme theme = wux::ElementTheme::Default;
     wf::IInspectable otherValue{nullptr}, otherShown{nullptr};
 
-    const wf::IInspectable& valueFor(wux::ElementTheme now) const { return otherValue && now != theme ? otherValue : value; }
-    const wf::IInspectable& shownFor(wux::ElementTheme now) const { return otherShown && now != theme ? otherShown : shown; }
 };
+
+// Writes the one that belongs to the theme of the moment.
+void putForTheme(const wux::FrameworkElement& e, const wux::DependencyProperty& dp, const Original& o, const wf::IInspectable& value, const wf::IInspectable& other) {
+    e.SetValue(dp, other && e.ActualTheme() != o.theme ? other : value);
+}
 
 // Asks XAML what the value would be, by giving this one element the other theme
 // for a moment. Nothing is drawn in between.
@@ -57,7 +60,7 @@ Original readOriginal(const wux::FrameworkElement& e, const wux::DependencyPrope
     Original o{e.ReadLocalValue(dp)};
     if (o.value && !o.value.try_as<wux::Data::BindingExpressionBase>()) {
         o.shown = e.GetValue(dp);
-        o.covered = o.value != wux::DependencyProperty::UnsetValue() && !sameValue(o.shown, o.value);
+        o.covered = !sameValue(o.shown, e.GetAnimationBaseValue(dp));
         if (o.value.try_as<wuxm::Brush>()) readOtherTheme(e, dp, o);
         return o;
     }
@@ -92,7 +95,7 @@ void putBack(const wux::FrameworkElement& e, const wux::DependencyProperty& dp, 
     if (o.templateBound && rebindToTemplate(e, dp, property, o.value)) return;
     guarded([&] {
         if (o.value == wux::DependencyProperty::UnsetValue()) e.ClearValue(dp);
-        else e.SetValue(dp, o.valueFor(e.ActualTheme()));
+        else putForTheme(e, dp, o, o.value, o.otherValue);
     });
 }
 
@@ -277,7 +280,7 @@ struct Styler::Tracked : std::enable_shared_from_this<Tracked> {
         if (wanted && !replayStates(element)) {
             // Explorer drives this one by hand, so what it showed is the best guess.
             for (auto& s : slots)
-                if (s.original.covered) guarded([&] { element.SetValue(s.dp, s.original.shownFor(element.ActualTheme())); });
+                if (s.original.covered) guarded([&] { putForTheme(element, s.dp, s.original, s.original.shown, s.original.otherShown); });
         }
         slots.clear();
     }
