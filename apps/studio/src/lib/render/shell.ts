@@ -7,8 +7,9 @@ import { fillPath, paint, roundRect, type Box, type Ctx, type Scene } from './sc
 import { ellipsis, fontOf } from './text';
 import { appIcon } from './widget';
 
-const item = (name: string): LaunchItem => ({ name, icon: null, action: { type: 'none' } });
-export const SAMPLE_APPS = ['Files', 'Web', 'Mail', 'Music', 'Photos', 'Terminal', 'Settings', 'Code', 'Notes', 'Calendar', 'Store', 'Paint', 'Games', 'Video', 'Chat', 'Camera', 'Calculator', 'Maps'].map(item);
+// The apps a preview pretends are installed, with WinThemr's own pictures.
+const APPS: [string, string][] = [['Files', 'files'], ['Web', 'browser'], ['Mail', 'mail'], ['Music', 'music'], ['Photos', 'photos'], ['Terminal', 'terminal'], ['Settings', 'settings'], ['Books', 'book'], ['Notes', 'notes'], ['Calendar', 'calendar'], ['Store', 'store'], ['Paint', 'paint'], ['Games', 'games'], ['Video', 'video'], ['Chat', 'chat'], ['Camera', 'camera'], ['Calculator', 'calculator'], ['Maps', 'map']];
+export const SAMPLE_APPS = APPS.map(([name, icon]): LaunchItem => ({ name, icon: `builtin:icon/${icon}`, action: { type: 'none' } }));
 const RUNNING = [0, 1, 3];
 
 function label(ctx: Ctx, s: Scene, text: string, x: number, y: number, size: number, color: string, align: CanvasTextAlign = 'left', weight = 400, max = 9999) {
