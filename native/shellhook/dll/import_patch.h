@@ -17,8 +17,7 @@ public:
     ~CompositionDiagnosticsOff();
     CompositionDiagnosticsOff(const CompositionDiagnosticsOff&) = delete;
     CompositionDiagnosticsOff& operator=(const CompositionDiagnosticsOff&) = delete;
-    bool used() const;
-    bool asked() const;  // whether XAML asked
+    bool used() const;  // whether XAML got our answer, now or on an earlier attach
 };
 
 }  // namespace wt

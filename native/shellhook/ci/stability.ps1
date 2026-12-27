@@ -6,7 +6,7 @@ $script:HookExe = (Resolve-Path "$Bin/winthemr-hook.exe").Path
 $env:WINTHEMR_DATA = Join-Path $env:RUNNER_TEMP 'wt-stability'
 $hook = Join-Path $env:WINTHEMR_DATA 'hook'
 New-Item -ItemType Directory -Force $Out | Out-Null
-Close-Messages; Clear-Desktop
+Disable-FirstRun; Close-Messages; Clear-Desktop
 $explorer = [WtShell]::TaskbarPid()
 function Get-Usage { $p = Get-Process -Id $explorer; $p.Refresh(); [pscustomobject]@{ MB = [Math]::Round($p.PrivateMemorySize64 / 1MB, 1); Handles = $p.HandleCount; Cpu = $p.TotalProcessorTime.TotalMilliseconds } }
 function Measure-Idle { $a = (Get-Usage).Cpu; Start-Sleep 5; [Math]::Round(((Get-Usage).Cpu - $a) / 50, 2) }

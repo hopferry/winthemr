@@ -2,7 +2,6 @@
 
 #include <algorithm>
 
-#include "log.h"
 #include "properties.h"
 #include "xaml_node.h"
 
@@ -20,14 +19,48 @@ struct Original {
     wf::IInspectable value{nullptr};
     wux::Data::Binding binding{nullptr};
     bool templateBound = false;
+    // A visual state had put something else on top of the value.
+    bool covered = false;
+    wf::IInspectable shown{nullptr};
+    // The same two under the other theme. A {ThemeResource} reads as a plain
+    // value and is lost once we write ours, yet Windows may have changed
+    // between dark and light by the time it is put back.
+    wux::ElementTheme theme = wux::ElementTheme::Default;
+    wf::IInspectable otherValue{nullptr}, otherShown{nullptr};
+
+    const wf::IInspectable& valueFor(wux::ElementTheme now) const { return otherValue && now != theme ? otherValue : value; }
+    const wf::IInspectable& shownFor(wux::ElementTheme now) const { return otherShown && now != theme ? otherShown : shown; }
 };
+
+// Asks XAML what the value would be, by giving this one element the other theme
+// for a moment. Nothing is drawn in between.
+void readOtherTheme(const wux::FrameworkElement& e, const wux::DependencyProperty& dp, Original& o) {
+    guarded([&] {
+        const auto property = wux::FrameworkElement::RequestedThemeProperty();
+        o.theme = e.ActualTheme();
+        auto before = e.ReadLocalValue(property);
+        if (before && before.try_as<wux::Data::BindingExpressionBase>()) return;
+        e.RequestedTheme(o.theme == wux::ElementTheme::Dark ? wux::ElementTheme::Light : wux::ElementTheme::Dark);
+        guarded([&] {
+            o.otherValue = e.ReadLocalValue(dp);
+            o.otherShown = e.GetValue(dp);
+        });
+        if (before == wux::DependencyProperty::UnsetValue()) e.ClearValue(property);
+        else e.SetValue(property, before);
+    });
+}
 
 // Reading and restoring bound values follows the approach of the Windhawk
 // taskbar styler (see THIRD_PARTY.md): a {TemplateBinding} reads as null, has
 // no binding object and cannot be set again from code.
 Original readOriginal(const wux::FrameworkElement& e, const wux::DependencyProperty& dp) {
     Original o{e.ReadLocalValue(dp)};
-    if (o.value && !o.value.try_as<wux::Data::BindingExpressionBase>()) return o;
+    if (o.value && !o.value.try_as<wux::Data::BindingExpressionBase>()) {
+        o.shown = e.GetValue(dp);
+        o.covered = o.value != wux::DependencyProperty::UnsetValue() && !sameValue(o.shown, o.value);
+        if (o.value.try_as<wuxm::Brush>()) readOtherTheme(e, dp, o);
+        return o;
+    }
     if (auto expression = e.GetBindingExpression(dp)) o.binding = expression.ParentBinding();
     o.value = e.GetAnimationBaseValue(dp);
     o.templateBound = !o.binding && o.value;
@@ -59,8 +92,39 @@ void putBack(const wux::FrameworkElement& e, const wux::DependencyProperty& dp, 
     if (o.templateBound && rebindToTemplate(e, dp, property, o.value)) return;
     guarded([&] {
         if (o.value == wux::DependencyProperty::UnsetValue()) e.ClearValue(dp);
-        else e.SetValue(dp, o.value);
+        else e.SetValue(dp, o.valueFor(e.ActualTheme()));
     });
+}
+
+// Writing a property ends what a visual state had put on it, and XAML only
+// does that part again when the state is entered anew. False if there is no
+// current state to enter.
+bool replayStates(const wux::FrameworkElement& from) {
+    bool replayed = false;
+    guarded([&] {
+        wux::DependencyObject at = from;
+        for (int i = 0; i < 6 && at; ++i, at = wuxm::VisualTreeHelper::GetParent(at)) {
+            auto root = at.try_as<wux::FrameworkElement>();
+            auto control = root ? wuxm::VisualTreeHelper::GetParent(root).try_as<wuxc::Control>() : nullptr;
+            if (!control) continue;
+            for (const auto& group : wux::VisualStateManager::GetVisualStateGroups(root)) {
+                auto name = group.Name();
+                // Only groups that are about looks; others move content around.
+                if (name != L"CommonStates" && name != L"RunningIndicatorStates" && name != L"AcrylicStates" && name != L"AcrylicThemeStates") continue;
+                auto current = group.CurrentState();
+                if (!current) continue;
+                for (const auto& other : group.States()) {
+                    if (other.Name() == current.Name()) continue;
+                    wux::VisualStateManager::GoToState(control, other.Name(), false);
+                    wux::VisualStateManager::GoToState(control, current.Name(), false);
+                    replayed = true;
+                    break;
+                }
+            }
+            return;
+        }
+    });
+    return replayed;
 }
 
 // Before animating it, XAML replaces a compositor brush with a bare copy that
@@ -93,6 +157,7 @@ struct Styler::Slot {
     int64_t token = 0;
     int rewrites = 0;
     ULONGLONG windowStart = 0;
+    bool replay = false;  // a visual state may have to be applied again
 };
 
 struct Styler::Tracked : std::enable_shared_from_this<Tracked> {
@@ -137,14 +202,7 @@ struct Styler::Tracked : std::enable_shared_from_this<Tracked> {
         }
         if (s.current < 0) {
             s.original = readOriginal(element, s.dp);
-            auto show = [](const wf::IInspectable& v) -> std::string {
-                if (!v) return "null";
-                std::string n = winrt::to_string(winrt::get_class_name(v));
-                if (auto b = v.try_as<wuxm::SolidColorBrush>()) { auto c = b.Color(); char t[40]; sprintf_s(t, " %02X%02X%02X%02X", c.A, c.R, c.G, c.B); n += t; }
-                return n;
-            };
-            log("DBG %s#%s %s local=%s value=%s now=%s binding=%d template=%d", winrt::to_string(winrt::get_class_name(element)).c_str(), winrt::to_string(element.Name()).c_str(),
-                std::string(propertyName(s.property)).c_str(), show(element.ReadLocalValue(s.dp)).c_str(), show(s.original.value).c_str(), show(element.GetValue(s.dp)).c_str(), !!s.original.binding, s.original.templateBound);
+            s.replay |= s.original.covered;
         }
         s.current = want;
         s.applied = toXaml(s.property, s.options[want].value);
@@ -158,7 +216,6 @@ struct Styler::Tracked : std::enable_shared_from_this<Tracked> {
         writing = true;
         putBack(element, s.dp, s.property, s.original);
         writing = false;
-        s.original = {};
     }
 
     // Someone else changed the property.
@@ -166,7 +223,10 @@ struct Styler::Tracked : std::enable_shared_from_this<Tracked> {
         if (writing || s.current < 0) return;
         auto now = element.ReadLocalValue(s.dp);
         if (sameValue(now, s.applied)) return;
+        writing = true;
         if (!isEmptyBrushCopy(now)) s.original = readOriginal(element, s.dp);
+        writing = false;
+        s.replay = true;
         ULONGLONG tick = GetTickCount64();
         if (tick - s.windowStart > kRewriteWindowMs) { s.windowStart = tick; s.rewrites = 0; }
         if (++s.rewrites > kMaxRewrites) return;
@@ -209,6 +269,16 @@ struct Styler::Tracked : std::enable_shared_from_this<Tracked> {
             guarded([&] { restore(s); });
         }
         groups.clear();
+    }
+
+    // Once every element has its own values back.
+    void settle() {
+        bool wanted = std::any_of(slots.begin(), slots.end(), [](const Slot& s) { return s.replay; });
+        if (wanted && !replayStates(element)) {
+            // Explorer drives this one by hand, so what it showed is the best guess.
+            for (auto& s : slots)
+                if (s.original.covered) guarded([&] { element.SetValue(s.dp, s.original.shownFor(element.ActualTheme())); });
+        }
         slots.clear();
     }
 };
@@ -233,6 +303,7 @@ void Styler::clear() {
     plan_ = {};
     hits_.clear();
     for (auto& [handle, t] : tracked) t->stop();
+    for (auto& [handle, t] : tracked) t->settle();
 }
 
 void Styler::walk(NodeCache& cache, const wux::DependencyObject& from, int depth) {

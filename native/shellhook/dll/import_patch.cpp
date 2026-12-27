@@ -21,7 +21,7 @@ QueryValue g_query = nullptr;
 
 LSTATUS WINAPI openKey(HKEY key, LPCWSTR sub, DWORD options, REGSAM access, PHKEY result) {
     LSTATUS status = RegOpenKeyExW(key, sub, options, access, result);
-    if (g_thread == GetCurrentThreadId() && sub && wcsstr(sub, L"XAML")) g_asked = true;
+    if (g_thread == GetCurrentThreadId() && sub && _wcsicmp(sub, L"Software\\Microsoft\\XAML\\Debug") == 0) g_asked = true;
     // The key normally does not exist and XAML then never asks for the value,
     // so give it one that does.
     if (status != ERROR_SUCCESS && g_thread == GetCurrentThreadId() && key == HKEY_LOCAL_MACHINE && sub &&
@@ -96,7 +96,6 @@ CompositionDiagnosticsOff::~CompositionDiagnosticsOff() {
 }
 
 // XAML asks once per process; a later attach gets the answer it remembered.
-bool CompositionDiagnosticsOff::used() const { return g_used; }
-bool CompositionDiagnosticsOff::asked() const { return g_asked; }
+bool CompositionDiagnosticsOff::used() const { return g_used || !g_asked; }
 
 }  // namespace wt

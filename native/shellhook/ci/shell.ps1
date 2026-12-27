@@ -22,6 +22,8 @@ public static class WtShell {
     while (bar != IntPtr.Zero && (child = FindWindowExW(bar, child, null, null)) != IntPtr.Zero) { var s = new System.Text.StringBuilder(200); GetClassNameW(child, s, 200); names.Add(s.ToString()); }
     return string.Join(", ", names);
   }
+  [DllImport("user32")] static extern IntPtr GetForegroundWindow();
+  public static uint ForegroundPid() { uint pid; GetWindowThreadProcessId(GetForegroundWindow(), out pid); return pid; }
   public static uint TaskbarPid() { uint pid; GetWindowThreadProcessId(FindWindowW("Shell_TrayWnd", null), out pid); return pid; }
 }
 '@
@@ -39,6 +41,13 @@ function Set-Style($Style) {
   New-Item -ItemType Directory -Force $dir | Out-Null
   $Style | ConvertTo-Json -Depth 20 | Set-Content -Encoding utf8NoBOM (Join-Path $dir 'style.json')
 }
+# After a restart of Explorer the ARM runner would ask for privacy settings
+# before it shows a taskbar.
+function Disable-FirstRun {
+  $key = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\OOBE'
+  New-Item -Force $key | Out-Null
+  Set-ItemProperty $key DisablePrivacyExperience 1 -Type DWord
+}
 # The ARM runner starts with a message about its paging file on top.
 function Close-Messages {
   foreach ($title in 'System Properties') {
@@ -46,7 +55,14 @@ function Close-Messages {
     if ($h -ne [IntPtr]::Zero) { [void][WtShell]::PostMessageW($h, 0x10, [IntPtr]::Zero, [IntPtr]::Zero); Start-Sleep -Milliseconds 300 }
   }
 }
-function Open-Start { [WtShell]::Tap(0x5B); Start-Sleep -Milliseconds 2000 }
+function Test-StartOpen { $id = [WtShell]::ForegroundPid(); [bool](Get-Process -Id $id -ErrorAction SilentlyContinue | Where-Object ProcessName -in StartMenuExperienceHost, SearchHost) }
+function Open-Start {
+  foreach ($try in 1..3) {
+    [WtShell]::Tap(0x5B)
+    foreach ($i in 1..15) { Start-Sleep -Milliseconds 200; if (Test-StartOpen) { Start-Sleep -Milliseconds 1200; return } }
+  }
+  throw 'Start did not open'
+}
 # The engine switches Windows between dark and light along with a theme.
 function Set-WindowsMode([switch]$Dark) {
   $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'

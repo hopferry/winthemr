@@ -24,6 +24,33 @@ Open-Start; Save-Screenshot "$Out/stock-start.png"; Close-Start
 $explorer = [WtShell]::TaskbarPid()
 $startPid = (Get-Process StartMenuExperienceHost).Id
 
+function Assert-Stock([string]$Name) {
+  Start-Sleep 1
+  [void][WtShell]::SetCursorPos(5, 300)
+  Save-Screenshot "$Out/$Name.png"
+  Open-Start; Save-Screenshot "$Out/$Name-start.png"; Close-Start
+  # The clock moves on, so the tray gets some slack.
+  $left = Compare-Area "$Out/stock.png" "$Out/$Name.png" 0 -48 ($width - 240) 48
+  $tray = Compare-Area "$Out/stock.png" "$Out/$Name.png" ($width - 240) -48 240 48
+  $menu = Compare-Area "$Out/stock-start.png" "$Out/$Name-start.png" ([int]($width / 2) - 300) 120 600 480
+  Assert-That ($left -lt 0.3) "${Name}: stock taskbar is back ($left%)"
+  Assert-That ($tray -lt 6) "${Name}: stock tray is back ($tray%)"
+  Assert-That ($menu -lt 1) "${Name}: stock Start is back ($menu%)"
+}
+
+Write-Host '== there and back in light Windows'
+Set-Style $script:Styles.neon
+Invoke-Hook attach | Out-Null; Open-Start; Close-Start
+Invoke-Hook detach | Out-Null
+Assert-Stock 'back-light'
+
+Write-Host '== attached in dark Windows, light again after detaching'
+Set-WindowsMode -Dark
+Invoke-Hook attach | Out-Null; Open-Start; Close-Start
+Invoke-Hook detach | Out-Null
+Set-WindowsMode
+Assert-Stock 'back-later'
+
 foreach ($name in $script:Styles.Keys) {
   Write-Host "== $name"
   Set-Style $script:Styles[$name]
@@ -53,17 +80,7 @@ Write-Host '== detach'
 Set-WindowsMode
 $r = Invoke-Hook detach
 Assert-That ($script:HookExit -eq 0) 'detached'
-Start-Sleep 1
-[void][WtShell]::SetCursorPos(5, 300)
-Save-Screenshot "$Out/detached.png"
-Open-Start; Save-Screenshot "$Out/detached-start.png"; Close-Start
-# The clock moves on, so the tray gets some slack.
-$left = Compare-Area "$Out/stock.png" "$Out/detached.png" 0 -48 ($width - 240) 48
-$tray = Compare-Area "$Out/stock.png" "$Out/detached.png" ($width - 240) -48 240 48
-$menu = Compare-Area "$Out/stock-start.png" "$Out/detached-start.png" ([int]($width / 2) - 300) 120 600 480
-Assert-That ($left -lt 1) "stock taskbar is back ($left%)"
-Assert-That ($tray -lt 6) "stock tray is back ($tray%)"
-Assert-That ($menu -lt 2) "stock Start is back ($menu%)"
+Assert-Stock 'detached'
 Assert-That ([WtShell]::TaskbarPid() -eq $explorer) 'Explorer is the same process'
 Assert-That ((Get-Process StartMenuExperienceHost).Id -contains $startPid) 'Start is the same process'
 Complete-Test $Out $Bin
