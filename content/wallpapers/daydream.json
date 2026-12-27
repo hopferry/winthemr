@@ -1,0 +1,21 @@
+{
+  "id": "daydream",
+  "name": "Daydream",
+  "description": "Round clouds with nowhere to be.",
+  "tags": [
+    "nature",
+    "light",
+    "fun"
+  ],
+  "wallpaper": {
+    "type": "shader",
+    "asset": "builtin:shader/daydream",
+    "params": {},
+    "colors": [
+      "#6FB7F2",
+      "#D8EEFF",
+      "#FFFFFF",
+      "#BFD3F2"
+    ]
+  }
+}

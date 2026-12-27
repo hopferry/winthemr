@@ -30,11 +30,14 @@ float4 main(float2 uv : TEXCOORD0) : SV_Target {
   // A diagonal band keeps the corners dark and quiet.
   float band = exp(-pow(abs(p.x * 0.42 + p.y * 0.9 + 0.05), 2.0) * 5.0);
   float glow = smoothstep(0.34, 0.86, gas * (0.62 + band * 0.62)) * P1;
-  float dust = smoothstep(0.42, 0.68, fbm(q * 1.7 - warp * 1.4 + 11.0));
-  float3 col = C0.rgb * (0.75 + 0.5 * band);
-  col += C1.rgb * glow * 0.95;
-  col += C2.rgb * pow(saturate(glow), 2.4) * (0.75 + Audio * 0.6);
-  col *= 1.0 - dust * band * 0.62;
+  float dust = smoothstep(0.38, 0.80, fbm(q * 2.3 - warp * 2.0 + 11.0));
+  // Cool gas at the rim, warm where it is thick, white only in the heart.
+  float heat = saturate(warp.y * 2.0 - 0.55 + (gas - 0.5) * 0.9);
+  float3 tone = lerp(C1.rgb, C2.rgb, smoothstep(0.15, 0.85, heat));
+  float light = glow * (0.30 + 0.70 * smoothstep(0.30, 0.80, gas)) * (1.0 + Audio * 0.5);
+  float3 col = C0.rgb * (0.75 + 0.5 * band) + tone * light * 0.85;
+  col += float3(1.0, 0.92, 0.86) * pow(saturate(light), 4.0) * 0.45;
+  col *= 1.0 - dust * band * 0.70;
 
   for (int i = 0; i < 3; i++) {
     float k = float(i);
@@ -43,11 +46,11 @@ float4 main(float2 uv : TEXCOORD0) : SV_Target {
     float2 cell = floor(s);
     float seed = hash(cell);
     float2 at = frac(s) - 0.5 - (float2(hash(cell + 2.2), hash(cell + 6.6)) - 0.5) * 0.7;
-    float bright = step(0.93, seed) * (0.5 + 0.5 * hash(cell + 9.9));
+    float shining = step(0.93, seed) * (0.5 + 0.5 * hash(cell + 9.9));
     float twinkle = 0.75 + 0.25 * sin(Time * (0.5 + seed) + seed * 90.0);
     float r = length(at);
     float3 tint = lerp(C3.rgb, lerp(C1.rgb, C2.rgb, hash(cell + 4.1)), 0.35);
-    col += tint * bright * twinkle * P2 * (smoothstep(0.10, 0.0, r) + 0.05 / (0.06 + r * 2.0) * smoothstep(0.5, 0.0, r) * (1.0 - k * 0.45));
+    col += tint * shining * twinkle * P2 * (smoothstep(0.10, 0.0, r) + 0.05 / (0.06 + r * 2.0) * smoothstep(0.5, 0.0, r) * (1.0 - k * 0.45));
   }
   col += (hash(uv * Resolution + frac(Time)) - 0.5) / 150.0;
   return float4(col, 1.0);

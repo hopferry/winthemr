@@ -56,11 +56,11 @@ const moveArrows = ({ w = 2.2, head = 3.6, reach = 12.5, border = 2.4 }) => {
   });
   return line(arms.join(''), w, border);
 };
-const forbidden = ({ w = 3, border = 2.4 }) => [
+const forbidden = ({ w = 3, border = 2.4, stop = 'accent' }) => [
   { circle: [16, 16, 10.5], stroke: 'outline', width: w + border }, { d: 'M8.6 8.6L23.4 23.4', stroke: 'outline', width: w + border },
-  { circle: [16, 16, 10.5], stroke: 'accent', width: w }, { d: 'M8.6 8.6L23.4 23.4', stroke: 'accent', width: w }];
-const textBar = ({ w = 2, border = 2.4, serif = 3.5 }) =>
-  line(`M16 6L16 26M${16 - serif} 5Q16 5 16 7Q16 5 ${16 + serif} 5M${16 - serif} 27Q16 27 16 25Q16 27 ${16 + serif} 27`, w, border);
+  { circle: [16, 16, 10.5], stroke: stop, width: w }, { d: 'M8.6 8.6L23.4 23.4', stroke: stop, width: w }];
+const textBar = ({ w = 2, border = 2.4, serif = 3 }) =>
+  line(`M16 5L16 27M${16 - serif} 5L${16 + serif} 5M${16 - serif} 27L${16 + serif} 27`, round(w * 0.85), border);
 const crossHair = ({ w = 1.8, border = 2.2, gap = 0 }) =>
   line(gap ? `M16 4L16 ${16 - gap}M16 ${16 + gap}L16 28M4 16L${16 - gap} 16M${16 + gap} 16L28 16` : 'M16 4L16 28M4 16L28 16', w, border);
 const spinner = ({ w = 3.4, border = 2.2 }) => [
@@ -93,7 +93,7 @@ function makeSet(info, style, arrow, hotspot, own = {}) {
     AppStarting: still([place(arrow, 0.4, 0.4, small), place(wait.badge ?? wait.shapes, badge[0] - 16 * badge[2] * 0.8, badge[1] - 16 * badge[2] * 0.8, badge[2] * 0.8)], spot, { frames: wait.frames, ms: wait.ms }),
     Cross: still(own.cross ?? crossHair(style)),
     SizeNS: turned(0), SizeWE: turned(90), SizeNWSE: turned(-45), SizeNESW: turned(45),
-    SizeAll: still(own.move ?? moveArrows(style)),
+    SizeAll: still(own.move ?? moveArrows(style.filled ? { ...style, head: 3.8, w: 2.2 } : style)),
     No: still(own.no ?? forbidden(style)),
     Help: still([place(arrow, 0.4, 0.4, small), questionMark(badge[0], badge[1], 0.8)], spot),
     UpArrow: own.up ?? still(upArrow(style), [16, 3.5]),
@@ -214,7 +214,7 @@ const plane = [body('M3 3L29 12L17.6 17.6L12 29Z', 1.8), solid('M3 3L17.6 17.6L1
 makeSet({ id: 'paper', name: 'Paper Plane', description: 'Folded once, thrown well.', fill: '#FFFDF6', outline: '#2B3A55', accent: '#8FB8FF' },
   { filled: true, w: 3.2, head: 5.4, border: 1.8, width: 1.8 }, plane, [3.4, 3.4],
   { wait: { frames: 36, ms: 33, shapes: [
-      { d: 'M16 4C22.6 4 28 9.4 28 16C28 22.6 22.6 28 16 28C9.4 28 4 22.6 4 16', stroke: 'fill', width: 1.6, opacity: 0.55, origin: [16, 16], animate: { spin: 360 } },
+      { d: 'M16 4C22.6 4 28 9.4 28 16C28 22.6 22.6 28 16 28C9.4 28 4 22.6 4 16', stroke: 'outline', width: 1.8, opacity: 0.6, origin: [16, 16], animate: { spin: 360 } },
       ...place(plane, 2.4, 2.4, 0.42).map((s) => ({ ...s, rotate: 0, origin: [16, 16], animate: { spin: 360 } }))] } });
 
 // Blade: for quests.
@@ -252,8 +252,8 @@ makeSet({ id: 'nib', name: 'Nib', description: 'A fountain pen nib for careful p
 const leaf = [{ d: 'M15 15L27.4 27.4', stroke: 'outline', width: 4.2 }, { d: 'M15 15L27.4 27.4', stroke: 'accent', width: 2.2 }, body('M3 3C14 2.4 24.4 6.4 24.6 15.6C24.7 21 21 24.7 15.6 24.6C6.4 24.4 2.4 14 3 3Z', 1.8),
   { d: 'M4.6 4.6L18.6 18.6M10.4 10.4L17.4 9.4M10.4 10.4L9.4 17.4M14.6 14.6L20.8 14M14.6 14.6L14 20.8', stroke: 'accent', width: 1.3 }];
 makeSet({ id: 'leaf', name: 'Leaf', description: 'Fresh, green and slightly windswept.', fill: '#8FD16A', outline: '#1E3B22', accent: '#3D7A35' },
-  { w: 2.6, border: 2.2 }, leaf, [3.2, 3.2],
-  { wait: { frames: 36, ms: 40, shapes: leaf.map((s) => ({ ...s, animate: { spin: 360 } })) },
+  { w: 2.6, border: 2.2, stop: '#E0533D' }, leaf, [3.2, 3.2],
+  { wait: { frames: 36, ms: 40, shapes: place(leaf, 2.8, 2.8, 0.825).map((s) => ({ ...s, animate: { spin: 360 } })) },
     hand: { hotspot: [3.2, 3.2], shapes: [...leaf, outlined(24, 8, 4, '#FFFFFF', 1.6), dot(24, 8, 1.7, '#FFC93C')] } });
 
 // Rocket.

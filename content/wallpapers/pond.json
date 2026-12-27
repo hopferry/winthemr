@@ -1,0 +1,21 @@
+{
+  "id": "pond",
+  "name": "Rain on the Pond",
+  "description": "Rings, ripples and a low moon.",
+  "tags": [
+    "nature",
+    "calm",
+    "night"
+  ],
+  "wallpaper": {
+    "type": "shader",
+    "asset": "builtin:shader/pond",
+    "params": {},
+    "colors": [
+      "#06141C",
+      "#2B6070",
+      "#F5E9C8",
+      "#BFE6EC"
+    ]
+  }
+}

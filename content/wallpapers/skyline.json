@@ -1,0 +1,21 @@
+{
+  "id": "skyline",
+  "name": "Late Shift",
+  "description": "A city that still has some lights on.",
+  "tags": [
+    "city",
+    "night",
+    "calm"
+  ],
+  "wallpaper": {
+    "type": "shader",
+    "asset": "builtin:shader/skyline",
+    "params": {},
+    "colors": [
+      "#121530",
+      "#6A4B8A",
+      "#FFC76B",
+      "#8FD3FF"
+    ]
+  }
+}

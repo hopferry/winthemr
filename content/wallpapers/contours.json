@@ -1,0 +1,21 @@
+{
+  "id": "contours",
+  "name": "Survey",
+  "description": "A map of hills that do not exist yet.",
+  "tags": [
+    "abstract",
+    "dark",
+    "minimal"
+  ],
+  "wallpaper": {
+    "type": "shader",
+    "asset": "builtin:shader/contours",
+    "params": {},
+    "colors": [
+      "#0F1F1C",
+      "#3F7F6E",
+      "#D8B25A",
+      "#1E4A40"
+    ]
+  }
+}

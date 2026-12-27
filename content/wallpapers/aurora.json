@@ -1,0 +1,21 @@
+{
+  "id": "aurora",
+  "name": "Northern Lights",
+  "description": "Curtains of light above a quiet ridge.",
+  "tags": [
+    "nature",
+    "night",
+    "calm"
+  ],
+  "wallpaper": {
+    "type": "shader",
+    "asset": "builtin:shader/aurora",
+    "params": {},
+    "colors": [
+      "#0A1230",
+      "#35F2A1",
+      "#8A5CFF",
+      "#E8F0FF"
+    ]
+  }
+}

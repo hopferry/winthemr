@@ -1,0 +1,27 @@
+{
+  "id": "fireflies",
+  "name": "Fireflies",
+  "description": "A garden after dinner.",
+  "tags": [
+    "nature",
+    "night",
+    "calm"
+  ],
+  "wallpaper": {
+    "type": "particles",
+    "style": "fireflies",
+    "count": 70,
+    "size": 5,
+    "speed": 0.5,
+    "colors": [
+      "#FFD97A",
+      "#C8F58A"
+    ],
+    "background": [
+      "#0B1A1E",
+      "#143029"
+    ],
+    "mouse": "attract",
+    "audio": 0
+  }
+}

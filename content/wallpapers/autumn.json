@@ -1,0 +1,28 @@
+{
+  "id": "autumn",
+  "name": "Falling Leaves",
+  "description": "October, on repeat.",
+  "tags": [
+    "autumn",
+    "warm",
+    "calm"
+  ],
+  "wallpaper": {
+    "type": "particles",
+    "style": "leaves",
+    "count": 60,
+    "size": 14,
+    "speed": 0.6,
+    "colors": [
+      "#D9622B",
+      "#F0A63A",
+      "#9E3B22"
+    ],
+    "background": [
+      "#F6E3C5",
+      "#E9C79A"
+    ],
+    "mouse": "repel",
+    "audio": 0
+  }
+}

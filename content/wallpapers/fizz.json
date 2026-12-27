@@ -1,0 +1,26 @@
+{
+  "id": "fizz",
+  "name": "Fizz",
+  "description": "Freshly poured bubbles.",
+  "tags": [
+    "fun",
+    "light"
+  ],
+  "wallpaper": {
+    "type": "particles",
+    "style": "bubbles",
+    "count": 60,
+    "size": 14,
+    "speed": 0.8,
+    "colors": [
+      "#FFFFFF",
+      "#FFE3EF"
+    ],
+    "background": [
+      "#FF9EC4",
+      "#FFC9A8"
+    ],
+    "mouse": "repel",
+    "audio": 0
+  }
+}

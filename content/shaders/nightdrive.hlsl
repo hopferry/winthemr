@@ -20,9 +20,11 @@ float4 main(float2 uv : TEXCOORD0) : SV_Target {
 
   if (p.y > 0.0) {
     col = lerp(lerp(C0.rgb, C1.rgb, 0.42), C0.rgb, smoothstep(0.0, 0.42, p.y));
-    float2 cell = floor(uv * Resolution / 9.0);
-    float star = step(0.9955, hash(cell)) * (0.5 + 0.5 * sin(Time + hash(cell + 5.0) * 40.0));
-    col += star * 0.6 * smoothstep(0.1, 0.4, p.y);
+    float2 sky = p * 60.0;
+    float2 cell = floor(sky);
+    float2 at = frac(sky) - 0.5 - (float2(hash(cell + 1.0), hash(cell + 2.0)) - 0.5) * 0.6;
+    float star = step(0.955, hash(cell)) * smoothstep(0.10, 0.0, length(at)) * (0.6 + 0.4 * sin(Time + hash(cell + 5.0) * 40.0));
+    col += star * smoothstep(0.1, 0.4, p.y);
 
     float2 s = p - float2(0.0, 0.20);
     float r = length(s);

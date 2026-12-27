@@ -22,8 +22,8 @@
   "IBeam": {
    "hotspot": [16, 16],
    "shapes": [
-    { "d": "M16 6L16 26M12.5 5Q16 5 16 7Q16 5 19.5 5M12.5 27Q16 27 16 25Q16 27 19.5 27", "stroke": "outline", "width": 4.4 },
-    { "d": "M16 6L16 26M12.5 5Q16 5 16 7Q16 5 19.5 5M12.5 27Q16 27 16 25Q16 27 19.5 27", "stroke": "fill", "width": 2 }
+    { "d": "M16 5L16 27M13 5L19 5M13 27L19 27", "stroke": "outline", "width": 4.1 },
+    { "d": "M16 5L16 27M13 5L19 5M13 27L19 27", "stroke": "fill", "width": 1.7 }
    ]
   },
   "Wait": {

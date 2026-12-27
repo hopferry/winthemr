@@ -1,0 +1,21 @@
+{
+  "id": "abyss",
+  "name": "Abyss",
+  "description": "Sunlight falling through deep water.",
+  "tags": [
+    "nature",
+    "calm",
+    "music"
+  ],
+  "wallpaper": {
+    "type": "shader",
+    "asset": "builtin:shader/abyss",
+    "params": {},
+    "colors": [
+      "#021023",
+      "#0A5C86",
+      "#7BE7F2",
+      "#D9FBFF"
+    ]
+  }
+}

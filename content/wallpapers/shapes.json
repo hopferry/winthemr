@@ -1,0 +1,21 @@
+{
+  "id": "shapes",
+  "name": "Shapes",
+  "description": "A poster that rearranges itself.",
+  "tags": [
+    "geometric",
+    "light",
+    "bold"
+  ],
+  "wallpaper": {
+    "type": "shader",
+    "asset": "builtin:shader/shapes",
+    "params": {},
+    "colors": [
+      "#F2EBDD",
+      "#D8402B",
+      "#1F4FA3",
+      "#F0B429"
+    ]
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "id": "hive",
+  "name": "Hive",
+  "description": "Cells that wake as you pass.",
+  "tags": [
+    "geometric",
+    "dark",
+    "interactive",
+    "music"
+  ],
+  "wallpaper": {
+    "type": "shader",
+    "asset": "builtin:shader/hive",
+    "params": {},
+    "colors": [
+      "#07090F",
+      "#141A26",
+      "#1FA2B8",
+      "#8CF3FF"
+    ]
+  }
+}

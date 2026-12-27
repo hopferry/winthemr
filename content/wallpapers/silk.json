@@ -1,0 +1,20 @@
+{
+  "id": "silk",
+  "name": "Violet Silk",
+  "description": "Folds of cloth that never stop moving.",
+  "tags": [
+    "abstract",
+    "calm"
+  ],
+  "wallpaper": {
+    "type": "shader",
+    "asset": "builtin:shader/silk",
+    "params": {},
+    "colors": [
+      "#120A2E",
+      "#6D3BFF",
+      "#FF4FA3",
+      "#FFFFFF"
+    ]
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "id": "prism",
+  "name": "Prism",
+  "description": "Panes of light crossing in the dark.",
+  "tags": [
+    "abstract",
+    "dark",
+    "minimal",
+    "music"
+  ],
+  "wallpaper": {
+    "type": "shader",
+    "asset": "builtin:shader/prism",
+    "params": {
+      "strength": 1.4
+    },
+    "colors": [
+      "#0B0C14",
+      "#5B6CFF",
+      "#FF5C8A",
+      "#38E0C8"
+    ]
+  }
+}

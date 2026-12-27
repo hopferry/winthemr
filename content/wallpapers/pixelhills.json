@@ -1,0 +1,21 @@
+{
+  "id": "pixelhills",
+  "name": "Pixel Hills",
+  "description": "A side-scrolling afternoon.",
+  "tags": [
+    "retro",
+    "fun",
+    "light"
+  ],
+  "wallpaper": {
+    "type": "shader",
+    "asset": "builtin:shader/pixelhills",
+    "params": {},
+    "colors": [
+      "#4B5FD6",
+      "#FFC3A0",
+      "#3E9B6B",
+      "#FFE27A"
+    ]
+  }
+}

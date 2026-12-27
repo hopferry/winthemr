@@ -1,0 +1,21 @@
+{
+  "id": "marble",
+  "name": "Gilded Marble",
+  "description": "Dark ink with veins of gold.",
+  "tags": [
+    "abstract",
+    "dark",
+    "elegant"
+  ],
+  "wallpaper": {
+    "type": "shader",
+    "asset": "builtin:shader/marble",
+    "params": {},
+    "colors": [
+      "#0B1420",
+      "#12344A",
+      "#1D5A5C",
+      "#E3B867"
+    ]
+  }
+}

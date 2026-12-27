@@ -1,0 +1,21 @@
+{
+  "id": "nebula",
+  "name": "Nebula",
+  "description": "Gas, dust and a few thousand suns.",
+  "tags": [
+    "space",
+    "night",
+    "music"
+  ],
+  "wallpaper": {
+    "type": "shader",
+    "asset": "builtin:shader/nebula",
+    "params": {},
+    "colors": [
+      "#05060F",
+      "#3E4BD8",
+      "#FF7A59",
+      "#FFFFFF"
+    ]
+  }
+}

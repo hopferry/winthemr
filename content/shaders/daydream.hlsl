@@ -27,7 +27,7 @@ float4 main(float2 uv : TEXCOORD0) : SV_Target {
   col += float3(1.0, 0.95, 0.8) * exp(-length(sun) * 2.6) * 0.28;
   for (int i = 0; i < 4; i++) {
     float k = float(i);
-    float scale = (2.9 - k * 0.55) / P2;
+    float scale = (3.1 - k * 0.45) / P2;
     float2 p = float2(uv.x * aspect, uv.y) * scale;
     p.x -= Time * P0 * (0.012 + k * 0.010) + (Mouse.x - 0.5) * 0.05 * k;
     float row = (0.16 + k * 0.235) * scale;
@@ -39,8 +39,6 @@ float4 main(float2 uv : TEXCOORD0) : SV_Target {
     float show = step(seed, P1 * 0.80);
     float d = puff(q, seed * 37.0);
     float e = scale * 1.3 / Resolution.y;
-    float soft = smoothstep(0.30, 0.0, puff(q - float2(0.05, 0.13), seed * 37.0)) * 0.13;
-    col = lerp(col, C3.rgb * 0.72, soft * show * step(e, d));
     // A second, shifted cloud inside gives the shaded underside.
     float light = smoothstep(0.05, -0.05, puff(q + float2(-0.05, 0.085), seed * 37.0));
     float3 body = lerp(lerp(C3.rgb, C2.rgb, 0.25), C2.rgb, light);

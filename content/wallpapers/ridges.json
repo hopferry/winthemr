@@ -1,0 +1,21 @@
+{
+  "id": "ridges",
+  "name": "Morning Ridge",
+  "description": "Mountains waking up in mist.",
+  "tags": [
+    "nature",
+    "calm",
+    "light"
+  ],
+  "wallpaper": {
+    "type": "shader",
+    "asset": "builtin:shader/ridges",
+    "params": {},
+    "colors": [
+      "#22354A",
+      "#F3C9A8",
+      "#8FB3CC",
+      "#FFE3B8"
+    ]
+  }
+}

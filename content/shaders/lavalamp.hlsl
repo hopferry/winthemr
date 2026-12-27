@@ -29,10 +29,11 @@ float4 main(float2 uv : TEXCOORD0) : SV_Target {
   col = lerp(col, lerp(C2.rgb, C3.rgb, uv.y), 0.32 * smoothstep(0.25, 1.0, field)); // glow around the wax
   float edge = length(slope) * 1.4 / Resolution.y;
   float inside = smoothstep(1.0 - edge, 1.0 + edge, field);
-  float3 n = normalize(float3(slope * 0.05, 1.0 + field * 0.55));
-  float3 wax = lerp(C2.rgb, C3.rgb, saturate(uv.y + n.y * 0.55));
-  wax *= 0.90 + 0.22 * saturate(-n.y + 0.4);
-  float shine = pow(saturate(dot(n, normalize(float3(0.42, 0.62, 0.72)))), 26.0);
+  // Dividing by the field twice makes every blob a smooth dome.
+  float3 n = normalize(float3(-slope / (field * field) * 0.075, 1.0));
+  float3 wax = lerp(C2.rgb, C3.rgb, saturate(uv.y * 0.8 + 0.1 + n.y * 0.45));
+  wax *= 0.96 + 0.16 * saturate(-n.y) - 0.20 * saturate(n.y);
+  float shine = pow(saturate(dot(n, normalize(float3(-0.42, -0.62, 0.62)))), 30.0);
   wax += float3(1.0, 1.0, 1.0) * shine * P2 * 0.55;
   return float4(lerp(col, wax, inside), 1.0);
 }

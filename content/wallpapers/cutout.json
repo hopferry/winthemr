@@ -1,0 +1,21 @@
+{
+  "id": "cutout",
+  "name": "Paper Hills",
+  "description": "Layers of coloured paper and soft shadows.",
+  "tags": [
+    "craft",
+    "light",
+    "calm"
+  ],
+  "wallpaper": {
+    "type": "shader",
+    "asset": "builtin:shader/cutout",
+    "params": {},
+    "colors": [
+      "#F7EFDF",
+      "#8DB596",
+      "#2F5D50",
+      "#F2A65A"
+    ]
+  }
+}

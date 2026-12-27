@@ -1,0 +1,24 @@
+{
+  "id": "aurora-ember",
+  "name": "Solar Storm",
+  "description": "The same sky on a wilder night.",
+  "tags": [
+    "nature",
+    "night",
+    "warm"
+  ],
+  "wallpaper": {
+    "type": "shader",
+    "asset": "builtin:shader/aurora",
+    "params": {
+      "speed": 0.9,
+      "ridge": 0.1
+    },
+    "colors": [
+      "#160A1E",
+      "#FF5E7E",
+      "#FFB14A",
+      "#FFE9D6"
+    ]
+  }
+}

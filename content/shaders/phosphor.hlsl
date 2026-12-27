@@ -16,8 +16,8 @@ float4 main(float2 uv : TEXCOORD0) : SV_Target {
   float speed = 0.35 + hash(float2(cell.x, 1.0)) * 0.9;
   float head = frac(hash(float2(cell.x, 5.0)) * 7.0 + Time * P0 * 0.11 * speed) * 1.9;
   float behind = head - cell.y / grid.y;
-  float active = step(hash(float2(cell.x, 9.0)), P2);
-  float trail = step(0.0, behind) * exp(-behind * 4.4) * active;
+  float awake = step(hash(float2(cell.x, 9.0)), P2);
+  float trail = step(0.0, behind) * exp(-behind * 4.4) * awake;
   // Each glyph is a 4 x 6 pattern of random blocks, mirrored to look like writing.
   float change = floor(Time * P0 * (0.4 + hash(cell) * 2.0) + hash(cell + 2.0) * 9.0);
   float2 g = float2(f.x * 6.0 - 0.5, f.y * 8.0 - 1.0);
@@ -27,7 +27,7 @@ float4 main(float2 uv : TEXCOORD0) : SV_Target {
   float on = step(0.48, hash(float2(mirror + cell.x * 7.0, dotAt.y + cell.y * 13.0 + change * 3.0))) * inside;
   float2 middle = frac(g) - 0.5;
   on *= smoothstep(0.62, 0.30, length(middle));
-  float leader = step(0.0, behind) * step(behind, 1.0 / grid.y) * active;
+  float leader = step(0.0, behind) * step(behind, 1.0 / grid.y) * awake;
   float3 col = C0.rgb;
   col += C1.rgb * on * trail * 0.80;
   col += C2.rgb * on * leader;

@@ -1,0 +1,21 @@
+{
+  "id": "nightdrive",
+  "name": "Night Drive",
+  "description": "A striped sun and a road with no end.",
+  "tags": [
+    "retro",
+    "neon",
+    "music"
+  ],
+  "wallpaper": {
+    "type": "shader",
+    "asset": "builtin:shader/nightdrive",
+    "params": {},
+    "colors": [
+      "#12062E",
+      "#FF2E9A",
+      "#FFE14D",
+      "#FF3D81"
+    ]
+  }
+}

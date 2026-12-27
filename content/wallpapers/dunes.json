@@ -1,0 +1,21 @@
+{
+  "id": "dunes",
+  "name": "Dunes",
+  "description": "Wind-combed sand under a pale sun.",
+  "tags": [
+    "nature",
+    "warm",
+    "calm"
+  ],
+  "wallpaper": {
+    "type": "shader",
+    "asset": "builtin:shader/dunes",
+    "params": {},
+    "colors": [
+      "#8C3F2B",
+      "#E9A26B",
+      "#F2C6A0",
+      "#FFF0D8"
+    ]
+  }
+}

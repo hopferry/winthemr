@@ -1,0 +1,24 @@
+{
+  "id": "ridges-dusk",
+  "name": "Blue Hour",
+  "description": "The last light behind the hills.",
+  "tags": [
+    "nature",
+    "night",
+    "calm"
+  ],
+  "wallpaper": {
+    "type": "shader",
+    "asset": "builtin:shader/ridges",
+    "params": {
+      "sunX": 0.3,
+      "sunY": 0.44
+    },
+    "colors": [
+      "#0B1026",
+      "#C86B85",
+      "#2A2F6B",
+      "#FFC48A"
+    ]
+  }
+}

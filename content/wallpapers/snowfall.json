@@ -1,0 +1,27 @@
+{
+  "id": "snowfall",
+  "name": "First Snow",
+  "description": "Quiet, slow and never needs shovelling.",
+  "tags": [
+    "winter",
+    "calm",
+    "night"
+  ],
+  "wallpaper": {
+    "type": "particles",
+    "style": "snow",
+    "count": 220,
+    "size": 3,
+    "speed": 0.6,
+    "colors": [
+      "#FFFFFF",
+      "#DCE8FF"
+    ],
+    "background": [
+      "#1B2A4A",
+      "#5C7599"
+    ],
+    "mouse": "none",
+    "audio": 0
+  }
+}

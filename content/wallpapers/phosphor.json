@@ -1,0 +1,21 @@
+{
+  "id": "phosphor",
+  "name": "Phosphor",
+  "description": "An old terminal, thinking.",
+  "tags": [
+    "retro",
+    "dark",
+    "code"
+  ],
+  "wallpaper": {
+    "type": "shader",
+    "asset": "builtin:shader/phosphor",
+    "params": {},
+    "colors": [
+      "#030805",
+      "#1FBF5B",
+      "#D2FFE0",
+      "#FFFFFF"
+    ]
+  }
+}

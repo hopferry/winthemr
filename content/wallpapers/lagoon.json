@@ -1,0 +1,19 @@
+{
+  "id": "lagoon",
+  "name": "Lagoon",
+  "description": "Cool water in three colours.",
+  "tags": [
+    "minimal",
+    "calm"
+  ],
+  "wallpaper": {
+    "type": "gradient",
+    "stops": [
+      "#0F3D4C",
+      "#1F8A8A",
+      "#A8E6CF"
+    ],
+    "angle": 150,
+    "animate": true
+  }
+}

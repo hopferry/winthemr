@@ -45,7 +45,7 @@ float4 main(float2 uv : TEXCOORD0) : SV_Target {
   float trunk = smoothstep(0.50, 0.78, noise(float2(mirror.x * 9.0, 1.0)) * 0.7 + noise(float2(mirror.x * 21.0, mirror.y * 1.4)) * 0.3);
   col = lerp(col, C0.rgb * 0.65, trunk * 0.55 * smoothstep(0.95, 0.1, mirror.y));
   float moon = length((mirror - float2(0.70, 0.26)) * float2(Resolution.x / Resolution.y, 1.6));
-  col += C2.rgb * (exp(-moon * 5.0) * 0.55 + smoothstep(0.085, 0.07, moon) * 0.8);
+  col += C2.rgb * (exp(-moon * 4.0) * 0.42 + smoothstep(0.12, 0.02, moon) * 0.55);
   col += C3.rgb * saturate(-n.y * 1.3 - n.x * 0.5) * 0.42;
   col -= C1.rgb * saturate(n.y * 1.2) * 0.22;
   col += (hash(uv * Resolution) - 0.5) / 200.0;

@@ -1,0 +1,21 @@
+{
+  "id": "lavalamp",
+  "name": "Lava Lamp",
+  "description": "Warm wax, slow afternoon.",
+  "tags": [
+    "fun",
+    "retro",
+    "music"
+  ],
+  "wallpaper": {
+    "type": "shader",
+    "asset": "builtin:shader/lavalamp",
+    "params": {},
+    "colors": [
+      "#2A0B3F",
+      "#6B1050",
+      "#FFB03B",
+      "#FF3F6E"
+    ]
+  }
+}

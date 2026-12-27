@@ -1,0 +1,22 @@
+{
+  "id": "halftone",
+  "name": "Halftone",
+  "description": "Printed dots that breathe.",
+  "tags": [
+    "geometric",
+    "light",
+    "bold",
+    "music"
+  ],
+  "wallpaper": {
+    "type": "shader",
+    "asset": "builtin:shader/halftone",
+    "params": {},
+    "colors": [
+      "#FFF4DC",
+      "#1E1B4B",
+      "#FF6B4A",
+      "#FFFFFF"
+    ]
+  }
+}

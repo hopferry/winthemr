@@ -1,0 +1,23 @@
+{
+  "id": "daydream-peach",
+  "name": "Cotton Candy",
+  "description": "The same clouds, at sunset.",
+  "tags": [
+    "light",
+    "fun",
+    "pastel"
+  ],
+  "wallpaper": {
+    "type": "shader",
+    "asset": "builtin:shader/daydream",
+    "params": {
+      "clouds": 1.2
+    },
+    "colors": [
+      "#B79CED",
+      "#FFD3DE",
+      "#FFF6FA",
+      "#E9B7DA"
+    ]
+  }
+}

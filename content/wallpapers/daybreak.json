@@ -1,0 +1,19 @@
+{
+  "id": "daybreak",
+  "name": "Daybreak",
+  "description": "A gradient that slowly turns.",
+  "tags": [
+    "minimal",
+    "light"
+  ],
+  "wallpaper": {
+    "type": "gradient",
+    "stops": [
+      "#FFD9C0",
+      "#F7A8B8",
+      "#8E9BEF"
+    ],
+    "angle": 135,
+    "animate": true
+  }
+}

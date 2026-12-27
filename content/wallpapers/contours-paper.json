@@ -1,0 +1,21 @@
+{
+  "id": "contours-paper",
+  "name": "Survey, Paper",
+  "description": "The same map, printed.",
+  "tags": [
+    "abstract",
+    "light",
+    "minimal"
+  ],
+  "wallpaper": {
+    "type": "shader",
+    "asset": "builtin:shader/contours",
+    "params": {},
+    "colors": [
+      "#F3EEE2",
+      "#B9A98C",
+      "#8A5A3C",
+      "#DCE4CC"
+    ]
+  }
+}

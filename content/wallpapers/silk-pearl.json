@@ -1,0 +1,24 @@
+{
+  "id": "silk-pearl",
+  "name": "Pearl",
+  "description": "Pale satin for a bright desk.",
+  "tags": [
+    "abstract",
+    "light",
+    "calm"
+  ],
+  "wallpaper": {
+    "type": "shader",
+    "asset": "builtin:shader/silk",
+    "params": {
+      "folds": 0.8,
+      "sheen": 0.35
+    },
+    "colors": [
+      "#B9B4C9",
+      "#F6F1F4",
+      "#DCE6F5",
+      "#FFFFFF"
+    ]
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "id": "graphite",
+  "name": "Graphite",
+  "description": "Nearly nothing, done well.",
+  "tags": [
+    "minimal",
+    "dark"
+  ],
+  "wallpaper": {
+    "type": "gradient",
+    "stops": [
+      "#17181C",
+      "#24262C",
+      "#111215"
+    ],
+    "angle": 160,
+    "animate": false
+  }
+}

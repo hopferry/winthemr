@@ -1,0 +1,27 @@
+{
+  "id": "constellation",
+  "name": "Constellation",
+  "description": "Points that reach for each other.",
+  "tags": [
+    "geometric",
+    "night",
+    "interactive"
+  ],
+  "wallpaper": {
+    "type": "particles",
+    "style": "network",
+    "count": 150,
+    "size": 3.6,
+    "speed": 0.5,
+    "colors": [
+      "#8FB4FF",
+      "#C9A6FF"
+    ],
+    "background": [
+      "#0A0E1F",
+      "#171A3A"
+    ],
+    "mouse": "link",
+    "audio": 0
+  }
+}
