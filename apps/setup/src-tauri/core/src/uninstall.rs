@@ -8,9 +8,9 @@ pub struct Options {
     pub remove_data: bool,
 }
 
-/// Parts of the data folder that only matter while WinThemr is installed. A
-/// kept `state.json` would bring the old look back after a new install.
-const WORKING_DATA: [&str; 7] = ["hook", "restore", "logs", "cache", "applied", "taskbar-hidden", "state.json"];
+/// What a person made or decided. The rest of the data folder only matters
+/// while WinThemr is installed; a kept `state.json` would even bring the old
+/// look back after a new install.
 const USER_DATA: [&str; 3] = ["library", "notes.json", "allowed.json"];
 
 /// Where the copy to remove lives: next to this exe, or where Windows says.
@@ -97,13 +97,14 @@ pub(crate) fn remove_program_files(dir: &Path) -> bool {
 
 fn remove_data(everything: bool) {
     let data = paths::data_dir();
-    if everything && paths::same(&data, &paths::local_app_data().join("WinThemr")) {
-        if !transaction::remove_dir(&data) { log::line("couldn't remove all data"); }
-        return;
-    }
-    for name in WORKING_DATA.iter().chain(if everything { &USER_DATA[..] } else { &[] }) {
-        let path = data.join(name);
-        if path.is_dir() { transaction::remove_dir(&path); } else { let _ = fs::remove_file(&path); }
+    // Somebody may have pointed `WINTHEMR_DATA` at a folder with other things in it.
+    if !paths::same(&data, &paths::local_app_data().join("WinThemr")) { log::line("the data folder was moved, so it stays"); return; }
+    for entry in fs::read_dir(&data).into_iter().flatten().flatten() {
+        if !everything && USER_DATA.iter().any(|name| entry.file_name() == *name) { continue; }
+        let path = entry.path();
+        let gone = if path.is_dir() { transaction::remove_dir(&path) } else { fs::remove_file(&path).is_ok() };
+        // The studio's browser needs a few seconds to let go of its files.
+        if !gone { cleanup::later(if everything { &data } else { &path }); }
     }
     let _ = fs::remove_dir(&data);
 }

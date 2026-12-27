@@ -7,11 +7,12 @@ static FOLDERS: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
 /// This run's own temporary folder; it is deleted after setup closes.
 pub fn scratch() -> PathBuf {
     let dir = std::env::temp_dir().join(format!("WinThemr-Setup-{}", std::process::id()));
-    register(&dir);
+    later(&dir);
     dir
 }
 
-fn register(dir: &Path) {
+/// Deletes a folder that is still in use as soon as setup has closed.
+pub fn later(dir: &Path) {
     let mut folders = FOLDERS.lock().unwrap();
     if !folders.iter().any(|f| f == dir) { folders.push(dir.into()); }
 }
@@ -24,7 +25,7 @@ pub fn move_away(path: &Path) -> bool {
         if fs::create_dir_all(&folder).is_err() { continue; }
         let number = fs::read_dir(&folder).map_or(0, |d| d.count());
         let name = path.file_name().unwrap_or_default().to_string_lossy();
-        if fs::rename(path, folder.join(format!("{number}-{name}"))).is_ok() { register(&folder); return true; }
+        if fs::rename(path, folder.join(format!("{number}-{name}"))).is_ok() { later(&folder); return true; }
         let _ = fs::remove_dir(&folder);
     }
     false

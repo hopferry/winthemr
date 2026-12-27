@@ -115,7 +115,7 @@ Check 'exit code 0' ((Invoke-Exe $v2 '--silent --theme northern-lights') -eq 0)
 Check 'engine was asked to show it' ((Get-Notes) -contains 'winthemr-engine: apply northern-lights')
 
 Part 'Uninstall with a broken engine, from Settings'
-New-Item -ItemType Directory -Force "$data\library\mine", "$data\hook" | Out-Null
+New-Item -ItemType Directory -Force "$data\library\mine", "$data\hook", "$data\webview" | Out-Null
 Set-Content "$data\library\mine\theme.json" '{}'
 Set-Content "$data\state.json" '{}'
 Remove-Item "$dir\mine.txt"
@@ -128,7 +128,7 @@ $notes = @(Get-Notes)
 Check 'hook detached first, then the engine restores' ($notes.IndexOf('winthemr-hook: detach') -ge 0 -and $notes.IndexOf('winthemr-hook: detach') -lt $notes.IndexOf('winthemr-engine: restore'))
 Check 'program folder is gone' (-not (Test-Path $dir))
 Check 'themes are kept' (Test-Path "$data\library\mine\theme.json")
-Check 'working data is gone' (-not (Test-Path "$data\hook") -and -not (Test-Path "$data\logs") -and -not (Test-Path "$data\state.json"))
+Check 'working data is gone' (-not (Test-Path "$data\hook") -and -not (Test-Path "$data\logs") -and -not (Test-Path "$data\state.json") -and -not (Test-Path "$data\webview"))
 Test-NothingLeft
 
 Part 'Odd folder name, then remove everything'
