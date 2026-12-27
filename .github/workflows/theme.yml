@@ -1,0 +1,31 @@
+name: theme
+on:
+  push:
+    branches: [main]
+    paths: [crates/theme/**, content/**, docs/BINDINGS.md, Cargo.toml, .github/workflows/theme.yml]
+  workflow_dispatch:
+permissions: { contents: read }
+concurrency: { group: theme-${{ github.ref }}, cancel-in-progress: true }
+
+jobs:
+  test:
+    strategy: { fail-fast: false, matrix: { os: [ubuntu-latest, windows-2025] } }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: theme-${{ matrix.os }}-${{ hashFiles('Cargo.lock', 'crates/theme/Cargo.toml') }}
+          restore-keys: theme-${{ matrix.os }}-
+      - run: cargo test -p winthemr-theme
+
+  shaders:
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile every shader with fxc
+        shell: pwsh
+        run: ./content/tools/compile-shaders.ps1

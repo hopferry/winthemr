@@ -1,0 +1,118 @@
+//! Content that ships inside WinThemr. Everything is loaded once, on first use.
+use crate::{asset::Asset, cursor::CursorArt, shader, Dock, StartMenu, Taskbar, Theme, Wallpaper, Widget};
+use serde::{de::DeserializeOwned, Deserialize, Serialize};
+use std::sync::OnceLock;
+
+mod embedded { include!(concat!(env!("OUT_DIR"), "/content.rs")); }
+
+/// A ready-made widget the user can drop on the desktop.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct WidgetPreset {
+    pub id: String,
+    pub name: String,
+    /// clock | system | media | weather | productivity | fun | decor
+    pub category: String,
+    pub description: String,
+    pub widget: Widget,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct WallpaperPreset {
+    pub id: String,
+    pub name: String,
+    pub description: String,
+    pub tags: Vec<String>,
+    pub wallpaper: Wallpaper,
+}
+
+/// Used in a wallpaper as `builtin:shader/<id>`.
+#[derive(Debug, Clone)]
+pub struct Shader { pub id: String, pub source: &'static str, pub params: Vec<shader::Param> }
+
+/// A ready-made way to launch things: any mix of taskbar, Start and dock.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct LaunchPreset {
+    pub id: String,
+    pub name: String,
+    pub description: String,
+    pub taskbar: Option<Taskbar>,
+    pub start: Option<StartMenu>,
+    pub dock: Option<Dock>,
+}
+
+/// Sounds for Windows events. `events` holds (event name, asset reference);
+/// a silent pack has no events and `silent` set.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct SoundPack {
+    pub id: String,
+    pub name: String,
+    pub description: String,
+    pub silent: bool,
+    pub events: std::collections::BTreeMap<String, String>,
+}
+
+fn files(folder: &'static str) -> impl Iterator<Item = (&'static str, &'static [u8])> {
+    embedded::FILES.iter().copied().filter(move |(name, _)| name.strip_prefix(folder).is_some_and(|rest| rest.starts_with('/')))
+}
+
+/// Built-in files are checked by tests, so a broken one is our bug, not the user's.
+fn load<T: DeserializeOwned>(folder: &'static str) -> Vec<T> {
+    files(folder).filter(|(name, _)| name.ends_with(".json"))
+        .map(|(name, bytes)| serde_json::from_slice(bytes).unwrap_or_else(|e| panic!("built-in {name}: {e}"))).collect()
+}
+
+macro_rules! collection {
+    ($(#[$doc:meta])* $name:ident, $kind:ty, $folder:literal) => {
+        $(#[$doc])*
+        pub fn $name() -> &'static [$kind] {
+            static ALL: OnceLock<Vec<$kind>> = OnceLock::new();
+            ALL.get_or_init(|| load($folder))
+        }
+    };
+}
+collection!(/** Full themes. Their assets are all `builtin:`, so any root works. */ themes, Theme, "themes");
+collection!(widgets, WidgetPreset, "widgets");
+collection!(wallpapers, WallpaperPreset, "wallpapers");
+collection!(cursor_sets, CursorArt, "cursors");
+collection!(docks, LaunchPreset, "docks");
+collection!(sounds, SoundPack, "sounds");
+
+pub fn shaders() -> &'static [Shader] {
+    static ALL: OnceLock<Vec<Shader>> = OnceLock::new();
+    ALL.get_or_init(|| files("shaders").filter_map(|(name, bytes)| {
+        let id = name.strip_prefix("shaders/")?.strip_suffix(".hlsl")?;
+        let source = std::str::from_utf8(bytes).ok()?;
+        Some(Shader { id: id.into(), source, params: shader::params(source) })
+    }).collect())
+}
+
+/// Looks up `<kind>/<id>`: shader, image, icon, sound, or preview.
+/// `preview/theme/<id>` and `preview/wallpaper/<id>` are pictures for galleries.
+pub(crate) fn asset(reference: &str) -> Option<Asset> {
+    let (kind, id) = reference.split_once('/')?;
+    let (folder, extensions): (_, &[&str]) = match kind {
+        "shader" => ("shaders", &["hlsl"]),
+        "image" => ("images", &["jpg", "png"]),
+        "icon" => ("icons", &["svg"]),
+        "sound" => ("sounds", &["wav"]),
+        "preview" => ("images/preview", &["jpg"]),
+        _ => return None,
+    };
+    extensions.iter().find_map(|extension| {
+        let wanted = format!("{folder}/{id}.{extension}");
+        embedded::FILES.iter().find(|(name, _)| *name == wanted).map(|&(name, bytes)| Asset::Builtin { name, bytes })
+    })
+}
+
+/// Ids of one asset kind, for pickers: `image`, `icon` and so on.
+pub fn asset_ids(kind: &str) -> Vec<&'static str> {
+    let folder = match kind { "shader" => "shaders", "image" => "images", "icon" => "icons", _ => return vec![] };
+    files(folder).filter_map(|(name, _)| {
+        let (id, extension) = name.strip_prefix(folder)?.strip_prefix('/')?.rsplit_once('.')?;
+        (!id.contains('/') && extension != "json").then_some(id)
+    }).collect()
+}
