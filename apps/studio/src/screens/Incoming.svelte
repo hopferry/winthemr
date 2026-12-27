@@ -18,13 +18,13 @@
     {#if t.meta.author}<p class="by">by {t.meta.author}</p>{/if}
     <p class="about">{t.meta.description}</p>
 
-    <h2>What it changes</h2>
-    <ul class="does">{#each does as c, i (i)}<li><Icon name={c.icon} size={19} /><b>{c.title}</b><span>{c.detail}</span></li>{:else}<li><Icon name="info" /><b>Nothing much</b><span>only a few colours</span></li>{/each}</ul>
-
     {#if wants.length}
       <h2>What it asks for</h2>
       <ul class="wants">{#each wants as a, i (i)}<li><b>{a.title}</b> {a.detail}</li>{/each}</ul>
     {:else}<p class="calm"><Icon name="shield" size={18} />No scripts, and nothing that opens by itself.</p>{/if}
+
+    <h2>What it changes</h2>
+    <ul class="does">{#each does as c, i (i)}<li><Icon name={c.icon} size={19} /><b>{c.title}</b><span>{c.detail}</span></li>{:else}<li><Icon name="info" /><b>Nothing much</b><span>only a few colours</span></li>{/each}</ul>
     {#if incoming.problems.length}<details><summary>{incoming.problems.length} small {incoming.problems.length === 1 ? 'mistake' : 'mistakes'} in this file</summary><ul class="hint selectable">{#each incoming.problems.slice(0, 20) as p, i (i)}<li>{p.path}: {p.message}</li>{/each}</ul></details>{/if}
   </div>
   <div class="right">

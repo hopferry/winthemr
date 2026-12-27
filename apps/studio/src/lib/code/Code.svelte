@@ -108,7 +108,7 @@
     {#if theme.widgets.length}
       <div class="row pick"><select class="input" aria-label="Widget" bind:value={chosen}>{#each theme.widgets as w (w.id)}<option value={w.id}>{w.name}{w.script ? '' : ' (no script)'}</option>{/each}</select></div>
       {#if widget && widget.script !== null}{#key chosen}<Editor lang="rhai" label="Script" value={widget.script} check={brackets} onchange={(t) => { if (widget) widget.script = t; }} />{/key}<p class="foot">Scripts run on your desktop, not in this preview.</p>
-      {:else if widget}<div class="none"><h2>No script here</h2><button class="btn main" onclick={() => { widget.script = '// Runs once a second.\nfn tick() {\n}\n'; }}><Icon name="plus" size={16} />Write one</button></div>{/if}
+      {:else if widget}<div class="none"><h2>No script here</h2><p class="hint">A few lines can count, react to clicks or fetch something for this widget.</p><button class="btn main" onclick={() => { widget.script = '// Runs once a second.\nfn tick() {\n}\n'; }}><Icon name="plus" size={16} />Write one</button></div>{/if}
     {:else}<div class="none"><h2>No widgets yet</h2><p>Scripts live inside widgets.</p></div>{/if}
   {:else}
     <div class="rules scroll">
