@@ -44,7 +44,7 @@ $before = Get-Snapshot
 Save-Screenshot "$Out\1-before.png"
 $before.Live | ConvertTo-Json | Tee-Object "$Out\before.json"
 
-Write-Host "pointer before $(Invoke-Settings pointer)"
+$pointer = Invoke-Settings pointer
 Write-Host 'Apply everything'
 $clock = [Diagnostics.Stopwatch]::StartNew()
 $warnings = Invoke-Settings apply $theme
@@ -54,10 +54,7 @@ $now = Get-Snapshot
 $now.Live | ConvertTo-Json | Set-Content "$Out\applied.json"
 Save-Screenshot "$Out\2-applied.png"
 [WinSettings]::DrawCursor(32512, "$Out\arrow.png")
-# DIAGNOSTIC
-Write-Host "metric $([WinSettings]::GetSystemMetrics(13))"
-Write-Host "pointer applied $(Invoke-Settings pointer)"
-foreach ($f in 0, 1) { Write-Host "2029 flag $f : $([WinSettings]::Try(0x2029, 64, $f)) $([WinSettings]::Cursor(32512)) reload $([WinSettings]::Try(0x57, 0, 2)) $([WinSettings]::Cursor(32512)) $([WinSettings]::CursorOnScreen())"; Write-Host "pointer $(Invoke-Settings pointer)" }
+Check 'real pointer' (Invoke-Settings pointer) @('64px hotspot 6,6')
 Test-Everything $now
 $expected = @('Windows only lets administrators hide the arrow on shortcuts, so WinThemr leaves it alone.')
 # Windows protects this one on newer builds; saying so is the right answer.
@@ -70,6 +67,7 @@ Check 'notes' $notes @()
 Start-Sleep 2
 Compare-Snapshot 'restored' $before (Get-Snapshot)
 Save-Screenshot "$Out\3-restored.png"
+Check 'real pointer' (Invoke-Settings pointer) $pointer
 Check 'second restore' (Invoke-Settings restore) @()
 
 foreach ($writes in 0, 1, 9, 25, 45, 60) {

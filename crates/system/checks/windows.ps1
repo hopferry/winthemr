@@ -10,8 +10,6 @@ public static class WinSettings {
   [DllImport("user32")] public static extern int GetSystemMetrics(int i);
   [DllImport("user32")] static extern IntPtr LoadCursor(IntPtr h, IntPtr id);
   [DllImport("user32")] static extern bool GetIconInfo(IntPtr h, out ICONINFO i);
-  [DllImport("user32")] static extern bool GetCursorInfo(ref CURSORINFO i);
-  [DllImport("user32")] static extern bool SetCursorPos(int x, int y);
   [DllImport("gdi32")] static extern int GetObject(IntPtr h, int n, out BITMAP b);
   [DllImport("gdi32")] static extern bool DeleteObject(IntPtr h);
   [DllImport("shell32")] static extern IntPtr SHAppBarMessage(uint m, ref APPBARDATA d);
@@ -20,14 +18,12 @@ public static class WinSettings {
   [DllImport("user32")] static extern IntPtr SendMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
   [DllImport("user32")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
   [DllImport("user32")] static extern bool DrawIconEx(IntPtr dc, int x, int y, IntPtr i, int w, int h, uint step, IntPtr brush, uint flags);
-  [DllImport("user32")] static extern void mouse_event(uint f, int x, int y, uint d, IntPtr e);
   [DllImport("kernel32")] static extern IntPtr OpenProcess(uint a, bool i, uint pid);
   [DllImport("kernel32")] static extern bool CloseHandle(IntPtr h);
   [DllImport("kernel32")] static extern IntPtr VirtualAllocEx(IntPtr p, IntPtr a, IntPtr n, uint t, uint f);
   [DllImport("kernel32")] static extern bool VirtualFreeEx(IntPtr p, IntPtr a, IntPtr n, uint t);
   [DllImport("kernel32")] static extern bool ReadProcessMemory(IntPtr p, IntPtr a, int[] b, IntPtr n, IntPtr read);
   struct ICONINFO { public bool icon; public int x, y; public IntPtr mask, color; }
-  struct CURSORINFO { public int size, flags; public IntPtr cursor; public int x, y; }
   struct BITMAP { public int type, width, height, stride; public short planes, bits; public IntPtr data; }
   struct APPBARDATA { public int size; public IntPtr hwnd; public uint cb, edge; public int l, t, r, b; public IntPtr l2; }
 
@@ -36,7 +32,6 @@ public static class WinSettings {
   public static uint MinimizeAnimation() { var v = new uint[] { 8, 0 }; SystemParametersInfo(0x48, 8, v, 0); return v[1]; }
   // Like the slider in Windows: live and saved.
   public static void SetPointerSpeed(int speed) { SystemParametersInfo(0x71, 0, new IntPtr(speed), 3); }
-  public static bool Try(uint a, int v, uint f) { return SystemParametersInfo(a, 0, new IntPtr(v), f); }
   public static bool AutoHide() { var d = new APPBARDATA(); d.size = Marshal.SizeOf(d); return (SHAppBarMessage(4, ref d).ToInt64() & 1) != 0; }
   public static string Colorization() { uint c; bool o; DwmGetColorizationColor(out c, out o); return c.ToString("X8"); }
   static string Describe(IntPtr cursor) {
@@ -71,11 +66,6 @@ public static class WinSettings {
     }
     VirtualFreeEx(process, memory, IntPtr.Zero, 0x8000); CloseHandle(process);
     return places;
-  }
-  public static string CursorOnScreen() {
-    mouse_event(1, 5, 5, 0, IntPtr.Zero); SetCursorPos(400, 300); System.Threading.Thread.Sleep(300);
-    var i = new CURSORINFO(); i.size = Marshal.SizeOf(i); GetCursorInfo(ref i);
-    return i.cursor == IntPtr.Zero ? "none" : Describe(i.cursor);
   }
 }
 '@
@@ -113,7 +103,7 @@ function Get-Snapshot {
     DoubleClick = [WinSettings]::GetDoubleClickTime(); Swapped = [WinSettings]::GetSystemMetrics(23)
     Animations = @(0x1042, 0x1002, 0x1004, 0x1006, 0x1014, 0x1016 | ForEach-Object { [WinSettings]::Get($_) })
     Minimize = [WinSettings]::MinimizeAnimation(); AutoHide = [WinSettings]::AutoHide()
-    Arrow = [WinSettings]::Cursor(32512); Hand = [WinSettings]::Cursor(32649); OnScreen = [WinSettings]::CursorOnScreen()
+    Arrow = [WinSettings]::Cursor(32512); Hand = [WinSettings]::Cursor(32649)
     SearchBox = (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Search').SearchboxTaskbarMode
     Colorization = [WinSettings]::Colorization(); Accent = "$($ui.GetColorValue('Accent'))"
     AccentDark1 = "$($ui.GetColorValue('AccentDark1'))"; UiAnimations = $ui.AnimationsEnabled; Transparency = $ui.AdvancedEffectsEnabled
@@ -159,8 +149,8 @@ function Test-Everything($Now) {
   Check 'animations for apps' $l.UiAnimations $false
   Check 'transparency for apps' $l.Transparency $false
   Check 'taskbar hides' $l.AutoHide $true
-  Check 'arrow' $l.Arrow '64px hotspot 6,6'
-  Check 'arrow on screen' $l.OnScreen $l.Arrow
+  # Programs are always told 32 pixels; the real size is checked separately.
+  Check 'arrow' $l.Arrow '32px hotspot 3,3'
   Check 'accent for apps' $l.Accent '#FFE0218A'
   # Windows mixes some gray into it: 0078D4 becomes 006FC4.
   Check 'accent for window frames' $l.Colorization.Substring(2) 'CE1E7F'

@@ -30,6 +30,7 @@ fn main() -> Result<()> {
             for art in winthemr_theme::builtin::cursor_sets() {
                 sheet(art)?.save_png(Path::new(dir).join(format!("{}.png", art.id)))?;
             }
+            overview()?.save_png(Path::new(dir).join("overview.png"))?;
         }
         #[cfg(windows)]
         ["pointer"] => println!("{}", pointer::on_screen()?),
@@ -60,7 +61,7 @@ mod pointer {
                 D3D11CreateDevice(&adapter, D3D_DRIVER_TYPE_UNKNOWN, Default::default(), D3D11_CREATE_DEVICE_FLAG(0), None, D3D11_SDK_VERSION, Some(&mut device), None, None)?;
                 let copy = output.cast::<IDXGIOutput1>()?.DuplicateOutput(&device.context("no device")?)?;
                 for i in 0..30 {
-                    let _ = SetCursorPos(400 + i, 300);
+                    let _ = SetCursorPos(990 + i, 8);
                     let (mut info, mut frame) = (DXGI_OUTDUPL_FRAME_INFO::default(), None);
                     if copy.AcquireNextFrame(100, &mut info, &mut frame).is_err() {
                         continue;
@@ -86,6 +87,29 @@ fn theme(dir: &str) -> Result<Theme> {
 
 fn print(lines: Vec<String>) {
     lines.iter().for_each(|l| println!("{l}"));
+}
+
+/// One row per set at 48 pixels, half on light and half on dark.
+fn overview() -> Result<Pixmap> {
+    const CELL: u32 = 56;
+    let sets = winthemr_theme::builtin::cursor_sets();
+    let mut out = Pixmap::new(CELL * ROLES.len() as u32, CELL * sets.len() as u32).context("size")?;
+    let width = out.width();
+    for (i, pixel) in out.pixels_mut().iter_mut().enumerate() {
+        let gray = if i as u32 % width < width / 2 { 0xf2 } else { 0x20 };
+        *pixel = PremultipliedColorU8::from_rgba(gray, gray, gray, 255).context("color")?;
+    }
+    for (row, art) in sets.iter().enumerate() {
+        for (column, role) in ROLES.iter().enumerate() {
+            let Some(drawing) = art.draw(role, Inks::default()) else { continue };
+            let picture = system::testing::render(&drawing, drawing.frames.len() / 3, 48).context("size")?;
+            for (n, pixel) in picture.rgba.chunks_exact(4).enumerate() {
+                let n = n as u32;
+                put(&mut out, column as u32 * CELL + 4 + n % 48, row as u32 * CELL + 4 + n / 48, pixel.try_into()?);
+            }
+        }
+    }
+    Ok(out)
 }
 
 /// Every role at 32, 48 and 96 pixels, on light and dark, with the clicking
