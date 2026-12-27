@@ -10,8 +10,8 @@
   "wallpaper": {
     "type": "particles",
     "style": "snow",
-    "count": 220,
-    "size": 3,
+    "count": 320,
+    "size": 7,
     "speed": 0.6,
     "colors": [
       "#FFFFFF",

@@ -40,7 +40,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: pieces, draw: 'cursors.mjs $out/cursors.png && node widgets.mjs $out/widgets.png' }
+          - { name: pieces, draw: 'cursors.mjs $out/cursors.png && node widgets.mjs $out/widgets.png && node docks.mjs $out/docks.png' }
           - { name: wallpapers, draw: 'wallpapers.mjs $out/wallpapers.png' }
           - { name: large-1, draw: 'themes.mjs $out/large-1.png 1/2 1920x1080 2' }
           - { name: large-2, draw: 'themes.mjs $out/large-2.png 2/2 1920x1080 2' }

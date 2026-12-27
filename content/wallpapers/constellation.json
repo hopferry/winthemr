@@ -10,8 +10,8 @@
   "wallpaper": {
     "type": "particles",
     "style": "network",
-    "count": 150,
-    "size": 3.6,
+    "count": 190,
+    "size": 6,
     "speed": 0.5,
     "colors": [
       "#8FB4FF",

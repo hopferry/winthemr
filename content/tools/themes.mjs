@@ -95,7 +95,7 @@ const THEMES = [
       widget('dial', 'Dial', [180, 180], [shape([0, 0, 180, 180], '$accent2'), analog([14, 14, 152, 152], '$surface', '$text', '$accent', false)], at('bottomRight', -120, -360)),
     ],
     taskbar: { styled: true, alignment: 'left', mode: 'full', background: solid('$text'), height: 48, indicator: 'line', indicatorColor: '$yellow', text: '#F2EBDD', showWidgetsButton: false },
-    start: { mode: 'replacement', layout: 'tiles', background: solid('$surface'), border: { color: '$text', width: 4 }, radius: 0, width: 640, height: 660, columns: 5, text: '$text', animation: 'slide', pinned: apps('files browser mail photos music calculator notes settings', '-light') },
+    start: { mode: 'replacement', layout: 'tiles', background: solid('$surface'), border: { color: '$text', width: 4 }, radius: 0, width: 640, height: 660, columns: 5, text: '$text', animation: 'slide', pinned: apps('files browser mail photos music calculator notes settings') },
     mouse: { cursors: { builtin: 'facet', fill: '#FFFFFF', outline: '$text' }, click: { style: 'burst', colors: ['$accent', '$accent2', '$yellow'], size: 60 } },
     windows: windows(false, { corners: 'square', transparency: false, borderColor: '$text' }), sounds: { pack: 'wood' },
     terminal: terminal('#F2EBDD', '#16161A', '#D13A26', '#F0D9A0', '16161A C2321F 2C784B 936500 1F4FA3 8A2F6B 1C757A 6B665A 55524A C63A27 2E784F 8D6409 3867BC A84586 22787D 16161A') },
