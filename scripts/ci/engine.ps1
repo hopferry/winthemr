@@ -11,29 +11,23 @@ $Exe = (Resolve-Path $Exe).Path
 $Out = (New-Item -ItemType Directory -Force $Out).FullName
 $env:WINTHEMR_DATA = (New-Item -ItemType Directory -Force (Join-Path $env:TEMP "wt-engine-$Part")).FullName
 Add-Type -AssemblyName System.Drawing
-Add-Type -ReferencedAssemblies System.Drawing, System.Drawing.Common, System.Drawing.Primitives, System.Runtime, System.Runtime.InteropServices, System.Collections -IgnoreWarnings -WarningAction SilentlyContinue @'
-using System; using System.Drawing; using System.Drawing.Imaging; using System.Runtime.InteropServices; using System.Text;
+Add-Type @'
+using System; using System.Collections.Generic; using System.Runtime.InteropServices; using System.Text;
+public class Shot { public int W, H; public int[] P; }
 public static class Pic {
-  static int[] Read(string file, out int w, out int h) {
-    using (var b = new Bitmap(file)) {
-      w = b.Width; h = b.Height; var all = new int[w * h];
-      var d = b.LockBits(new Rectangle(0, 0, w, h), ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
-      Marshal.Copy(d.Scan0, all, 0, all.Length); b.UnlockBits(d); return all;
-    }
-  }
   static int Far(int a, int b) { return Math.Max(Math.Abs((a >> 16 & 255) - (b >> 16 & 255)), Math.Max(Math.Abs((a >> 8 & 255) - (b >> 8 & 255)), Math.Abs((a & 255) - (b & 255)))); }
   // Percent of pixels that differ clearly. The bottom strip (taskbar clock) is left out.
-  public static double Diff(string f, string g) {
-    int w, h, w2, h2; var a = Read(f, out w, out h); var b = Read(g, out w2, out h2); if (w != w2 || h != h2) return 100;
-    int n = 0, end = w * (h - 60); for (int i = 0; i < end; i++) if (Far(a[i], b[i]) > 12) n++; return 100.0 * n / end;
+  public static double Diff(Shot a, Shot b) {
+    if (a.W != b.W || a.H != b.H) return 100;
+    int n = 0, end = a.W * (a.H - 60); for (int i = 0; i < end; i++) if (Far(a.P[i], b.P[i]) > 12) n++; return 100.0 * n / end;
   }
   // Percent of pixels near one colour inside a part of the picture.
-  public static double Share(string f, int rgb, int x, int y, int cw, int ch) {
-    int w, h; var a = Read(f, out w, out h); int n = 0, all = 0;
-    for (int j = Math.Max(0, y); j < Math.Min(h, y + ch); j++) for (int i = Math.Max(0, x); i < Math.Min(w, x + cw); i++) { all++; if (Far(a[j * w + i], rgb) <= 12) n++; }
+  public static double Share(Shot a, int rgb, int x, int y, int cw, int ch) {
+    int n = 0, all = 0;
+    for (int j = Math.Max(0, y); j < Math.Min(a.H, y + ch); j++) for (int i = Math.Max(0, x); i < Math.Min(a.W, x + cw); i++) { all++; if (Far(a.P[j * a.W + i], rgb) <= 12) n++; }
     return all == 0 ? 0 : 100.0 * n / all;
   }
-  public static int Colors(string f) { int w, h; var a = Read(f, out w, out h); var s = new System.Collections.Generic.HashSet<int>(); for (int i = 0; i < a.Length; i += 7) s.Add(a[i] & 0xF8F8F8); return s.Count; }
+  public static int Colors(Shot a) { var s = new HashSet<int>(); for (int i = 0; i < a.P.Length; i += 7) s.Add(a.P[i] & 0xF8F8F8); return s.Count; }
 }
 public static class Win {
   public delegate bool EP(IntPtr h, IntPtr l);
@@ -64,7 +58,12 @@ function Check([string]$What, [bool]$Ok) { if ($Ok) { Write-Host "  ok    $What"
 # Waits for the program to end and returns what it said.
 function Engine { $said = & $Exe @args 2>&1 | ForEach-Object { "$_" } | Out-String; if ($LASTEXITCODE -ne 0) { Write-Host "  engine $args said: $said" }; $said.Trim() }
 function Get-Engine { Get-Process winthemr-engine -ErrorAction SilentlyContinue | Sort-Object StartTime | Select-Object -First 1 }
-function Shot([string]$Name) { $file = Join-Path $Out "$Name.png"; Save-Screenshot $file; $file }
+function Read-Picture([string]$File) {
+  $b = New-Object Drawing.Bitmap $File; $shot = [Shot]::new(); $shot.W = $b.Width; $shot.H = $b.Height; $shot.P = [int[]]::new($b.Width * $b.Height)
+  $d = $b.LockBits([Drawing.Rectangle]::new(0, 0, $b.Width, $b.Height), 'ReadOnly', 'Format32bppArgb')
+  [Runtime.InteropServices.Marshal]::Copy($d.Scan0, $shot.P, 0, $shot.P.Length); $b.UnlockBits($d); $b.Dispose(); $shot
+}
+function Shot([string]$Name) { $file = Join-Path $Out "$Name.png"; Save-Screenshot $file; Read-Picture $file }
 function New-Theme([string]$Id, [hashtable]$Theme) {
   $dir = (New-Item -ItemType Directory -Force (Join-Path $env:WINTHEMR_DATA "themes\$Id")).FullName
   $Theme.meta = @{ id = $Id; name = $Id }
@@ -80,7 +79,7 @@ function Test-Themes {
   foreach ($id in $ids) {
     $file = Join-Path $Out "$id.png"
     $time = Measure-Command { Engine render-thumb "builtin:$id" $file 1280 720 | Out-Null }
-    $colors = if (Test-Path $file) { [Pic]::Colors($file) } else { 0 }
+    $colors = if (Test-Path $file) { [Pic]::Colors((Read-Picture $file)) } else { 0 }
     Check "$id is drawn ($colors colours, $([int]$time.TotalMilliseconds) ms)" ($colors -gt 8)
   }
 }
