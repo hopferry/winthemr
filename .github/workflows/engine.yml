@@ -1,0 +1,73 @@
+name: engine
+on:
+  push:
+    branches: [main]
+    paths:
+      - crates/engine/**
+      - crates/theme/src/**
+      - scripts/ci/desktop.ps1
+      - scripts/ci/engine.ps1
+      - .github/workflows/engine.yml
+  workflow_dispatch:
+permissions: { contents: read }
+concurrency:
+  group: engine-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix: { include: [{ os: windows-2025, arch: x64 }, { os: windows-11-arm, arch: arm64 }] }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: engine-${{ matrix.arch }}-${{ hashFiles('Cargo.lock', 'crates/engine/Cargo.toml') }}
+          restore-keys: engine-${{ matrix.arch }}-
+      - run: cargo build --release -p winthemr-engine --bin winthemr-engine
+      - uses: actions/upload-artifact@v4
+        with: { name: "engine-${{ matrix.arch }}", path: target/release/winthemr-engine.exe, retention-days: 7 }
+
+  unit:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: engine-unit-${{ hashFiles('Cargo.lock', 'crates/engine/Cargo.toml') }}
+          restore-keys: engine-unit-
+      - run: cargo test -p winthemr-engine --bin winthemr-engine
+
+  run:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, windows-11-arm]
+        part: [themes, desktop, video, cost]
+        # Windows Server has no video decoder.
+        exclude: [{ os: windows-2025, part: video }, { os: windows-11-arm, part: themes }]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    env: { ARCH: "${{ matrix.os == 'windows-2025' && 'x64' || 'arm64' }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: "engine-${{ env.ARCH }}" }
+      - if: matrix.part == 'video'
+        run: choco install ffmpeg -y --no-progress
+      - run: ./scripts/ci/engine.ps1 -Part ${{ matrix.part }}
+        shell: pwsh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "engine-${{ matrix.part }}-${{ env.ARCH }}", path: shots, retention-days: 7 }

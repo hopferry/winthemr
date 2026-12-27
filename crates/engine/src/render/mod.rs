@@ -14,10 +14,12 @@ mod window;
 
 pub use backdrop::{blur, Backdrops, SHRINK};
 pub use geometry::{fit, RectF, RectI};
-pub use gfx::{Gfx, PIXEL_FORMAT};
-pub use host::{Command, Component, Controller, Cx, Host, Poster, Power, Wake};
+pub use gfx::Gfx;
+pub use host::{Command, Component, Controller, Cx, Host, Poster, Power, Wake, RUNTIME};
+#[cfg(test)]
+pub use host::test_poster;
 pub use monitor::{monitors, Monitor};
 pub use paint::{ColorF, Painter, Shape};
-pub use system_window::{SystemEvent, TRAY_MESSAGE, WINDOW_CLASS};
-pub use theme::{mix, to_d2d, with_alpha, ThemeCtx};
+pub use system_window::{SystemEvent, TRAY_MESSAGE};
+pub use theme::{mix, with_alpha, ThemeCtx};
 pub use window::{class_name, Button, Cursor, SurfaceWindow, WindowEvent, WindowId, WindowOptions, Z};

@@ -32,7 +32,10 @@ impl ImageCache {
         let loaded = load(gfx, theme, reference, bucket);
         if let Err(e) = &loaded { crate::log!("picture {reference}: {e:#}"); }
         let loaded = loaded.ok();
-        self.map.borrow_mut().insert(key, loaded.clone());
+        let mut map = self.map.borrow_mut();
+        // Song covers come and go; do not collect them.
+        if map.len() >= 96 { map.clear(); }
+        map.insert(key, loaded.clone());
         loaded
     }
 }

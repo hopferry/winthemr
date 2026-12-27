@@ -10,9 +10,9 @@ mod video;
 use crate::{render::*, sources::audio};
 use anyhow::Result;
 use desktop::Desktop;
-use std::{rc::Rc, time::{Duration, Instant}};
+use std::{collections::BTreeMap, path::PathBuf, rc::Rc, time::{Duration, Instant}};
 use windows::Win32::{Foundation::POINT, UI::WindowsAndMessaging::GetCursorPos};
-use winthemr_theme::{Theme, Wallpaper};
+use winthemr_theme::{Theme, Wallpaper, WallpaperSlot};
 
 /// What a wallpaper may use while drawing. Everything is in DIPs.
 pub struct Frame<'a> {
@@ -68,17 +68,30 @@ pub fn for_monitor(theme: &Theme, index: usize) -> Option<&Wallpaper> {
 struct Screen { index: usize, monitor: Monitor, window: SurfaceWindow, source: Box<dyn Source>, time: f32, last: Option<Instant>, backdrop_at: Option<Instant>, next: Next, due: Option<Instant> }
 
 #[derive(Default)]
-pub struct WallpaperPart { desktop: Option<Desktop>, screens: Vec<Screen>, ear: Option<audio::Ear>, retry: Option<Instant> }
+pub struct WallpaperPart { desktop: Option<Desktop>, screens: Vec<Screen>, ear: Option<audio::Ear>, retry: Option<Instant>, shown: Option<Shown> }
+
+/// What the screens were built from. Changing a widget must not restart a video.
+#[derive(PartialEq, Clone)]
+struct Shown { slots: Vec<WallpaperSlot>, palette: BTreeMap<String, String>, root: PathBuf, monitors: Rc<Vec<Monitor>> }
 
 /// Shader time starts over after this, so its fractions stay precise.
 const TIME_LIMIT: f32 = 4.0 * 3600.0;
 
 impl WallpaperPart {
     fn build(&mut self, cx: &mut Cx) -> Result<()> {
+        let t = &cx.theme;
+        let wanted = Shown { slots: t.theme.wallpapers.clone(), palette: t.theme.palette.clone(), root: t.root.clone(), monitors: cx.monitors.clone() };
+        let alive = self.desktop.is_some_and(|d| d.is_alive()) && self.screens.iter().all(|s| s.window.belongs_to(&cx.gfx));
+        if alive && !self.screens.is_empty() && self.shown.as_ref() == Some(&wanted) { return Ok(()); }
+        self.shown = Some(wanted);
         self.screens.clear();
         self.retry = None;
         cx.gfx.backdrops.clear();
-        if cx.theme.theme.wallpapers.is_empty() { self.ear = None; return Ok(()); }
+        if cx.theme.theme.wallpapers.is_empty() {
+            self.ear = None;
+            if let Some(d) = self.desktop.take() { d.repaint_original(); }
+            return Ok(());
+        }
         let Some(desktop) = Desktop::find() else {
             // Explorer is still starting.
             self.retry = Some(cx.now + Duration::from_millis(700));
@@ -147,7 +160,7 @@ impl Component for WallpaperPart {
 
     fn on_system(&mut self, cx: &mut Cx, event: &SystemEvent) {
         match event {
-            SystemEvent::ExplorerRestarted => { if let Err(e) = self.build(cx) { crate::log!("wallpaper: {e:#}"); } cx.redraw(); }
+            SystemEvent::ExplorerRestarted => { self.screens.clear(); if let Err(e) = self.build(cx) { crate::log!("wallpaper: {e:#}"); } cx.redraw(); }
             SystemEvent::ForegroundChanged => if let Some(d) = &self.desktop { for s in &self.screens { d.put_behind_icons(s.window.hwnd); } },
             _ => {}
         }

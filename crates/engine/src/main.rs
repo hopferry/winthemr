@@ -1,19 +1,44 @@
-//! The WinThemr background engine.
-#![cfg_attr(not(windows), allow(unused))]
+//! The WinThemr background engine: wallpapers, widgets, dock, Start and mouse
+//! effects. See `render/README.md` for how the parts fit together.
+#![cfg_attr(windows, windows_subsystem = "windows")]
 
 #[cfg(windows)]
 #[macro_use]
 mod log;
 #[cfg(windows)]
+mod cli;
+#[cfg(windows)]
 mod extras;
+#[cfg(windows)]
+mod ipc;
 #[cfg(windows)]
 mod render;
 #[cfg(windows)]
+mod runtime;
+#[cfg(windows)]
 mod sources;
 #[cfg(windows)]
+mod thumb;
+#[cfg(windows)]
+mod trust;
+#[cfg(windows)]
 mod wallpaper;
+#[cfg(windows)]
+mod widgets;
 #[cfg(windows)]
 #[allow(unused_imports)]
 use extras::*;
 
-fn main() {}
+/// Bottom to top: later parts start later and stop first.
+#[cfg(windows)]
+fn components() -> Vec<Box<dyn render::Component>> {
+    let mut all: Vec<Box<dyn render::Component>> = vec![Box::new(wallpaper::WallpaperPart::default()), Box::new(widgets::WidgetsPart::default())];
+    all.extend(extras::components());
+    all
+}
+
+#[cfg(windows)]
+fn main() { std::process::exit(cli::main()) }
+
+#[cfg(not(windows))]
+fn main() { eprintln!("The WinThemr engine runs on Windows only."); }

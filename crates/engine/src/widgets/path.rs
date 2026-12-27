@@ -16,7 +16,7 @@ fn trace(sink: &ID2D1GeometrySink, data: &str, filled: bool) {
 fn commands(data: &str) -> Vec<(char, Vec<f32>)> {
     let mut out: Vec<(char, Vec<f32>)> = vec![];
     let mut number = String::new();
-    let mut finish = |number: &mut String, out: &mut Vec<(char, Vec<f32>)>| {
+    let finish = |number: &mut String, out: &mut Vec<(char, Vec<f32>)>| {
         if let (Ok(n), Some(last)) = (number.parse(), out.last_mut()) { last.1.push(n); }
         number.clear();
     };

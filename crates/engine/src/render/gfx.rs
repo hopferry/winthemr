@@ -132,13 +132,6 @@ impl Gfx {
         };
         Ok(unsafe { self.dxgi.CreateSwapChainForComposition(&self.d3d, &desc, None)? })
     }
-
-    /// Wraps the current back buffer so Direct2D can draw into it.
-    pub fn back_buffer(&self, chain: &IDXGISwapChain1) -> Result<ID2D1Bitmap1> {
-        let props = D2D1_BITMAP_PROPERTIES1 { pixelFormat: PIXEL_FORMAT, dpiX: 96.0, dpiY: 96.0,
-            bitmapOptions: D2D1_BITMAP_OPTIONS_TARGET | D2D1_BITMAP_OPTIONS_CANNOT_DRAW, ..Default::default() };
-        Ok(unsafe { self.scratch.CreateBitmapFromDxgiSurface(&chain.GetBuffer::<IDXGISurface>(0)?, Some(&props))? })
-    }
 }
 
 pub const PIXEL_FORMAT: D2D1_PIXEL_FORMAT = D2D1_PIXEL_FORMAT { format: DXGI_FORMAT_B8G8R8A8_UNORM, alphaMode: D2D1_ALPHA_MODE_PREMULTIPLIED };
@@ -147,19 +140,18 @@ pub const PIXEL_FORMAT: D2D1_PIXEL_FORMAT = D2D1_PIXEL_FORMAT { format: DXGI_FOR
 /// `WINTHEMR_WARP=1` forces software rendering for tests.
 fn create_d3d() -> Result<(ID3D11Device, ID3D11DeviceContext)> {
     let base = D3D11_CREATE_DEVICE_BGRA_SUPPORT | D3D11_CREATE_DEVICE_PREVENT_INTERNAL_THREADING_OPTIMIZATIONS;
-    let mut last = None;
     if std::env::var_os("WINTHEMR_WARP").is_none() {
         let low_power = unsafe {
             CreateDXGIFactory1::<IDXGIFactory6>().and_then(|f| f.EnumAdapterByGpuPreference::<IDXGIAdapter1>(0, DXGI_GPU_PREFERENCE_MINIMUM_POWER))
         };
         if let Ok(adapter) = low_power {
             for flags in [base | D3D11_CREATE_DEVICE_VIDEO_SUPPORT, base] {
-                match try_d3d(Some(&adapter), D3D_DRIVER_TYPE_UNKNOWN, flags) { Ok(d) => return Ok(d), Err(e) => last = Some(e) }
+                if let Ok(d) = try_d3d(Some(&adapter), D3D_DRIVER_TYPE_UNKNOWN, flags) { return Ok(d); }
             }
         }
-        match try_d3d(None, D3D_DRIVER_TYPE_HARDWARE, base) { Ok(d) => return Ok(d), Err(e) => last = Some(e) }
+        if let Ok(d) = try_d3d(None, D3D_DRIVER_TYPE_HARDWARE, base) { return Ok(d); }
     }
-    try_d3d(None, D3D_DRIVER_TYPE_WARP, base).with_context(|| format!("no graphics device (last error: {last:?})"))
+    try_d3d(None, D3D_DRIVER_TYPE_WARP, base).context("no graphics device")
 }
 
 fn try_d3d(adapter: Option<&IDXGIAdapter1>, kind: D3D_DRIVER_TYPE, flags: D3D11_CREATE_DEVICE_FLAG) -> Result<(ID3D11Device, ID3D11DeviceContext)> {

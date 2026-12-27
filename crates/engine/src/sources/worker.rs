@@ -21,7 +21,7 @@ impl Signals {
     }
 }
 
-pub struct Worker { stop: Arc<Event>, pub wake: Arc<Event>, thread: Option<JoinHandle<()>> }
+pub struct Worker { stop: Arc<Event>, thread: Option<JoinHandle<()>> }
 impl Worker {
     pub fn spawn(name: &str, run: impl FnOnce(Signals) + Send + 'static) -> Self {
         let (stop, wake) = (Event::new(), Event::new());
@@ -32,7 +32,7 @@ impl Worker {
             run(signals);
             if com { CoUninitialize(); }
         }).ok();
-        Self { stop, wake, thread }
+        Self { stop, thread }
     }
 }
 impl Drop for Worker {

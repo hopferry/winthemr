@@ -47,7 +47,7 @@ pub enum WindowEvent {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum Cursor { #[default] Arrow, Hand, Text, Move, SizeWE, SizeNS, SizeNWSE, SizeNESW }
+pub enum Cursor { #[default] Arrow, Hand, Move }
 
 pub struct WindowOptions {
     /// Shown in tools such as Spy++ and used by tests. Not visible to users.
@@ -116,6 +116,8 @@ impl SurfaceWindow {
     }
 
     pub fn id(&self) -> WindowId { WindowId(self.hwnd.0 as isize) }
+    /// False after the graphics device was replaced; make a new window then.
+    pub fn belongs_to(&self, gfx: &Rc<Gfx>) -> bool { Rc::ptr_eq(&self.gfx, gfx) }
     pub fn rect(&self) -> RectI { self.rect.get() }
     /// Pixels per DIP on the monitor this window is on.
     pub fn scale(&self) -> f32 { (unsafe { GetDpiForWindow(self.hwnd) }.max(48)) as f32 / 96.0 }
@@ -130,8 +132,6 @@ impl SurfaceWindow {
     pub fn hide(&self) { unsafe { let _ = ShowWindow(self.hwnd, SW_HIDE); } }
     pub fn is_visible(&self) -> bool { unsafe { IsWindowVisible(self.hwnd).as_bool() } }
     /// Takes keyboard focus. Only works right after user input, or for hotkeys.
-    pub fn focus(&self) { unsafe { let _ = SetForegroundWindow(self.hwnd); let _ = SetFocus(Some(self.hwnd)); } }
-
     /// Moves without redrawing; a new size needs a full `paint` afterwards.
     pub fn set_rect(&self, rect: RectI) {
         let old = self.rect.replace(rect);
@@ -155,9 +155,6 @@ impl SurfaceWindow {
             if next != ex { SetWindowLongPtrW(self.hwnd, GWL_EXSTYLE, next.0 as isize); }
         }
     }
-
-    pub fn z(&self) -> Z { self.state.z.get() }
-    pub fn set_z(&self, z: Z) { self.state.z.set(z); restack(self.hwnd, &self.state); }
 
     /// Cheap: done by the compositor, without drawing again.
     pub fn set_opacity(&self, opacity: f32) {
@@ -364,8 +361,7 @@ extern "system" fn window_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
             WM_KILLFOCUS => push(WindowEvent::Focus(false)),
             WM_SETCURSOR if (lp.0 & 0xffff) as u32 == HTCLIENT => {
                 let name = match state.cursor.get() {
-                    Cursor::Arrow => IDC_ARROW, Cursor::Hand => IDC_HAND, Cursor::Text => IDC_IBEAM, Cursor::Move => IDC_SIZEALL,
-                    Cursor::SizeWE => IDC_SIZEWE, Cursor::SizeNS => IDC_SIZENS, Cursor::SizeNWSE => IDC_SIZENWSE, Cursor::SizeNESW => IDC_SIZENESW,
+                    Cursor::Arrow => IDC_ARROW, Cursor::Hand => IDC_HAND, Cursor::Move => IDC_SIZEALL,
                 };
                 if let Ok(c) = LoadCursorW(None, name) { SetCursor(Some(c)); }
                 return LRESULT(1);

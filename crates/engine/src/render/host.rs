@@ -28,6 +28,8 @@ pub trait Component {
     /// Draw what changed and say when to come back. Also called after
     /// `cx.redraw()`. Never called while the screen is off, locked or paused.
     fn frame(&mut self, _cx: &mut Cx) -> Wake { Wake::Idle }
+    /// Milliseconds of drawing per widget since the last call.
+    fn costs(&mut self) -> Vec<(String, f32)> { vec![] }
     /// Put everything back and drop all windows.
     fn stop(&mut self, _cx: &mut Cx) {}
     /// Draws this feature as part of a theme preview picture of `size` DIPs.
@@ -126,6 +128,9 @@ impl Cx {
     pub fn monitor_at(&self, x: i32, y: i32) -> &Monitor { self.monitors.iter().find(|m| m.rect.contains(x, y)).unwrap_or(&self.monitors[0]) }
 }
 
+/// Messages to this name reach the `Controller`.
+pub const RUNTIME: &str = "runtime";
+
 type Parcel = (Option<&'static str>, Box<dyn Any + Send>);
 
 /// Sends results from other threads to the UI thread.
@@ -150,8 +155,9 @@ pub trait Controller {
     fn on_command(&mut self, host: &mut Host, command: Command);
     fn on_message(&mut self, host: &mut Host, message: Box<dyn Any + Send>);
     fn on_system(&mut self, host: &mut Host, event: &SystemEvent);
-    /// Called once per loop turn before frames, to update `cx.power`.
-    fn before_frames(&mut self, _host: &mut Host) {}
+    /// Called once per loop turn before frames, to update `cx.power`. Returns
+    /// when it wants to look again even if nothing else happens.
+    fn before_frames(&mut self, _host: &mut Host) -> Option<Instant> { None }
 }
 
 struct Part { component: Box<dyn Component>, due: Option<Instant>, spent: Duration, started: bool }
@@ -189,9 +195,13 @@ impl Host {
 
     /// Shows a theme in every component.
     pub fn set_theme(&mut self, theme: ThemeCtx) {
-        self.cx.gfx.images.clear();
+        // The studio previews every change of a slider; keep what is loaded then.
+        let same = self.cx.theme.root == theme.root && self.cx.theme.theme.meta.id == theme.theme.meta.id;
+        if !same {
+            self.cx.gfx.images.clear();
+            self.cx.gfx.fonts.load_theme(&self.cx.gfx.dwrite, &theme.root);
+        }
         self.cx.gfx.formats.borrow_mut().clear();
-        self.cx.gfx.fonts.load_theme(&self.cx.gfx.dwrite, &theme.root);
         self.cx.theme = Rc::new(theme);
         self.apply_all();
     }
@@ -221,9 +231,14 @@ impl Host {
     }
 
     pub fn redraw_all(&mut self) { self.cx.redraw.fill(true); }
-    /// Milliseconds spent in each component since the last call.
-    pub fn take_costs(&mut self) -> Vec<(&'static str, f32)> {
-        self.parts.iter_mut().map(|p| (p.component.name(), std::mem::take(&mut p.spent).as_secs_f32() * 1000.0)).collect()
+    /// Milliseconds spent since the last call, per widget and per other part.
+    pub fn take_costs(&mut self) -> Vec<(String, f32)> {
+        self.parts.iter_mut().flat_map(|p| {
+            let own = (p.component.name().to_string(), std::mem::take(&mut p.spent).as_secs_f32() * 1000.0);
+            let mut parts = p.component.costs();
+            if parts.is_empty() { parts.push(own); }
+            parts
+        }).collect()
     }
     pub fn quit(&mut self) { self.quit = true; }
 
@@ -247,7 +262,7 @@ impl Host {
             }
             while let Ok((to, message)) = self.inbox.try_recv() {
                 match to {
-                    None => controller.on_message(self, message),
+                    None | Some(RUNTIME) => controller.on_message(self, message),
                     Some(name) => if let Some(i) = self.parts.iter().position(|p| p.component.name() == name) {
                         self.with(i, |c, cx, _| { c.on_message(cx, message); Ok(()) });
                     },
@@ -257,11 +272,11 @@ impl Host {
                 for i in 0..self.parts.len() { self.with(i, |c, cx, _| { c.on_command(cx, &command); Ok(()) }); }
                 controller.on_command(self, command);
             }
-            controller.before_frames(self);
+            let look_again = controller.before_frames(self);
             self.draw_due();
             self.cx.gfx.flush();
             if self.cx.gfx.is_lost() { self.rebuild_device(); }
-            if !self.quit { self.wait(); }
+            if !self.quit { self.wait(look_again); }
         }
         self.stop_all();
         Ok(())
@@ -312,9 +327,10 @@ impl Host {
         self.epoch + Duration::from_nanos(((beats + 1) * step.as_nanos()) as u64)
     }
 
-    fn wait(&mut self) {
+    fn wait(&mut self, look_again: Option<Instant>) {
         if self.cx.redraw.iter().any(|r| *r) && !self.cx.asleep() || !self.cx.commands.is_empty() { return; }
-        let next = if self.cx.asleep() { None } else { self.parts.iter().filter_map(|p| p.due).min() };
+        let due = if self.cx.asleep() { None } else { self.parts.iter().filter_map(|p| p.due).min() };
+        let next = due.into_iter().chain(look_again).min();
         unsafe {
             let mut handles = vec![self.cx.poster.wake.0];
             if let Some(next) = next {
@@ -352,4 +368,12 @@ impl Drop for Host {
             let _ = DestroyWindow(self.cx.host_window);
         }
     }
+}
+
+/// A poster whose messages go nowhere, for tests.
+#[cfg(test)]
+pub fn test_poster() -> (Poster, impl Sized) {
+    let (queue, inbox) = mpsc::channel();
+    let wake = unsafe { CreateEventW(None, false, false, None) }.unwrap_or_default();
+    (Poster { queue, wake: Arc::new(OwnedEvent(wake)) }, inbox)
 }
