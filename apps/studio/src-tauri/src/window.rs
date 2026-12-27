@@ -9,7 +9,10 @@ pub struct Waiting(pub Mutex<Option<Vec<PathBuf>>>);
 
 pub fn run() {
     let store = Store::open(Store::default_folder());
-    let given: Vec<PathBuf> = std::env::args_os().skip(1).map(PathBuf::from).collect();
+    let mut given: Vec<PathBuf> = std::env::args_os().skip(1).map(PathBuf::from).collect();
+    // `--test-port 9333` lets tests/windows drive the page, on this PC only.
+    let mut port = None;
+    if given.first().is_some_and(|a| a.as_os_str() == "--test-port") { port = given.get(1).and_then(|p| p.to_str()?.parse::<u16>().ok()); given.clear(); }
     tauri::Builder::default()
         // Must come first: a second start hands over its file and ends.
         .plugin(tauri_plugin_single_instance::init(|app, args, folder| {
@@ -27,19 +30,21 @@ pub fn run() {
             commands::export_theme, commands::pick_import, commands::accept_import, commands::drop_import, commands::take_launch_files,
             commands::autostart, commands::set_autostart, commands::engine_state, commands::engine_preview, commands::engine_cancel_preview, commands::engine_apply, commands::engine_restore, commands::engine_edit_mode, commands::engine_pause, commands::engine_stats
         ])
-        .setup(|app| {
+        .setup(move |app| {
             let exe = commands::engine_path();
             let handle = app.handle().clone();
             app.manage(Engine::new(exe, move |event| { let _ = handle.emit("engine-event", event); })?);
             let store = app.state::<Store>();
             store.tidy_all();
-            let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
+            let mut window = WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
                 .title("WinThemr")
                 .inner_size(1280.0, 800.0).min_inner_size(1000.0, 640.0)
                 .center().decorations(false).shadow(true).visible(false)
                 .data_directory(store.data().join("webview"))
-                .on_navigation(|url| url.host_str() == Some("tauri.localhost") || cfg!(debug_assertions) && url.host_str() == Some("localhost"))
-                .build()?;
+                .on_navigation(|url| url.host_str() == Some("tauri.localhost") || cfg!(debug_assertions) && url.host_str() == Some("localhost"));
+            // The first part is what Tauri passes by itself.
+            if let Some(port) = port { window = window.additional_browser_args(&format!("--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --remote-debugging-port={port}")); }
+            let window = window.build()?;
             // The page shows the window once it is drawn; don't hide for ever if it can't.
             std::thread::spawn(move || { std::thread::sleep(Duration::from_secs(8)); let _ = window.show(); });
             Ok(())

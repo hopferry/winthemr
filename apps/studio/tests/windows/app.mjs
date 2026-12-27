@@ -6,13 +6,13 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync } from 'n
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
-// It minimises every window, restyles the desktop and opens a debugging port.
+// It minimises every window and restyles the desktop.
 if (!process.env.CI) { console.error('This changes the whole desktop. Set CI=1 to run it on a PC you can spare.'); process.exit(2); }
 
 const here = resolve(process.argv[2]), shots = resolve('shots');
 const data = mkdtempSync(join(tmpdir(), 'winthemr-')), port = 9333;
 mkdirSync(shots, { recursive: true });
-const env = { ...process.env, WINTHEMR_DATA: data, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port}` };
+const env = { ...process.env, WINTHEMR_DATA: data };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const ps = (code) => execFileSync('powershell', ['-NoProfile', '-Command', code], { encoding: 'utf8', env }).trim();
 const desktop = resolve('../../scripts/ci/desktop.ps1');
@@ -21,12 +21,10 @@ const running = (name) => Number(ps(`@(Get-Process '${name}' -ErrorAction Silent
 const until = async (what, test, ms = 20_000) => { const end = Date.now() + ms; let last = ''; for (;;) { try { const v = await test(); if (v) return v; } catch (e) { last = e.message; } if (Date.now() > end) throw new Error(`Waited too long for: ${what}. ${last}`); await wait(150); } };
 const ok = (what, good) => { if (!good) throw new Error(`Failed: ${what}`); console.log(`ok  ${what}`); };
 
-ps(`. '${desktop}'; Clear-Desktop`);
-// Some WebView2 versions read only the registry, others only the environment.
-const policy = 'HKCU:\\Software\\Policies\\Microsoft\\Edge\\WebView2\\AdditionalBrowserArguments';
-ps(`New-Item -Force '${policy}' | Out-Null; Set-ItemProperty '${policy}' 'WinThemr.exe' '--remote-debugging-port=${port}'`);
+// Runners may start with Start open, and with a prompt that comes up late.
+ps(`(New-Object -ComObject WScript.Shell).SendKeys('{ESC}'); Start-Sleep 3; . '${desktop}'; Clear-Desktop`);
 const begin = Date.now();
-const app = spawn(join(here, 'WinThemr.exe'), [], { env, stdio: 'inherit' });
+const app = spawn(join(here, 'WinThemr.exe'), ['--test-port', String(port)], { env, stdio: 'inherit' });
 let gone = false;
 app.on('exit', () => (gone = true));
 let browser;
@@ -118,11 +116,9 @@ try {
 } catch (e) {
   try { shoot('real-failed'); } catch { /* the first error matters more */ }
   console.error(e);
-  if (!browser) console.log(ps(`Get-CimInstance Win32_Process -Filter "Name like 'msedgewebview2%'" | Select-Object -First 2 -ExpandProperty CommandLine; Get-NetTCPConnection -State Listen -LocalAddress 127.0.0.1 | Out-String; Get-ItemProperty 'HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\EdgeUpdate\\Clients\\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}' -ErrorAction SilentlyContinue | Select-Object -ExpandProperty pv`));
   process.exitCode = 1;
 } finally {
   if (!gone) app.kill();
-  ps(`Remove-ItemProperty '${policy}' 'WinThemr.exe' -ErrorAction SilentlyContinue`);
   try { execFileSync(join(here, 'winthemr-engine.exe'), ['quit'], { env, timeout: 10_000 }); } catch { /* it was not running */ }
   const log = join(data, 'logs');
   if (process.exitCode && existsSync(log)) for (const f of readdirSync(log)) console.log(`--- ${f}\n${readFileSync(join(log, f), 'utf8').slice(-4000)}`);
