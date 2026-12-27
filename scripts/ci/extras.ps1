@@ -40,7 +40,7 @@ public static class In {
   public static string Text(IntPtr h) { var s = new StringBuilder(256); GetWindowText(h, s, 256); return s.ToString(); }
   public static string Class(IntPtr h) { var s = new StringBuilder(256); GetClassName(h, s, 256); return s.ToString(); }
   public static uint Pid(IntPtr h) { uint p; GetWindowThreadProcessId(h, out p); return p; }
-  public static IntPtr[] Windows(uint pid, string cls) { var l = new List<IntPtr>(); EnumWindows((h, x) => { if ((pid == 0 || Pid(h) == pid) && IsWindowVisible(h) && (cls == null || Class(h) == cls)) l.Add(h); return true; }, IntPtr.Zero); return l.ToArray(); }
+  public static IntPtr[] Windows(uint pid, string cls) { var l = new List<IntPtr>(); EnumWindows((h, x) => { if ((pid == 0 || Pid(h) == pid) && IsWindowVisible(h) && (string.IsNullOrEmpty(cls) || Class(h) == cls)) l.Add(h); return true; }, IntPtr.Zero); return l.ToArray(); }
   static void Send(I i) { SendInput(1, new[] { i }, Marshal.SizeOf(typeof(I))); }
   public static void Move(int x, int y) { var i = new I(); i.u.m.dx = (x * 65536 + 32768) / GetSystemMetrics(0); i.u.m.dy = (y * 65536 + 32768) / GetSystemMetrics(1); i.u.m.flags = 0x8001; Send(i); }
   public static void Glide(int x0, int y0, int x1, int y1, int ms) { int n = Math.Max(2, ms / 12); for (int k = 1; k <= n; k++) { Move(x0 + (x1 - x0) * k / n, y0 + (y1 - y0) * k / n); Thread.Sleep(12); } }
@@ -112,7 +112,7 @@ function Test-Dock {
   $dock = @{ enabled = $true; replaceTaskbar = $true; items = $items; magnify = 1.6 }
   $before = [In]::WorkArea(); $state = [In]::TaskbarState()
   Set-Theme @{ dock = $dock }
-  $window = Wait-For { (Ours)[0] }
+  $window = Wait-For { @(Ours)[0] }
   Check 'the dock appears' ($null -ne $window)
   if ($null -eq $window) { return }
   Check 'the taskbar is hidden' ($null -ne (Wait-For { -not [In]::IsWindowVisible((Taskbar)) }))
@@ -142,7 +142,7 @@ function Test-Dock {
     Start-Sleep -Milliseconds 400; [In]::Click()
     Check 'a third click brings it back' ($null -ne (Wait-For { -not [In]::IsIconic($handle) -and [In]::GetForegroundWindow() -eq $handle } 3000))
     [In]::RightClick()
-    $menu = Wait-For { [In]::Windows($script:engine.Id, '#32768')[0] } 3000
+    $menu = Wait-For { @([In]::Windows($script:engine.Id, '#32768'))[0] } 3000
     Check 'a right click opens a menu' ($null -ne $menu)
     Start-Sleep -Milliseconds 400; Shot 'dock-menu'
     [In]::Press(0x1B); Start-Sleep -Milliseconds 300
@@ -164,7 +164,7 @@ function Test-Dock {
     @{ edge = 'top'; iconSize = 40; margin = 0; radius = 8; border = @{ color = '$accent2'; width = 1.5 } })
   foreach ($s in $styles) {
     Set-Theme @{ dock = $dock + $s } "dock-$($s.edge)"; Start-Sleep -Milliseconds 1500
-    $r = [In]::Rect((Ours)[0]); $a = [In]::WorkArea()
+    $r = [In]::Rect(@(Ours)[0]); $a = [In]::WorkArea()
     switch ($s.edge) {
       'left' { [In]::Glide(300, $screen.Height / 2, 40, $screen.Height / 2, 200); Check 'left: at the left edge, space kept' ($r.L -eq 0 -and $a.L -gt 40) }
       'right' { [In]::Glide($screen.Width - 300, $screen.Height / 2, $screen.Width - 36, $screen.Height / 2, 200); Check 'right: at the right edge, space kept' ($r.Rt -eq $screen.Width -and $a.Rt -lt $screen.Width - 40) }
@@ -268,7 +268,7 @@ function Test-Fx {
     Set-Theme @{ mouse = @{ trail = @{ style = $t; length = 0.7; size = 9; colors = @('$accent', '$accent2') } } } "trail-$t"; Start-Sleep -Milliseconds 500
     & $wave 250 850 "fx-trail-$t"
     if ($t -eq 'line') {
-      $w = (Ours)[0]
+      $w = @(Ours)[0]
       Check 'the overlay appears' ($null -ne $w)
       if ($w) { Check 'and lets clicks through' (([In]::GetWindowLong($w, -20) -band 0x20) -ne 0) }
     }
@@ -288,7 +288,7 @@ function Test-Fx {
   Check 'stays off over a full-screen app' (-not (Ours))
   $film | Stop-Process -Force; Start-Sleep -Milliseconds 3500
   & $wave 250 600
-  Check 'and comes back afterwards' ($null -ne (Wait-For { (Ours)[0] } 1500))
+  Check 'and comes back afterwards' ($null -ne (Wait-For { @(Ours)[0] } 1500))
   Stop-Engine
 }
 
@@ -320,6 +320,8 @@ function Test-Windows {
   $one, $two | Stop-Process -Force
 }
 
+# The runner greets with a message about its paging file.
+[In]::Windows(0, '#32770') | Where-Object { [In]::Text($_) -eq 'System Properties' } | ForEach-Object { [void][In]::SetForegroundWindow($_); [In]::Press(0x1B) }
 Clear-Desktop; Add-Type -AssemblyName System.Windows.Forms, System.Drawing; Show-Backdrop
 Start-Engine
 try { switch ($Part) { 'dock' { Test-Dock } 'start' { Test-Start } 'fx' { Test-Fx } 'windows' { Test-Windows } } }

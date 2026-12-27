@@ -71,6 +71,8 @@ pub struct InstalledApps(pub Vec<App>);
 pub fn find<'a>(apps: &'a [App], target: &str) -> Option<&'a App> {
     let wanted = target.to_lowercase();
     let wanted = wanted.strip_prefix("shell:appsfolder\\").unwrap_or(&wanted);
+    // Many shortcuts lead through Explorer; only one of them is Explorer.
+    let wanted = if wanted == "explorer.exe" { "microsoft.windows.explorer" } else { wanted };
     let exe_is = |a: &App, name: &str| a.exe.as_deref().is_some_and(|e| e == name || (!name.contains('\\') && e.rsplit('\\').next() == Some(name)));
     apps.iter()
         .find(|a| a.id.to_lowercase() == wanted)

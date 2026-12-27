@@ -1,12 +1,13 @@
 //! App and file icons as plain pixels, loaded on one background thread so a
 //! slow icon never makes the dock or Start stutter.
 use std::sync::mpsc::{channel, Sender};
-use windows::core::{Result, HSTRING};
+use windows::core::{Result, HSTRING, PCWSTR};
 use windows::Win32::Foundation::SIZE;
 use windows::Win32::Graphics::Gdi::{
     DeleteObject, GetDC, GetDIBits, GetObjectW, ReleaseDC, BITMAP, BITMAPINFO, BITMAPINFOHEADER,
     BI_RGB, DIB_RGB_COLORS, HBITMAP,
 };
+use windows::Win32::Storage::FileSystem::SearchPathW;
 use windows::Win32::UI::Shell::{
     IShellItemImageFactory, SHCreateItemFromParsingName, SIIGBF_BIGGERSIZEOK, SIIGBF_ICONONLY,
 };
@@ -22,6 +23,9 @@ pub struct IconImage {
 /// Turns an app id, a path or a `shell:` name into something the shell opens.
 pub fn shell_name(target: &str) -> String {
     let is_path = target.get(1..3) == Some(":\\") || target.starts_with("\\\\");
+    if !target.contains(['\\', '/', ':', '!']) && target.to_ascii_lowercase().ends_with(".exe") {
+        return on_path(target).unwrap_or_else(|| target.to_string());
+    }
     if is_path || target.to_ascii_lowercase().starts_with("shell:") || target.contains("://") {
         target.to_string()
     } else {
@@ -29,8 +33,32 @@ pub fn shell_name(target: &str) -> String {
     }
 }
 
+/// Where Windows would find a program given only its file name.
+fn on_path(program: &str) -> Option<String> {
+    let mut path = [0u16; 512];
+    let len = unsafe { SearchPathW(PCWSTR::null(), &HSTRING::from(program), PCWSTR::null(), Some(&mut path), None) } as usize;
+    (1..path.len()).contains(&len).then(|| String::from_utf16_lossy(&path[..len]))
+}
+
 /// The best icon the shell has for `target` at `size` pixels.
 pub fn load(target: &str, size: u32) -> Result<IconImage> {
+    let icon = load_exactly(target, size)?;
+    // Without a large version the shell puts the small one in a thin frame.
+    // Stretching the small one looks better.
+    if size > 48 && has_frame(&icon) { load_exactly(target, 48) } else { Ok(icon) }
+}
+
+/// A frame is an unbroken line along all four edges around an empty area.
+fn has_frame(icon: &IconImage) -> bool {
+    let (w, h) = (icon.width as usize, icon.height as usize);
+    let alpha = |x: usize, y: usize| icon.bgra[(y * w + x) * 4 + 3];
+    w > 16 && h > 16
+        && (0..w).all(|x| alpha(x, 0) > 0 && alpha(x, h - 1) > 0)
+        && (0..h).all(|y| alpha(0, y) > 0 && alpha(w - 1, y) > 0)
+        && (4..w - 4).all(|x| alpha(x, 4) == 0 && alpha(x, h - 5) == 0)
+}
+
+fn load_exactly(target: &str, size: u32) -> Result<IconImage> {
     unsafe {
         let item: IShellItemImageFactory =
             SHCreateItemFromParsingName(&HSTRING::from(shell_name(target)), None)?;
@@ -125,6 +153,22 @@ mod tests {
         let mut straight = vec![200, 100, 0, 51];
         fix_alpha(&mut straight);
         assert_eq!(straight, [40, 20, 0, 51]);
+    }
+
+    #[test]
+    fn sees_a_frame() {
+        let mut icon = IconImage { width: 64, height: 64, bgra: vec![0; 64 * 64 * 4] };
+        for i in 0..64 {
+            for (x, y) in [(i, 0), (i, 63), (0, i), (63, i)] { icon.bgra[(y * 64 + x) * 4 + 3] = 40; }
+        }
+        assert!(has_frame(&icon));
+        icon.bgra.iter_mut().for_each(|b| *b = 255);
+        assert!(!has_frame(&icon), "a full square is a picture");
+    }
+
+    #[test]
+    fn finds_programs_by_name() {
+        assert!(shell_name("winver.exe").to_lowercase().ends_with(r"\system32\winver.exe"));
     }
 
     #[test]

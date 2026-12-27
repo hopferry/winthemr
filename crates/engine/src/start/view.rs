@@ -30,7 +30,7 @@ pub fn paint(p: &Painter, scene: &Scene, look: &Look, icons: &mut Icons) {
         None if scene.page.is_some() => {
             let all = Shape::Rect(RectF::new(0.0, 0.0, 10_000.0, 10_000.0));
             p.fill(&all, &look.menu.background);
-            p.fill_color(&all, p.faded("$bg", 0.35));
+            p.fill_color(&all, p.faded("$bg", 0.55));
         }
         None => {}
     }

@@ -305,7 +305,7 @@ impl Builder<'_> {
         let pinned: Vec<usize> = input.entries.pinned.clone().collect();
         let shown = input.results.unwrap_or(&pinned);
         let count = shown.len().min(((radius * std::f32::consts::TAU) / (orb + 12.0)) as usize).min(12);
-        let hub = radius - orb / 2.0 - 18.0;
+        let hub = (radius - orb / 2.0 - 18.0) * 0.82;
         self.add(RectF::new(cx - hub, cy - hub, hub * 2.0, hub * 2.0), What::Hub, Style::Plain);
         for (n, i) in shown.iter().take(count).enumerate() {
             let angle = n as f32 / count as f32 * std::f32::consts::TAU;
