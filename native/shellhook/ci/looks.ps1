@@ -9,15 +9,25 @@ Enable-CrashDumps "$Out/dumps"
 Close-Messages; Clear-Desktop
 notepad; Start-Sleep 2
 [void][WtShell]::SetCursorPos(5, 300)
+Set-WindowsMode
+# The first time Start takes long to open, and programs from the runner's own
+# start-up may still be closing.
+Open-Start; Close-Start
+$width = [Windows.Forms.SystemInformation]::PrimaryMonitorSize.Width
 Save-Screenshot "$Out/stock.png"
+foreach ($i in 1..15) {
+  Start-Sleep 2; Copy-Item "$Out/stock.png" "$Out/earlier.png" -Force; Save-Screenshot "$Out/stock.png"
+  if ((Compare-Area "$Out/earlier.png" "$Out/stock.png" 0 -48 $width 48) -lt 0.5) { break }
+}
+Remove-Item "$Out/earlier.png"
 Open-Start; Save-Screenshot "$Out/stock-start.png"; Close-Start
 $explorer = [WtShell]::TaskbarPid()
 $startPid = (Get-Process StartMenuExperienceHost).Id
-$width = [Windows.Forms.SystemInformation]::PrimaryMonitorSize.Width
 
 foreach ($name in $script:Styles.Keys) {
   Write-Host "== $name"
   Set-Style $script:Styles[$name]
+  Set-WindowsMode -Dark:($name -ne 'bubblegum')
   $r = Invoke-Hook attach
   Assert-That ($script:HookExit -eq 0 -and $r.ok) "${name}: attached"
   Start-Sleep -Milliseconds 900
@@ -40,6 +50,7 @@ Save-Screenshot "$Out/hidden.png"
 Assert-That ((Compare-Area "$Out/stock.png" "$Out/hidden.png" 0 -48 $width 48) -gt 50) 'hidden: taskbar is gone'
 
 Write-Host '== detach'
+Set-WindowsMode
 $r = Invoke-Hook detach
 Assert-That ($script:HookExit -eq 0) 'detached'
 Start-Sleep 1

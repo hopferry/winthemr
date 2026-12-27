@@ -93,6 +93,12 @@ json::Value attachTo(App app, const std::string& style, DWORD build, int& exit) 
     }
     std::string why;
     auto target = findTarget(app, why);
+    // Right after sign-in or a restart of Explorer its window is there before
+    // the taskbar inside it.
+    for (int i = 0; !target && app == App::Explorer && i < 40; ++i) {
+        Sleep(250);
+        target = findTarget(app, why);
+    }
     if (!target) {
         // Start is launched on demand, so its absence is nothing to worry about.
         if (app == App::Explorer) exit = kFailed;

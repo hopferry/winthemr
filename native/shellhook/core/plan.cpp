@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <climits>
+#include <optional>
 #include <utility>
 
 namespace wt {
@@ -25,10 +26,15 @@ constexpr Part kParts[] = {
     {"bar.surface", 0, kAny, "Taskbar.TaskbarFrame > Grid#RootGrid > Taskbar.TaskbarBackground > Grid"},
     {"bar.items", 0, kAny, "Taskbar.TaskbarFrame > Grid#RootGrid > ItemsRepeater#TaskbarFrameRepeater"},
     {"bar.root", 0, kAny, "Taskbar.TaskbarFrame > Grid#RootGrid"},
-    {"widgets.surface", 0, kAny, "Taskbar.AugmentedEntryPointButton > Taskbar.TaskListButtonPanel"},
-    {"search.box", 0, kAny, "SearchUx.SearchUI.SearchButtonRootGrid Border#BackgroundElement"},
+    {"widgets.surface", 0, kAny, "Taskbar.AugmentedEntryPointButton Border#BackgroundElement"},
+    {"widgets.button", 0, kAny, "Taskbar.AugmentedEntryPointButton"},
+    {"search.box", 0, kAny, "SearchUx.SearchUI.SearchBoxButton Border#BackgroundElement"},
     {"search.text", 0, kAny, "SearchUx.SearchUI.SearchButtonRootGrid TextBlock#SearchBoxTextBlock"},
     {"task.button", 0, kAny, "Taskbar.TaskListButton"},
+    {"task.tile", 0, kAny,
+     "Taskbar.TaskListButton > *#IconPanel@CommonStates > Border#BackgroundElement, "
+     "Taskbar.TaskListButtonPanel@CommonStates Border#BackgroundElement, "
+     "SearchUx.SearchUI.SearchIconButton > SearchUx.SearchUI.SearchButtonRootGrid@CommonStates > Border#BackgroundElement"},
     {"task.icon", 0, kAny,
      "Taskbar.TaskListButton Image#Icon, "
      "Taskbar.ExperienceToggleButton > Taskbar.TaskListButtonPanel AnimatedVisualPlayer#Icon"},
@@ -163,8 +169,23 @@ Plan planTaskbar(const TaskbarStyle& s, int build) {
     b.part("bar.fill", {{Property::Opacity, "", 0.0}});
     b.part("bar.stroke", {{Property::Opacity, "", 0.0}});
 
-    auto surface = [&](Thickness margin) {
-        std::vector<Setter> v{{Property::Background, "", background}, {Property::CornerRadius, "", corners}, {Property::Margin, "", margin}};
+    if (s.text) {
+        // Windows picks these for its own light or dark bar, not for this one.
+        std::vector<Setter> tile;
+        auto shade = [&](const char* state, double level) {
+            tile.push_back({Property::Background, state, Brush{.color = s.text->alpha(level)}});
+            tile.push_back({Property::BorderBrush, state, Brush{.color = s.text->alpha(level / 2)}});
+        };
+        for (const char* state : {"ActiveNormal", "MultiWindowActive"}) shade(state, 0.13);
+        for (const char* state : {"ActivePointerOver", "MultiWindowPointerOver"}) shade(state, 0.18);
+        for (const char* state : {"ActivePressed", "MultiWindowPressed", "InactivePointerOver"}) shade(state, 0.09);
+        shade("InactivePressed", 0.06);
+        b.part("task.tile", std::move(tile));
+    }
+
+    auto surface = [&](std::optional<Thickness> margin) {
+        std::vector<Setter> v{{Property::Background, "", background}, {Property::CornerRadius, "", corners}};
+        if (margin) v.push_back({Property::Margin, "", *margin});
         if (s.border) {
             double w = s.border->width;
             v.push_back({Property::BorderBrush, "", Brush{.color = s.border->color}});
@@ -172,10 +193,10 @@ Plan planTaskbar(const TaskbarStyle& s, int build) {
         }
         return v;
     };
-    b.part("bar.surface", surface({l.side, l.top, l.side, l.bottom}));
+    b.part("bar.surface", surface(Thickness{l.side, l.top, l.side, l.bottom}));
     if (islands) {
-        b.part("tray.surface", surface({0, l.top, 0, l.bottom}));
-        b.part("widgets.surface", surface({0, l.top, 0, l.bottom}));
+        b.part("tray.surface", surface(Thickness{0, l.top, 0, l.bottom}));
+        b.part("widgets.surface", surface({}));  // already inset by itself
     } else if (l.top != l.bottom) {
         b.part("tray.surface", {{Property::Margin, "", Thickness{0, l.top, 0, l.bottom}}});
     }
@@ -187,6 +208,10 @@ Plan planTaskbar(const TaskbarStyle& s, int build) {
     } else {
         b.watch("bar.items");
     }
+
+    // The widgets button has a fixed height inside, so on a low bar it has to
+    // reach over the edges to stay centred.
+    if (const double over = (l.top - l.bottom) / 2; over > 0) b.part("widgets.button", {{Property::Margin, "", Thickness{0, -over, 0, -over}}});
 
     if (s.iconSize > 0) {
         double size = std::clamp(s.iconSize, 14.0, std::min(36.0, l.height - 8));
@@ -211,11 +236,18 @@ Plan planTaskbar(const TaskbarStyle& s, int build) {
         case Indicator::Line:
             if (s.indicatorColor) b.part("task.indicator", {{Property::Fill, "", Brush{.color = mark}}, {Property::Fill, kIdle, Brush{.color = mark.alpha(0.6)}}});
             break;
-        case Indicator::Dot:
-            b.part("task.indicator", {{Property::Fill, "", Brush{.color = mark}}, {Property::Fill, kIdle, Brush{.color = mark.alpha(0.6)}},
-                                      {Property::MinWidth, "", 5.0}, {Property::MaxWidth, "", 5.0}, {Property::MinHeight, "", 5.0},
-                                      {Property::RadiusX, "", 2.5}, {Property::RadiusY, "", 2.5}});
+        case Indicator::Dot: {
+            // Explorer animates the width up to 16, and a smaller limit would
+            // cut the shape off. So it is always 16 wide, with the dot painted
+            // in the middle.
+            auto dot = [&](double strength) {
+                Color c = mark.alpha(strength);
+                return Brush{.kind = Brush::Kind::Radial, .stops = {{c, 0}, {c, 0.8}, {c.alpha(0), 1}}, .centerX = 0.5, .centerY = 0.5, .radiusX = 3.0 / 16, .radiusY = 0.5};
+            };
+            b.part("task.indicator", {{Property::Fill, "", dot(1)}, {Property::Fill, kIdle, dot(0.6)}, {Property::MinWidth, "", 16.0},
+                                      {Property::MaxWidth, "", 16.0}, {Property::MinHeight, "", 6.0}, {Property::RadiusX, "", 0.0}, {Property::RadiusY, "", 0.0}});
             break;
+        }
         case Indicator::Glow: {
             auto glow = [&](double strength) {
                 Brush g{.kind = Brush::Kind::Radial, .centerX = 0.5, .centerY = 1, .radiusX = 0.5, .radiusY = 1};

@@ -9,6 +9,8 @@ public static class WtShell {
   [DllImport("user32")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
   [DllImport("user32")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
   [DllImport("user32")] public static extern bool PostMessageW(IntPtr h, uint m, IntPtr w, IntPtr l);
+  [DllImport("user32", CharSet=CharSet.Unicode)] static extern IntPtr SendMessageTimeoutW(IntPtr h, uint m, IntPtr w, string l, uint flags, uint ms, out IntPtr r);
+  public static void ThemeChanged() { IntPtr r; SendMessageTimeoutW((IntPtr)0xffff, 0x1A, IntPtr.Zero, "ImmersiveColorSet", 2, 3000, out r); }
   public struct RECT { public int L, T, R, B; }
   public static void Tap(byte vk) { keybd_event(vk, 0, 0, UIntPtr.Zero); keybd_event(vk, 0, 2, UIntPtr.Zero); }
   public static uint TaskbarPid() { uint pid; GetWindowThreadProcessId(FindWindowW("Shell_TrayWnd", null), out pid); return pid; }
@@ -35,6 +37,14 @@ function Close-Messages {
   }
 }
 function Open-Start { [WtShell]::Tap(0x5B); Start-Sleep -Milliseconds 2000 }
+# The engine switches Windows between dark and light along with a theme.
+function Set-WindowsMode([switch]$Dark) {
+  $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'
+  $value = [int](-not $Dark)
+  if ((Get-ItemProperty $key).SystemUsesLightTheme -eq $value) { return }
+  Set-ItemProperty $key SystemUsesLightTheme $value -Type DWord
+  [WtShell]::ThemeChanged(); Start-Sleep 2
+}
 function Close-Start { [WtShell]::Tap(0x1B); Start-Sleep -Milliseconds 1200 }
 
 # Crash dumps of Explorer and Start, with a stack for the log.

@@ -13,6 +13,7 @@ using QueryValue = decltype(&RegQueryValueExW);
 
 std::atomic<DWORD> g_thread{0};
 std::atomic<bool> g_used{false};
+std::atomic<bool> g_asked{false};
 void** g_openSlot = nullptr;
 void** g_querySlot = nullptr;
 OpenKey g_open = nullptr;
@@ -20,6 +21,7 @@ QueryValue g_query = nullptr;
 
 LSTATUS WINAPI openKey(HKEY key, LPCWSTR sub, DWORD options, REGSAM access, PHKEY result) {
     LSTATUS status = RegOpenKeyExW(key, sub, options, access, result);
+    if (g_thread == GetCurrentThreadId() && sub && wcsstr(sub, L"XAML")) g_asked = true;
     // The key normally does not exist and XAML then never asks for the value,
     // so give it one that does.
     if (status != ERROR_SUCCESS && g_thread == GetCurrentThreadId() && key == HKEY_LOCAL_MACHINE && sub &&
@@ -72,6 +74,7 @@ bool writeSlot(void** slot, void* value) {
 
 CompositionDiagnosticsOff::CompositionDiagnosticsOff() {
     g_used = false;
+    g_asked = false;
     HMODULE xaml = GetModuleHandleW(L"Windows.UI.Xaml.dll");
     if (!xaml) return;
     g_openSlot = findImport(xaml, "RegOpenKeyExW");
@@ -93,5 +96,6 @@ CompositionDiagnosticsOff::~CompositionDiagnosticsOff() {
 }
 
 bool CompositionDiagnosticsOff::used() const { return g_used; }
+bool CompositionDiagnosticsOff::asked() const { return g_asked; }
 
 }  // namespace wt

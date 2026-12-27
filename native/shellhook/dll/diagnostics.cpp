@@ -231,6 +231,7 @@ DWORD WINAPI watchThread(void*) {
             CompositionDiagnosticsOff off;
             hr = watcher->advise();
             g_compositionOff = off.used();
+            log("DBG asked %d", off.asked());
         }
         if (FAILED(hr)) swapWatcher(nullptr);
     });

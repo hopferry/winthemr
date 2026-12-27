@@ -18,7 +18,7 @@ $script:Styles = [ordered]@{
   bubblegum = @{
     taskbar = @{ styled = $true; mode = 'floating'; background = @{ type = 'radial'; stops = @('#FFFFFFFF', '#FFD9EEFF') }; radius = 28; margin = 12; iconSize = 28
                  indicator = 'dot'; indicatorColor = '#FF4FA3FF'; text = '#5B2145FF' }
-    start = @{ mode = 'styled'; background = @{ type = 'solid'; color = '#FFF3FAF7' }; border = @{ color = '#FF4FA3FF'; width = 3 }; radius = 36; text = '#5B2145FF'; showSearch = $false }
+    start = @{ mode = 'styled'; background = @{ type = 'solid'; color = '#FFD6EDFA' }; border = @{ color = '#FF4FA3FF'; width = 3 }; radius = 36; text = '#5B2145FF'; showSearch = $false }
   }
   phosphor = @{
     taskbar = @{ styled = $true; mode = 'full'; background = @{ type = 'solid'; color = '#030805F2' }; border = @{ color = '#39E67A66'; width = 1 }; height = 40; iconSize = 20

@@ -1,5 +1,6 @@
 // Tests for everything that does not need Windows: the style file, selectors,
 // values, plan, clock and crash guard. Exit code = number of failed checks.
+#include <algorithm>
 #include <cstdio>
 #include <functional>
 #include <map>
@@ -178,6 +179,17 @@ static void testPlan() {
         CHECK(planStart(s.start, build).rules.size() > 3);
     }
     CHECK(planTaskbar({}, 26100).rules.empty());
+
+    auto bar = [](const std::string& fields) { return parseStyle(R"({"taskbar":{"styled":true,)" + fields + "}}").taskbar; };
+    auto has = [](const Plan& plan, const char* label) { return std::any_of(plan.rules.begin(), plan.rules.end(), [&](const Rule& r) { return r.label == label; }); };
+    auto floating = layoutBar(bar(R"("mode":"floating","margin":12,"height":56)"));
+    CHECK(floating.height == 40 && floating.top == 4 && floating.bottom == 4 && floating.side == 12);
+    auto low = layoutBar(bar(R"("mode":"full","margin":12,"height":40)"));
+    CHECK(low.height == 40 && low.top == 8 && low.bottom == 0 && low.side == 0);  // full bars reach the screen edge
+    auto hidden = planTaskbar(bar(R"("mode":"hidden")"), 26100);
+    CHECK(hidden.rules.size() == 2 && !has(hidden, "bar.surface"));
+    CHECK(has(planTaskbar(bar(R"("mode":"islands")"), 26100), "widgets.surface") && !has(planTaskbar(bar(R"("mode":"floating")"), 26100), "widgets.surface"));
+    CHECK(has(planTaskbar(bar(R"("clockFormat":"HH:mm")"), 26100), "clock.time"));
     CHECK(planStart({}, 26100).rules.empty());
 }
 

@@ -2,6 +2,7 @@
 
 #include <algorithm>
 
+#include "log.h"
 #include "properties.h"
 #include "xaml_node.h"
 
@@ -134,7 +135,17 @@ struct Styler::Tracked : std::enable_shared_from_this<Tracked> {
             restore(s);
             return;
         }
-        if (s.current < 0) s.original = readOriginal(element, s.dp);
+        if (s.current < 0) {
+            s.original = readOriginal(element, s.dp);
+            auto show = [](const wf::IInspectable& v) -> std::string {
+                if (!v) return "null";
+                std::string n = winrt::to_string(winrt::get_class_name(v));
+                if (auto b = v.try_as<wuxm::SolidColorBrush>()) { auto c = b.Color(); char t[40]; sprintf_s(t, " %02X%02X%02X%02X", c.A, c.R, c.G, c.B); n += t; }
+                return n;
+            };
+            log("DBG %s#%s %s local=%s value=%s now=%s binding=%d template=%d", winrt::to_string(winrt::get_class_name(element)).c_str(), winrt::to_string(element.Name()).c_str(),
+                std::string(propertyName(s.property)).c_str(), show(element.ReadLocalValue(s.dp)).c_str(), show(s.original.value).c_str(), show(element.GetValue(s.dp)).c_str(), !!s.original.binding, s.original.templateBound);
+        }
         s.current = want;
         s.applied = toXaml(s.property, s.options[want].value);
         write(s, s.applied);
