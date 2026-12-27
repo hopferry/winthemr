@@ -166,13 +166,15 @@ function Test-Desktop {
   Check 'the engine survived it' ((Get-Engine).Id -eq $engine.Id)
 
   $said = Engine stats
-  Write-Host $said
+  Write-Host ($said -replace '\s+', ' ')
   Check 'stats answers' ($said -match 'cpuPercent')
 
   Engine restore | Write-Host
   Start-Sleep 3; Clear-Screen
   $shot = Shot '07-restored'
-  Check "restore brings the old desktop back ($([Math]::Round([Pic]::Diff($before, $shot), 1))% differs)" ([Pic]::Diff($before, $shot) -lt 5)
+  # Without the corner where Windows shows its own notices.
+  $change = [Pic]::DiffIn($before, $shot, 0, 0, 1024, 580, 12)
+  Check "restore brings the old desktop back ($([Math]::Round($change, 1))% differs)" ($change -lt 3)
 
   # A killed engine must not leave a dead desktop behind.
   Engine apply $magenta | Out-Null; Start-Sleep 2
@@ -199,6 +201,7 @@ function Test-Video {
 function Measure-Cost([string]$Name, [int]$Seconds) {
   $p = Get-Engine; $cores = [Environment]::ProcessorCount
   $switches = { (Get-CimInstance Win32_PerfRawData_PerfProc_Thread -Filter "IDProcess = $($p.Id)" | Measure-Object ContextSwitchesPersec -Sum).Sum }
+  Engine stats | Out-Null  # starts a new period for the frame rate
   $s0 = & $switches; $p.Refresh(); $c0 = $p.TotalProcessorTime.TotalMilliseconds; $clock = [Diagnostics.Stopwatch]::StartNew()
   Start-Sleep $Seconds
   $p.Refresh(); $ms = $p.TotalProcessorTime.TotalMilliseconds - $c0; $time = $clock.Elapsed.TotalMilliseconds; $s1 = & $switches

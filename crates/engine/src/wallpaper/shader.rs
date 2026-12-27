@@ -3,7 +3,7 @@
 use super::{Frame, Next, Source};
 use crate::render::{Gfx, Painter, SurfaceWindow, ThemeCtx};
 use anyhow::{bail, Context, Result};
-use std::{collections::BTreeMap, hash::{Hash, Hasher}, rc::Rc};
+use std::{collections::BTreeMap, hash::{Hash, Hasher}, rc::Rc, time::{Duration, Instant}};
 use windows::{
     core::{s, w, Interface, PCSTR},
     Win32::{
@@ -21,8 +21,14 @@ V main(uint id : SV_VertexID) { V v; v.uv = float2((id << 1) & 2, id & 2); v.p =
 
 /// Longest side in pixels. Soft moving pictures do not need more.
 const MAX_SIDE: f32 = 1920.0;
+/// Long shaders are drawn smaller, to go easy on built-in graphics.
+const MAX_SIDE_HEAVY: f32 = 1280.0;
+const HEAVY: u32 = 400;
 /// Without a graphics card every pixel costs CPU time.
 const MAX_SIDE_SOFTWARE: f32 = 480.0;
+/// There, the picture shrinks until a frame takes less than this.
+const SOFTWARE_FRAME: Duration = Duration::from_millis(25);
+const MIN_SIDE: f32 = 240.0;
 
 #[repr(C)]
 #[derive(Clone, Copy, Default)]
@@ -35,6 +41,8 @@ pub struct ShaderWall {
     values: Constants,
     uses_audio: bool,
     moves: bool,
+    /// Longest side of the picture on the desktop.
+    side: f32,
     chain: Option<(IDXGISwapChain1, u32, u32)>,
 }
 
@@ -56,9 +64,10 @@ impl ShaderWall {
             gfx.d3d.CreateVertexShader(&vertex_code, None, Some(&mut vertex))?;
             gfx.d3d.CreateBuffer(&desc, None, Some(&mut constants))?;
         }
+        let side = if gfx.software { MAX_SIDE_SOFTWARE } else if instructions(&pixel_code) > HEAVY { MAX_SIDE_HEAVY } else { MAX_SIDE };
         let code: String = source.lines().map(|l| l.split("//").next().unwrap_or("")).collect();
         Ok(Self { pixel: pixel.context("no shader")?, vertex: vertex.context("no shader")?, constants: constants.context("no buffer")?, values,
-            uses_audio: code.contains("Audio"), moves: ["Time", "Audio", "Mouse"].iter().any(|w| code.contains(w)), chain: None })
+            uses_audio: code.contains("Audio"), moves: ["Time", "Audio", "Mouse"].iter().any(|w| code.contains(w)), side, chain: None })
     }
 
     fn render(&mut self, f: &Frame, target: &ID3D11Texture2D, width: u32, height: u32) -> Result<()> {
@@ -108,8 +117,9 @@ impl Source for ShaderWall {
     }
 
     fn present(&mut self, f: &Frame, window: &SurfaceWindow) -> Result<()> {
+        let begin = Instant::now();
         let r = window.rect();
-        let (w, h) = capped(r.w as f32, r.h as f32, if f.gfx.software { MAX_SIDE_SOFTWARE } else { MAX_SIDE });
+        let (w, h) = capped(r.w as f32, r.h as f32, self.side);
         if self.chain.as_ref().map(|c| (c.1, c.2)) != Some((w, h)) {
             let chain = f.gfx.create_swap_chain(w, h, true)?;
             window.set_content(&chain)?;
@@ -120,6 +130,7 @@ impl Source for ShaderWall {
         let buffer: ID3D11Texture2D = unsafe { chain.GetBuffer(0)? };
         self.render(f, &buffer, w, h)?;
         unsafe { chain.Present(0, DXGI_PRESENT(0)).ok()?; }
+        if f.gfx.software && begin.elapsed() > SOFTWARE_FRAME { self.side = (self.side * 0.75).max(MIN_SIDE); }
         Ok(())
     }
 
@@ -130,6 +141,11 @@ impl Source for ShaderWall {
 fn capped(w: f32, h: f32, side: f32) -> (u32, u32) {
     let k = (side / w.max(h)).min(1.0);
     (((w * k) as u32).max(1), ((h * k) as u32).max(1))
+}
+
+/// The compiler leaves the length of the program in the `STAT` part.
+fn instructions(code: &[u8]) -> u32 {
+    code.windows(4).position(|w| w == b"STAT").and_then(|at| code.get(at + 8..at + 12)).map_or(0, |n| u32::from_le_bytes([n[0], n[1], n[2], n[3]]))
 }
 
 /// Compiled shaders are kept on disk, so the compiler is loaded only once per
