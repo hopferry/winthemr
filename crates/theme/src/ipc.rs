@@ -38,7 +38,9 @@ pub enum Response {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "event", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum Event {
-    WidgetMoved { id: String, x: f32, y: f32, width: f32, height: f32, monitor: u32 },
+    /// The user dragged or resized it on the desktop. Position and size are the
+    /// widget's own fields; resizing there changes only `scale`.
+    WidgetMoved { id: String, x: f32, y: f32, width: f32, height: f32, monitor: u32, #[serde(default = "one")] scale: f32 },
     WidgetSelected { id: String },
     HookDisabled { reason: String },
     /// Something the user may want to know, in plain words (a hotkey that is
@@ -60,3 +62,5 @@ pub struct Stats {
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct WidgetCost { pub id: String, pub ms_per_second: f32 }
+
+fn one() -> f32 { 1.0 }
