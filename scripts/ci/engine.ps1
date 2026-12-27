@@ -53,6 +53,9 @@ public static class Win {
     EnumWindows((h, x) => { uint p; GetWindowThreadProcessId(h, out p); if (p == pid && IsWindowVisible(h)) { var t = new StringBuilder(200); var c = new StringBuilder(200); GetWindowText(h, t, 200); GetClassName(h, c, 200); R r; GetWindowRect(h, out r); all.AppendLine(h + "|" + c + "|" + t + "|" + r.L + "," + r.T + "," + r.Rt + "," + r.B); } return true; }, IntPtr.Zero);
     return all.ToString();
   }
+  [StructLayout(LayoutKind.Sequential)] struct ABD { public int size; public IntPtr h; public uint msg, edge; public R rc; public IntPtr l; }
+  [DllImport("shell32")] static extern IntPtr SHAppBarMessage(uint m, ref ABD d);
+  public static int TaskbarState() { var d = new ABD(); d.size = Marshal.SizeOf(d); return (int)SHAppBarMessage(4, ref d); }
   [DllImport("user32")] static extern bool ShowWindowAsync(IntPtr h, int c);
   [DllImport("user32")] static extern int GetWindowLong(IntPtr h, int i);
   // Puts away every ordinary window that is not ours: consoles, setup prompts.
@@ -71,6 +74,7 @@ function Clear-Screen {
   # Closing one notice can open the next.
   1..4 | ForEach-Object { foreach ($h in [Win]::Notices()) { [void][Win]::PostMessage([IntPtr]$h, 0x10, 0, 0) }; Start-Sleep -Milliseconds 400 }
   Clear-Desktop
+  Get-Process wsl -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
   [Win]::Keys(0x1B)
   Hide-Others
 }
@@ -103,6 +107,12 @@ function Test-Themes {
     Engine render-thumb "builtin:$id" (Join-Path $Out "$id-start.png") 1280 720 start | Out-Null
     Check "$id is drawn ($colors colours, $([int]$time.TotalMilliseconds) ms)" ($colors -gt 8)
   }
+}
+
+# Whether the taskbar hides itself: what Explorer does now, and what it saved.
+function Get-AutoHide {
+  $saved = (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\StuckRects3' -ErrorAction SilentlyContinue).Settings
+  [pscustomobject]@{ now = ([Win]::TaskbarState() -band 1) -eq 1; saved = $saved -and ($saved[8] -band 1) -eq 1 }
 }
 
 function Test-Desktop {
@@ -158,12 +168,15 @@ function Test-Desktop {
   $moved = ((Get-Content (Join-Path $env:WINTHEMR_DATA 'state.json') -Raw | ConvertFrom-Json).theme.widgets | Where-Object id -eq 'box')
   Check "dragging moves a widget and is remembered (500,200 -> $($moved.x),$($moved.y))" ([Math]::Abs($moved.x - 600) -lt 12 -and [Math]::Abs($moved.y - 320) -lt 12)
 
+  Write-Host "  taskbar hides itself before Explorer ends: $(Get-AutoHide)"
   Get-Process explorer | Stop-Process -Force
   Start-Sleep 4
   if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer; Start-Sleep 4 }
   Clear-Screen; Start-Sleep 5
   $shot = Shot '06-new-explorer'
   Check 'the wallpaper returns after Explorer restarts' ([Pic]::Share($shot, 0x101010, 400, 400, 500, 150) -gt 80)
+  $hide = Get-AutoHide
+  Check "the taskbar did not start to hide itself ($hide)" (-not $hide.now)
   Check 'the engine survived it' ((Get-Engine).Id -eq $engine.Id)
 
   $said = Engine stats
