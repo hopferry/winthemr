@@ -41,6 +41,10 @@
   }
   const A = ['Velvet', 'Lucky', 'Salted', 'Midnight', 'Paper', 'Electric', 'Quiet', 'Golden', 'Wild', 'Sunday', 'Neon', 'Soft'], B = ['Mango', 'Harbour', 'Static', 'Garden', 'Comet', 'Arcade', 'Lagoon', 'Parade', 'Thunder', 'Biscuit', 'Orbit', 'Jungle'];
   const mixName = () => `${A[Math.floor(Math.random() * A.length)]} ${B[Math.floor(Math.random() * B.length)]}`;
+  /** A mix becomes a theme of its own the moment it is used. */
+  async function settled() { if (!mix) return shown; const made = await app.keep(mix); if (made) { choose(made); } return made; }
+  async function apply() { const t = await settled(); if (t) await app.apply(t); }
+  async function edit() { const t = await settled(); if (t) await app.edit(t); }
   const back = () => { mix = mixes.at(-1) ?? null; mixes = mixes.slice(0, -1); };
   const toggle = (p: Part) => (locked = locked.includes(p) ? locked.filter((x) => x !== p) : [...locked, p]);
 
@@ -58,8 +62,8 @@
       {#key shown.meta.name}<h1 class={{ long }}>{shown.meta.name}</h1>{/key}
       <p class="about">{shown.meta.description}</p>
       <div class="acts">
-        <button class="btn big paint" disabled={app.working !== null} onclick={async () => { if (mix) { await app.edit(mix); await app.goHome(); const made = app.library[0]; mix = null; pickedId = made.meta.id; await app.apply(made); } else await app.apply(shown); }}>{app.working === 'apply' ? 'Applying…' : 'Apply'}</button>
-        <button class="btn big ghost" onclick={() => app.edit(shown)}><Icon name="brush" />Make it mine</button>
+        <button class="btn big paint" disabled={app.working !== null} onclick={apply}>{app.working === 'apply' ? 'Applying…' : 'Apply'}</button>
+        <button class="btn big ghost" onclick={edit}><Icon name="brush" />Make it mine</button>
       </div>
     </div>
     <div class="screen">

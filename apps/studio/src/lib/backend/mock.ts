@@ -44,6 +44,7 @@ let cachedThemes: Theme[] | undefined;
 const allThemes = () => (cachedThemes ??= json(themes).map((t) => completeTheme(t).value));
 const listeners: ((e: EngineEvent) => void)[] = [];
 let paused = false, current: Theme | null = null;
+const gone: Theme[] = [];
 
 export const backend: Backend = {
   async content(): Promise<Content> {
@@ -67,7 +68,8 @@ export const backend: Backend = {
     for (const [k, v] of Object.entries(store.assets)) if (k.startsWith(`${from}/`)) store.assets[theme.meta.id + k.slice(from.length)] = v;
     await this.save(theme);
   },
-  async remove(id) { store.library = store.library.filter((t) => t.meta.id !== id); keep(); },
+  async remove(id) { gone.push(...store.library.filter((t) => t.meta.id === id)); store.library = store.library.filter((t) => t.meta.id !== id); keep(); },
+  async bringBack(id) { const t = gone.findLast((g) => g.meta.id === id); if (t) await this.save(t); },
   assetUrl: (ref, root) => byRef.get(ref) ?? store.assets[`${root}/${ref}`] ?? null,
   async assetText(ref, root) {
     const text = ref.startsWith('builtin:shader/') ? shaderById.get(ref.slice(15)) : decode(store.assets[`${root}/${ref}`]);
@@ -75,7 +77,9 @@ export const backend: Backend = {
     return text;
   },
   async addAsset(root, name, bytes) {
-    const ref = `assets/${name}`;
+    // Like the real one: the name says what is inside, so undo works for files.
+    const [, stem, end] = /^(.*?)(?:-[0-9a-f]{8})?(\.\w+)$/.exec(name) ?? ['', name, ''];
+    const ref = `assets/${stem}-${(bytes.reduce((h, b) => Math.imul(h ^ b, 16777619), 2166136261) >>> 0).toString(16).padStart(8, '0')}${end}`;
     store.assets[`${root}/${ref}`] = `data:${mime(name)};base64,${btoa(Array.from(bytes, (b) => String.fromCharCode(b)).join(''))}`;
     keep();
     return ref;

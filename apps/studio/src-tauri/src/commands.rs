@@ -1,0 +1,99 @@
+//! What the page may ask for. Paths never go to the page: it names a theme by
+//! its library id and a file by its reference inside that theme.
+use crate::window::{self, Waiting};
+use percent_encoding::percent_decode_str;
+use rfd::AsyncFileDialog;
+use std::path::Path;
+use tauri::{command, ipc::{InvokeBody, Request as Raw}, AppHandle, State, WebviewWindow};
+use winthemr_studio_core::{content::{self, Content}, engine::{self, Engine}, store::{Incoming, Store}, Result};
+use winthemr_theme::{ipc::{Request, Response, Stats}, Theme};
+
+#[command(async)]
+pub fn content() -> Content { content::all() }
+#[command(async)]
+pub fn library(store: State<'_, Store>) -> Vec<Theme> { store.list() }
+#[command(async)]
+pub fn applied(store: State<'_, Store>) -> Option<String> { store.applied() }
+#[command(async)]
+pub fn save(store: State<'_, Store>, theme: Theme) -> Result<()> { store.save(&theme) }
+#[command(async)]
+pub fn duplicate(store: State<'_, Store>, from: String, theme: Theme) -> Result<()> { store.duplicate(&from, &theme) }
+#[command(async)]
+pub fn remove(store: State<'_, Store>, id: String) -> Result<()> { store.remove(&id) }
+#[command(async)]
+pub fn bring_back(store: State<'_, Store>, id: String) -> Result<()> { store.bring_back(&id) }
+#[command(async)]
+pub fn asset_text(store: State<'_, Store>, reference: String, root: String) -> Result<String> { store.asset_text(&root, &reference) }
+
+/// The file travels as the raw body, its name and theme as headers.
+#[command(async)]
+pub fn add_asset(store: State<'_, Store>, request: Raw<'_>) -> Result<String> {
+    let InvokeBody::Raw(bytes) = request.body() else { return Err("No file arrived.".into()) };
+    let header = |name: &str| request.headers().get(name).and_then(|v| v.to_str().ok()).unwrap_or_default();
+    let name = percent_decode_str(header("name")).decode_utf8_lossy();
+    store.add_asset(header("root"), &name, bytes)
+}
+
+#[command]
+pub async fn pick_asset(store: State<'_, Store>, window: WebviewWindow, root: String, kind: String) -> Result<Option<String>> {
+    let (title, types): (&str, &[&str]) = match kind.as_str() {
+        "image" => ("Pictures", &["png", "jpg", "jpeg", "webp", "gif", "bmp", "svg"]), "video" => ("Videos", &["mp4", "webm", "mkv"]), "shader" => ("Shaders", &["hlsl"]),
+        "cursor" => ("Pointers", &["cur", "ani"]), "icon" => ("Icons", &["ico"]), "sound" => ("Sounds", &["wav"]), "font" => ("Fonts", &["ttf", "otf"]), _ => return Err("Unknown kind of file.".into()),
+    };
+    let Some(file) = AsyncFileDialog::new().set_parent(&window).add_filter(title, types).pick_file().await else { return Ok(None) };
+    let bytes = tokio::fs::read(file.path()).await.map_err(|e| e.to_string())?;
+    store.add_asset(&root, &file.file_name(), &bytes).map(Some)
+}
+
+#[command]
+pub async fn export_theme(store: State<'_, Store>, window: WebviewWindow, theme: Theme, preview: Option<Vec<u8>>) -> Result<Option<String>> {
+    let Some(file) = AsyncFileDialog::new().set_parent(&window).add_filter("WinThemr theme", &["winthemr"]).set_file_name(format!("{}.winthemr", theme.meta.id)).save_file().await else { return Ok(None) };
+    let mut out = file.path().to_path_buf();
+    if out.extension().is_none_or(|e| !e.eq_ignore_ascii_case("winthemr")) { out.as_mut_os_string().push(".winthemr"); }
+    store.export(&theme, preview.as_deref(), &out)?;
+    Ok(Some(out.to_string_lossy().into_owned()))
+}
+
+#[command]
+pub async fn pick_import(store: State<'_, Store>, window: WebviewWindow) -> Result<Option<Incoming>> {
+    let Some(file) = AsyncFileDialog::new().set_parent(&window).add_filter("WinThemr theme", &["winthemr"]).pick_file().await else { return Ok(None) };
+    store.look_at(Path::new(file.path())).map(Some)
+}
+#[command(async)]
+pub fn accept_import(store: State<'_, Store>, token: String) -> Result<Theme> { store.accept(&token) }
+#[command(async)]
+pub fn drop_import(store: State<'_, Store>, token: String) -> Result<()> { store.refuse(&token) }
+
+/// The page is drawn and listening.
+#[command(async)]
+pub fn take_launch_files(app: AppHandle, window: WebviewWindow, waiting: State<'_, Waiting>) {
+    let files = waiting.0.lock().unwrap().take().unwrap_or_default();
+    let _ = window.show();
+    let _ = window.set_focus();
+    window::open(&app, files);
+}
+
+#[command]
+pub async fn engine_state(engine: State<'_, Engine>) -> Result<engine::State> { Ok(engine.state().await) }
+#[command]
+pub async fn engine_preview(store: State<'_, Store>, engine: State<'_, Engine>, theme: Theme) -> Result<()> {
+    let root = store.engine_root(&theme)?;
+    engine.preview(&Request::Preview { theme: Box::new(theme), root }).await
+}
+#[command]
+pub async fn engine_cancel_preview(engine: State<'_, Engine>) -> Result<()> { engine.cancel_preview().await }
+#[command]
+pub async fn engine_apply(store: State<'_, Store>, engine: State<'_, Engine>, theme: Theme) -> Result<Vec<String>> {
+    let root = store.engine_root(&theme)?;
+    engine.ask(&Request::Apply { theme: Box::new(theme), root }, true).await.map(engine::warnings)
+}
+#[command]
+pub async fn engine_restore(engine: State<'_, Engine>) -> Result<Vec<String>> { engine.restore().await }
+#[command]
+pub async fn engine_edit_mode(engine: State<'_, Engine>, on: bool) -> Result<()> { engine.ask(&Request::EditMode { on }, true).await.map(drop) }
+#[command]
+pub async fn engine_pause(engine: State<'_, Engine>, on: bool) -> Result<()> { engine.ask(&Request::Pause { on }, false).await.map(drop) }
+#[command]
+pub async fn engine_stats(engine: State<'_, Engine>) -> Result<Option<Stats>> {
+    Ok(match engine.ask(&Request::Stats, false).await { Ok(Response::Stats(stats)) => Some(stats), _ => None })
+}

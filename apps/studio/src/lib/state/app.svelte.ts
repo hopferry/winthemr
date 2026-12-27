@@ -63,28 +63,29 @@ class App {
     return { id, name: shown };
   }
 
+  /** Puts a copy into the library, with the files of the theme it came from. */
+  private async copyOf(theme: Theme, name: string) {
+    const copy = clone(theme);
+    Object.assign(copy.meta, this.fresh(name || 'My theme'), { preview: null });
+    await backend.duplicate(theme.meta.id, copy);
+    this.library = [copy, ...this.library];
+    return copy;
+  }
+
+  /** Keeps a mix, which carries the id of the theme it was mixed from. */
+  async keep(mix: Theme) { try { return await this.copyOf(mix, mix.meta.name); } catch (e) { this.fail('Could not keep that mix.', e); return null; } }
+
   /** Opens a theme for editing. Built-in ones are copied first. */
   async edit(theme: Theme) {
     try {
-      if (!this.isMine(theme.meta.id)) {
-        const copy = clone(theme);
-        Object.assign(copy.meta, this.fresh(theme.meta.name ? `My ${theme.meta.name}` : 'My theme'), { preview: null });
-        await backend.duplicate(theme.meta.id, copy);
-        this.library = [copy, ...this.library];
-        theme = copy;
-      }
-      doc.open(theme);
+      doc.open(this.isMine(theme.meta.id) ? theme : await this.copyOf(theme, `My ${theme.meta.name}`));
       this.screen = 'edit';
     } catch (e) { this.fail('Could not open that theme.', e); }
   }
 
   async duplicate(theme: Theme) {
     try {
-      const copy = clone(theme);
-      Object.assign(copy.meta, this.fresh(theme.meta.name));
-      await backend.duplicate(theme.meta.id, copy);
-      this.library = [copy, ...this.library];
-      this.toast(`Made ${copy.meta.name}`, 'good');
+      this.toast(`Made ${(await this.copyOf(theme, theme.meta.name)).meta.name}`, 'good');
     } catch (e) { this.fail('Could not copy that theme.', e); }
   }
 
@@ -92,7 +93,7 @@ class App {
     try {
       await backend.remove(theme.meta.id);
       this.library = this.library.filter((t) => t.meta.id !== theme.meta.id);
-      this.toast(`${theme.meta.name} is gone`);
+      this.toast(`${theme.meta.name} is gone`, 'plain', { label: 'Undo', run: () => void backend.bringBack(theme.meta.id).then(() => (this.library = [theme, ...this.library]), (e) => this.fail('Could not bring it back.', e)) });
     } catch (e) { this.fail('Could not delete that theme.', e); }
   }
 

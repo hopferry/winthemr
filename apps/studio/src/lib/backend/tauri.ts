@@ -15,6 +15,7 @@ export const backend: Backend = {
   save: (theme) => invoke('save', { theme }),
   duplicate: (from, theme) => invoke('duplicate', { from, theme }),
   remove: (id) => invoke('remove', { id }),
+  bringBack: (id) => invoke('bring_back', { id }),
   assetUrl: (ref, root) => (ref ? convertFileSrc(`${root || '-'}/${ref}`, 'wt') : null),
   assetText: (reference, root) => invoke<string>('asset_text', { reference, root }),
   addAsset: (root, name, bytes) => invoke<string>('add_asset', bytes, { headers: { root, name: encodeURIComponent(name) } }),

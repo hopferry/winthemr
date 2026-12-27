@@ -47,6 +47,9 @@
   let version = $state(0);
   $effect(() => assets.onReady(() => version++));
   const source = $derived.by(() => { void version; return wall.type === 'shader' ? assets.text(wall.asset, theme.meta.id) : null; });
+  // An edit is saved as a new file; keep the old text until that has loaded.
+  let draft = $state<string | null>(null);
+  $effect(() => { if (wall.type !== 'shader') draft = null; else if (source !== null) draft = source; });
   const errors = (t: string): Diagnostic[] => {
     const lines = t.split('\n');
     return shaders().check(t).map((e) => { const n = Math.max(1, Math.min(lines.length, e.line)), from = lines.slice(0, n - 1).reduce((a, l) => a + l.length + 1, 0); return { from, to: from + Math.max(1, lines[n - 1].length), severity: 'error', message: e.message }; });
@@ -59,14 +62,12 @@
       try {
         const own = !wall.asset.startsWith('builtin:'), name = own ? wall.asset.split('/').pop()! : `${wall.asset.split('/').pop()}.hlsl`;
         const ref = await backend.addAsset(theme.meta.id, name, new TextEncoder().encode(next));
-        assets.forget(theme.meta.id);
         if (wall.type === 'shader') wall.asset = ref;
-        app.previewSoon();
       } catch (e) { app.toast(`Could not save the shader. ${e instanceof Error ? e.message : e}`, 'bad'); }
     }, 400);
   }
   const BLANK = '// @param speed 0.4 0.0 2.0\n// @param scale 3.0 1.0 10.0\n\nfloat4 main(float2 uv : TEXCOORD0) : SV_Target {\n  float2 p = (uv - 0.5) * float2(Resolution.x / Resolution.y, 1.0) * P1;\n  float t = Time * P0;\n  float wave = sin(p.x + sin(p.y * 1.7 + t)) * 0.5 + 0.5;\n  float3 color = lerp(C0.rgb, C1.rgb, wave);\n  color = lerp(color, C2.rgb, smoothstep(0.6, 1.0, sin(p.y * 2.0 - t + wave * 3.0)));\n  return float4(color, 1.0);\n}\n';
-  async function newShader() { try { const ref = await backend.addAsset(theme.meta.id, `shader-${Date.now().toString(36)}.hlsl`, new TextEncoder().encode(BLANK)); assets.forget(theme.meta.id); doc.setWallpaper({ type: 'shader', asset: ref, params: {}, colors: [] }); } catch (e) { app.toast(String(e), 'bad'); } }
+  async function newShader() { try { const ref = await backend.addAsset(theme.meta.id, `shader-${Date.now().toString(36)}.hlsl`, new TextEncoder().encode(BLANK)); doc.setWallpaper({ type: 'shader', asset: ref, params: {}, colors: [] }); } catch (e) { app.toast(String(e), 'bad'); } }
 
   // ----------------------------------------------------------------- script
   let chosen = $state(doc.open_?.id ?? doc.selected[0] ?? doc.theme!.widgets[0]?.id ?? '');
@@ -91,7 +92,7 @@
   <div class="tabs" role="tablist" aria-label="Files">{#each TABS as [id, name] (id)}<button role="tab" aria-selected={tab === id} onclick={() => (tab = id)}>{name}{#if id === 'theme' && mistakes}<i>{mistakes}</i>{/if}</button>{/each}</div>
   {#if tab === 'theme'}<Editor lang="json" label="Theme" value={text} check={checkTheme} complete={suggest} onchange={read} />
   {:else if tab === 'shader'}
-    {#if wall.type === 'shader' && source !== null}{#key wall.asset.startsWith('builtin:') ? wall.asset : 'own'}<Editor lang="hlsl" label="Shader" value={source} check={errors} onchange={writeShader} />{/key}<p class="foot">{wall.asset.startsWith('builtin:') ? 'Change anything and it becomes your own copy.' : 'Saved while you type, whenever it compiles.'} <button class="btn small" onclick={newShader}>New shader</button></p>
+    {#if wall.type === 'shader' && draft !== null}{#key wall.asset.startsWith('builtin:') ? wall.asset : 'own'}<Editor lang="hlsl" label="Shader" value={draft} check={errors} onchange={writeShader} />{/key}<p class="foot">{wall.asset.startsWith('builtin:') ? 'Change anything and it becomes your own copy.' : 'Saved while you type, whenever it compiles.'} <button class="btn small" onclick={newShader}>New shader</button></p>
     {:else}<div class="none"><h2>Paint with maths</h2><p>This wallpaper isn’t a shader yet.</p><button class="btn main" onclick={newShader}><Icon name="plus" size={16} />Start one</button></div>{/if}
   {:else if tab === 'script'}
     {#if theme.widgets.length}

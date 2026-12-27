@@ -41,6 +41,8 @@ export interface Backend {
   /** Copies a theme and its files under a new id. */
   duplicate(from: string, theme: Theme): Promise<void>;
   remove(id: string): Promise<void>;
+  /** Undoes `remove`, until the app closes. */
+  bringBack(id: string): Promise<void>;
   assetUrl(ref: string, root: string): string | null;
   assetText(ref: string, root: string): Promise<string>;
   /** Stores a file in the theme and returns its reference. */

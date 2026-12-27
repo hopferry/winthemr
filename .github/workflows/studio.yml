@@ -29,3 +29,68 @@ jobs:
       - run: npm run build
       - name: Bundle size
         run: ls -l dist/assets/*.js | sort -k5 -n -r | head
+
+  screens:
+    name: Screens ${{ matrix.width }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix: { width: [1000, 1440, 1920] }
+    env: { WIDTH: "${{ matrix.width }}", CHROME: /usr/bin/google-chrome }
+    steps: &browser
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm, cache-dependency-path: apps/studio/package-lock.json }
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+      - run: npx playwright test ${{ matrix.width && 'screens' || 'behaviour' }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "screens-${{ matrix.width || 'behaviour' }}", path: "apps/studio/shots\napps/studio/test-results", if-no-files-found: ignore }
+
+  behaviour:
+    name: Behaviour
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env: { CHROME: /usr/bin/google-chrome }
+    steps: *browser
+
+  windows:
+    name: Windows ${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix: { include: [{ os: windows-2025, arch: x64 }, { os: windows-11-arm, arch: arm64 }] }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    env: { TAURI_ENV_PLATFORM: windows }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm, cache-dependency-path: apps/studio/package-lock.json }
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            apps/studio/src-tauri/target
+            target
+          key: studio-${{ matrix.arch }}-${{ hashFiles('apps/studio/src-tauri/Cargo.lock', 'Cargo.lock') }}-${{ github.run_id }}
+          restore-keys: studio-${{ matrix.arch }}-
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+      - run: cargo build --release --manifest-path src-tauri/Cargo.toml
+      - run: cargo test --release --workspace --manifest-path src-tauri/Cargo.toml
+      - run: cargo build --release -p winthemr-engine
+        working-directory: .
+      - name: Gather
+        shell: powershell
+        run: |
+          New-Item -ItemType Directory program | Out-Null
+          Copy-Item src-tauri/target/release/WinThemr.exe, ../../target/release/winthemr-engine.exe program
+          Get-ChildItem program | Select-Object Name, Length
+      - run: node tests/windows/app.mjs program
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "windows-${{ matrix.arch }}", path: apps/studio/shots, if-no-files-found: ignore }
+      - uses: actions/upload-artifact@v4
+        with: { name: "studio-${{ matrix.arch }}", path: apps/studio/src-tauri/target/release/WinThemr.exe }
