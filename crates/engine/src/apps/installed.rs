@@ -1,5 +1,6 @@
 //! Installed apps, read from the shell's own list (`shell:AppsFolder`), which
 //! holds desktop and Store apps alike.
+use std::collections::HashMap;
 use windows::core::{Result, PWSTR};
 use windows::Win32::Foundation::PROPERTYKEY;
 use windows::Win32::System::Com::CoTaskMemFree;
@@ -25,14 +26,15 @@ pub struct App {
     /// AppUserModelID, which is also the name inside `shell:AppsFolder`.
     pub id: String,
     pub name: String,
-    /// Lowercase path of the program, for desktop apps. Not for shortcuts that
-    /// pass it something: a developer prompt is not *the* Command Prompt.
+    /// Lowercase path of the program, for desktop apps. Shortcuts that pass it
+    /// something only have it when no other app does: a developer prompt is not
+    /// *the* Command Prompt.
     pub exe: Option<String>,
 }
 
 /// Every app a person could want to open, sorted by name. COM must be ready.
 pub fn list() -> Result<Vec<App>> {
-    let mut apps = Vec::with_capacity(128);
+    let mut found = Vec::with_capacity(128);
     unsafe {
         let folder: IShellItem = SHGetKnownFolderItem(&FOLDERID_AppsFolder, KF_FLAG_DEFAULT, None)?;
         let items: IEnumShellItems = folder.BindToHandler(None, &BHID_EnumItems)?;
@@ -43,10 +45,11 @@ pub fn list() -> Result<Vec<App>> {
                 break;
             }
             if let Some(app) = next[0].take().and_then(|item| describe(&item)) {
-                apps.push(app);
+                found.push(app);
             }
         }
     }
+    let mut apps = owners(found);
     apps.retain(|a| !is_clutter(a));
     apps.sort_by_cached_key(|a| a.name.to_lowercase());
     apps.dedup_by(|a, b| a.name == b.name && a.exe.is_some() && a.exe == b.exe);
@@ -85,13 +88,26 @@ pub fn find<'a>(apps: &'a [App], target: &str) -> Option<&'a App> {
         .or_else(|| apps.iter().find(|a| a.name.to_lowercase() == wanted))
 }
 
-unsafe fn describe(item: &IShellItem) -> Option<App> {
+/// Decides who a program belongs to when several shortcuts start it. The flag
+/// says whether a shortcut passes the program something.
+fn owners(found: Vec<(App, bool)>) -> Vec<App> {
+    let mut starts: HashMap<String, usize> = HashMap::new();
+    for exe in found.iter().filter_map(|(a, _)| a.exe.clone()) { *starts.entry(exe).or_default() += 1; }
+    found.into_iter().map(|(mut app, passes)| {
+        if passes && app.exe.as_ref().is_some_and(|e| starts[e] > 1) { app.exe = None; }
+        app
+    }).collect()
+}
+
+/// The app, and whether its shortcut passes the program something.
+unsafe fn describe(item: &IShellItem) -> Option<(App, bool)> {
     let id = take_string(item.GetDisplayName(SIGDN_PARENTRELATIVEPARSING).ok()?);
     let name = take_string(item.GetDisplayName(SIGDN_NORMALDISPLAY).ok()?);
     let link = item.cast::<IShellItem2>().ok();
     let read = |key| link.as_ref().and_then(|l| l.GetString(key).ok()).map(|s| take_string(s)).filter(|s| !s.trim().is_empty());
-    let exe = read(&LINK_TARGET).filter(|_| read(&LINK_ARGUMENTS).is_none()).map(|s| s.to_lowercase());
-    (!id.is_empty() && !name.is_empty()).then_some(App { id, name, exe })
+    let exe = read(&LINK_TARGET).map(|s| s.to_lowercase());
+    let passes = read(&LINK_ARGUMENTS).is_some();
+    (!id.is_empty() && !name.is_empty()).then_some((App { id, name, exe }, passes))
 }
 
 /// Copies and frees a string the shell allocated.
@@ -140,6 +156,15 @@ mod tests {
             assert_eq!(find(&apps, target).map(|a| a.name.as_str()), Some(name), "{target}");
         }
         assert!(find(&apps, "other.exe").is_none());
+    }
+
+    #[test]
+    fn a_shortcut_with_arguments_only_owns_what_nobody_else_does() {
+        let link = |name: &str, exe: &str, passes| (App { id: name.into(), name: name.into(), exe: Some(exe.into()) }, passes);
+        let apps = owners(vec![link("Command Prompt", "c:\\cmd.exe", false), link("Tools Prompt", "c:\\cmd.exe", true), link("Task Manager", "c:\\taskmgr.exe", true)]);
+        assert_eq!(find(&apps, "cmd.exe").unwrap().name, "Command Prompt");
+        assert_eq!(apps[1].exe, None);
+        assert_eq!(find(&apps, "taskmgr.exe").unwrap().name, "Task Manager");
     }
 
     #[test]

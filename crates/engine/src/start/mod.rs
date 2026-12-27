@@ -104,7 +104,7 @@ impl Component for Start {
         self.reload();
         if !self.apps.is_empty() { self.warm_up(cx); }
         // A change of screen or theme while open: start over.
-        if self.open.take().is_some() { self.show(cx)?; }
+        if self.open.take().is_some_and(|o| !o.closing) { self.show(cx)?; }
         Ok(())
     }
 

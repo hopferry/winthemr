@@ -55,6 +55,8 @@ pub struct Dock {
     window: Option<SurfaceWindow>,
     watcher: Option<Watcher>,
     taskbar: Option<HiddenTaskbar>,
+    /// The taskbar was given back; when to check that it stayed.
+    settle_at: Option<Instant>,
     theme: Rc<ThemeCtx>,
     icons: RefCell<Icons>,
     apps: Vec<App>,
@@ -96,7 +98,7 @@ impl Default for Dock {
     fn default() -> Self {
         let now = Instant::now();
         let still = |at: f32| Tween::new(at, at, now, Duration::ZERO, ease_out);
-        Self { drop_zone: None, bar: None, window: None, watcher: None, taskbar: None, theme: Rc::default(), icons: RefCell::new(Icons::new(NAME)), apps: vec![], windows: vec![],
+        Self { drop_zone: None, bar: None, window: None, watcher: None, taskbar: None, settle_at: None, theme: Rc::default(), icons: RefCell::new(Icons::new(NAME)), apps: vec![], windows: vec![],
             pins: vec![], items: vec![], geometry: Geometry::default(), calm: false, pointer: (0.0, 0.0), inside: false, strength: still(0.0), hidden: still(0.0),
             hide_at: None, label: None, press: None, drag: None, opened: None, drop_mark: None, motions: HashMap::new(), panel: 0.0, bounces: HashMap::new(),
             flashing: HashMap::new(), front: 0, full_screen: false, keys: None, region: RectI::default(), last_frame: now, backdrop: 0, looks: 0, look_at: None }
@@ -109,21 +111,22 @@ impl Component for Dock {
     fn start(&mut self, cx: &mut Cx) -> Result<()> {
         // Still hidden from a last time that ended badly?
         let dock = &cx.theme.theme.dock;
-        if !(dock.enabled && dock.replace_taskbar) { taskbar::restore_leftover(); }
+        if !(dock.enabled && dock.replace_taskbar) { self.settle(cx); }
         Ok(())
     }
 
     fn apply(&mut self, cx: &mut Cx) -> Result<()> {
         if !cx.theme.theme.dock.enabled {
             self.stop(cx);
+            self.settle(cx);
             return Ok(());
         }
         self.theme = if comfort::high_contrast() { Rc::new(comfort::contrast_theme(&cx.theme)) } else { cx.theme.clone() };
         self.calm = !comfort::animations_on();
         self.icons.get_mut().attach(cx);
         match (cx.theme.theme.dock.replace_taskbar, self.taskbar.is_some()) {
-            (true, false) => self.taskbar = Some(HiddenTaskbar::new()),
-            (false, true) => self.taskbar = None,
+            (true, false) => { self.settle_at = None; self.taskbar = Some(HiddenTaskbar::new()); }
+            (false, true) => { self.taskbar = None; self.settle(cx); }
             _ => {}
         }
         if self.watcher.is_none() {
@@ -176,6 +179,7 @@ impl Component for Dock {
     }
 
     fn on_system(&mut self, cx: &mut Cx, event: &SystemEvent) {
+        if *event == SystemEvent::ExplorerRestarted && self.taskbar.is_none() { self.settle(cx); }
         if self.window.is_none() { return; }
         match event {
             SystemEvent::ExplorerRestarted => {
@@ -217,8 +221,14 @@ impl Component for Dock {
     }
 
     fn frame(&mut self, cx: &mut Cx) -> Wake {
-        if self.window.is_none() || self.full_screen { return Wake::Idle; }
-        self.draw(cx)
+        let mut wake = Wake::Idle;
+        if let Some(at) = self.settle_at {
+            let done = cx.now >= at && taskbar::restore_leftover();
+            self.settle_at = (!done).then(|| if cx.now >= at { cx.now + taskbar::SETTLE } else { at });
+            wake = self.settle_at.map_or(Wake::Idle, Wake::At);
+        }
+        if self.window.is_none() || self.full_screen { return wake; }
+        self.draw(cx).or(wake)
     }
 
     fn stop(&mut self, _cx: &mut Cx) {
@@ -255,6 +265,12 @@ fn preview_pins() -> Vec<LaunchItem> {
 }
 
 impl Dock {
+    /// Puts the Windows taskbar back and keeps looking until it really is.
+    fn settle(&mut self, cx: &mut Cx) {
+        self.settle_at = (!taskbar::restore_leftover()).then(|| cx.now + taskbar::SETTLE);
+        cx.redraw();
+    }
+
     // ------------------------------------------------------------- contents
 
     fn load_pins(&mut self) {

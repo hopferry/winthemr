@@ -1,6 +1,6 @@
 # Drives the dock, Start menu, mouse effects and window styling on a real
 # desktop with real input, takes pictures and checks what happened.
-param([ValidateSet('dock', 'start', 'fx', 'windows')][string]$Part, [string]$Exe = 'extras.exe', [string]$Out = 'shots')
+param([ValidateSet('dock', 'explorer', 'start', 'fx', 'windows')][string]$Part, [string]$Exe = 'extras.exe', [string]$Out = 'shots')
 $ErrorActionPreference = 'Stop'
 . $PSScriptRoot/desktop.ps1
 $Exe = (Resolve-Path $Exe).Path
@@ -36,6 +36,7 @@ public static class In {
   [DllImport("shell32")] static extern IntPtr SHAppBarMessage(uint m, ref ABD d);
   public static R WorkArea() { var r = new R(); SystemParametersInfo(48, 0, ref r, 0); return r; }
   public static int TaskbarState() { var d = new ABD(); d.size = Marshal.SizeOf(d); return (int)SHAppBarMessage(4, ref d); }
+  public static void SetTaskbarState(int s) { var d = new ABD(); d.size = Marshal.SizeOf(d); d.h = FindWindow("Shell_TrayWnd", null); d.l = (IntPtr)s; SHAppBarMessage(10, ref d); }
   public static R Rect(IntPtr h) { R r; GetWindowRect(h, out r); return r; }
   public static string Text(IntPtr h) { var s = new StringBuilder(256); GetWindowText(h, s, 256); return s.ToString(); }
   public static string Class(IntPtr h) { var s = new StringBuilder(256); GetClassName(h, s, 256); return s.ToString(); }
@@ -237,6 +238,56 @@ function Test-Dock {
   Check 'and after a normal quit' ($null -ne (Wait-For { [In]::IsWindowVisible((Taskbar)) -and [In]::TaskbarState() -eq $state } 3000))
 }
 
+# Whether the taskbar hides itself: what Explorer does, and what it reads the
+# next time it starts.
+function Get-AutoHide {
+  $saved = (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\StuckRects3').Settings
+  "now $([In]::TaskbarState() -band 1), saved $($saved[8] -band 1)"
+}
+function Restart-Explorer {
+  Get-Process explorer | Stop-Process -Force
+  if (-not (Wait-For { Taskbar | Where-Object { $_ -ne 0 } } 8000)) { Start-Process explorer; [void](Wait-For { Taskbar | Where-Object { $_ -ne 0 } } 15000) }
+  Start-Sleep 5
+}
+# The taskbar must come back whatever ends, and in whatever order.
+function Test-Explorer {
+  $Hiding = @{ dock = @{ enabled = $true; replaceTaskbar = $true; items = @(@{ action = @{ type = 'open'; target = 'charmap.exe' } }) } }
+  $marker = Join-Path $work 'taskbar-hidden'
+  $hidden = { -not [In]::IsWindowVisible((Taskbar)) }
+  $shown = { [In]::IsWindowVisible((Taskbar)) }
+  Set-Theme $Hiding; [void](Wait-For $hidden); Start-Sleep 4
+  Write-Host "  while the dock replaces it: $(Get-AutoHide)"
+  Restart-Explorer
+  Check 'a new Explorer keeps its taskbar hidden while the dock replaces it' ($null -ne (Wait-For $hidden 8000))
+  Set-Theme @{ } 'plain'
+  Check 'another theme brings the taskbar back, for good' ($null -ne (Wait-For { (& $shown) -and (Get-AutoHide) -eq 'now 0, saved 0' -and -not (Test-Path $marker) } 8000))
+  Restart-Explorer
+  Check "it stays after Explorer crashes ($(Get-AutoHide))" ((& $shown) -and (Get-AutoHide) -eq 'now 0, saved 0')
+  Shot 'dock-explorer-crashed'
+
+  Set-Theme $Hiding; [void](Wait-For $hidden); Start-Sleep 4
+  $script:engine.Kill(); $script:engine.WaitForExit()
+  Check 'a killed engine leaves nothing behind' ($null -ne (Wait-For { (& $shown) -and (Get-AutoHide) -eq 'now 0, saved 0' -and -not (Test-Path $marker) } 10000))
+  Check 'and its helper ends' ($null -ne (Wait-For { -not (Get-Process extras -ErrorAction SilentlyContinue) } 5000))
+  Restart-Explorer
+  Check "also after Explorer crashes ($(Get-AutoHide))" ((& $shown) -and (Get-AutoHide) -eq 'now 0, saved 0')
+
+  # Both at once: the helper has to wait for the new Explorer.
+  Start-Engine; Set-Theme $Hiding; [void](Wait-For $hidden); Start-Sleep 4
+  $script:engine.Kill(); Restart-Explorer
+  Check 'engine and Explorer killed together' ($null -ne (Wait-For { (& $shown) -and (Get-AutoHide) -eq 'now 0, saved 0' -and -not (Test-Path $marker) } 15000))
+
+  # Someone who had it hide itself keeps that.
+  [In]::SetTaskbarState(1); Start-Sleep 2
+  Start-Engine; Set-Theme $Hiding; [void](Wait-For $hidden); Start-Sleep 3
+  Set-Theme @{ } 'plain'
+  Check "auto-hide from before is kept ($(Get-AutoHide))" ($null -ne (Wait-For { (& $shown) -and (Get-AutoHide) -eq 'now 1, saved 1' -and -not (Test-Path $marker) } 8000))
+  Restart-Explorer
+  Check "also after Explorer crashes ($(Get-AutoHide))" ((Get-AutoHide) -eq 'now 1, saved 1')
+  [In]::SetTaskbarState(0)
+  Stop-Engine
+}
+
 function Test-Start {
   $pinned = @('charmap.exe', 'explorer.exe', 'notepad.exe', 'regedit.exe', 'taskmgr.exe', 'mspaint.exe', 'cmd.exe', 'winver.exe', 'dxdiag.exe', 'mstsc.exe') |
     ForEach-Object { @{ action = @{ type = 'open'; target = $_ } } }
@@ -309,14 +360,16 @@ function Test-Comfort($Pinned, $Wins) {
   Add-Type 'using System; using System.Runtime.InteropServices; public static class Contrast { [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] struct HC { public int size, flags; public string scheme; } [DllImport("user32", CharSet = CharSet.Unicode)] static extern bool SystemParametersInfo(int a, int b, ref HC c, int d); public static void Set(bool on) { var h = new HC { flags = on ? 1 : 0, scheme = "High Contrast Black" }; h.size = Marshal.SizeOf(h); SystemParametersInfo(0x43, h.size, ref h, 3); } }'
   Start-Engine
   $theme = @{ start = @{ mode = 'replacement'; pinned = $Pinned }; dock = @{ enabled = $true; replaceTaskbar = $true; items = $Pinned[0..5] }
-    colors = @{ accent = '#C2410C'; accent2 = '#0F766E'; bg = '#FFF7ED'; surface = '#FFFFFFE6'; text = '#1C1917'; muted = '#57534E' } }
+    palette = @{ accent = '#C2410C'; accent2 = '#0F766E'; bg = '#FFF7ED'; surface = '#FFFFFFE6'; text = '#1C1917'; muted = '#57534E' } }
   $look = { param($name)
+    [In]::Move(100, 640)
     [In]::Press(0x5B)
     Check "$name`: Start opens" ($null -ne (Wait-For $Wins 4000))
     Start-Sleep -Milliseconds 1500; Shot "start-$name"
-    [In]::Press(0x1B); [void](Wait-For { @(& $Wins).Count -le 1 } 2000)
+    [In]::Press(0x1B); [void](Wait-For { -not (& $Wins) } 2000)
   }
-  $Wins = { Ours | Where-Object { [In]::Text($_) -eq 'WinThemr Start' } }
+  # Taller than the dock.
+  $Wins = { Ours | Where-Object { [In]::Rect($_).H -gt 400 } }
   Set-Theme $theme 'light'; Start-Sleep -Milliseconds 4000; & $look 'light'
   [void][Anim]::SystemParametersInfo(0x1043, 0, [IntPtr]::Zero, 3)
   Set-Theme $theme 'still'; Start-Sleep -Milliseconds 1000; & $look 'still'
@@ -415,7 +468,7 @@ foreach ($title in 'System Properties', 'Performance Options', 'System Propertie
 Clear-Desktop
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing; Show-Backdrop
 Start-Engine
-try { switch ($Part) { 'dock' { Test-Dock } 'start' { Test-Start } 'fx' { Test-Fx } 'windows' { Test-Windows } } }
+try { switch ($Part) { 'dock' { Test-Dock } 'explorer' { Test-Explorer } 'start' { Test-Start } 'fx' { Test-Fx } 'windows' { Test-Windows } } }
 catch { Write-Host "::error::$Part stopped: $_"; Write-Host $_.ScriptStackTrace; Shot "$Part-stopped"; $script:failed++ }
 finally { if (-not $script:engine.HasExited) { $script:engine.Kill() } }
 Copy-Item (Join-Path $work 'logs/engine.log') (Join-Path $Out "$Part.log") -ErrorAction SilentlyContinue
