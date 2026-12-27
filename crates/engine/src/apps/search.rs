@@ -1,5 +1,8 @@
 //! Type-to-search. Small enough to score every app on every key press.
 
+/// Scores from here up contain what was typed, or its initials.
+const CLEAR_MATCH: i32 = 500;
+
 /// Indices into `names`, best match first. An empty query matches nothing.
 pub fn rank<'a>(query: &str, names: impl IntoIterator<Item = &'a str>) -> Vec<usize> {
     let query = fold(query.trim());
@@ -11,6 +14,10 @@ pub fn rank<'a>(query: &str, names: impl IntoIterator<Item = &'a str>) -> Vec<us
         .enumerate()
         .filter_map(|(i, name)| score(&query, &fold(name)).map(|s| (s, i)))
         .collect();
+    // Guesses only help when nothing really matches.
+    if hits.iter().any(|h| h.0 >= CLEAR_MATCH) {
+        hits.retain(|h| h.0 >= CLEAR_MATCH);
+    }
     // Stable for equal scores, so the list does not jump around while typing.
     hits.sort_by_key(|&(s, i)| (-s, i));
     hits.into_iter().map(|(_, i)| i).collect()

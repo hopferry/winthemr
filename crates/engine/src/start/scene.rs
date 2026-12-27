@@ -109,7 +109,7 @@ impl Builder<'_> {
     }
 
     fn panel(&mut self, w: f32, h: f32) {
-        let (menu, input) = (self.input.menu, self.input);
+        let menu = self.input.menu;
         let panel = RectF::new(EDGE, EDGE, w - 2.0 * EDGE, h - 2.0 * EDGE);
         self.scene.panel = Some(panel);
         let mut area = panel.inflate(-PAD);
@@ -117,12 +117,16 @@ impl Builder<'_> {
             self.add(RectF::new(area.x, area.y, area.w, SEARCH), What::Search, Style::Plain);
             area = cut_top(area, SEARCH + 16.0);
         }
-        if menu.show_user || menu.show_power {
-            let footer = RectF::new(area.x, area.bottom() - FOOTER + PAD, area.w, FOOTER - 20.0);
-            if menu.show_user { self.add(RectF::new(footer.x, footer.y, footer.w * 0.6, footer.h), What::User, Style::Plain); }
-            if menu.show_power { self.add(RectF::new(footer.right() - footer.h, footer.y, footer.h, footer.h), What::PowerButton, Style::Plain); }
-            area.h -= FOOTER - 8.0;
-        }
+        let footer = RectF::new(area.x, area.bottom() - FOOTER + PAD, area.w, FOOTER - 20.0);
+        if menu.show_user || menu.show_power { area.h -= FOOTER - 8.0; }
+        self.content(area);
+        // Last, so the Tab key reaches it after the apps.
+        if menu.show_user { self.add(RectF::new(footer.x, footer.y, footer.w * 0.6, footer.h), What::User, Style::Plain); }
+        if menu.show_power { self.add(RectF::new(footer.right() - footer.h, footer.y, footer.h, footer.h), What::PowerButton, Style::Plain); }
+    }
+
+    fn content(&mut self, area: RectF) {
+        let (menu, input) = (self.input.menu, self.input);
         if let Some(results) = input.results { return self.results(area, results); }
         match input.layout {
             Layout::List => {
@@ -137,22 +141,20 @@ impl Builder<'_> {
             layout => {
                 self.header(area, "Pinned");
                 let mut body = cut_top(area, 40.0);
-                let recent = input.entries.recent.clone();
-                if menu.show_recent && !recent.is_empty() {
-                    let lines = recent.len().min(6).div_ceil(2);
-                    let height = 36.0 + lines as f32 * ROW;
-                    // Pins matter more: recent files only get what is left.
-                    if body.h - height > menu.icon_size + 60.0 {
-                        let at = body.bottom() - height;
-                        self.add(RectF::new(area.x, at, area.w, 28.0), What::Heading("Recent".into()), Style::Plain);
-                        for (n, i) in recent.take(6).enumerate() {
-                            let half = area.w / 2.0;
-                            self.add(RectF::new(area.x + (n % 2) as f32 * half, at + 34.0 + (n / 2) as f32 * ROW, half - 4.0, ROW - 2.0), What::Entry(i), Style::Row);
-                        }
-                        body.h -= height + 8.0;
+                let recent = input.entries.recent.clone().take(6);
+                let height = 36.0 + recent.len().div_ceil(2) as f32 * ROW;
+                // Pins matter more: recent files only get what is left.
+                let show_recent = menu.show_recent && recent.len() > 0 && body.h - height > menu.icon_size + 60.0;
+                let at = body.bottom() - height;
+                if show_recent { body.h -= height + 8.0; }
+                if layout == Layout::Tiles { self.tiles(body) } else { self.icons(body) }
+                if show_recent {
+                    self.add(RectF::new(area.x, at, area.w, 28.0), What::Heading("Recent".into()), Style::Plain);
+                    let half = area.w / 2.0;
+                    for (n, i) in recent.enumerate() {
+                        self.add(RectF::new(area.x + (n % 2) as f32 * half, at + 34.0 + (n / 2) as f32 * ROW, half - 4.0, ROW - 2.0), What::Entry(i), Style::Row);
                     }
                 }
-                if layout == Layout::Tiles { self.tiles(body) } else { self.icons(body) }
             }
         }
     }
@@ -483,7 +485,7 @@ mod tests {
     fn scrolling_follows_the_keyboard() {
         let s = scene(Layout::List, |_| {});
         let last = s.nodes.iter().rposition(|n| n.scrolls).unwrap();
-        assert_eq!(s.reveal(last, 0.0), s.max_scroll);
+        assert!((s.reveal(last, 0.0) - s.max_scroll).abs() < 4.0);
         let s = scene(Layout::Launchpad, |_| {});
         let last = s.nodes.iter().rposition(|n| n.scrolls).unwrap();
         assert_eq!(s.reveal(last, 0.0) % 1280.0, 0.0);

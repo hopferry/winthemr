@@ -23,9 +23,9 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build:
+  unit:
     runs-on: windows-2025
-    timeout-minutes: 30
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/cache@v4
@@ -33,13 +33,25 @@ jobs:
           path: |
             ~/.cargo/registry
             target
-          key: extras-${{ hashFiles('Cargo.lock', 'crates/engine/Cargo.toml') }}
-          restore-keys: extras-
+          key: extras-unit-${{ hashFiles('Cargo.lock', 'crates/engine/Cargo.toml') }}
+          restore-keys: extras-unit-
+      - run: cargo test -p winthemr-engine --example extras
+
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: extras-build-${{ hashFiles('Cargo.lock', 'crates/engine/Cargo.toml') }}
+          restore-keys: extras-build-
       - run: cargo build --example extras -p winthemr-engine
       - uses: actions/upload-artifact@v4
         with: { name: extras-exe, path: target/debug/examples/extras.exe, retention-days: 3 }
-      - name: Unit tests
-        run: cargo test -p winthemr-engine --example extras
 
   desktop:
     needs: build
