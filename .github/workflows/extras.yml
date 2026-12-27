@@ -1,0 +1,60 @@
+name: extras
+on:
+  push:
+    branches: [main]
+    paths:
+      - crates/engine/src/apps/**
+      - crates/engine/src/dock/**
+      - crates/engine/src/dwm/**
+      - crates/engine/src/fx/**
+      - crates/engine/src/hotkeys/**
+      - crates/engine/src/start/**
+      - crates/engine/src/render/**
+      - crates/engine/src/extras.rs
+      - crates/engine/examples/**
+      - crates/engine/Cargo.toml
+      - scripts/ci/desktop.ps1
+      - scripts/ci/extras.ps1
+      - .github/workflows/extras.yml
+  workflow_dispatch:
+permissions: { contents: read }
+concurrency:
+  group: extras-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: extras-${{ hashFiles('Cargo.lock', 'crates/engine/Cargo.toml') }}
+          restore-keys: extras-
+      - run: cargo build --example extras -p winthemr-engine
+      - uses: actions/upload-artifact@v4
+        with: { name: extras-exe, path: target/debug/examples/extras.exe, retention-days: 3 }
+      - name: Unit tests
+        run: cargo test -p winthemr-engine --example extras
+
+  desktop:
+    needs: build
+    runs-on: windows-2025
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix: { part: [dock, start, fx, windows] }
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: scripts }
+      - uses: actions/download-artifact@v4
+        with: { name: extras-exe }
+      - run: ./scripts/ci/extras.ps1 -Part ${{ matrix.part }}
+        shell: pwsh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "extras-${{ matrix.part }}", path: shots, retention-days: 7 }
