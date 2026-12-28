@@ -1,10 +1,8 @@
 //! Turns a theme's cursor set into cursor files Windows can load.
-mod encode;
+pub mod encode;
 mod render;
 
-pub use render::render;
-#[cfg(feature = "testing")]
-pub use render::Picture;
+pub use render::{render, Picture};
 
 use crate::look::Context;
 use std::collections::{BTreeMap, BTreeSet};

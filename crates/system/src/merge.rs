@@ -1,13 +1,19 @@
 //! Values with many independent parts, where the user may change one part
-//! after WinThemr changed another: a settings file, or the desktop layout.
+//! after WinThemr changed another: a settings file, a shortcut, or the desktop
+//! layout.
 use crate::journal::Entry;
 use crate::slot::{Data, Live, Slot};
-use crate::terminal;
+use crate::{shortcut, terminal};
 use std::collections::BTreeMap;
 
 /// What `now` looks like without WinThemr's part. `None` when the setting has
 /// no parts, or they cannot be told apart.
 pub fn without_ours(entry: &Entry, now: &Option<Data>) -> Option<Data> {
+    if let Slot::Shortcut { path } = &entry.slot {
+        let ours = entry.wrote.iter().rev().flatten().find_map(Data::as_bytes)?;
+        let (now, before) = (now.as_ref()?.as_bytes()?, entry.before.as_ref()?.as_bytes()?);
+        return shortcut::without_ours(path, &now, &ours, &before).map(|b| Data::bytes(&b));
+    }
     let (Some(Data::Text(now)), Some(Data::Text(before))) = (now, &entry.before) else { return None };
     let ours = entry.wrote.iter().rev().find_map(|w| match w {
         Some(Data::Text(text)) => Some(text.as_str()),

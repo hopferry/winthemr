@@ -1,7 +1,7 @@
 //! Puts settings back.
 use crate::areas::{label, leader};
 use crate::commit::{note, refused};
-use crate::leftovers::changed_by_user;
+use crate::leftovers::{changed_by_user, follow_shortcuts};
 use crate::merge::{is_layout, without_ours};
 use crate::point::{RestorePoint, Store};
 use crate::slot::{write_all, Data, Live, Machine, Slot};
@@ -20,6 +20,8 @@ pub fn undo(machine: &mut dyn Machine, store: &Store, point: &RestorePoint) -> V
     let known = store.journal();
     let lost = known.is_none();
     let mut journal = known.unwrap_or_default();
+
+    follow_shortcuts(machine, &mut journal);
 
     let mut targets: BTreeMap<Slot, Option<Data>> = BTreeMap::new();
     if lost || !point.is_original() {
@@ -46,11 +48,18 @@ pub fn undo(machine: &mut dyn Machine, store: &Store, point: &RestorePoint) -> V
             refused(&mut notes, &slot);
             continue;
         };
+        if current.is_none() && matches!(slot, Slot::Shortcut { .. }) {
+            // The user deleted it, and it stays deleted.
+            continue;
+        }
         if current == target {
             steps.push(Step { slot, target, done: true });
         } else if !lost && theirs.contains(&leader(&slot)) {
             if let Some(merged) = entry.filter(|_| !is_layout(&slot)).and_then(|e| without_ours(e, &current)) {
-                note(&mut notes, format!("You edited {} yourself, so WinThemr only took out its own part.", label(&slot)));
+                // Windows itself keeps notes in shortcuts.
+                if !matches!(slot, Slot::Shortcut { .. }) {
+                    note(&mut notes, format!("You edited {} yourself, so WinThemr only took out its own part.", label(&slot)));
+                }
                 steps.push(Step { slot, target: Some(merged), done: false });
                 continue;
             }

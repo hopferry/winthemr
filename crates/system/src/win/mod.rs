@@ -1,4 +1,5 @@
 //! The real Windows behind [`Machine`].
+mod desktop;
 mod explorer;
 mod live;
 mod lock_screen;
@@ -13,7 +14,7 @@ use std::path::PathBuf;
 use std::time::Duration;
 use windows::core::{w, PCWSTR};
 use windows::Win32::Foundation::{LPARAM, WPARAM};
-use windows::Win32::UI::Shell::{SHChangeNotify, SHCNE_ASSOCCHANGED, SHCNF_FLUSH, SHCNF_IDLIST};
+use windows::Win32::UI::Shell::{FOLDERID_Desktop, FOLDERID_PublicDesktop, SHChangeNotify, SHCNE_ASSOCCHANGED, SHCNF_FLUSH, SHCNF_IDLIST};
 use windows::Win32::UI::WindowsAndMessaging::*;
 
 /// Loads pointers at another base size. Missing from the documentation, but it
@@ -34,6 +35,7 @@ impl Machine for Windows {
                 Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
                 Err(e) => Err(e.into()),
             },
+            Slot::Shortcut { path } => desktop::read(path),
         }
     }
 
@@ -48,6 +50,7 @@ impl Machine for Windows {
                 let path = std::fs::canonicalize(path)?;
                 Ok(write_atomic(&path, text.as_bytes())?)
             }
+            (Slot::Shortcut { path }, Some(value)) => desktop::write(path, value),
             _ => bail!("this can only be changed, not removed"),
         }
     }
@@ -62,6 +65,14 @@ impl Machine for Windows {
         let packaged = packages.map(|p| local.join(format!(r"Packages\Microsoft.{p}_8wekyb3d8bbwe\LocalState\settings.json")));
         let unpackaged = local.join(r"Microsoft\Windows Terminal\settings.json");
         packaged.into_iter().chain([unpackaged]).filter(|p| p.is_file()).map(|p| p.to_string_lossy().into_owned()).collect()
+    }
+
+    fn shortcuts(&self) -> Vec<String> {
+        desktop::shortcuts(&FOLDERID_Desktop)
+    }
+    fn shared_shortcuts(&self) -> Vec<(String, Vec<u8>)> {
+        let files = desktop::shortcuts(&FOLDERID_PublicDesktop).into_iter();
+        files.filter_map(|path| Some((std::fs::read(&path).ok()?, path))).map(|(file, path)| (path, file)).collect()
     }
 
     fn notify(&mut self, topic: Topic) {

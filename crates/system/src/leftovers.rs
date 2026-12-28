@@ -35,6 +35,26 @@ pub fn changed_by_user(machine: &dyn Machine, journal: &Journal) -> BTreeSet<Slo
     journal.entries.iter().filter(changed).map(|e| e.slot.clone()).collect()
 }
 
+/// The user may rename and delete shortcuts while they have WinThemr's icon.
+/// Returns whether that changed the journal.
+pub fn follow_shortcuts(machine: &dyn Machine, journal: &mut Journal) -> bool {
+    let is_gone = |e: &Entry| matches!(e.slot, Slot::Shortcut { .. }) && matches!(machine.read(&e.slot), Ok(None));
+    if !journal.entries.iter().any(is_gone) {
+        return false;
+    }
+    for path in machine.shortcuts() {
+        let slot = Slot::Shortcut { path };
+        let Ok(now @ Some(_)) = machine.read(&slot) else { continue };
+        if journal.get(&slot).is_none() {
+            if let Some(renamed) = journal.entries.iter_mut().find(|e| is_gone(e) && e.is_ours(&now)) {
+                renamed.slot = slot;
+            }
+        }
+    }
+    journal.entries.retain(|e| !is_gone(e));
+    true
+}
+
 /// Adds the way back for everything the new theme does not set itself.
 pub fn put_back(own: Own, plan: &mut Plan) {
     let planned: BTreeSet<Slot> = plan.changes.iter().map(|(slot, _)| slot.clone()).collect();

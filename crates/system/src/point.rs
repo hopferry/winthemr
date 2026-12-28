@@ -170,8 +170,8 @@ impl Store {
         let notes: Vec<String> = notes.iter().filter_map(|f| std::fs::read_to_string(f).ok()).collect();
         for entry in std::fs::read_dir(made).into_iter().flatten().flatten() {
             let name = entry.file_name().to_string_lossy().into_owned();
-            let in_registry = crate::slot::utf16_hex(&name);
-            if !notes.iter().any(|n| n.contains(&name) || n.contains(&in_registry)) {
+            let [wide, narrow] = crate::slot::as_hex(&name);
+            if !notes.iter().any(|n| [&name, &wide, &narrow].iter().any(|name| n.contains(*name))) {
                 let path = entry.path();
                 let _ = if path.is_dir() { std::fs::remove_dir_all(path) } else { std::fs::remove_file(path) };
             }

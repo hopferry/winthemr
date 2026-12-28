@@ -10,7 +10,7 @@ winthemr-theme.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 anyhow.workspace = true
-tiny-skia = { version = "0.12", default-features = false, features = ["std", "simd"] }
+tiny-skia = { version = "0.12", default-features = false, features = ["std", "simd", "png-format"] }
 
 [target.'cfg(windows)'.dependencies.windows]
 version = "0.101"
@@ -34,9 +34,6 @@ features = [
 [features]
 # Crash simulation and drawings for the CI checks. Never on in the app.
 testing = []
-
-[dev-dependencies]
-tiny-skia = { version = "0.12", default-features = false, features = ["png-format"] }
 
 [target.'cfg(windows)'.dev-dependencies.windows]
 version = "0.101"

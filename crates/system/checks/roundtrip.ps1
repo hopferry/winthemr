@@ -36,6 +36,7 @@ if (-not (Test-Path $terminal)) {
   New-Item -ItemType Directory -Force (Split-Path $terminal) | Out-Null
   [IO.File]::WriteAllText($terminal, "{`r`n    // my own notes`r`n    `"copyOnSelect`": true, // handy`r`n    `"profiles`": { `"defaults`": {}, `"list`": [] },`r`n    `"schemes`": []`r`n}`r`n")
 }
+New-DesktopThings
 $theme = Join-Path $env:RUNNER_TEMP 'everything'
 New-EverythingTheme $theme
 
@@ -56,7 +57,8 @@ Save-Screenshot "$Out\2-applied.png"
 [WinSettings]::DrawCursor(32512, "$Out\arrow.png")
 Check 'real pointer' (Invoke-Settings pointer) @('64px hotspot 6,6')
 Test-Everything $now
-$expected = @('Windows only lets administrators hide the arrow on shortcuts, so WinThemr leaves it alone.')
+$expected = @('Windows only lets administrators hide the arrow on shortcuts, so WinThemr leaves it alone.',
+  'Some desktop shortcuts belong to everybody on this PC. Changing them takes an administrator, so they keep their icons.')
 # Windows protects this one on newer builds; saying so is the right answer.
 $expected += @($warnings | Where-Object { $_ -match 'the widgets button' })
 Check 'warnings' @($warnings | Sort-Object) @($expected | Sort-Object)
@@ -103,6 +105,25 @@ Check 'crashed' ($script:exit -ne 0) $true
 Check 'notes' (Invoke-Settings restore) @()
 Start-Sleep 1
 Compare-Snapshot 'after that crash' $before (Get-Snapshot)
+
+Write-Host 'Icon pack'
+$icons = Join-Path $env:RUNNER_TEMP 'icons'
+$pack = New-Pack $icons
+[IO.File]::WriteAllText("$icons\theme.json", (@{ icons = @{ pack = $pack } } | ConvertTo-Json -Depth 6))
+Check 'warnings' @(Invoke-Settings apply $icons).Count 1
+Start-Sleep 3
+Save-Screenshot "$Out\6-icon-pack.png"
+Check 'pictures on the desktop' (Get-RolesShown "$Out\6-icon-pack.png") @('files', 'folder', 'trash', 'notes', 'terminal', 'music')
+$shell = New-Object -ComObject WScript.Shell; $desk = [Environment]::GetFolderPath('Desktop')
+Check 'Windows reads the shortcut' @($shell.CreateShortcut("$desk\Notes.lnk") | ForEach-Object { $_.TargetPath -match 'notepad.exe$'; $_.IconLocation -match '\.ico,0$' }) @($true, $true)
+Check 'a script keeps its icon' ($shell.CreateShortcut("$desk\My script.lnk").IconLocation) ',0'
+Check 'icons stay where they are' ([WinSettings]::IconPlaces()) $before.Live.IconPlaces
+Rename-Item "$desk\Notes.lnk" 'Renamed.lnk'; Start-Sleep 1
+Check 'notes' (Invoke-Settings restore) @()
+Rename-Item "$desk\Renamed.lnk" 'Notes.lnk'; Start-Sleep 3
+Save-Screenshot "$Out\7-icons-back.png"
+Check 'pictures are gone' (Get-RolesShown "$Out\7-icons-back.png") @()
+Compare-Snapshot 'after the pack' $before (Get-Snapshot) 'IconPlaces'
 
 Write-Host 'Colours on the screen'
 # The first Start menu after signing in can take seconds to open.

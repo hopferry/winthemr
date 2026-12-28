@@ -27,6 +27,7 @@ public static class WinSettings {
   struct BITMAP { public int type, width, height, stride; public short planes, bits; public IntPtr data; }
   struct APPBARDATA { public int size; public IntPtr hwnd; public uint cb, edge; public int l, t, r, b; public IntPtr l2; }
 
+  [DllImport("shell32")] public static extern void SHChangeNotify(int e, uint f, IntPtr a, IntPtr b);
   public static uint Get(uint action) { uint v = 0; if (!SystemParametersInfo(action, 0, ref v, 0)) throw new System.ComponentModel.Win32Exception(); return v; }
   public static uint[] Curve() { var v = new uint[3]; SystemParametersInfo(3, 0, v, 0); return v; }
   public static uint MinimizeAnimation() { var v = new uint[] { 8, 0 }; SystemParametersInfo(0x48, 8, v, 0); return v[1]; }
@@ -80,7 +81,7 @@ $areas = [ordered]@{
   Icons = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\CLSID'
   Personalize = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'
   Dwm = 'HKCU\Software\Microsoft\Windows\DWM'; Accessibility = 'HKCU\Software\Microsoft\Accessibility'
-  Sounds = 'HKCU\AppEvents'
+  Sounds = 'HKCU\AppEvents'; Folders = 'HKCU\Software\Classes\Directory'
   LockScreen = 'HKCU\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
 }
 
@@ -142,6 +143,7 @@ function Get-Snapshot {
     Colorization = [WinSettings]::Colorization(); Accent = "$($ui.GetColorValue('Accent'))"
     Shades = @('AccentLight3', 'AccentLight2', 'AccentLight1', 'Accent', 'AccentDark1', 'AccentDark2', 'AccentDark3' | ForEach-Object { "$($ui.GetColorValue($_))" })
     UiAnimations = $ui.AnimationsEnabled; Transparency = $ui.AdvancedEffectsEnabled
+    Shortcuts = Get-Shortcuts
     IconPlaces = [WinSettings]::IconPlaces(); IconSize = $desktop.IconSize; IconsHidden = ($desktop.FolderFlags -band 0x1000) -ne 0
     LockScreen = "$([Windows.System.UserProfile.LockScreen]::OriginalImageFile)"
     TaskbarIsLight = (Get-PixelBrightness 800 766) -ge 0.5
@@ -150,8 +152,52 @@ function Get-Snapshot {
   @{ Registry = $registry; Live = $live }
 }
 
-function New-EverythingTheme([string]$Folder) {
+# Things a person has on the desktop: programs, a web address, a folder.
+function New-DesktopThings {
+  $desk = [Environment]::GetFolderPath('Desktop'); $shell = New-Object -ComObject WScript.Shell
+  $make = { param($path, $target, $arguments, $icon) $l = $shell.CreateShortcut($path); $l.TargetPath = $target; if ($arguments) { $l.Arguments = $arguments }; if ($icon) { $l.IconLocation = $icon }; $l.Save() }
+  & $make "$desk\Notes.lnk" "$env:SystemRoot\System32\notepad.exe"
+  & $make "$desk\Prompt.lnk" "$env:SystemRoot\System32\cmd.exe" $null "$env:SystemRoot\System32\shell32.dll,44"
+  & $make "$desk\My script.lnk" "$env:SystemRoot\System32\cmd.exe" '/c echo hi'
+  & $make "$([Environment]::GetFolderPath('CommonDesktopDirectory'))\Shared.lnk" "$env:SystemRoot\System32\notepad.exe"
+  [IO.File]::WriteAllText("$desk\Songs.url", "[InternetShortcut]`r`nURL=spotify:album`r`n")
+  New-Item -ItemType Directory -Force "$desk\Stuff" | Out-Null
+  # This PC next to the Recycle Bin.
+  $show = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\HideDesktopIcons\NewStartPanel'
+  New-Item -Force $show | Out-Null; Set-ItemProperty $show '{20D04FE0-3AEA-1069-A2D8-08002B30309D}' 0
+  Update-Shell; Start-Sleep 3
+}
+function Update-Shell { [void][WinSettings]::SHChangeNotify(0x8000000, 0x1000, [IntPtr]::Zero, [IntPtr]::Zero) }
+
+# Name, date and exact content of every shortcut.
+function Get-Shortcuts {
+  @(Get-ChildItem ([Environment]::GetFolderPath('Desktop')) -File | Where-Object { $_.Extension -in '.lnk', '.url' } | Sort-Object Name |
+    ForEach-Object { "$($_.Name) $($_.LastWriteTimeUtc.Ticks) $([Convert]::ToBase64String([IO.File]::ReadAllBytes($_.FullName)))" })
+}
+
+# One flat colour per role, easy to find on a screenshot.
+$packColors = [ordered]@{ files = '#E6194B'; folder = '#F58231'; trash = '#3CB44B'; trashFull = '#3CB44B'; notes = '#4363D8'; terminal = '#911EB4'; music = '#F032E6' }
+function New-Pack([string]$Folder) {
   New-Item -ItemType Directory -Force "$Folder\assets" | Out-Null
+  $files = @{}
+  foreach ($role in $packColors.Keys) {
+    $bmp = New-Object Drawing.Bitmap 256, 256
+    $g = [Drawing.Graphics]::FromImage($bmp); $g.SmoothingMode = 'AntiAlias'
+    $g.FillEllipse((New-Object Drawing.SolidBrush ([Drawing.ColorTranslator]::FromHtml($packColors[$role]))), 8, 8, 240, 240); $g.Dispose()
+    $bmp.Save("$Folder\assets\$role.png"); $bmp.Dispose(); $files[$role] = "assets/$role.png"
+  }
+  @{ files = $files }
+}
+# The roles whose colour shows somewhere on the desktop.
+function Get-RolesShown([string]$Screenshot) {
+  $bmp = New-Object Drawing.Bitmap $Screenshot; $seen = @{}
+  for ($x = 2; $x -lt 300; $x += 3) { for ($y = 2; $y -lt 720; $y += 3) { $seen[$bmp.GetPixel($x, $y).Name.Substring(2)]++ } }
+  $bmp.Dispose()
+  @($packColors.Keys | Where-Object { $_ -ne 'trashFull' -and $seen[$packColors[$_].Substring(1).ToLower()] -gt 20 })
+}
+
+function New-EverythingTheme([string]$Folder) {
+  $pack = New-Pack $Folder
   $bmp = New-Object Drawing.Bitmap 640, 360
   $g = [Drawing.Graphics]::FromImage($bmp); $g.Clear([Drawing.Color]::Purple); $g.Dispose()
   $bmp.Save("$Folder\assets\lock.png")
@@ -166,7 +212,7 @@ function New-EverythingTheme([string]$Folder) {
     taskbar = @{ alignment = 'left'; autoHide = $true; showSearch = $false; showWidgetsButton = $false; showTaskView = $false }
     mouse = @{ size = 64; speed = 15; acceleration = $false; scrollLines = 7; doubleClickMs = 650; swapButtons = $true
       cursors = @{ builtin = 'blade'; fill = '#FFFFFF'; files = @{ Cross = 'assets/cross.cur' } } }
-    icons = @{ showDesktopIcons = $false; desktopSize = 96; hideShortcutArrow = $true; system = @{ thisPc = 'assets/pc.ico'; recycleEmpty = 'assets/pc.ico' } }
+    icons = @{ showDesktopIcons = $false; desktopSize = 96; hideShortcutArrow = $true; system = @{ thisPc = 'assets/pc.ico'; recycleEmpty = 'assets/pc.ico' }; pack = $pack }
     sounds = @{ pack = 'silent'; events = @{ SystemHand = 'assets/hello.wav' } }
     lockScreen = @{ image = 'assets/lock.png' }
     terminal = @{ background = '#101020'; foreground = '#FFFFFF'; opacity = 80; font = 'Cascadia Mono' }

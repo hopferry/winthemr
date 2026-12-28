@@ -3,10 +3,11 @@ use crate::areas::*;
 use crate::fake::Fake;
 use crate::point::Store;
 use crate::slot::{Data, Live, Machine, Slot};
+use crate::shortcut::lnk::tests::link;
 use crate::{apply_on, commit, undo};
 use std::path::PathBuf;
 use std::time::Duration;
-use winthemr_theme::{CursorSet, Icons, Mouse, Taskbar, TerminalScheme, Theme, WindowStyle};
+use winthemr_theme::{CursorSet, IconPack, Icons, Mouse, Taskbar, TerminalScheme, Theme, WindowStyle};
 
 struct Folder(PathBuf);
 impl Folder {
@@ -487,4 +488,79 @@ fn the_taskbar_is_visible_and_quiet_while_colours_change() {
         let names: Vec<&str> = pc.log.unwrap().iter().map(|s| if *s == hide { "hide" } else { "mode" }).collect();
         assert_eq!(names, order);
     }
+}
+
+fn shortcut(name: &str) -> Slot {
+    Slot::Shortcut { path: format!(r"C:\Users\me\Desktop\{name}") }
+}
+
+/// A theme with an icon pack, and a desktop to use it on.
+fn icon_pack(dir: &Folder, pc: &mut Fake) -> Theme {
+    let picture = tiny_skia::Pixmap::new(64, 64).unwrap().encode_png().unwrap();
+    std::fs::write(dir.0.join("a.png"), &picture).unwrap();
+    let files = ["browser", "folder", "trash", "music"].map(|role| (role.to_string(), "a.png".to_string())).into();
+    pc.put(shortcut("Web.lnk"), Data::bytes(&link(r"C:\firefox.exe", "", "")));
+    pc.put(shortcut("Songs.url"), Data::bytes(b"[InternetShortcut]\r\nURL=spotify:album\r\n"));
+    pc.put(shortcut("My tool.lnk"), Data::bytes(&link(r"C:\tool.exe", "", "")));
+    Theme { icons: Icons { pack: Some(IconPack { files, ..Default::default() }), ..Default::default() }, ..Default::default() }
+}
+
+#[test]
+fn an_icon_pack_covers_the_desktop_and_goes_again() {
+    let (dir, mut pc) = (Folder::new(), pc());
+    let theme = icon_pack(&dir, &mut pc);
+    pc.shared = vec![(r"C:\Users\Public\Desktop\Chrome.lnk".into(), link(r"C:\chrome.exe", "", ""))];
+    let start = pc.clone();
+    let warnings = dir.apply(&mut pc, &theme);
+    assert!(warnings.len() == 1 && warnings[0].contains("administrator"), "{warnings:?}");
+    for name in ["Web.lnk", "Songs.url"] {
+        assert_ne!(pc.get(&shortcut(name)), start.get(&shortcut(name)), "{name}");
+    }
+    assert_eq!(pc.get(&shortcut("My tool.lnk")), start.get(&shortcut("My tool.lnk")));
+    let icon = pc.get(&Slot::reg(FOLDER_ICON, "")).unwrap().as_string().unwrap();
+    assert!(std::path::Path::new(icon.trim_end_matches(",0")).exists(), "the icon is there and was not tidied away");
+    assert_eq!(pc.get(&recycle_bin("")), pc.get(&recycle_bin("empty")));
+
+    // Twice changes nothing more, and a theme without a pack puts all back.
+    let once = pc.clone();
+    dir.apply(&mut pc, &theme);
+    assert_eq!(pc, once);
+    dir.apply(&mut pc, &Theme::default());
+    assert_eq!(pc, start);
+    dir.apply(&mut pc, &theme);
+    assert_eq!(dir.restore(&mut pc), Vec::<String>::new());
+    assert_eq!(pc, start);
+}
+
+#[test]
+fn shortcuts_can_be_renamed_deleted_and_changed_meanwhile() {
+    let (dir, mut pc) = (Folder::new(), pc());
+    let theme = icon_pack(&dir, &mut pc);
+    let start = pc.clone();
+    dir.apply(&mut pc, &theme);
+    let web = pc.values.remove(&shortcut("Web.lnk")).unwrap();
+    pc.put(shortcut("Internet.lnk"), web);
+    pc.values.remove(&shortcut("Songs.url"));
+    pc.put(shortcut("New.lnk"), Data::bytes(&link(r"C:\new.exe", "", "")));
+    assert_eq!(dir.restore(&mut pc), Vec::<String>::new());
+    assert_eq!(pc.get(&shortcut("Internet.lnk")), start.get(&shortcut("Web.lnk")));
+    assert_eq!((pc.get(&shortcut("Web.lnk")), pc.get(&shortcut("Songs.url"))), (None, None));
+    assert!(pc.get(&shortcut("New.lnk")).is_some());
+
+    // The user picks another icon: theirs. Windows notes something: ours goes.
+    let (dir, mut pc) = (Folder::new(), start.clone());
+    let theme = icon_pack(&dir, &mut pc);
+    dir.apply(&mut pc, &theme);
+    let own = Data::bytes(b"[InternetShortcut]\r\nURL=spotify:album\r\nIconFile=C:\\mine.ico\r\n");
+    pc.put(shortcut("Songs.url"), own.clone());
+    let mut touched = pc.get(&shortcut("Web.lnk")).unwrap().as_bytes().unwrap();
+    touched[28] = 42;
+    pc.put(shortcut("Web.lnk"), Data::bytes(&touched));
+    let notes = dir.restore(&mut pc);
+    assert!(notes.len() == 1 && notes[0].contains("the icon of a shortcut"), "{notes:?}");
+    assert_eq!(pc.get(&shortcut("Songs.url")), Some(&own));
+    let mut expected = start.get(&shortcut("Web.lnk")).unwrap().as_bytes().unwrap();
+    expected[28] = 42;
+    // The order of the extra blocks does not matter to Windows.
+    assert_eq!(pc.get(&shortcut("Web.lnk")).unwrap().as_bytes().unwrap(), expected);
 }

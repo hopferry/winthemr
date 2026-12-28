@@ -17,6 +17,8 @@ pub enum Slot {
     Live { what: Live },
     /// A text file of another program.
     File { path: String },
+    /// A shortcut file on the user's desktop.
+    Shortcut { path: String },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -48,6 +50,8 @@ pub enum Data {
     Reg(u32, String),
     Numbers(Vec<i64>),
     Text(String),
+    /// A whole file, as hex.
+    Bytes(String),
     Exists,
 }
 
@@ -81,6 +85,15 @@ impl Data {
     pub fn from_reg(kind: u32, bytes: &[u8]) -> Self {
         Self::Reg(kind, hex(bytes))
     }
+    pub fn bytes(bytes: &[u8]) -> Self {
+        Self::Bytes(hex(bytes))
+    }
+    pub fn as_bytes(&self) -> Option<Vec<u8>> {
+        match self {
+            Self::Bytes(h) => unhex(h),
+            _ => None,
+        }
+    }
     pub fn number(v: i64) -> Self {
         Self::Numbers(vec![v])
     }
@@ -111,14 +124,15 @@ fn wide(s: &str) -> Vec<u8> {
     s.encode_utf16().chain([0]).flat_map(u16::to_le_bytes).collect()
 }
 
-/// `s` the way it appears inside a stored registry string.
-pub fn utf16_hex(s: &str) -> String {
+/// `s` the way it appears inside stored registry strings and shortcuts.
+pub fn as_hex(s: &str) -> [String; 2] {
     let bytes = wide(s);
-    hex(&bytes[..bytes.len() - 2])
+    [hex(&bytes[..bytes.len() - 2]), hex(s.as_bytes())]
 }
 
 fn hex(bytes: &[u8]) -> String {
-    bytes.iter().map(|b| format!("{b:02x}")).collect()
+    const DIGITS: &[u8; 16] = b"0123456789abcdef";
+    bytes.iter().flat_map(|b| [b >> 4, b & 15]).map(|d| DIGITS[d as usize] as char).collect()
 }
 
 fn unhex(s: &str) -> Option<Vec<u8>> {
@@ -145,6 +159,11 @@ pub trait Machine {
     fn subkeys(&self, key: &str) -> Vec<String>;
     /// `settings.json` of every installed Windows Terminal.
     fn terminal_files(&self) -> Vec<String>;
+    /// Shortcuts on the user's own desktop.
+    fn shortcuts(&self) -> Vec<String>;
+    /// Shortcuts on the desktop everybody shares, which only administrators
+    /// may change: the path and the content.
+    fn shared_shortcuts(&self) -> Vec<(String, Vec<u8>)>;
     fn notify(&mut self, topic: Topic);
     /// Waits until Windows has reacted to what was written.
     fn settle(&mut self);
@@ -207,7 +226,7 @@ fn topic(slot: &Slot) -> Option<Topic> {
     let key = key.to_ascii_lowercase();
     if key.starts_with("control panel\\cursors") || key.ends_with("\\accessibility") {
         Some(Topic::Cursors)
-    } else if key.contains("\\explorer\\clsid\\") {
+    } else if key.contains("\\explorer\\clsid\\") || key.starts_with("software\\classes\\") {
         Some(Topic::Icons)
     } else if key.ends_with("\\explorer\\advanced") || key.ends_with("\\search") {
         Some(Topic::Taskbar)

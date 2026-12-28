@@ -1,22 +1,35 @@
-//! The `.cur` and `.ani` file formats.
+//! The `.cur`, `.ico` and `.ani` file formats.
 use super::render::Picture;
 
 /// One cursor in several sizes.
 pub fn cur(pictures: &[Picture]) -> Vec<u8> {
-    let mut out = vec![0, 0, 2, 0];
-    out.extend((pictures.len() as u16).to_le_bytes());
-    let images: Vec<Vec<u8>> = pictures.iter().map(bitmap).collect();
-    let mut offset = 6 + 16 * pictures.len();
-    for (p, image) in pictures.iter().zip(&images) {
+    file(2, &pictures.iter().map(|p| (p.size, p.hotspot, bitmap(p))).collect::<Vec<_>>())
+}
+
+/// One icon in several sizes, with a PNG file as the one of 256 pixels.
+pub fn ico(pictures: &[Picture], large: Option<&[u8]>) -> Vec<u8> {
+    // One plane of 32 bits.
+    let kind = [1, 32];
+    let mut images: Vec<_> = pictures.iter().map(|p| (p.size, kind, bitmap(p))).collect();
+    images.extend(large.map(|png| (256, kind, png.to_vec())));
+    file(1, &images)
+}
+
+/// Size, two numbers that depend on the kind of file, and the picture.
+fn file(kind: u16, images: &[(u32, [u16; 2], Vec<u8>)]) -> Vec<u8> {
+    let mut out = vec![0, 0];
+    out.extend(kind.to_le_bytes());
+    out.extend((images.len() as u16).to_le_bytes());
+    let mut offset = 6 + 16 * images.len();
+    for (size, numbers, image) in images {
         // 256 does not fit in a byte and is written as 0.
-        out.extend([p.size as u8, p.size as u8, 0, 0]);
-        out.extend(p.hotspot[0].to_le_bytes());
-        out.extend(p.hotspot[1].to_le_bytes());
+        out.extend([*size as u8, *size as u8, 0, 0]);
+        out.extend(numbers.iter().flat_map(|n| n.to_le_bytes()));
         out.extend((image.len() as u32).to_le_bytes());
         out.extend((offset as u32).to_le_bytes());
         offset += image.len();
     }
-    out.extend(images.concat());
+    images.iter().for_each(|(.., image)| out.extend(image));
     out
 }
 

@@ -20,11 +20,13 @@ mod cursors;
 pub mod data;
 #[cfg(test)]
 mod fake;
+mod ico;
 mod journal;
 mod leftovers;
 mod look;
 mod merge;
 mod point;
+mod shortcut;
 mod slot;
 mod terminal;
 #[cfg(feature = "testing")]
@@ -97,6 +99,11 @@ fn apply_on(machine: &mut dyn Machine, store: &Store, theme: &Theme, root: &Path
     let point = commit::take_point(machine, store, now())
         .map_err(|e| anyhow::anyhow!("WinThemr could not save a restore point, so it left Windows settings alone. ({e})"))?;
     let original = store.original().unwrap_or(point);
+    if let Some(mut journal) = store.journal() {
+        if leftovers::follow_shortcuts(machine, &mut journal) {
+            store.save_journal(&journal)?;
+        }
+    }
     // With a damaged journal nobody knows what is the user's own, so then the
     // old theme's leftovers stay until a full restore.
     let own = store.journal().map(|j| leftovers::find(machine, store, &j)).unwrap_or_default();
