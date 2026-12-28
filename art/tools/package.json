@@ -1,0 +1,1 @@
+{ "name": "winthemr-art-tools", "private": true, "type": "module", "description": "Cuts, cleans and packs painted art. See process.mjs.", "dependencies": { "sharp": "^0.34.0" } }

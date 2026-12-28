@@ -11,12 +11,26 @@ one() {
   dir=$(cd "$1" && pwd) || exit 1
   [ -s "$dir/out.png" ] && { echo "keep  $1"; exit 0; }
   refs=(); for f in "$dir"/ref*.png "$dir"/ref*.jpg; do [ -e "$f" ] && refs+=(-i "$f"); done
-  { echo 'Use your built-in image generation tool to make ONE image, then save it unchanged in the current folder as out.png.'
-    echo 'Do not draw it with code, SVG or HTML, and do not edit it afterwards. Make nothing else.'
+  { echo 'Use your built-in image generation tool to make ONE image. Do not draw it with code, SVG or HTML, and do not edit it afterwards.'
+    echo 'Do not copy or save the file yourself; stop as soon as the tool has finished. Make nothing else.'
     [ ${#refs[@]} -gt 0 ] && echo 'The attached pictures are the style reference: match their medium, palette, light and level of detail.'
-    echo; cat "$dir/prompt.txt"; } |
-    timeout 420 codex exec -m gpt-6-luna -c 'model_reasoning_effort="medium"' --skip-git-repo-check --ephemeral \
-      -s workspace-write -C "$dir" "${refs[@]}" -o "$dir/last.txt" - > "$dir/log.txt" 2>&1
+    echo; cat "$dir/prompt.txt"; } > "$dir/request.txt"
+  : > "$dir/log.txt"
+  timeout 420 codex exec -m gpt-6-luna -c 'model_reasoning_effort="medium"' --skip-git-repo-check \
+    -s workspace-write -C "$dir" "${refs[@]}" -o "$dir/last.txt" - < "$dir/request.txt" > "$dir/log.txt" 2>&1 &
+  pid=$!
+  # Codex keeps every picture under its session id. Take it as soon as it is
+  # whole, instead of paying for the agent to copy it.
+  while :; do
+    alive=1; kill -0 $pid 2>/dev/null || alive=0
+    id=$(sed -n 's/^session id: //p' "$dir/log.txt" | head -1)
+    for f in "${CODEX_HOME:-$HOME/.codex}/generated_images/${id:-none}"/*.png; do
+      [ -s "$f" ] && tail -c 8 "$f" | grep -qa IEND && { cp "$f" "$dir/out.png"; kill $pid 2>/dev/null; break 2; }
+    done
+    [ $alive = 1 ] || break
+    sleep 2
+  done
+  wait $pid 2>/dev/null
   [ -s "$dir/out.png" ] && echo "done  $1" || { echo "FAIL  $1: $(tail -n 2 "$dir/log.txt" | tr '\n' ' ' | cut -c1-200)"; exit 1; }
 }
 export -f one
