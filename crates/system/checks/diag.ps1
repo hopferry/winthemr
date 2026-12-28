@@ -7,37 +7,43 @@ $Out = (New-Item -ItemType Directory -Force $Out).FullName
 Add-Type -AssemblyName System.Drawing
 Add-Type @"
 using System; using System.Runtime.InteropServices;
-public static class Tell { [DllImport("shell32", CharSet = CharSet.Unicode)] public static extern void SHChangeNotify(int e, uint f, string a, string b); }
+public static class Tell {
+  [DllImport("shell32", CharSet = CharSet.Unicode)] public static extern void SHChangeNotify(int e, uint f, string a, string b);
+  [DllImport("shell32", CharSet = CharSet.Unicode)] static extern int SHGetSetFolderCustomSettings(ref Settings s, string path, uint how);
+  [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] struct Settings { public int size; public uint mask; public IntPtr id; public IntPtr web; public uint nweb; public IntPtr ver; public IntPtr tip; public uint ntip; public IntPtr clsid; public uint flags; public string icon; public uint nicon; public int index; public IntPtr logo; public uint nlogo; }
+  public static int Custom(string folder, string ico) { var s = new Settings(); s.size = Marshal.SizeOf(s); s.mask = 0x10; s.icon = ico; return SHGetSetFolderCustomSettings(ref s, folder, 2); }
+}
 "@
 $desk = [Environment]::GetFolderPath('Desktop')
-$colors = [ordered]@{ now = 'FF0000'; again = '00FF00'; flagfirst = '0000FF'; date = 'FF00FF'; dir = '00FFFF' }
-foreach ($v in $colors.Keys) {
-  $bmp = New-Object Drawing.Bitmap 48, 48; $g = [Drawing.Graphics]::FromImage($bmp); $g.Clear([Drawing.ColorTranslator]::FromHtml("#$($colors[$v])")); $g.Dispose()
-  $s = [IO.File]::Create("$env:RUNNER_TEMP\$v.ico"); [Drawing.Icon]::FromHandle($bmp.GetHicon()).Save($s); $s.Close()
-}
+$ico = "$env:RUNNER_TEMP\m.ico"
+$bmp = New-Object Drawing.Bitmap 48, 48; $g = [Drawing.Graphics]::FromImage($bmp); $g.Clear([Drawing.Color]::Magenta); $g.Dispose()
+$s = [IO.File]::Create($ico); [Drawing.Icon]::FromHandle($bmp.GetHicon()).Save($s); $s.Close()
+$scratch = New-Item -ItemType Directory -Force "$env:RUNNER_TEMP\scratch"
 function Item($path) { [Tell]::SHChangeNotify(0x2000, 0x1005, $path, $null) }
+# Only the first column of icons is always free of other windows.
+function Seen { $shot = "$Out\$($args[0]).png"; Save-Screenshot $shot; $bmp = New-Object Drawing.Bitmap $shot; $n = 0
+  for ($x = 0; $x -lt 1024; $x += 4) { for ($y = 0; $y -lt 720; $y += 4) { if ($bmp.GetPixel($x, $y).Name -eq 'ffff00ff') { $n++ } } }; $bmp.Dispose(); [int]($n / 144) }
+Get-ChildItem ([Environment]::GetFolderPath('CommonDesktopDirectory')) -Filter *.lnk | Remove-Item -Force
 Clear-Desktop; Set-Start $false
-foreach ($round in 1..12) {
-  $made = foreach ($n in 1..4) { foreach ($v in $colors.Keys) { $f = "$desk\$round$v$n"; New-Item -ItemType Directory $f | Out-Null; [pscustomobject]@{ V = $v; Path = $f } } }
-  Start-Sleep 5
-  foreach ($m in $made) {
-    $v = $m.V; $f = $m.Path; $was = (Get-Item $f).LastWriteTime
-    if ($v -eq 'flagfirst') { (Get-Item $f).Attributes = 'ReadOnly,Directory' }
-    [IO.File]::WriteAllText("$f\desktop.ini", "[.ShellClassInfo]`r`nIconResource=$env:RUNNER_TEMP\$v.ico,0`r`n"); (Get-Item "$f\desktop.ini" -Force).Attributes = 'Hidden,System'
-    if ($v -ne 'flagfirst') { (Get-Item $f).Attributes = 'ReadOnly,Directory' }
-    if ($v -ne 'date') { [IO.Directory]::SetLastWriteTime($f, $was) }
-    Item $f
+foreach ($round in 1..24) {
+  $bump = $round % 2 -eq 0
+  $made = 1..4 | ForEach-Object { (New-Item -ItemType Directory "$desk\$round-$_").FullName }
+  Start-Sleep 4
+  foreach ($f in $made) {
+    $was = (Get-Item $f).LastWriteTime
+    [IO.File]::WriteAllText("$f\desktop.ini", "[.ShellClassInfo]`r`nIconResource=$ico,0`r`n"); (Get-Item "$f\desktop.ini" -Force).Attributes = 'Hidden,System'
+    (Get-Item $f).Attributes = 'ReadOnly,Directory'; [IO.Directory]::SetLastWriteTime($f, $was)
   }
-  # What a theme with system icons does right after.
-  if ($round % 2) { Update-Shell }
-  Start-Sleep -Milliseconds 600
-  foreach ($m in $made) { if ($m.V -eq 'again') { Item $m.Path } }
-  [Tell]::SHChangeNotify(0x1000, 0x1005, $desk, $null)
-  Start-Sleep 6; $shot = "$Out\$round.png"; Save-Screenshot $shot
-  $bmp = New-Object Drawing.Bitmap $shot; $n = @{}
-  for ($x = 0; $x -lt 1024; $x += 4) { for ($y = 0; $y -lt 720; $y += 4) { $n[$bmp.GetPixel($x, $y).Name.Substring(2).ToUpper()]++ } }
-  $bmp.Dispose()
-  Write-Host "DIAG round $round assoc $($round % 2) $(($colors.Keys | ForEach-Object { "$_=$([int]$n[$colors[$_]])" }) -join ' ')"
-  $made | ForEach-Object { Remove-Item $_.Path -Recurse -Force }; Start-Sleep 2
+  if ($bump) { [void][Tell]::Custom($scratch.FullName, $ico) }
+  $made | ForEach-Object { Item $_ }
+  Start-Sleep 4; $on = Seen "$round-on"
+  # And back, the way a restore does it.
+  foreach ($f in $made) { $was = (Get-Item $f).LastWriteTime; Remove-Item "$f\desktop.ini" -Force; (Get-Item $f).Attributes = 'Directory'; [IO.Directory]::SetLastWriteTime($f, $was) }
+  if ($bump) { [void][Tell]::Custom($scratch.FullName, $ico) }
+  $made | ForEach-Object { Item $_ }
+  Start-Sleep 4; $off = Seen "$round-off"
+  # Does the bump help afterwards, too?
+  Write-Host "DIAG round $round bump $bump on $on of 4, left after restore $off"
+  $made | ForEach-Object { Remove-Item $_ -Recurse -Force }; Start-Sleep 1
 }
 exit 0

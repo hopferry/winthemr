@@ -7,7 +7,7 @@ on:
 permissions: { contents: read }
 jobs:
   diag:
-    strategy: { fail-fast: false, matrix: { copy: [1, 2, 3] } }
+    strategy: { fail-fast: false, matrix: { copy: [1, 2, 3, 4] } }
     runs-on: windows-11-arm
     timeout-minutes: 15
     steps:
