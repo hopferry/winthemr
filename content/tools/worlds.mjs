@@ -94,6 +94,7 @@ const WORLDS = [
 
   // Real cut paper, layered and lit from the window.
   { meta: ['paper-garden', 'Paper Garden', 'Foxglove, fern and a moth, all cut from paper.', 'dark craft nature moving'],
+    performance: { maxFps: 18 }, // slow enough for paper, and half the work
     palette: { accent: '#F0766A', accent2: '#9DB56B', bg: '#123420', surface: '#1B432A', text: '#F6EFDC', muted: '#B9C8AC' },
     wallpapers: garden,
     widgets: [{ id: 'clock', name: 'Clock', width: 520, height: 190, ...at('topLeft', 150, 76), clickThrough: true,
@@ -119,6 +120,7 @@ const WORLDS = [
 
   // Three inks and a brass band.
   { meta: ['riso-club', 'Riso Club', 'A happy little band, printed in three loud inks.', 'light music bold moving'],
+    performance: { maxFps: 12 }, // like stop motion, and a third of the work
     palette: { accent: '#FFE800', accent2: '#FF7DBB', bg: '#0F3FE0', surface: '#FFF6EC', text: '#FFFFFF', muted: '#D6DFFF' },
     wallpapers: club,
     widgets: [{ id: 'poster', name: 'Day Poster', width: 620, height: 190, ...at('topLeft', 140, 70), rotation: -4, clickThrough: true,
