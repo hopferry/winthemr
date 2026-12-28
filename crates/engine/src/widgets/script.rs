@@ -115,7 +115,7 @@ pub fn to_script(v: Value) -> Dynamic {
     match v { Value::Text(t) => t.into(), Value::Number(n) | Value::Duration(n) => n.into(), Value::Bool(b) => b.into(), Value::Time(t) => t.unix().into() }
 }
 pub fn from_script(v: &Dynamic) -> serde_json::Value {
-    if let Ok(b) = v.as_bool() { b.into() } else if let Ok(i) = v.as_int() { i.into() } else if let Ok(f) = v.as_float() { f.into() } else { v.to_string().into() }
+    if let Ok(b) = v.as_bool() { b.into() } else if let Ok(i) = v.as_int() { i.into() } else if let Ok(f) = v.as_float() { if f.fract() == 0.0 && f.abs() < 1e15 { (f as i64).into() } else { f.into() } } else { v.to_string().into() }
 }
 
 /// Live sources a script mentions, so they are read while it runs.

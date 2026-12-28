@@ -118,7 +118,7 @@ fn add_stage(e: &mut Engine, desk: &Rc<RefCell<Desk>>) {
     // Functions of one actor.
     for (name, make) in [
         ("show", (|actor| Do::Show { actor }) as fn(String) -> Do), ("hide", |actor| Do::Hide { actor }), ("remove", |actor| Do::Remove { actor }),
-        ("spawn", |actor| Do::Spawn { actor, at_pointer: false, limit: 20 }), ("open_page", |page| Do::Page { page }), ("signal", |name| Do::Signal { name }),
+        ("add", |actor| Do::Spawn { actor, at_pointer: false, limit: 20 }), ("open_page", |page| Do::Page { page }), ("signal", |name| Do::Signal { name }),
     ] {
         let d = desk.clone();
         e.register_fn(name, move |what: &str| ask(&d, make(what.into())));
@@ -156,7 +156,7 @@ mod tests {
     }
     #[test]
     fn asking_for_too_much_is_cut_off() {
-        let mut s = SceneScript::new("test", r#"fn tick() { for i in 0..5000 { spawn("a"); } }"#, &[]).unwrap();
+        let mut s = SceneScript::new("test", r#"fn tick() { for i in 0..5000 { add("a"); } }"#, &[]).unwrap();
         s.tick(Seen::default());
         assert_eq!(s.take_orders(vec![]).len(), MOST_ORDERS);
     }

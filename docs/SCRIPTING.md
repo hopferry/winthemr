@@ -68,7 +68,8 @@ Write the names of actors that should take clicks as plain strings somewhere in 
 | `play(actor, "sit")` | Plays an animation; `""` = automatic again |
 | `move_to(actor, x, y, seconds)` | Glides there |
 | `say(actor, text)`, `burst(actor, "hearts")` | Speech bubble, burst |
-| `show(actor)`, `hide(actor)`, `spawn(actor)`, `remove(actor)` | |
+| `show(actor)`, `hide(actor)` | |
+| `add(actor)`, `remove(actor)` | One more copy, at most 20 together; takes them away |
 | `page()`, `open_page("menu")` | The open page; opens another |
 | `signal("angryDuck")` | Sets off rules that wait for this signal, for example with a sound |
 
