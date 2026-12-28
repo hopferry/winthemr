@@ -35,6 +35,21 @@ function Get-Share([string]$Picture, $Rect, [Drawing.Color]$Color) {
   } }
   $bmp.Dispose(); [int](100 * $hit / $all)
 }
+# The apps whose buttons moved by more than a pixel or have another colour.
+function Compare-Buttons([string]$A, $RectsA, [string]$B, $RectsB) {
+  $one = [Drawing.Bitmap]::new((Resolve-Path $A).Path); $two = [Drawing.Bitmap]::new((Resolve-Path $B).Path)
+  $mean = { param($Bmp, $R)
+    $sum = 0, 0, 0; $n = 0
+    for ($y = [int]$R.Y + 8; $y -lt $R.Y + 38; $y++) { for ($x = [int]$R.X + 4; $x -lt $R.X + 40; $x++) { $p = $Bmp.GetPixel($x, $y); $sum[0] += $p.R; $sum[1] += $p.G; $sum[2] += $p.B; $n++ } }
+    $sum | ForEach-Object { $_ / $n } }
+  foreach ($app in @($RectsA.Keys) + @($RectsB.Keys) | Sort-Object -Unique) {
+    $p = $RectsA[$app]; $q = $RectsB[$app]
+    if ($null -eq $p -or $null -eq $q -or [Math]::Abs($p.X - $q.X) -gt 1.5) { $app; continue }
+    $c = & $mean $one $p; $d = & $mean $two $q
+    if ([Math]::Abs($c[0] - $d[0]) + [Math]::Abs($c[1] - $d[1]) + [Math]::Abs($c[2] - $d[2]) -gt 9) { $app }
+  }
+  $one.Dispose(); $two.Dispose()
+}
 function New-Picture([string]$Path, [Drawing.Color]$Color, [string]$Letter) {
   $bmp = [Drawing.Bitmap]::new(256, 256); $g = [Drawing.Graphics]::FromImage($bmp); $g.SmoothingMode = 'AntiAlias'; $g.TextRenderingHint = 'AntiAlias'
   $g.FillEllipse([Drawing.SolidBrush]::new($Color), 6, 6, 244, 244)
@@ -63,7 +78,7 @@ Assert-That ($script:HookExit -eq 0 -and $r.explorer.attached) 'attached for ico
 Assert-That (@($r.warnings).Count -eq 2) "says what it could not use: $($r.warnings)"
 Select-Notepad; [void][WtShell]::SetCursorPos(5, 300); Start-Sleep 1
 Save-Screenshot "$Out/plain.png"
-$now = Get-Buttons
+$now = $plain = Get-Buttons
 $share = Get-Share "$Out/plain.png" $now[$files] $orange
 Assert-That ($share -gt 40) "File Explorer has its new picture ($share%)"
 $share = Get-Share "$Out/plain.png" $now['MSEdge'] $teal
@@ -113,6 +128,7 @@ Write-Host '== detach'
 Invoke-Hook detach | Out-Null
 Set-WindowsMode
 Assert-Stock 'detached'
+$detached = Get-Buttons
 
 Write-Host '== a higher scale'
 Set-Style @{ taskbar = @{ styled = $false }; icons = $icons }
@@ -125,14 +141,18 @@ $share = Get-Share "$Out/scaled.png" $scaled[$files] $orange
 Assert-That ($share -gt 40) "the pictures survive a new scale ($share%)"
 [WtScale]::Set(0); Start-Sleep 4
 # After such a round trip Explorer leaves everything a fraction of a pixel off,
-# also without us, until a button comes or goes.
-$form = Start-Process pwsh -PassThru -NoNewWindow -ArgumentList '-NoProfile', '-File', "$PSScriptRoot/badge.ps1"
-Start-Sleep 5; Stop-Process -Id $form.Id -Force; Start-Sleep 2
+# also without us, so buttons are compared by place and average colour.
 Select-Notepad; Start-Sleep 1
 Save-Screenshot "$Out/unscaled.png"
-$changed = Compare-Area "$Out/plain.png" "$Out/unscaled.png" 0 -48 ($width - 240) 48
-Assert-That ($changed -lt 0.2) "back at the first scale all is as before ($changed%)"
+$now = Get-Buttons
+$other = Compare-Buttons "$Out/plain.png" $plain "$Out/unscaled.png" $now
+Assert-That (-not $other) "back at the first scale all buttons are as before ($other)"
 Invoke-Hook detach | Out-Null
 Assert-That ($script:HookExit -eq 0) 'detached after a change of scale'
-Assert-Stock 'detached-scaled'
+Select-Notepad; Start-Sleep 1
+Save-Screenshot "$Out/detached-scaled.png"
+$other = Compare-Buttons "$Out/detached.png" $detached "$Out/detached-scaled.png" (Get-Buttons)
+Assert-That (-not $other) "every button has its own picture again ($other)"
+$other = @(Compare-Buttons "$Out/unscaled.png" $now "$Out/detached-scaled.png" (Get-Buttons)) | Sort-Object
+Assert-That ("$other" -eq "$files MSEdge" -or "$other" -eq "MSEdge $files") "the comparison sees our pictures ($other)"
 Complete-Test $Out $Bin
