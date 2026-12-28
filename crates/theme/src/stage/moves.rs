@@ -188,7 +188,8 @@ impl Stage {
             let d = dx.hypot(dy) / size;
             let mut score = -(d - 0.3).abs() * 2.0 - (dy.abs() / dx.abs().max(1.0)).min(3.0) * 0.25;
             if inside && !area.is_clear((b.x, b.y), p) { score -= 5.0; }
-            if self.taken.iter().any(|t| t.0 != b.uid && (t.1 - p.0).abs() < b.width * 0.7 && (t.2 - p.1).abs() < b.height * 0.3) { score -= 1.0; }
+            // The nearer to somebody else's place, the worse.
+            score -= self.taken.iter().filter(|t| t.0 != b.uid).map(|t| 1.0 - ((t.1 - p.0).abs() / (b.width * 1.2)).max((t.2 - p.1).abs() / (b.height * 0.6))).fold(0.0, f32::max) * 2.0;
             if score > best.0 { best = (score, p); }
         }
         best.1

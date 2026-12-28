@@ -237,7 +237,7 @@ impl Stage {
             Rc::new(Area::rect(a.x - w / 2.0, a.y - h / 2.0, w, h))
         });
         let mut best = (-1.0, (a.x, a.y));
-        for _ in 0..6 {
+        for _ in 0..16 {
             let p = area.any_point(&mut self.dice);
             let gap = self.bodies.iter().map(|b| (b.x - p.0).hypot(b.y - p.1)).fold(f32::MAX, f32::min);
             if gap > best.0 { best = (gap, p); }
