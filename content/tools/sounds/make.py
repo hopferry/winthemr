@@ -5,7 +5,8 @@ the finished files, because nobody here can listen.
 
 A sound is a mix of layers, written as  name[#event[@note] | from-to] [x speed] [+seconds] [±dB]
 for example  "bell-glass#2 x1.5 +0.08 -6dB". `#` counts the separate sounds
-that look.py found in a recording; `@E5` retunes one to that note.
+that look.py found in a recording; `@E5` retunes one to that note. `=bell:E6`
+is a note from synth.py instead of a recording.
 
 `effects` are short; `loops` and `music` repeat without a seam; a loop may also
 be `scatter`ed sounds over a quiet bed. `packs` are the wav files Windows plays
@@ -20,7 +21,7 @@ HERE = pathlib.Path(__file__).parent
 RECIPE = json.loads((HERE / "recipe.json").read_text())
 # How loud, by what a sound is for: loudest tenth of a second, in LUFS.
 LEVELS = {"hover": -33, "click": -25, "open": -24, "close": -25, "drop": -24, "error": -22, "notify": -20}
-LAYER = re.compile(r"^(?P<name>[\w-]+)(?:#(?P<event>\d+)(?:@(?P<note>[A-G]#?\d))?| (?P<from>[\d.]+)-(?P<to>[\d.]+))?(?: x(?P<speed>[\d.]+))?(?: \+(?P<at>[\d.]+))?(?: (?P<db>[+-]?[\d.]+)dB)?$")
+LAYER = re.compile(r"^(?:=(?P<voice>\w+):(?P<tone>[A-G]#?\d)|(?P<name>[\w-]+))(?:#(?P<event>\d+)(?:@(?P<note>[A-G]#?\d))?| (?P<from>[\d.]+)-(?P<to>[\d.]+))?(?: x(?P<speed>[\d.]+))?(?: \+(?P<at>[\d.]+))?(?: (?P<db>[+-]?[\d.]+)dB)?$")
 
 
 def find(folder, name): return next(p for p in pathlib.Path(folder).iterdir() if p.stem == name and p.suffix in (".wav", ".mp3", ".flac"))
@@ -50,6 +51,7 @@ def clean(x, whole, most=14.0):
 def layer(folder, text, soft):
     m = LAYER.match(text.strip())
     if not m: raise SystemExit(f"cannot read the layer {text!r}")
+    if m["voice"]: return float(m["at"] or 0), float(m["db"] or 0), dsp.speed(synth.VOICES[m["voice"]](m["tone"]), float(m["speed"] or 1)) * 0.2
     x, found = recording(folder, m["name"]); a, b = 0.0, len(x) / dsp.RATE
     if m["event"]:
         if int(m["event"]) >= len(found): raise SystemExit(f"{text}: only {len(found)} sounds in there")
@@ -72,19 +74,21 @@ def effect(folder, name, how):
     x = synth.SOUNDS[name]() if how.get("synth") else synth.place([layer(folder, t, how.get("soft")) for t in how["mix"].split("|")])
     x = dsp.high_pass(x, how.get("high", 60))
     if how.get("low"): x = dsp.low_pass(x, how["low"])
-    if how.get("longest"): x = x[:int(how["longest"] * dsp.RATE)]
     role = name.split("/")[1].split("-")[0]
+    # A click has to sound with the click: whatever rustles before it goes.
+    if role in LEVELS: x = x[max(0, dsp.attack(x) - dsp.RATE // 330):]
+    if how.get("longest"): x = x[:int(how["longest"] * dsp.RATE)]
     x = level(x, how.get("level", LEVELS.get(role, -21)), True)
     # What is too quiet to hear only makes the file bigger.
     loud = np.nonzero(np.abs(x).max(axis=1) > dsp.gain(-62))[0]; x = x[loud[0] if how.get("synth") is None and loud[0] > 480 else 0:loud[-1] + 1]
-    return dsp.fade(x, 0.002, min(how.get("tail", 0.04), len(x) / dsp.RATE / 3)), None
+    # A little silence at the end, or compression smears into it.
+    return np.concatenate([dsp.fade(x, 0.002, min(how.get("tail", 0.04), len(x) / dsp.RATE / 3)), np.zeros((dsp.RATE // 100, 2))]), None
 
 
 def scattered(folder, how):
     """Sounds at chosen times over a bed. What runs past the end goes on at the
     start, so there is no seam to hide."""
-    out = looped(folder, how["bed"], -99)[0] * dsp.gain(how.get("bed_level", -40)) if "bed" in how else np.zeros((int(how["seconds"] * dsp.RATE), 2))
-    if "bed" in how: out *= 1 / max(np.sqrt((out**2).mean()), 1e-9) * dsp.gain(how.get("bed_level", -40))
+    out = np.tile(looped(folder, how["bed"], -40)[0], (how.get("times", 1), 1)); out *= dsp.gain(how["bed_level"]) / np.sqrt((out**2).mean())
     for i, text in enumerate(how["scatter"].split("|")):
         at, level, part = layer(folder, text, True); part = part * dsp.gain(level) / max(np.sqrt((part**2).mean()), 1e-9) * 0.05
         # Not everything sits in the middle.
@@ -100,8 +104,8 @@ def looped(folder, how, target):
     x = dsp.high_pass(x, how.get("high", 35), 2)
     if how.get("low"): x = dsp.low_pass(x, how["low"])
     x, alike = dsp.loop(x, *how["seconds"], how.get("blend", 3))
-    x = x * dsp.gain(how.get("level", target) - dsp.loudness(x)); top = np.abs(x).max()
-    if top > dsp.gain(-2): x = soften(x, dsp.gain(-2))
+    x = x * dsp.gain(how.get("level", target) - dsp.loudness(x)); most = dsp.gain(how.get("top", -2))
+    if np.abs(x).max() > most: x = soften(x, most)
     return x, alike
 
 
@@ -158,14 +162,15 @@ def one(job):
     r = {"id": f"{'music' if kind == 'music' else 'sound'}/{name}", "seconds": round(len(y) / dsp.RATE, 2), "kb": round(path.stat().st_size / 1024, 1), "peak": round(peak, 1),
          "loudness": round(dsp.loudness(y) if loops else dsp.loudest(y), 1), "balance": [low, mid, high]}
     if loops: r |= {"join": round(dsp.click_at_join(y), 2), "alike": alike, "samples_kept": len(y) == len(x)}
-    else: r["ends"] = round(ends, 1)
+    else: r |= {"ends": round(ends, 1), "attack_ms": round(dsp.attack(y) / dsp.RATE * 1000)}
     wrong = []
     if peak > -1: wrong.append("too loud a peak")
     if loops and r["join"] > 1.6: wrong.append("clicks where it repeats")
     if loops and not r["samples_kept"]: wrong.append("the length changed")
     if not loops and ends > -48: wrong.append("clicks at an end")
     if low > 75 and kind != "music": wrong.append("mostly rumble")
-    if high > 75: wrong.append("mostly hiss")
+    if not loops and name.split("/")[1].split("-")[0] in ("click", "hover") and r["attack_ms"] > 12: wrong.append("comes late")
+    if high > 75 and not (isinstance(how, dict) and how.get("bright")): wrong.append("mostly hiss")
     if wrong: r["wrong"] = wrong
     return r
 
@@ -174,7 +179,7 @@ def uses(how):
     """The recordings one recipe line needs."""
     if isinstance(how, str): how = {"mix": how}
     names = {LAYER.match(t.strip().replace("NOTE", "C5"))["name"] for t in "|".join(filter(None, (how.get("mix"), how.get("scatter"), how.get("voice")))).split("|") if t}
-    return names | ({how["from"]} if "from" in how else set()) | (uses(how["bed"]) if "bed" in how else set())
+    return {n for n in names if n} | ({how["from"]} if "from" in how else set()) | (uses(how["bed"]) if "bed" in how else set())
 
 
 def credits(folder, out, report):

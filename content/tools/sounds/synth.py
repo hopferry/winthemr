@@ -67,8 +67,8 @@ def soft(note):
     x = bar(note, 0.95, 0.5, 0.009, ((1, 1), (2.0, 0.4), (3.0, 0.1))); return low_pass(x + 0.35 * bar(note, 0.95, 0.4, 0.012, ((1.004, 1), (0.5, 0.35))), 2600)
 
 
-# Instruments for the sound packs.
-VOICES = {"soft": soft, "wood": lambda n: bar(n, 0.4, 0.9, 0.0008, ((1, 1), (3.93, 0.4), (9.2, 0.15))), "chip": lambda n: chip([n], 0.05, 0.25, hold=0.12, decay=9),
+# Instruments for the sound packs and for `=name:note` in the recipe.
+VOICES = {"bell": lambda n: bar(n, 1.5, 0.8, 0.001, ((1, 1), (2.0, 0.45), (2.41, 0.3), (3.0, 0.25), (4.5, 0.18), (5.33, 0.12)), 0.05), "soft": soft, "wood": lambda n: bar(n, 0.4, 0.9, 0.0008, ((1, 1), (3.93, 0.4), (9.2, 0.15))), "chip": lambda n: chip([n], 0.05, 0.25, hold=0.12, decay=9),
           "toy": toy, "thumb": thumb}
 
 SOUNDS = {

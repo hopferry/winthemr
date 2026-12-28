@@ -95,6 +95,12 @@ def envelope(x, step=0.005):
     return db(np.sqrt((m.reshape(-1, n, 2) ** 2).mean(axis=(1, 2))))
 
 
+def attack(x):
+    """The first sample that is nearly as loud as it gets (10 dB below)."""
+    n = RATE // 1000; m = np.abs(x).max(axis=1); m = m[:len(m) // n * n].reshape(-1, n).max(axis=1)
+    return int(np.argmax(m > m.max() * gain(-10))) * n if len(m) else 0
+
+
 def events(x, gap=0.08, depth=34):
     """Separate sounds in a recording: (start, end, peak dB, dB over the noise)."""
     e = envelope(x)
