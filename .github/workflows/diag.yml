@@ -1,0 +1,28 @@
+# TEMPORARY: see crates/system/checks/diag.ps1.
+name: diag
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/diag.yml]
+permissions: { contents: read }
+jobs:
+  diag:
+    strategy: { fail-fast: false, matrix: { os: [windows-11-arm], case: [plain, start, full] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: system-${{ matrix.os }}-${{ hashFiles('Cargo.lock', 'crates/system/Cargo.toml') }}
+          restore-keys: system-${{ matrix.os }}-
+      - run: cargo build -p winthemr-system --features testing --example settings
+      - shell: powershell
+        timeout-minutes: 14
+        run: ./crates/system/checks/diag.ps1 -Case ${{ matrix.case }} -Out out -Exe target/debug/examples/settings.exe
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "diag-${{ matrix.case }}", path: out }
