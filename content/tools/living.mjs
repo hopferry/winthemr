@@ -124,7 +124,8 @@ const tide = {
   ],
   light: [['05:30', '#0E1F4A6E'], ['07:00', '#FFB98022'], ['08:30', '#FFFFFF00'], ['17:00', '#FFD9A000'], ['19:00', '#FF9A5A30'], ['20:15', '#3A3A7A60'], ['21:30', '#0E1F4A6E']].map(([at, color]) => ({ at, color })),
   actors: [
-    ...['one', 'two'].map((n, i) => actor(`light-${n}`, [1310, 720, 1060, 600], still(TP, 'light'), { z: 1, opacity: [0.75, 0.5][i], locked: true, moves: [loop('orbit', [7, 10][i], [11, 17][i]), loop('sway', [0.35, 0.5][i], [9, 14][i])] })),
+    // One film at four steps a second. Layers that drift by themselves would have a third of the screen painted anew for every frame.
+    actor('light', [1310, 720, 1060, 600], sheet(TP, 'light', 4, 6, { idle: [Array.from({ length: 24 }, (_, n) => n), 4] }), { z: 1, locked: true }),
     // Written with a finger: dark in the furrow, light on the far edge. Part of the scene, so that it grows dark with the sand and crabs walk over it.
     actor('writing', [430, 268, 340, 170], { type: 'layers', layers: [text([0, 0, 340, 112], '{time:H:mm}', [HAND, 100, 400], '#8C7C6A', furrow), text([6, 112, 334, 50], '{date:ddd d MMM}', [HAND, 38, 400], '#85755F', furrow)] }, { z: 2, rotation: -6, locked: true }),
     actor('water', [1310, 640, 580, 400], { type: 'area' }, { z: 0, hover: { scale: 1 }, tags: ['wet'] }), actor('small-water', [900, 850, 210, 140], { type: 'area' }, { z: 0, hover: { scale: 1 }, tags: ['wet'] }),
@@ -341,12 +342,14 @@ const WORLDS = [
     terminal: terminal('#0D343E', '#F7EFDF', '#E3B04A', '#1F5F6D', '17535F F08573 9CC49A E3B04A 8DBCD8 D79FB4 86CBC6 DDE2D6 7A9FA3 FFA192 B6D8B2 F3CB74 ACD3EA EBBBCB A6DFDA FFFBF2') },
 
   { meta: [ST, 'Slow Train', 'Fields, poplars and a small station go by. The tea stays warm.', 'light painted travel moving'],
+    performance: { maxFps: 20 }, // a picture that fills the screen; nothing in it can be touched
     palette: { accent: '#D9543B', accent2: '#6E9B5A', bg: '#1C4632', surface: '#28593F', text: '#FAF4E6', muted: '#C9D5C2' }, scene: train,
     widgets: [{ id: 'clock', name: 'Clock', width: 480, height: 170, anchor: 'topLeft', x: 344, y: 84, clickThrough: true, layers: [text([0, 0, 480, 116], '{time:H:mm}', ['Hammersmith One', 108, 400], '#FFFFFF', { shadow: { color: '#2B527A66', blur: 10, x: 0, y: 3 } }), text([5, 116, 475, 44], '{date:dddd, d MMMM}', ['Hammersmith One', 30, 400], '#FFFFFF', { shadow: { color: '#2B527A80', blur: 8, x: 0, y: 2 } })] }],
     taskbar: tinted('#143A28F2'), mouse: { cursors: { builtin: 'nimbus', fill: '#FAF4E6', outline: '#5A2A18' } }, windows: { accent: '#B9452E', darkApps: false, darkSystem: true, transparency: true }, sounds: pack('wood', 'wood'), lockScreen: 'fields',
     terminal: terminal('#143526', '#F6F0E1', '#E8B45A', '#2F6249', '1C4632 F28A73 A8CE82 E8C06A 92BFDC DDA3B8 8ECBB5 DDE3CF 7F9F87 FFA590 BFDF9C F6D88C B2D5EA EFC0CF ACDECB FFFCF3') },
 
   { meta: [RR, 'Rooftop Rain', 'Rain on a flat roof. A cat watches the city, and now and then a train.', 'dark painted rain moving'],
+    performance: { maxFps: 24 }, // rain at the pace of a film
     palette: { accent: '#F0B95A', accent2: '#C9654F', bg: '#18233C', surface: '#233252', text: '#EEF2F8', muted: '#A9B6CC' }, scene: rainy,
     widgets: [{ id: 'clock', name: 'Clock', width: 480, height: 190, anchor: 'topLeft', x: 250, y: 92, clickThrough: true, layers: [text([0, 0, 480, 136], '{time:H:mm}', ['IM FELL Double Pica', 132, 400], '#EEF2F8', { shadow: { color: '#0B122480', blur: 12, x: 0, y: 3 } }), text([6, 138, 474, 44], '{date:dddd, d MMMM}', ['IM FELL Double Pica', 32, 400], '#EEF2F8', { shadow: { color: '#0B122490', blur: 8, x: 0, y: 2 } })] }],
     taskbar: tinted('#141D33F2'), mouse: { cursors: { builtin: 'nib', fill: '#F3DFA8', outline: '#18233C' } }, windows: { accent: '#A9683A', darkApps: true, darkSystem: true, transparency: true }, sounds: pack('water', 'water'), lockScreen: 'roof',

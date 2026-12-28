@@ -2,18 +2,18 @@
 // water that moves, night over day. Run after art/build.sh, from the root:
 //   node art/tools/livingart.mjs [world...]
 // Everything is worked out from the painted files; nothing new is drawn.
-import { copyFileSync, existsSync, mkdirSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import sharp from 'sharp';
 import { cutout, load } from './process.mjs';
+import { shade as inShade } from './shade.mjs';
 
 const OUT = 'content/images', CUT = 'art/raw/cut';
 const read = async (file) => { const { data, info } = await sharp(file).ensureAlpha().raw().toBuffer({ resolveWithObject: true }); return { d: data, w: info.width, h: info.height }; };
-/** Desktop icons stand on the left with white names, so that side lies in a soft shade. `reach` is a part of the width. */
-async function shaded(world, name, strength = 0.42, reach = 0.17) {
-  const kept = `${CUT}/${world}-${name}.jpg`; if (!existsSync(kept)) { mkdirSync(CUT, { recursive: true }); copyFileSync(`${OUT}/${world}/${name}.jpg`, kept); }
-  const { width, height } = await sharp(kept).metadata();
-  const veil = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><defs><linearGradient id="g"><stop offset="0" stop-color="#1c2a38" stop-opacity="${strength}"/><stop offset="${reach * 0.45}" stop-color="#1c2a38" stop-opacity="${strength * 0.85}"/><stop offset="${reach}" stop-color="#1c2a38" stop-opacity="0"/></linearGradient></defs><rect width="100%" height="100%" fill="url(#g)"/></svg>`);
-  await sharp(kept).composite([{ input: veil }]).jpeg({ quality: 88, mozjpeg: true, chromaSubsampling: '4:4:4' }).toFile(`${OUT}/${world}/${name}.jpg`);
+/** The picture with shade under the desktop icons; the unshaded one is kept aside, so this can run again. */
+async function shaded(world, name) {
+  const kept = `${CUT}/${world}-${name}.jpg`;
+  if (!existsSync(kept)) { mkdirSync(CUT, { recursive: true }); copyFileSync(`${OUT}/${world}/${name}.jpg`, kept); }
+  writeFileSync(`${OUT}/${world}/${name}.jpg`, await inShade(readFileSync(kept)));
 }
 /** The cut-out as art/build.sh made it. Kept aside once, so this can run again. */
 async function original(world, name) {
@@ -191,7 +191,19 @@ const jobs = {
     const mask = Buffer.alloc(W * H); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) mask[y * W + x] = inside(POOL, x + X, y + Y) ? 255 : 0;
     const edge = await sharp(mask, { raw: { width: W, height: H, channels: 1 } }).blur(16).extractChannel(0).raw().toBuffer(), light = blank(W, H);
     for (let p = 0; p < W * H; p++) { light.d.set([238, 255, 236], p * 4); light.d[p * 4 + 3] = Math.max(0, Math.min(170, (one[p] - wide[p] - 5) * 7)) * Math.max(0, edge[p] / 127.5 - 1); }
-    await save(w, 'light', await (async () => { const b = await sharp(light.d, { raw: { width: W, height: H, channels: 4 } }).blur(0.8).raw().toBuffer(); return { d: b, w: W, h: H }; })(), { palette: true, colours: 64, dither: 0.8 });
+    // Two nets that drift through each other, as one short film at half size: the engine then paints that
+    // third of the screen four times a second instead of thirty. No step is longer than two pixels.
+    const net = await sharp(light.d, { raw: { width: W, height: H, channels: 4 } }).blur(1).extractChannel(3).raw().toBuffer();
+    const FRAMES = 24, COLUMNS = 4, HW = W / 2, HH = H / 2, film = blank(HW * COLUMNS, HH * FRAMES / COLUMNS);
+    const seen = (x, y) => { const l = Math.floor(x), t = Math.floor(y), u = x - l, v = y - t, a = (i, j) => (i < 0 || j < 0 || i >= W || j >= H ? 0 : net[j * W + i]); return (a(l, t) * (1 - u) + a(l + 1, t) * u) * (1 - v) + (a(l, t + 1) * (1 - u) + a(l + 1, t + 1) * u) * v; };
+    for (let n = 0; n < FRAMES; n++) {
+      const turn = n / FRAMES * Math.PI * 2, one = [Math.cos(turn) * 6, Math.sin(turn) * 5], two = [Math.cos(2 - turn) * 7, Math.sin(2 - turn) * 6], swell = 1 + 0.12 * Math.sin(turn);
+      for (let y = 0; y < HH; y++) for (let x = 0; x < HW; x++) {
+        const first = seen(x * 2 + 0.5 + one[0], y * 2 + 0.5 + one[1]) / 255 * 0.75 * swell, second = seen(x * 2 + 0.5 + two[0], y * 2 + 0.5 + two[1]) / 255 * 0.5 * (2 - swell);
+        film.d.set([238, 255, 236, Math.round(255 * (1 - (1 - first) * (1 - second)))], at(film, (n % COLUMNS) * HW + x, Math.floor(n / COLUMNS) * HH + y));
+      }
+    }
+    await save(w, 'light', film, { colours: 48, dither: 0 });
     // A ring on the water that widens and fades: bright on one side, dark on the other.
     const N = 14, RW = 240, RH = 190, ring = blank(RW * N, RH);
     for (let n = 0; n < N; n++) for (let y = 0; y < RH; y++) for (let x = 0; x < RW; x++) {

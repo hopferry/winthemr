@@ -22,6 +22,7 @@ function Small([string]$Name, [int]$Wide = 1100) {
   $g = [Drawing.Graphics]::FromImage($to); $g.InterpolationMode = 'HighQualityBicubic'; $g.DrawImage($from, 0, 0, $to.Width, $to.Height)
   $to.Save((Join-Path $Out "$Name.jpg"), [Drawing.Imaging.ImageFormat]::Jpeg); $g.Dispose(); $to.Dispose(); $from.Dispose()
 }
+# Windows 11 has no Set-DisplayResolution; there the desktop keeps its own size.
 function Resize([int]$W, [int]$H) { try { Set-DisplayResolution -Width $W -Height $H -Force | Out-Null } catch { Write-Host "  no size $W x $H`: $_" }; Start-Sleep 4 }
 
 $desk = [Environment]::GetFolderPath('Desktop')

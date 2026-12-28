@@ -4,11 +4,12 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import sharp from 'sharp';
 import { cells, cutout, image, load } from './process.mjs';
+import { shade } from './shade.mjs';
 
 const RAW = 'art/raw', OUT = 'content/images';
 const report = (name, i) => console.log(name.padEnd(28), `${i.width}x${i.height}`, `${Math.round(i.size / 1024)} KB`);
-/** A finished picture as a wallpaper; `trim` takes painted paper edges off. */
-async function wallpaper(world, { from = 'key', name = 'wallpaper', trim = 0, quality = 88, soften = 0, patches = [] } = {}) {
+/** A finished picture as a wallpaper; `trim` takes painted paper edges off, `icons` is the shade under desktop icons. */
+async function wallpaper(world, { from = 'key', name = 'wallpaper', trim = 0, quality = 88, soften = 0, patches = [], icons = null } = {}) {
   mkdirSync(`${OUT}/${world}`, { recursive: true });
   const input = sharp(`${RAW}/${world}/${from}/out.png`), { width: w, height: h } = await input.metadata(), side = Math.round(trim * 16 / 9);
   const full = await input.extract({ left: side, top: trim, width: w - side * 2, height: h - trim * 2 }).resize(1920, 1080, { fit: 'cover', kernel: 'lanczos3' }).sharpen({ sigma: 0.7 }).blur(soften || false).png().toBuffer();
@@ -17,7 +18,8 @@ async function wallpaper(world, { from = 'key', name = 'wallpaper', trim = 0, qu
     const soft = Buffer.from(`<svg width="${width}" height="${height}"><defs><filter id="f"><feGaussianBlur stdDeviation="5"/></filter></defs><rect x="10" y="10" width="${width - 20}" height="${height - 20}" fill="#fff" filter="url(#f)"/></svg>`);
     return { left, top, input: await sharp(full).extract({ left: x, top: y, width, height }).ensureAlpha().composite([{ input: soft, blend: 'dest-in' }]).png().toBuffer() };
   }));
-  report(`${world}/${name}`, await sharp(full).composite(over)
+  const done = await sharp(full).composite(over).png().toBuffer();
+  report(`${world}/${name}`, await sharp(icons ? await shade(done, { ...icons, quality: 100 }) : done)
     .jpeg({ quality, mozjpeg: true, chromaSubsampling: '4:4:4' }).toFile(`${OUT}/${world}/${name}.jpg`));
 }
 const buffer = (img) => image(img).png().toBuffer();
@@ -72,7 +74,8 @@ const jobs = {
     await part('paper-garden', 'moth', flat, { width: 660 });
   },
   async 'linocut-woods'() {
-    await wallpaper('linocut-woods', { quality: 84, patches: [[490, 28, 170, 78, 560, 190], [378, 78, 190, 46, 470, 250], [336, 284, 180, 100, 600, 400], [470, 314, 190, 60, 640, 220]] });
+    await wallpaper('linocut-woods', { quality: 84, icons: { strength: 0.66, reach: 0.27, ink: [37, 50, 74], grain: 0.35, soft: true }, // like ink that was rolled out thinner and thinner
+       patches: [[490, 28, 170, 78, 560, 190], [378, 78, 190, 46, 470, 250], [336, 284, 180, 100, 600, 400], [470, 314, 190, 60, 640, 220]] });
     const cut = (name, ...how) => execFileSync('node', ['art/tools/process.mjs', 'sprites', `${RAW}/linocut-woods/animals/out.png`, `${OUT}/linocut-woods/${name}.png`, ...how]);
     cut('fox', '4x2', '--region', '0,0,1448,690', '--height', '236', '--despill'); cut('crow', '4x1', '--region', '0,690,1448,396', '--free', '--height', '200', '--despill');
   },
@@ -84,7 +87,7 @@ const jobs = {
     await wallpaper('riso-club', { from: 'paper', quality: 80, soften: 0.6 });
     await pieces('riso-club', 'band', 2, 2, ['bear', 'stork', 'rabbit', 'dog'], 1.05);
   },
-  linen: () => wallpaper('linen'),
+  linen: () => wallpaper('linen', { icons: { strength: 0.54, reach: 0.3, ink: [38, 46, 54], soft: true } }),
   basalt: () => wallpaper('basalt', { quality: 82 }),
 };
 for (const name of process.argv.length > 2 ? process.argv.slice(2) : Object.keys(jobs)) await jobs[name]();
