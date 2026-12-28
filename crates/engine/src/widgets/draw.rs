@@ -1,5 +1,6 @@
 //! Draws one widget: a stack of layers, bottom first.
 use super::{charts, pets, values::{LayerValues, Shown}};
+use crate::dock::items::{self, Art};
 use crate::render::{mix, ColorF, Painter, RectF, Shape};
 use std::f32::consts::TAU;
 use windows::Win32::Graphics::Direct2D::ID2D1Bitmap1;
@@ -154,7 +155,7 @@ pub fn launcher_cells(items: &[LaunchItem], size: f32, columns: u32, area: RectF
 }
 
 fn launch_icon(p: &Painter, item: &LaunchItem, r: RectF, scene: &Scene) {
-    if let Some(icon) = &item.icon { if p.image(icon, r, Fit::Contain, 0.0, None) { return; } }
+    if let Art::Asset(icon) = items::art(item, None, items::pack_of(&p.theme.theme)) { if p.image(&icon, r, Fit::Contain, 0.0, None) { return; } }
     if let Action::Open { target } = &item.action {
         if let Some(b) = (scene.icon)(target, r.w * p.scale) { return p.bitmap(&b, r, Fit::Contain, 0.0, 1.0); }
     }
