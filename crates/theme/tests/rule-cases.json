@@ -1,0 +1,80 @@
+[
+  { "name": "A click runs every step, delayed ones later", "rules": [{ "when": [{ "type": "click", "actor": "duck" }], "run": [{ "do": { "type": "set", "name": "a", "to": 1 } }, { "after": 0.5, "do": { "type": "set", "name": "b", "to": 2 } }] }],
+    "steps": [
+      { "at": 0, "happen": { "type": "click", "who": ["cat"] }, "expect": [] },
+      { "at": 1, "happen": { "type": "click", "who": ["duck-3", "duck"] }, "expect": [{ "type": "set", "name": "a", "to": 1 }], "due": 1.5 },
+      { "at": 1.4, "expect": [] },
+      { "at": 1.5, "expect": [{ "type": "set", "name": "b", "to": 2 }], "due": null }] },
+  { "name": "Apps match by name in any form", "rules": [{ "when": [{ "type": "system", "event": "appOpen", "app": "Notepad" }], "run": [{ "do": { "type": "signal", "name": "hi" } }] }],
+    "steps": [
+      { "at": 0, "happen": { "type": "system", "event": "appOpen", "app": "C:\\Windows\\notepad.exe" }, "expect": [{ "type": "signal", "name": "hi" }] },
+      { "at": 1, "happen": { "type": "system", "event": "appOpen", "app": "calc.exe" }, "expect": [] },
+      { "at": 2, "happen": { "type": "system", "event": "appOpen" }, "expect": [] },
+      { "at": 3, "happen": { "type": "system", "event": "appClose", "app": "notepad.exe" }, "expect": [] }] },
+  { "name": "Cooldown", "rules": [{ "cooldown": 2, "when": [{ "type": "signal", "name": "go" }], "run": [{ "do": { "type": "add", "name": "n", "by": 1 } }] }],
+    "steps": [
+      { "at": 0, "happen": { "type": "signal", "name": "go" }, "expect": [{ "type": "add", "name": "n" }], "state": { "n": 1 } },
+      { "at": 1.9, "happen": { "type": "signal", "name": "go" }, "expect": [] },
+      { "at": 2, "happen": { "type": "signal", "name": "go" }, "expect": [{ "type": "add", "name": "n" }], "state": { "n": 2 } }] },
+  { "name": "No chance, and switched off", "rules": [
+      { "chance": 0, "when": [{ "type": "signal", "name": "go" }], "run": [{ "do": { "type": "set", "name": "a", "to": 1 } }] },
+      { "off": true, "when": [{ "type": "signal", "name": "go" }, { "type": "every", "seconds": 1 }, { "type": "hour" }], "run": [{ "do": { "type": "set", "name": "b", "to": 1 } }] }],
+    "steps": [{ "at": 0, "happen": { "type": "signal", "name": "go" }, "expect": [], "due": null }] },
+  { "name": "All conditions must hold", "values": { "battery.percent": 50, "media.title": "Blue Moon" }, "world": { "apps": ["chrome.exe"] }, "clock": "2027-01-04T23:30:00",
+    "rules": [{ "when": [{ "type": "signal", "name": "go" }], "run": [{ "do": { "type": "signal", "name": "yes" } }],
+      "onlyIf": [{ "type": "between", "from": "22:00", "to": "06:00" }, { "type": "days", "days": ["mon", "tue"] }, { "type": "season", "is": "winter" }, { "type": "appRunning", "app": "chrome" },
+        { "type": "value", "value": "battery.percent", "is": "<", "to": 60 }, { "type": "value", "value": "media.title", "is": "=", "to": "blue moon" }, { "type": "value", "value": "media.artist", "is": "!=", "to": "x" },
+        { "type": "not", "not": { "type": "fullScreen" } }, { "type": "any", "any": [{ "type": "onBattery" }, { "type": "not", "not": { "type": "musicPlaying" } }] }] }],
+    "steps": [
+      { "at": 0, "happen": { "type": "signal", "name": "go" }, "expect": [{ "type": "signal", "name": "yes" }] },
+      { "at": 1, "world": { "apps": [] }, "happen": { "type": "signal", "name": "go" }, "expect": [] },
+      { "at": 2, "world": { "apps": ["chrome.exe"], "fullScreen": true }, "happen": { "type": "signal", "name": "go" }, "expect": [] },
+      { "at": 3, "world": { "apps": ["chrome.exe"], "musicPlaying": true }, "happen": { "type": "signal", "name": "go" }, "expect": [] },
+      { "at": 4, "world": { "apps": ["chrome.exe"], "musicPlaying": true, "onBattery": true }, "happen": { "type": "signal", "name": "go" }, "expect": [{ "type": "signal" }] },
+      { "at": 24000, "world": { "apps": ["chrome.exe"] }, "happen": { "type": "signal", "name": "go" }, "expect": [] }] },
+  { "name": "State, conditions on it and text in it", "state": { "eggs": 2 }, "values": { "user": "Kim" }, "rules": [
+      { "when": [{ "type": "signal", "name": "lay" }], "onlyIf": [{ "type": "value", "value": "state.eggs", "is": "<", "to": 4 }], "run": [{ "do": { "type": "add", "name": "eggs", "by": 1 } }, { "do": { "type": "say", "actor": "hen", "text": "{user}: {state.eggs} eggs" } }] },
+      { "when": [{ "type": "becomes", "value": "state.eggs", "is": ">=", "to": 4 }], "run": [{ "do": { "type": "set", "name": "copy", "to": "{state.eggs}" } }] }],
+    "steps": [
+      { "at": 0, "happen": { "type": "signal", "name": "lay" }, "expect": [{ "type": "add" }, { "type": "say", "text": "Kim: 3 eggs" }] },
+      { "at": 0.1, "happen": { "type": "signal", "name": "lay" }, "expect": [{ "type": "add" }, { "type": "say", "text": "Kim: 4 eggs" }, { "type": "set", "name": "copy", "to": 4 }], "state": { "copy": 4 } },
+      { "at": 0.2, "happen": { "type": "signal", "name": "lay" }, "expect": [] }] },
+  { "name": "Becomes fires once per crossing, and not for what was true at the start", "values": { "cpu.percent": 95 }, "rules": [{ "when": [{ "type": "becomes", "value": "cpu.percent", "is": ">", "to": 90 }], "run": [{ "do": { "type": "signal", "name": "hot" } }] }],
+    "steps": [
+      { "at": 1, "changed": true, "expect": [] },
+      { "at": 10, "values": { "cpu.percent": 97 }, "expect": [] },
+      { "at": 11, "values": { "cpu.percent": 20 }, "expect": [] },
+      { "at": 12, "values": { "cpu.percent": 91 }, "expect": [{ "type": "signal", "name": "hot" }] },
+      { "at": 13, "values": { "cpu.percent": 92 }, "expect": [] }] },
+  { "name": "Every", "rules": [{ "when": [{ "type": "every", "seconds": 10 }], "run": [{ "do": { "type": "signal", "name": "t" } }] }],
+    "steps": [{ "at": 0, "expect": [], "due": 10 }, { "at": 10, "expect": [{ "type": "signal" }], "due": 20 }, { "at": 100, "expect": [{ "type": "signal" }], "due": 110 }] },
+  { "name": "Hour and a clock time", "clock": "2027-01-04T17:59:50", "rules": [
+      { "when": [{ "type": "hour" }], "run": [{ "do": { "type": "signal", "name": "hour" } }] },
+      { "when": [{ "type": "at", "time": "18:05" }, { "type": "at", "time": "00:00" }], "run": [{ "do": { "type": "signal", "name": "at" } }] }],
+    "steps": [
+      { "at": 0, "expect": [], "due": 10 }, { "at": 10, "expect": [{ "name": "hour" }], "due": 310 }, { "at": 10.5, "expect": [] },
+      { "at": 311, "expect": [{ "name": "at" }] }, { "at": 21611, "expect": [{ "name": "hour" }, { "name": "at" }] }] },
+  { "name": "Hours slept through stay silent", "clock": "2027-01-04T17:59:00", "rules": [{ "when": [{ "type": "hour" }], "run": [{ "do": { "type": "signal", "name": "hour" } }] }],
+    "steps": [{ "at": 7000, "expect": [] }, { "at": 7270, "expect": [{ "name": "hour" }] }] },
+  { "name": "Signals chain, and a circle ends", "runaway": ["Ping"], "rules": [
+      { "name": "Start", "when": [{ "type": "signal", "name": "a" }], "run": [{ "do": { "type": "signal", "name": "b" } }] },
+      { "name": "Then", "when": [{ "type": "signal", "name": "b" }], "run": [{ "do": { "type": "set", "name": "done", "to": true } }] },
+      { "name": "Ping", "when": [{ "type": "signal", "name": "ping" }], "run": [{ "do": { "type": "signal", "name": "ping" } }] }],
+    "steps": [
+      { "at": 0, "happen": { "type": "signal", "name": "a" }, "expect": [{ "name": "b" }, { "type": "set", "to": true }] },
+      { "at": 1, "happen": { "type": "signal", "name": "ping" }, "count": 9 }] },
+  { "name": "A dropped thing, a meeting and a zone", "rules": [
+      { "when": [{ "type": "dropped", "actor": "crab", "on": "bucket" }], "run": [{ "do": { "type": "signal", "name": "in" } }] },
+      { "when": [{ "type": "meets", "actor": "cat", "other": "dog" }], "run": [{ "do": { "type": "signal", "name": "hiss" } }] },
+      { "when": [{ "type": "enters", "actor": "cat", "zone": "roof" }], "run": [{ "do": { "type": "signal", "name": "up" } }] }],
+    "steps": [
+      { "at": 0, "happen": { "type": "dropped", "who": ["crab"], "on": ["sand"] }, "expect": [] },
+      { "at": 1, "happen": { "type": "dropped", "who": ["crab-1", "crab"], "on": ["sand", "bucket"] }, "expect": [{ "name": "in" }] },
+      { "at": 2, "happen": { "type": "meets", "who": ["dog"], "other": ["cat"] }, "expect": [{ "name": "hiss" }] },
+      { "at": 3, "happen": { "type": "enters", "who": ["cat"], "zone": "roof" }, "expect": [{ "name": "up" }] }] },
+  { "name": "Chance and picks follow the seed", "seed": 7, "rules": [{ "pickOne": true, "when": [{ "type": "signal", "name": "go" }], "run": [{ "do": { "type": "signal", "name": "x" } }, { "do": { "type": "signal", "name": "y" } }, { "do": { "type": "signal", "name": "z" } }] }],
+    "steps": [
+      { "at": 0, "happen": { "type": "signal", "name": "go" }, "expect": [{ "name": "x" }] },
+      { "at": 1, "happen": { "type": "signal", "name": "go" }, "expect": [{ "name": "y" }] },
+      { "at": 2, "happen": { "type": "signal", "name": "go" }, "expect": [{ "name": "z" }] }] }
+]

@@ -84,6 +84,7 @@ The engine answers these through `Lookup::get`. Return `None` when a value is no
 | `audio.level` | Number | 0..100, loudness of what is playing |
 | `uptime` | Duration | |
 | `user`, `pc` | Text | |
+| `state.<name>` | Anything | Values that rules set, in scenes and theme rules |
 | `prop.<name>` | Anything | The widget's own `props`. Numbers, text and yes/no pass through as they are |
 
 ## Where bindings work

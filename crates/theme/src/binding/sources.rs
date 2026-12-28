@@ -16,7 +16,7 @@ pub enum Refresh {
 }
 
 /// (name, kind, refresh). Names in this list are the public vocabulary;
-/// `prop.<name>`, `disk.<letter>.<field>` and `weather.day<1-5>.<field>` are
+/// `prop.<name>`, `state.<name>`, `disk.<letter>.<field>` and `weather.day<1-5>.<field>` are
 /// matched by pattern in `find`.
 pub const SOURCES: &[(&str, Kind, Refresh)] = {
     use {Kind::*, Refresh::*};
@@ -54,6 +54,8 @@ fn find(source: &str) -> Option<(Kind, Refresh)> {
     let simple = |s: &str| !s.is_empty() && s.chars().all(|c| c.is_alphanumeric() || c == '_' || c == '-');
     match group {
         "prop" => simple(rest).then_some((Kind::Any, Refresh::Never)),
+        // Values that rules and scenes share; see `rules.rs`.
+        "state" => simple(rest).then_some((Kind::Any, Refresh::Event)),
         "disk" => {
             let (letter, field) = rest.split_once('.')?;
             let drive = letter.len() == 1 && letter.as_bytes()[0].is_ascii_alphabetic();

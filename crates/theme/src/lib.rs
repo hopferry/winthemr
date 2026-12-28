@@ -10,6 +10,7 @@ pub mod iconpack;
 pub mod audio;
 pub mod ipc;
 pub mod model;
+pub mod rules;
 pub mod scene;
 pub mod package;
 pub mod shader;
