@@ -47,32 +47,46 @@ $desk = [Environment]::GetFolderPath('Desktop')
 $p = Join-Path $env:RUNNER_TEMP 'diag'; [void](New-Pack $p)
 $bmp = New-Object Drawing.Bitmap "$p\assets\music.png"; $i = [Drawing.Icon]::FromHandle((New-Object Drawing.Bitmap $bmp, 48, 48).GetHicon())
 $ico = "$p\m.ico"; $s = [IO.File]::Create($ico); $i.Save($s); $s.Close()
-$urls = 'item', 'item-olddate', 'dir', 'recreate', 'rename', 'attributes', 'image'
-foreach ($u in $urls) { [IO.File]::WriteAllText("$desk\u-$u.url", "[InternetShortcut]`r`nURL=https://example.org/$u`r`n") }
-$folders = 'item', 'dir', 'assoc', 'recreate', 'attributes'
-foreach ($f in $folders) { New-Item -ItemType Directory -Force "$desk\f-$f" | Out-Null }
-Clear-Desktop; Update-Shell; Start-Sleep 5; Save-Screenshot "$Out\d0-start.png"
-function Send-Notice([string]$How, [string]$Path) {
-  switch -regex ($How) {
-    'item' { [Tell]::SHChangeNotify(0x2000, 0x1005, $Path, $null) }
-    'dir' { [Tell]::SHChangeNotify(0x1000, 0x1005, $desk, $null) }
-    'assoc' { Update-Shell }
-    'recreate' { $gone, $new = $(if (Test-Path $Path -PathType Container) { 0x10, 0x8 } else { 0x4, 0x2 }); [Tell]::SHChangeNotify($gone, 0x1005, $Path, $null); [Tell]::SHChangeNotify($new, 0x1005, $Path, $null) }
-    'rename' { [Tell]::SHChangeNotify(0x1, 0x1005, $Path, $Path) }
-    'attributes' { [Tell]::SHChangeNotify(0x800, 0x1005, $Path, $null) }
-    'image' { [Tell]::SHChangeNotify(0x8000, 0x1005, $Path, $null) }
-  }
+Add-Type @"
+using System; using System.Runtime.InteropServices;
+public static class Image {
+  [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] public struct Info { public IntPtr icon; public int index; public uint attributes; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)] public string name; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 80)] public string type; }
+  [DllImport("shell32", CharSet = CharSet.Unicode)] static extern IntPtr SHGetFileInfo(string path, uint a, ref Info i, int size, uint flags);
+  [DllImport("shell32", CharSet = CharSet.Unicode)] public static extern void SHUpdateImage(string item, int index, uint flags, int image);
+  [DllImport("shell32", CharSet = CharSet.Unicode)] static extern int SHGetSetFolderCustomSettings(ref Settings s, string path, uint how);
+  [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] struct Settings { public int size; public uint mask; public IntPtr id; public IntPtr web; public uint nweb; public IntPtr ver; public IntPtr tip; public uint ntip; public IntPtr clsid; public uint flags; public string icon; public uint nicon; public int index; public IntPtr logo; public uint nlogo; }
+  public static Info Where(string path) { var i = new Info(); SHGetFileInfo(path, 0, ref i, Marshal.SizeOf(i), 0x1000); return i; }
+  public static int Index(string path) { var i = new Info(); SHGetFileInfo(path, 0, ref i, Marshal.SizeOf(i), 0x4000); return i.index; }
+  [DllImport("shell32")] public static extern void SHChangeNotify(int e, uint f, IntPtr a, IntPtr b);
+  public static int Custom(string folder, string ico) { var s = new Settings(); s.size = Marshal.SizeOf(s); s.mask = 0x10; s.icon = ico; s.nicon = 0; s.index = 0; return SHGetSetFolderCustomSettings(ref s, folder, 2); }
 }
+"@
+Get-Process wsl -ErrorAction SilentlyContinue | Stop-Process -Force
+$urls = 'flags0', 'flags2', 'flags8', 'flags10', 'none'
+foreach ($u in $urls) { [IO.File]::WriteAllText("$desk\u-$u.url", "[InternetShortcut]`r`nURL=https://example.org/$u`r`n") }
+$folders = 'item', 'dir', 'recreate', 'custom', 'touch'
+foreach ($f in $folders) { New-Item -ItemType Directory -Force "$desk\f-$f" | Out-Null }
+Clear-Desktop; Set-Start $false; Update-Shell; Start-Sleep 8; Save-Screenshot "$Out\d0-start.png"
 foreach ($u in $urls) {
-  $file = "$desk\u-$u.url"; $date = (Get-Item $file).LastWriteTime
+  $file = "$desk\u-$u.url"; $was = [Image]::Where($file); $index = [Image]::Index($file)
+  Write-Host "DIAG $u was '$($was.name)' $($was.index) system $index"
   [IO.File]::WriteAllText($file, "[InternetShortcut]`r`nURL=https://example.org/$u`r`nIconFile=$ico`r`nIconIndex=0`r`n")
-  if ($u -match 'olddate') { (Get-Item $file).LastWriteTime = $date }
-  Write-Host "$(Get-Date -Format T) $u"; Send-Notice $u $file; Start-Sleep 1
+  if ($u -match 'flags(\d+)') { [Image]::SHUpdateImage($was.name, $was.index, [uint32]$Matches[1], $index) }
+  [Tell]::SHChangeNotify(0x2000, 0x1005, $file, $null)
+  $is = [Image]::Where($file); Write-Host "DIAG $u is '$($is.name)' $($is.index) system $([Image]::Index($file))"
 }
 foreach ($f in $folders) {
   $folder = "$desk\f-$f"
+  if ($f -eq 'custom') { Write-Host "DIAG custom $([Image]::Custom($folder, $ico))"; continue }
   [IO.File]::WriteAllText("$folder\desktop.ini", "[.ShellClassInfo]`r`nIconResource=$ico,0`r`n"); (Get-Item "$folder\desktop.ini" -Force).Attributes = 'Hidden,System'; (Get-Item $folder).Attributes = 'ReadOnly,Directory'
-  Write-Host "$(Get-Date -Format T) folder $f"; Send-Notice $f $folder; Start-Sleep 1
+  switch ($f) {
+    'item' { [Tell]::SHChangeNotify(0x2000, 0x1005, $folder, $null) }
+    'dir' { [Tell]::SHChangeNotify(0x1000, 0x1005, $desk, $null) }
+    'recreate' { [Tell]::SHChangeNotify(0x10, 0x1005, $folder, $null); [Tell]::SHChangeNotify(0x8, 0x1005, $folder, $null) }
+    'touch' { (Get-Item $folder).LastWriteTime = Get-Date; [Tell]::SHChangeNotify(0x800, 0x1005, $folder, $null); [Tell]::SHChangeNotify(0x2000, 0x1005, $folder, $null) }
+  }
 }
-Start-Sleep 3; Save-Screenshot "$Out\d1-changed.png"
-Update-Shell; Start-Sleep 3; Save-Screenshot "$Out\d2-assoc.png"
+Set-Start $false; Clear-Desktop
+Start-Sleep 5; Save-Screenshot "$Out\d1-changed.png"
+[Image]::SHChangeNotify(0x8000, 0x1003, [IntPtr]::Zero, [IntPtr](-1)); Start-Sleep 5; Save-Screenshot "$Out\d2-all-images.png"
+Update-Shell; Start-Sleep 10; Save-Screenshot "$Out\d3-assoc.png"

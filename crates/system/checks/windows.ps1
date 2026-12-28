@@ -28,6 +28,9 @@ public static class WinSettings {
   struct APPBARDATA { public int size; public IntPtr hwnd; public uint cb, edge; public int l, t, r, b; public IntPtr l2; }
 
   [DllImport("shell32")] public static extern void SHChangeNotify(int e, uint f, IntPtr a, IntPtr b);
+  [DllImport("user32")] static extern bool SetCursorPos(int x, int y);
+  [DllImport("user32")] static extern void mouse_event(uint f, int x, int y, uint d, IntPtr e);
+  public static void Click(int x, int y) { SetCursorPos(x, y); mouse_event(2, 0, 0, 0, IntPtr.Zero); mouse_event(4, 0, 0, 0, IntPtr.Zero); }
   public static uint Get(uint action) { uint v = 0; if (!SystemParametersInfo(action, 0, ref v, 0)) throw new System.ComponentModel.Win32Exception(); return v; }
   public static uint[] Curve() { var v = new uint[3]; SystemParametersInfo(3, 0, v, 0); return v; }
   public static uint MinimizeAnimation() { var v = new uint[] { 8, 0 }; SystemParametersInfo(0x48, 8, v, 0); return v[1]; }
@@ -98,8 +101,8 @@ function Get-Underline {
   Add-Type -AssemblyName System.Windows.Forms
   $form = New-Object Windows.Forms.Form -Property @{ Text = 'Probe'; Width = 200; Height = 120; StartPosition = 'Manual'; Location = '20,300'; TopMost = $true }
   $form.Show()
-  # A tap on Alt lets this process take the focus.
-  [WtDesktop]::Tap(0x12); $form.Activate()
+  # Only a click surely gives a window the focus.
+  [WinSettings]::Click(120, 380)
   foreach ($i in 1..30) { [Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 50 }
   $strip = New-Object Drawing.Bitmap 1024, 12
   $g = [Drawing.Graphics]::FromImage($strip); $g.CopyFromScreen(0, 756, 0, 0, $strip.Size); $g.Dispose()
