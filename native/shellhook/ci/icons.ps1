@@ -63,9 +63,10 @@ Assert-That ($script:HookExit -eq 0 -and $r.explorer.attached) 'attached for ico
 Assert-That (@($r.warnings).Count -eq 2) "says what it could not use: $($r.warnings)"
 Select-Notepad; [void][WtShell]::SetCursorPos(5, 300); Start-Sleep 1
 Save-Screenshot "$Out/plain.png"
-$share = Get-Share "$Out/plain.png" $before[$files] $orange
+$now = Get-Buttons
+$share = Get-Share "$Out/plain.png" $now[$files] $orange
 Assert-That ($share -gt 40) "File Explorer has its new picture ($share%)"
-$share = Get-Share "$Out/plain.png" $before['MSEdge'] $teal
+$share = Get-Share "$Out/plain.png" $now['MSEdge'] $teal
 Assert-That ($share -gt 40) "Edge has its new picture ($share%)"
 $changed = Compare-Area "$Out/stock.png" "$Out/plain.png" 0 -48 ($width - 240) 48
 Assert-That ($changed -gt 0.5 -and $changed -lt 4) "nothing else changed ($changed%)"
@@ -90,7 +91,7 @@ foreach ($tint in @{ name = 'dark'; color = '#1E2A2ECC'; text = '#F2EFE6FF' }, @
   Assert-That ($script:HookExit -eq 0) "$($tint.name): reloaded"
   Select-Notepad; [void][WtShell]::SetCursorPos(5, 300); Start-Sleep 1
   Save-Screenshot "$Out/tint-$($tint.name).png"
-  $share = Get-Share "$Out/tint-$($tint.name).png" $before[$files] $orange
+  $share = Get-Share "$Out/tint-$($tint.name).png" (Get-Buttons)[$files] $orange
   Assert-That ($share -gt 40) "$($tint.name): the pictures stay ($share%)"
 }
 
@@ -114,6 +115,11 @@ Set-WindowsMode
 Assert-Stock 'detached'
 
 Write-Host '== a higher scale'
+# After such a round trip Explorer places some things a fraction of a pixel
+# off, also without us, so that is what to compare with.
+[WtScale]::Set(1); Start-Sleep 4; [WtScale]::Set(0); Start-Sleep 5
+Select-Notepad; Start-Sleep 1
+Save-Screenshot "$Out/scaled-stock.png"; Copy-Item "$Out/stock-start.png" "$Out/scaled-stock-start.png"
 Set-Style @{ taskbar = @{ styled = $false }; icons = $icons }
 Invoke-Hook attach | Out-Null
 [WtScale]::Set(1); Start-Sleep 5
@@ -125,11 +131,9 @@ Assert-That ($share -gt 40) "the pictures survive a new scale ($share%)"
 [WtScale]::Set(0); Start-Sleep 5
 Select-Notepad; Start-Sleep 1
 Save-Screenshot "$Out/unscaled.png"
-# Explorer rounds some positions differently after such a round trip, also
-# without us: everything can sit one pixel further.
-$changed = Compare-Area "$Out/plain.png" "$Out/unscaled.png" 0 -48 ($width - 240) 48 -Moved
-Assert-That ($changed -lt 1) "back at the first scale all is as before ($changed%)"
+$changed = Compare-Area "$Out/scaled-stock.png" "$Out/unscaled.png" 0 -48 ($width - 240) 48
+Assert-That ($changed -gt 0.5 -and $changed -lt 4) "back at the first scale only the pictures differ ($changed%)"
 Invoke-Hook detach | Out-Null
 Assert-That ($script:HookExit -eq 0) 'detached after a change of scale'
-Assert-Stock 'detached-scaled' -Moved
+Assert-Stock 'detached-scaled' 'scaled-stock'
 Complete-Test $Out $Bin
