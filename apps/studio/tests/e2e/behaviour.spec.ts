@@ -1,4 +1,5 @@
 // What people do, done for real in the page.
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { drop, edit, expect, panel, some, starter, stored, test } from './studio';
 
 test('a surprise keeps locked parts, can be undone and becomes a theme of its own', async ({ page, open }) => {
@@ -193,6 +194,29 @@ test('starting with Windows is off until asked for', async ({ page, open }) => {
 
 const files = new URL('../../src/starters/', import.meta.url);
 const scene = async (page: any) => (await stored(page)).library[0].wallpapers.map((w: any) => w.source).find((s: any) => s.type === 'scene');
+
+test('temporary: what the stage shows after a throw', async ({ page, open }) => {
+  test.setTimeout(150_000); mkdirSync('shots/scene', { recursive: true });
+  await open({ calm: false }); await edit(page); await starter(page, 'A duck of your own');
+  const stage = page.getByRole('region', { name: 'Stage' }).locator('.stage'), box = (await stage.boundingBox())!, k = box.width / 1920;
+  const shot = () => stage.locator('canvas').evaluate((c: HTMLCanvasElement) => { const d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data; let h = 0; for (let i = 0; i < d.length; i += 97) h = Math.imul(h ^ d[i], 16777619); return { h, url: c.toDataURL('image/jpeg', 0.6), t: Math.round(performance.now()) }; });
+  for (let n = 0; n < 14; n++) {
+    await page.getByRole('button', { name: 'Play' }).click();
+    await expect(page.getByRole('button', { name: 'Stop' })).toBeVisible();
+    await page.waitForTimeout(300);
+    const at = { x: box.x + 760 * k, y: box.y + 850 * k }, still = await shot();
+    await page.mouse.move(at.x, at.y); await page.mouse.down(); await page.mouse.move(at.x + 120 * k, at.y - 200 * k, { steps: 8 });
+    await page.waitForTimeout(250);
+    const held = await shot();
+    await page.mouse.up();
+    await page.waitForTimeout(900);
+    const after = await shot();
+    console.log(`throw ${n}: still ${still.h} held ${held.h} after ${after.h}, ${held.t - still.t} and ${after.t - held.t} ms${still.h === after.h ? '  SAME' : ''}`);
+    if (still.h === after.h || n === 0) for (const [name, s] of Object.entries({ still, held, after })) writeFileSync(`shots/scene/throw-${n}-${name}.jpg`, Buffer.from(s.url.split(',')[1], 'base64'));
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('button', { name: 'Play' })).toBeVisible();
+  }
+});
 
 test('a duck moves, is petted and picked up, two clicks after opening a theme', async ({ page, open }) => {
   await open({ calm: false });
