@@ -34,6 +34,12 @@ impl Machine for Dying {
     fn terminal_files(&self) -> Vec<String> {
         self.machine.terminal_files()
     }
+    fn shortcuts(&self) -> Vec<String> {
+        self.machine.shortcuts()
+    }
+    fn shared_shortcuts(&self) -> Vec<(String, Vec<u8>)> {
+        self.machine.shared_shortcuts()
+    }
     fn notify(&mut self, topic: Topic) {
         self.machine.notify(topic);
     }
