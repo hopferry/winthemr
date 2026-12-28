@@ -22,6 +22,8 @@ Name a real medium and how it is made (gouache on rough paper, two-colour risogr
 - Name wear and imperfection: chips, folds, misregistered ink. It is what makes a dial look real.
 - Moving parts of a widget (hands, needles, reels) are separate pictures with the pivot in the middle: `art/tools/widgetart.mjs`.
 - Pencil strokes, clouds or branches under text are patched away in the picture, not hidden with a card.
+- Shadows on turning layers are cheap: the engine blurs them once (`crates/engine/src/widgets/kept.rs`). A shadow on text that changes every second is not.
+- Look while you work, in `content/tools/preview` (set `CHROME` to a Chrome): `node widgets.mjs out.png station-clock,shelf 2`, `node themes.mjs out.png linen 1366x768 1`, and `node film.mjs out.png star-atlas 1,5,20 723,300` for a scene in motion with the pointer at a place. Then start the `worlds` workflow with your ids: it shows them on a real desktop.
 
 ## Slop, and what to do instead
 | Avoid | Instead |
