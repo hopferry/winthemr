@@ -7,6 +7,7 @@ WinThemr is a few small parts that share one data model.
 | Theme | `crates/theme` | Theme model, `.winthemr` files, validation, built-in content |
 | System | `crates/system` | Changes Windows settings, takes restore points, puts everything back |
 | Engine | `crates/engine` | Background process: wallpapers, widgets, dock, Start, mouse effects, hotkeys |
+| Scenes | `crates/theme/src/stage`, `crates/stage-wasm` | Behaviour of living wallpapers, the same code in the engine and in the studio. [How it behaves](../crates/engine/src/scene/README.md) |
 | Shell hook | `native/shellhook` | C++ DLL that restyles the real taskbar and Start menu, plus its loader |
 | Studio | `apps/studio` | The editor (Tauri 2 + Svelte 5). Closed when not in use |
 | Setup | `apps/setup` | Branded per-user installer and uninstaller |
