@@ -10,7 +10,8 @@ WIDE, HIGH, SHOWN = 1500, 96, 45
 
 
 def row(path):
-    x = dsp.load(path); seconds = len(x) / dsp.RATE; long = seconds > 120
+    # Four minutes are enough to know a piece, and all that fits in memory.
+    x = dsp.load(path, seconds=240); seconds = len(x) / dsp.RATE; long = seconds > 120
     line = f"{path.stem} | {seconds:.1f}s | {dsp.loudness(x):.0f} LUFS | centre {dsp.centre(x):.0f} | low/mid/high {dsp.balance(x)}"
     if long:
         e = dsp.envelope(x, 0.5); rises = np.maximum(0, np.diff(dsp.envelope(x[:120 * dsp.RATE], 0.02)))

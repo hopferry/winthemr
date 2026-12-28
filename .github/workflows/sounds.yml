@@ -21,12 +21,18 @@ jobs:
         with: { python-version: "3.13" }
       - run: pip install -q numpy pillow && sudo apt-get update -qq && sudo apt-get install -yqq ffmpeg > /dev/null
       # The recordings never change; only new ones are downloaded.
-      - uses: actions/cache@v4
+      - uses: actions/cache/restore@v4
+        id: kept
         with:
           path: ${{ runner.temp }}/recordings
           key: recordings-${{ hashFiles('content/tools/sounds/sources.json') }}
           restore-keys: recordings-
       - run: python content/tools/sounds/fetch.py "$RUNNER_TEMP/recordings"
+      - uses: actions/cache/save@v4
+        if: steps.kept.outputs.cache-hit != 'true'
+        with:
+          path: ${{ runner.temp }}/recordings
+          key: recordings-${{ hashFiles('content/tools/sounds/sources.json') }}
       - run: python content/tools/sounds/look.py "$RUNNER_TEMP/recordings" "$RUNNER_TEMP/look"
       - uses: actions/upload-artifact@v4
         with: { name: look, path: "${{ runner.temp }}/look", retention-days: 5 }
