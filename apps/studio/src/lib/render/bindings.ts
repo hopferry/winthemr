@@ -46,7 +46,7 @@ export function kindOf(source: string): Kind | null {
   const hit = byName.get(source);
   if (hit) return hit;
   let m;
-  if (/^prop\.[\p{L}\p{N}_-]+$/u.test(source)) return 'Any';
+  if (/^(prop|state)\.[\p{L}\p{N}_-]+$/u.test(source)) return 'Any';
   if ((m = /^disk\.[a-z]\.(percent|used|free|total)$/i.exec(source))) return byName.get(`disk.${m[1]}`)!;
   if ((m = /^weather\.day[1-5]\.(high|low|rain|icon|kind|text|date)$/.exec(source))) return { high: 'Number', low: 'Number', rain: 'Number', icon: 'Text', kind: 'Text', text: 'Text', date: 'Time' }[m[1]] as Kind;
   return null;
@@ -354,7 +354,7 @@ export const isOn = (input: string, look: Lookup): boolean => !['', '0', 'false'
 export function refreshEvery(input: string): number {
   let every = 0;
   for (const p of parsed(input)) {
-    if (typeof p === 'string' || p.source.startsWith('prop.')) continue;
+    if (typeof p === 'string' || /^(prop|state)\./.test(p.source)) continue;
     const slow = (p.source === 'time' || p.source === 'date') && !(p.format ?? 'HH:mm').includes('s');
     every = every === 1 || !slow ? 1 : 60;
   }
