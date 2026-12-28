@@ -116,11 +116,15 @@ $shell = New-Object -ComObject WScript.Shell; $desk = [Environment]::GetFolderPa
 Check 'Windows reads the shortcut' @($shell.CreateShortcut("$desk\Notes.lnk") | ForEach-Object { $_.TargetPath -match 'notepad.exe$'; $_.IconLocation -match '\.ico,0$' }) @($true, $true)
 Check 'a script keeps its icon' ($shell.CreateShortcut("$desk\My script.lnk").IconLocation) ',0'
 Check 'icons stay where they are' @([WinSettings]::IconPlaces() | Sort-Object) $before.Live.IconPlaces
-Rename-Item "$desk\Notes.lnk" 'Renamed.lnk'; Start-Sleep 1
-Check 'notes' (Invoke-Settings restore) @()
-Rename-Item "$desk\Renamed.lnk" 'Notes.lnk'; Check 'no scratch folder stays' @(Get-ChildItem $env:TEMP -Filter 'winthemr-look-*').Count 0
+# Windows itself may give a file with a new name another place.
+Rename-Item "$desk\Notes.lnk" 'Renamed.lnk'; Start-Sleep 3; $places = @([WinSettings]::IconPlaces() | Sort-Object)
+Check 'notes' (Invoke-Settings restore) @(); Start-Sleep 1
+Check 'restoring pictures moves no icon' @([WinSettings]::IconPlaces() | Sort-Object) $places
+Rename-Item "$desk\Renamed.lnk" 'Notes.lnk'
+Check 'no scratch folder stays' @(Get-ChildItem $env:TEMP -Filter 'winthemr-look-*').Count 0
 Check 'pictures are gone' (Wait-Roles "$Out\7-icons-back.png" @()) @()
 Compare-Snapshot 'after the pack' $before (Get-Snapshot) 'IconPlaces'
+$before.Live.IconPlaces = @([WinSettings]::IconPlaces() | Sort-Object)
 
 Write-Host 'Colours on the screen'
 # The first Start menu after signing in can take seconds to open.
