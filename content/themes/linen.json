@@ -1,0 +1,97 @@
+{
+ "format": 1,
+ "meta": {
+  "id": "linen",
+  "name": "Linen",
+  "author": "WinThemr",
+  "description": "A stoneware jug, one branch and daylight on linen.",
+  "version": "1.0.0",
+  "tags": [
+   "light",
+   "calm",
+   "clean",
+   "still"
+  ],
+  "preview": "builtin:preview/theme/linen"
+ },
+ "palette": {
+  "accent": "#5E7C93",
+  "accent2": "#B57F7C",
+  "bg": "#C9CCCF",
+  "surface": "#E9EBEC",
+  "text": "#26303A",
+  "muted": "#55606A"
+ },
+ "wallpapers": [
+  {
+   "source": {"type": "image", "asset": "builtin:image/linen/wallpaper"}
+  }
+ ],
+ "widgets": [],
+ "taskbar": {
+  "styled": true,
+  "mode": "full",
+  "background": {
+   "type": "solid",
+   "color": "#E4E7E9F2"
+  },
+  "text": "$text",
+  "indicator": "line",
+  "indicatorColor": "$accent"
+ },
+ "mouse": {
+  "cursors": {
+   "builtin": "nimbus",
+   "fill": "#FFFFFF",
+   "outline": "#46586A"
+  }
+ },
+ "windows": {
+  "accent": "$accent",
+  "darkApps": false,
+  "darkSystem": false,
+  "transparency": true
+ },
+ "sounds": {
+  "pack": "soft"
+ },
+ "terminal": {
+  "background": "#ECEEEF",
+  "foreground": "#26303A",
+  "cursor": "#5E7C93",
+  "selection": "#CBD5DD",
+  "ansi": [
+   "#26303A",
+   "#A8433F",
+   "#47704F",
+   "#86651E",
+   "#3F6A8F",
+   "#80527E",
+   "#34716F",
+   "#5F6970",
+   "#55606A",
+   "#B24742",
+   "#487551",
+   "#836118",
+   "#416F98",
+   "#85557F",
+   "#357674",
+   "#26303A"
+  ],
+  "font": "Cascadia Mono"
+ },
+ "icons": {
+  "pack": {
+   "builtin": "builtin:iconpack/linen"
+  }
+ },
+ "lockScreen": {
+  "image": "builtin:image/linen/wallpaper"
+ },
+ "hotkeys": [
+  {
+   "keys": "Ctrl+Alt+W",
+   "action": {"type": "system", "command": "studio"}
+  }
+ ]
+}

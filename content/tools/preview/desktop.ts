@@ -4,11 +4,15 @@ import { completeTheme, type Theme } from '$lib/model';
 import { SampleData } from '$lib/render/data';
 import { DesktopPainter, SHOW_ALL, type Show } from '$lib/render/desktop';
 import { assets } from '$lib/render/images';
+import { knowPacks } from '$lib/render/packs';
 
 export interface Job { theme: Partial<Theme>; width: number; height: number; scale: number; show?: Partial<Show>; mouse?: { x: number; y: number } }
 declare const files: Record<string, string>;
 
 assets.use({ url: (ref) => (ref.startsWith('builtin:') ? files[ref] ?? null : null), text: async (ref) => files[ref] ?? Promise.reject(new Error(`${ref} is missing`)) });
+const packs: Record<string, string[]> = {};
+for (const ref in files) { const found = /^builtin:iconpack\/([^/]+)\/(.+)$/.exec(ref); if (found) (packs[found[1]] ??= []).push(found[2]); }
+knowPacks(Object.entries(packs).map(([id, roles]) => ({ id, roles })));
 const data = new SampleData(new Date(Date.UTC(2027, 4, 20, 8, 41, 36)));
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 

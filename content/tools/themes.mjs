@@ -12,23 +12,6 @@ const terminal = (background, foreground, cursor, selection, ansi, more = {}) =>
 const windows = (dark, more = {}) => ({ accent: '$accent', darkApps: dark, darkSystem: dark, transparency: true, ...more });
 
 const THEMES = [
-  // Glass over a moving sky. Light type, wide margins, everything floats.
-  { meta: ['northern-lights', 'Northern Lights', 'Thin type and clear glass under a moving sky.', 'dark calm glass'],
-    palette: { accent: '#3DF0A6', accent2: '#9B7BFF', bg: '#0A1230', surface: '#101A3EB3', text: '#F2F6FF', muted: '#B3BEDF' },
-    wallpapers: wallpaper('aurora'),
-    widgets: [
-      widget('clock', 'Clock', [560, 196], [center([0, 0, 560, 146], '{time:HH:mm}', [DISPLAY, 132, 200], '$text', { spacing: -4 }), center([0, 148, 560, 36], '{date:dddd, d MMMM}', [DISPLAY, 24, 400])], { ...at('top', 0, 72), ...through }),
-      widget('music', 'Now Playing', [340, 92], [card(340, 92, 26), image([14, 14, 64, 64], '{media.art|builtin:image/vinyl}', 16), text([94, 16, 170, 26], '{media.title|Nothing playing}', [DISPLAY, 17, 600]), text([94, 42, 170, 20], '{media.artist|Play something nice}', [TEXT, 13], '$muted'),
-        gauge([94, 70, 170, 4], '{media.percent}', 'bar', linear(90, '$accent', '$accent2')), icon([288, 34, 26, 26], '{media.playing:E769/E768|E768}', '$text', { onClick: media('playPause') })], at('bottomLeft', 32, -92)),
-      widget('weather', 'Weather', [280, 92], [card(280, 92, 26), text([24, 14, 96, 64], '{weather.temp:0|--}°', [DISPLAY, 48, 300]), text([126, 18, 100, 26], '{weather.text|Weather}', [TEXT, 15, 600]), text([126, 44, 100, 22], '{weather.city|Your city}', [TEXT, 13], '$muted'), center([220, 20, 48, 52], '{weather.icon|⛅}', ['Segoe UI Emoji', 30])], at('bottomRight', -32, -92)),
-      widget('rings', 'System', [232, 92], [card(232, 92, 26), ...['cpu', 'ram', 'battery'].flatMap((s, i) => [gauge([18 + i * 68, 12, 60, 60], `{${s}.percent}`, 'ring', ['$accent', '$accent2', '$text'][i], 5), center([18 + i * 68, 32, 60, 20], ['CPU', 'RAM', 'BAT'][i], [TEXT, 12, 600])])], at('bottom', 0, -92)),
-    ],
-    taskbar: { styled: true, alignment: 'center', mode: 'floating', background: glass('#0F1838A6', 34), border: { color: '#FFFFFF24', width: 1 }, radius: 18, margin: 10, height: 50, itemSpacing: 2, indicator: 'glow', indicatorColor: '$accent', text: '$text' },
-    start: { mode: 'styled', background: glass('#0F1838CC', 40), border: { color: '#FFFFFF24', width: 1 }, radius: 24, text: '$text' },
-    mouse: { cursors: { builtin: 'nimbus' }, trail: { style: 'comet', colors: ['$accent', '$accent2'], length: 0.35, size: 5 }, click: { style: 'ripple', colors: ['$accent'], size: 52 } },
-    windows: windows(true, { corners: 'round', backdrop: 'mica', borderColor: '#2B3A6E' }), sounds: { pack: 'glass' },
-    terminal: terminal('#0A1230', '#E6ECFF', '#3DF0A6', '#2B3A6E', '1A2348 FF6B8B 3DF0A6 FFD479 6FA8FF B79BFF 58E1E8 C9D3F2 5C6A9C FF8FA8 7CF7C4 FFE2A3 96C1FF CDB9FF 8CF0F4 FFFFFF', { opacity: 88 }) },
-
   // Daylight, paper and serif. A dock down the left side instead of a taskbar.
   { meta: ['paper-hills', 'Paper Hills', 'Cut paper, warm light and a dock you can reach with one thumb.', 'light craft calm'],
     palette: { accent: '#C4592B', accent2: '#2F5D50', bg: '#F7EFDF', surface: '#FFFAF0', text: '#26352D', muted: '#5E6A5F' },
