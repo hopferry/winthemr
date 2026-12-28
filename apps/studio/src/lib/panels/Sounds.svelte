@@ -55,6 +55,10 @@
     t.rules.push(...clone(r.rules)); a.music.push(...clone(r.music));
     if (r.rules[0]) hearRule(r.rules[0]);
   }
+  const KINDS: Record<string, string> = { clicks: 'Clicks', nature: 'Nature', fun: 'For fun', time: 'Time', music: 'Music', windows: 'Windows' };
+  const kinds = $derived([...new Set([...Object.keys(KINDS), ...app.content.ruleSets.map((r) => r.category)])].filter((k) => app.content.ruleSets.some((r) => r.category === k)).map((k) => [k, KINDS[k] ?? (k || 'More')] as const));
+  /** The set whose description is shown. */
+  let about = $state.raw<RuleSet | null>(null);
 
   // ------------------------------------------------------------------ music
   let listening = $state('');
@@ -78,7 +82,8 @@
 <h2 class="top">Sounds</h2>
 
 {#if app.content.ruleSets.length}<Group title="Ready-made">
-  {#each app.content.ruleSets as r (r.id)}<Switch label={r.name} hint={r.description} bind:checked={() => hasSet(r), (on) => useSet(r, on)} />{/each}
+  {#each kinds as [kind, name] (kind)}<div class="kind" role="group" aria-label={name}><span>{name}</span><div class="packs">{#each app.content.ruleSets.filter((r) => r.category === kind) as r (r.id)}{const on = $derived(hasSet(r))}<button type="button" class={{ on }} aria-pressed={on} onpointerenter={() => (about = r)} onfocus={() => (about = r)} onclick={() => useSet(r, !on)}>{r.name}</button>{/each}</div></div>{/each}
+  <p class="hint about">{about?.description ?? 'Click one to hear it and switch it on. Mix as many as you like.'}</p>
 </Group>{/if}
 
 <Group title="Windows’ own sounds">
@@ -130,6 +135,9 @@
 </Group>
 
 <style>
+  .kind { display: grid; grid-template-columns: 62px 1fr; gap: 10px; align-items: baseline; margin-bottom: 8px; }
+  .kind > span { font-weight: 550; }
+  .about { min-height: 2.7em; margin: 4px 0 0; }
   .packs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; } .packs button { padding: 7px 12px; border-radius: 9px; background: var(--sink); font-weight: 600; } .packs button:hover { background: var(--press); } .packs .on { background: var(--sun); color: var(--on-sun); }
   .moments { margin: 0 -6px; } .moments li { display: flex; align-items: center; gap: 9px; min-height: 36px; padding: 0 6px; border-radius: 9px; font-weight: 550; } .moments li:hover { background: var(--hover); } .moments li > :global(svg) { color: var(--ink-2); }
   .chip { display: block; max-width: 116px; padding: 4px 10px; border-radius: 8px; font-size: 12.5px; font-weight: 600; color: var(--ink-2); box-shadow: inset 0 0 0 1px var(--line-2); } .chip:hover { color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink-3); } .set, .set:hover { background: var(--sun); color: var(--on-sun); box-shadow: none; }

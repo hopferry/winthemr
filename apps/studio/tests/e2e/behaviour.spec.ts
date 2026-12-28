@@ -275,6 +275,9 @@ test('a sound for an event, and dropped music with a condition', async ({ page, 
   await open();
   await edit(page);
   await panel(page, 'Sounds');
+  const set = page.getByRole('group', { name: 'Nature' }).getByRole('button').first();
+  await set.click(); await expect(set).toHaveAttribute('aria-pressed', 'true');
+  await set.click(); await expect(set).toHaveAttribute('aria-pressed', 'false');
   await page.getByRole('button', { name: /^Sound when: An app opens/ }).click();
   await page.locator('.pop:popover-open li .name').first().click();
   await expect.poll(async () => (await stored(page)).library[0].rules.map((r: any) => [r.when[0].event, r.run[0].do.type, r.run[0].do.sounds.length])).toContainEqual(['appOpen', 'sound', 1]);
