@@ -4,6 +4,10 @@
   import type { Snippet } from 'svelte';
   let { button, children, label, width = 264, class: cls = '', open = $bindable(false) }: { button: Snippet; children: Snippet; label: string; width?: number; class?: string; open?: boolean } = $props();
   const id = $props.id();
+  // What the button shows is part of its name, or speech control cannot find it.
+  let shown = $state('');
+  $effect(() => { const see = () => (shown = trigger.innerText.trim()), o = new MutationObserver(see); see(); o.observe(trigger, { subtree: true, childList: true, characterData: true }); return () => o.disconnect(); });
+  const name = $derived(!shown || label.includes(shown) ? label : `${label}: ${shown}`);
   let trigger: HTMLButtonElement, panel: HTMLDivElement;
 
   function put() {
@@ -14,7 +18,7 @@
   $effect(() => { if (!open && panel?.matches(':popover-open')) panel.hidePopover(); });
 </script>
 
-<button type="button" bind:this={trigger} class={cls} popovertarget={id} aria-label={label} title={label}>{@render button()}</button>
+<button type="button" bind:this={trigger} class={cls} popovertarget={id} aria-label={name} title={label}>{@render button()}</button>
 <div bind:this={panel} {id} popover="auto" class="pop scroll" style:width="{width}px" role="dialog" aria-label={label} ontoggle={(e) => { open = e.newState === 'open'; if (open) put(); }}>
   {#if open}{@render children()}{/if}
 </div>

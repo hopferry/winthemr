@@ -1,9 +1,9 @@
-@font-face { font-family: 'Anybody Variable'; font-style: normal; font-display: block; font-weight: 100 900; font-stretch: 50% 150%; src: url('@fontsource-variable/anybody/files/anybody-latin-wdth-normal.woff2') format('woff2-variations'); }
-@font-face { font-family: 'Instrument Sans Variable'; font-style: normal; font-display: block; font-weight: 400 700; font-stretch: 75% 100%; src: url('@fontsource-variable/instrument-sans/files/instrument-sans-latin-wdth-normal.woff2') format('woff2-variations'); }
+@font-face { font-family: 'National Park Variable'; font-style: normal; font-display: block; font-weight: 200 800; src: url('@fontsource-variable/national-park/files/national-park-latin-wght-normal.woff2') format('woff2-variations'); }
+@font-face { font-family: 'Atkinson Hyperlegible Next Variable'; font-style: normal; font-display: block; font-weight: 200 800; src: url('@fontsource-variable/atkinson-hyperlegible-next/files/atkinson-hyperlegible-next-latin-wght-normal.woff2') format('woff2-variations'); }
 
 :root {
-  --font: 'Instrument Sans Variable', 'Segoe UI Variable Text', 'Segoe UI', sans-serif;
-  --display: 'Anybody Variable', 'Segoe UI Variable Display', 'Segoe UI', sans-serif;
+  --font: 'Atkinson Hyperlegible Next Variable', 'Segoe UI Variable Text', 'Segoe UI', sans-serif;
+  --display: 'National Park Variable', 'Segoe UI Variable Display', 'Segoe UI', sans-serif;
   --mono: 'Cascadia Code', 'Cascadia Mono', Consolas, 'Noto Sans Mono', monospace;
   --sun: #ffd21f; --sun-deep: #e0b000; --on-sun: #14171a;
   --r-s: 7px; --r: 11px; --r-l: 16px;
@@ -23,10 +23,10 @@
 
 *, *::before, *::after { box-sizing: border-box; }
 html, body, #app { height: 100%; margin: 0; }
-body { background: var(--ground); color: var(--ink); font: 450 13.5px/1.45 var(--font); overflow: hidden; -webkit-font-smoothing: antialiased; user-select: none; cursor: default; }
+body { background: var(--ground); color: var(--ink); font: 450 14px/1.42 var(--font); overflow: hidden; -webkit-font-smoothing: antialiased; user-select: none; cursor: default; }
 h1, h2, h3, h4, p, ul, ol { margin: 0; padding: 0; }
 ul, ol { list-style: none; }
-h1, h2, h3 { font-family: var(--display); font-stretch: 118%; font-weight: 800; line-height: 1; letter-spacing: -.02em; text-wrap: balance; }
+h1, h2, h3 { font-family: var(--display); font-weight: 800; line-height: 1.02; letter-spacing: -.015em; text-wrap: balance; }
 button, input, select, textarea { font: inherit; color: inherit; }
 button { background: none; border: 0; padding: 0; text-align: inherit; }
 input, textarea, .selectable { user-select: text; }

@@ -43,7 +43,7 @@
 <style>
   .in { height: 100%; display: grid; grid-template-columns: minmax(300px, 1fr) minmax(0, 1.55fr); }
   .left { padding: clamp(20px, 4vh, 48px) clamp(20px, 3vw, 48px); background: var(--panel); border-right: 1px solid var(--line); }
-  .file { display: flex; gap: 7px; align-items: center; color: var(--ink-2); } h1 { font-size: clamp(34px, 4.6vw, 72px); font-weight: 900; font-stretch: 128%; letter-spacing: -.04em; line-height: .94; margin: 14px 0 8px; overflow-wrap: anywhere; }
+  .file { display: flex; gap: 7px; align-items: center; color: var(--ink-2); } h1 { font-size: clamp(34px, 4.6vw, 72px); font-weight: 800; letter-spacing: -.025em; line-height: .94; margin: 14px 0 8px; overflow-wrap: anywhere; }
   .by { font-weight: 600; } .about { margin-top: 10px; max-width: 44ch; color: var(--ink-2); font-size: 15px; } h2 { font-size: 17px; margin: 28px 0 10px; }
   .does li { display: grid; grid-template-columns: 26px auto 1fr; align-items: center; gap: 8px; padding: 8px 0; border-top: 1px solid var(--line); } .does li:first-child { border: 0; } .does span { color: var(--ink-2); text-align: right; }
   .wants { display: grid; gap: 8px; } .wants li { padding: 10px 14px; border-radius: 12px; background: var(--sun); color: var(--on-sun); overflow-wrap: anywhere; } .calm { display: flex; gap: 8px; align-items: center; margin-top: 24px; padding: 10px 14px; border-radius: 12px; background: var(--good-bg); color: var(--good); font-weight: 600; } details { margin-top: 18px; }

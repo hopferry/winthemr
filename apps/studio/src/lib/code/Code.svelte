@@ -13,9 +13,11 @@
   import Editor from './Editor.svelte';
   import { posOf } from './locate';
 
-  type Tab = 'theme' | 'shader' | 'script' | 'rules';
-  let tab = $state<Tab>(doc.open_?.script ? 'script' : 'theme');
   const theme = $derived(doc.theme!);
+  type Tab = 'theme' | 'shader' | 'script' | 'rules';
+  const scene = $derived(theme.wallpapers.map((w) => w.source).find((s) => s.type === 'scene'));
+  // Coming from the scene panel means its script was asked for.
+  let tab = $state<Tab>(doc.open_?.script || doc.panel === 'scene' ? 'script' : 'theme');
   const TABS: [Tab, string][] = [['theme', 'Theme'], ['shader', 'Shader'], ['script', 'Scripts'], ['rules', 'Style rules']];
 
   // ------------------------------------------------------------------ theme
@@ -75,8 +77,12 @@
   async function newShader() { try { const ref = await backend.addAsset(theme.meta.id, `shader-${Date.now().toString(36)}.hlsl`, new TextEncoder().encode(BLANK)); doc.setWallpaper({ type: 'shader', asset: ref, params: {}, colors: [] }); } catch (e) { app.toast(String(e), 'bad'); } }
 
   // ----------------------------------------------------------------- script
-  let chosen = $state(doc.open_?.id ?? doc.selected[0] ?? doc.theme!.widgets[0]?.id ?? '');
-  const widget = $derived(doc.widget(chosen));
+  const SCENE = '$scene';
+  let chosen = $state(doc.panel === 'scene' && doc.theme!.wallpapers.some((w) => w.source.type === 'scene') ? SCENE : (doc.open_?.id ?? doc.selected[0] ?? doc.theme!.widgets[0]?.id ?? SCENE));
+  const holder = $derived<{ script: string | null } | undefined>(chosen === SCENE ? scene : doc.widget(chosen));
+  const FIRST = $derived(chosen === SCENE
+    ? `// Runs when an actor is clicked. Rules can use {state.clicks}.\nfn click(who) {\n    if who == "${scene?.actors[0]?.id ?? 'duck'}" { set("clicks", prop("clicks") + 1); }\n}\n`
+    : '// Runs once a second.\nfn tick() {\n}\n');
   /** Rhai only runs in the engine; here we catch the slips a glance can. */
   function brackets(t: string): Diagnostic[] {
     const pairs: Record<string, string> = { ')': '(', ']': '[', '}': '{' }, open: [string, number][] = [];
@@ -105,11 +111,11 @@
     {#if wall.type === 'shader' && draft !== null}{#key page}<Editor lang="hlsl" label="Shader" value={draft} check={errors} onchange={writeShader} />{/key}<p class="foot">{wall.asset.startsWith('builtin:') ? 'Change anything and it becomes your own copy.' : 'Saved while you type, whenever it compiles.'} <button class="btn small" onclick={newShader}>New shader</button></p>
     {:else}<div class="none"><h2>Paint with maths</h2><p>This wallpaper isn’t a shader yet.</p><button class="btn main" onclick={newShader}><Icon name="plus" size={16} />Start one</button></div>{/if}
   {:else if tab === 'script'}
-    {#if theme.widgets.length}
-      <div class="row pick"><select class="input" aria-label="Widget" bind:value={chosen}>{#each theme.widgets as w (w.id)}<option value={w.id}>{w.name}{w.script ? '' : ' (no script)'}</option>{/each}</select></div>
-      {#if widget && widget.script !== null}{#key chosen}<Editor lang="rhai" label="Script" value={widget.script} check={brackets} onchange={(t) => { if (widget) widget.script = t; }} />{/key}<p class="foot">Scripts run on your desktop, not in this preview.</p>
-      {:else if widget}<div class="none"><h2>No script here</h2><p class="hint">A few lines can count, react to clicks or fetch something for this widget.</p><button class="btn main" onclick={() => { widget.script = '// Runs once a second.\nfn tick() {\n}\n'; }}><Icon name="plus" size={16} />Write one</button></div>{/if}
-    {:else}<div class="none"><h2>No widgets yet</h2><p>Scripts live inside widgets.</p></div>{/if}
+    {#if theme.widgets.length || scene}
+      <div class="row pick"><select class="input" aria-label="Script of" bind:value={chosen}>{#if scene}<option value={SCENE}>The scene{scene.script ? '' : ' (no script)'}</option>{/if}{#each theme.widgets as w (w.id)}<option value={w.id}>{w.name}{w.script ? '' : ' (no script)'}</option>{/each}</select></div>
+      {#if holder && holder.script !== null}{#key chosen}<Editor lang="rhai" label="Script" value={holder.script} check={brackets} onchange={(t) => { if (holder) holder.script = t; }} />{/key}<p class="foot">Scripts run on your desktop, not in this preview.</p>
+      {:else if holder}<div class="none"><h2>No script here</h2><p class="hint">A few lines can count, react to clicks or fetch something.</p><button class="btn main" onclick={() => { holder.script = FIRST; }}><Icon name="plus" size={16} />Write one</button></div>{/if}
+    {:else}<div class="none"><h2>Nothing to script yet</h2><p>Scripts live inside widgets and scenes.</p></div>{/if}
   {:else}
     <div class="rules scroll">
       <div class="row pick"><select class="input" aria-label="Part of Windows" bind:value={part}><option value="taskbar">Taskbar</option><option value="start">Start</option></select><button class="btn main" onclick={() => rules.push({ selector: '', set: { Background: '$accent' } })}><Icon name="plus" size={15} />Rule</button></div>

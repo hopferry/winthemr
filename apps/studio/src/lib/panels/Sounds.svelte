@@ -84,11 +84,6 @@
   </ul>
 </Group>
 
-<Group title="Your own rules">
-  <p class="hint gap">For one app only, at a time of day, by chance… Click a yellow word to change it.</p>
-  <RuleList rules={t.rules} cast={cast(false)} pick={(r) => !isPlain(r)} first={() => [{ type: 'system', event: 'appOpen', app: 'notepad.exe' }]} ontry={hearRule} />
-</Group>
-
 <Group title="Music">
   {#each a.music as p, i (p.id)}
     <article>
@@ -110,6 +105,11 @@
   <Switch label="Silent in full screen" hint="Games, films, presentations" bind:checked={a.muteInFullScreen} />
   <Switch label="Quiet hours" bind:checked={() => quiet, (on) => { a.quietFrom = on ? '22:00' : ''; a.quietTo = on ? '07:00' : ''; }} />
   {#if quiet}<div class="row hours"><input class="input" type="time" aria-label="Quiet from" bind:value={() => a.quietFrom, (v) => { if (v) a.quietFrom = v; }} />until<input class="input" type="time" aria-label="Quiet until" bind:value={() => a.quietTo, (v) => { if (v) a.quietTo = v; }} /></div>{/if}
+</Group>
+
+<Group title="Your own rules">
+  <p class="hint gap">For one app only, at a time of day, by chance… Click a yellow word to change it.</p>
+  <RuleList rules={t.rules} cast={cast(false)} pick={(r) => !isPlain(r)} first={() => [{ type: 'system', event: 'appOpen', app: 'notepad.exe' }]} ontry={hearRule} />
 </Group>
 
 <style>

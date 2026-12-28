@@ -2,6 +2,7 @@
   import { fade } from 'svelte/transition';
   import { app } from '$lib/state/app.svelte';
   import { doc } from '$lib/state/doc.svelte';
+  import { files } from '$lib/state/files.svelte';
   import TopBar from '$lib/ui/TopBar.svelte';
   import Toasts from '$lib/ui/Toasts.svelte';
   import Drip from '$lib/ui/Drip.svelte';
@@ -35,7 +36,8 @@
   </main>
 </div>
 {#if !app.welcomed && app.screen === 'home'}<Welcome />{/if}
-{#if app.dragging}
+{#if app.dragging && app.screen === 'edit' && files.wanted}<p class="here">Let go to add it</p>
+{:else if app.dragging}
   <div class="drop" transition:fade={{ duration: app.calm ? 0 : 120 }}><Drip size={120} /><h2>Drop it here</h2><p>You will see what it does before anything changes.</p></div>
 {/if}
 <Toasts />
@@ -44,5 +46,6 @@
   .app { height: 100%; display: grid; grid-template-rows: var(--bar) minmax(0, 1fr); }
   main { min-height: 0; min-width: 0; }
   .drop { position: fixed; inset: 0; z-index: 90; display: grid; place-content: center; justify-items: center; gap: 12px; background: #ffd21ff2; color: var(--on-sun); outline: 5px dashed #14171a; outline-offset: -22px; pointer-events: none; }
+  .here { position: fixed; z-index: 90; bottom: 28px; left: 50%; transform: translateX(-50%); padding: 10px 18px; border-radius: 12px; background: var(--sun); color: var(--on-sun); font: 700 16px var(--display); box-shadow: var(--shadow); pointer-events: none; }
   .drop h2 { font-size: 52px; }
 </style>

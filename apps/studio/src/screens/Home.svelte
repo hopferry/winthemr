@@ -127,9 +127,9 @@
   .say { display: flex; flex-direction: column; gap: clamp(8px, 1.6vh, 18px); min-width: 0; }
   .by { font-weight: 600; color: var(--soft); }
   .live { display: inline-block; padding: 3px 9px; border-radius: 7px; background: var(--key); color: var(--on-key); }
-  h1 { font-size: clamp(38px, 5.5vw, 104px); font-weight: 900; font-stretch: 132%; line-height: .9; letter-spacing: -.045em; overflow-wrap: anywhere; hyphens: auto; animation: settle .55s var(--ease); }
-  h1.long { font-size: clamp(32px, 4.3vw, 80px); font-stretch: 116%; }
-  @keyframes settle { from { font-stretch: 60%; opacity: 0; transform: translateX(-14px); } }
+  h1 { font-size: clamp(38px, 5.5vw, 104px); font-weight: 800; line-height: .9; letter-spacing: -.025em; overflow-wrap: anywhere; hyphens: auto; animation: settle .55s var(--ease); }
+  h1.long { font-size: clamp(32px, 4.3vw, 80px); }
+  @keyframes settle { from { opacity: 0; transform: translateX(-14px); } }
   .about { font-size: clamp(13.5px, 1.15vw, 17px); line-height: 1.45; color: var(--soft); max-width: 38ch; text-wrap: pretty; }
   .acts { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 4px; }
   .paint { --bg: var(--key); --fg: var(--on-key); background: var(--key); color: var(--on-key); min-width: 116px; }
@@ -143,7 +143,7 @@
   .screen:hover .peek, .peek:focus-visible, .peek[aria-pressed='true'] { opacity: 1; }
 
   .mixer { display: flex; align-items: center; gap: 14px; padding: 10px clamp(20px, 3.2vw, 56px); background: #14171a; color: #f4f6f0; }
-  .dice { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 18px 3px 12px; border-radius: 13px; background: var(--sun); color: var(--on-sun); font: 820 16px var(--display); font-stretch: 116%; letter-spacing: -.01em; white-space: nowrap; box-shadow: inset 0 -4px 0 #7a5c0066; transition: transform .1s; }
+  .dice { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 18px 3px 12px; border-radius: 13px; background: var(--sun); color: var(--on-sun); font: 800 16px var(--display); letter-spacing: -.01em; white-space: nowrap; box-shadow: inset 0 -4px 0 #7a5c0066; transition: transform .1s; }
   .dice:hover { background: #ffdc4d; } .dice:active { transform: translateY(2px); box-shadow: inset 0 -1px 0 #7a5c0066; }
   .die { display: block; transform: rotate(var(--turn)); transition: transform .7s var(--spring); }
   .reels { display: flex; gap: 6px; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; padding: 3px; }

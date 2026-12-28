@@ -66,9 +66,9 @@
   header { display: flex; align-items: center; gap: 6px; padding-left: 12px; background: var(--panel); border-bottom: 1px solid var(--line); position: relative; z-index: 5; }
   header.editing { padding-left: 8px; }
   .brand { display: flex; align-items: center; gap: 9px; }
-  .brand b { font: 850 18px var(--display); font-stretch: 124%; letter-spacing: -.03em; pointer-events: none; }
+  .brand b { font: 800 18px var(--display); letter-spacing: -.03em; pointer-events: none; }
   .brand :global(svg) { pointer-events: none; }
-  .title { width: clamp(110px, 17vw, 240px); height: 34px; padding: 0 9px; border: 0; border-radius: 8px; background: none; font: 780 15.5px var(--display); font-stretch: 114%; letter-spacing: -.01em; text-overflow: ellipsis; }
+  .title { width: clamp(110px, 17vw, 240px); height: 34px; padding: 0 9px; border: 0; border-radius: 8px; background: none; font: 700 15.5px var(--display); letter-spacing: -.01em; text-overflow: ellipsis; }
   .title:hover { background: var(--hover); } .title:focus { outline: none; background: var(--raise); box-shadow: inset 0 0 0 2px var(--focus); }
   .apply { min-width: 88px; }
   .wins { display: flex; align-self: stretch; margin-left: 4px; }

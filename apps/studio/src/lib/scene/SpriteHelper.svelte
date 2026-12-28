@@ -63,6 +63,8 @@
   const cell = (n: number) => `${look.columns > 1 ? ((n % look.columns) / (look.columns - 1)) * 100 : 0}% ${look.rows > 1 ? (Math.floor(n / look.columns) / (look.rows - 1)) * 100 : 0}%`;
   const ratio = $derived((size.w / look.columns) / (size.h / look.rows));
   function name() { const n = own.trim().toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').slice(0, 30); own = ''; if (n) chosen = n; }
+  /** A picture shown twice is still one picture. */
+  const count = (id: string) => new Set(look.animations[id]?.frames).size;
 </script>
 
 <Dialog title="Animations" width={900} {onclose}>
@@ -84,7 +86,7 @@
     </div>
     <div class="side">
       <div class="live" style:aspect-ratio="1"><i style:background-image="url(&quot;{url}&quot;)" style:background-size="{look.columns * 100}% {look.rows * 100}%" style:background-position={cell(shown)} style:aspect-ratio={ratio} style:width={ratio >= 1 ? '86%' : `${86 * ratio}%`}></i></div>
-      <ul>{#each names as n (n.id)}<li><button type="button" class={{ on: chosen === n.id }} aria-pressed={chosen === n.id} onclick={() => (chosen = n.id)}><b>{n.n}</b><small>{look.animations[n.id]?.frames.length ? `${look.animations[n.id].frames.length} ${look.animations[n.id].frames.length === 1 ? 'picture' : 'pictures'}` : n.about}</small></button></li>{/each}</ul>
+      <ul>{#each names as n (n.id)}<li><button type="button" class={{ on: chosen === n.id }} aria-pressed={chosen === n.id} onclick={() => (chosen = n.id)}><b>{n.n}</b><small>{count(n.id) ? `${count(n.id)} ${count(n.id) === 1 ? 'picture' : 'pictures'}` : n.about}</small></button></li>{/each}</ul>
       <form onsubmit={(e) => { e.preventDefault(); name(); }}><input class="input" placeholder="Another one, such as dance" aria-label="Name of another animation" bind:value={own} /><button class="btn small" disabled={!own.trim()}>Add</button></form>
       {#if now}<Slider label="Pictures a second" min={0.5} max={30} step={0.5} bind:value={now.fps} /><Switch label="Over and over" bind:checked={() => now.repeat, (on) => { now.repeat = on; now.then = on ? null : 'idle'; }} />{/if}
     </div>

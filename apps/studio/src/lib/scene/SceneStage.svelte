@@ -131,7 +131,7 @@
 
 <svelte:window onkeydown={keys} />
 
-<section class={['wrap', { over, playing: ui.playing }]} aria-label="Stage" >
+<section class={['wrap', { over, playing: ui.playing }]} aria-label="Stage" bind:this={port}>
   <div class="bar">
     <button class={['btn', { main: !ui.playing }]} onclick={() => (ui.playing = !ui.playing)}><Icon name={ui.playing ? 'pause' : 'play'} size={15} />{ui.playing ? 'Stop' : 'Play'}</button>
     {#if scene.pages.length && !ui.playing}<div class="pages" role="tablist" aria-label="Pages">{#each scene.pages as p (p)}<button role="tab" aria-selected={p === ui.openPage} class={{ on: p === ui.openPage }} onclick={() => { ui.page = p; ui.selected = []; }}>{p}</button>{/each}</div>{/if}
@@ -164,7 +164,6 @@
     {#if !scene.actors.length && !scene.background && !ui.playing}<p class="empty">Drop pictures here</p>{/if}
   </div>
   {#if done}<p class="done" role="status">{done}</p>{/if}
-  {#if over}<p class="done">Let go to put it on the stage</p>{/if}
 </section>
 
 <style>

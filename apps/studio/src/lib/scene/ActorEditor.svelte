@@ -99,7 +99,7 @@
 
 <style>
   .back { margin: -4px 0 6px -8px; }
-  .name { width: 100%; border: 0; padding: 2px 0 6px; margin-bottom: 8px; background: none; font: 750 25px var(--display); color: var(--ink); border-bottom: 2px solid transparent; } .name:hover { border-color: var(--line-2); } .name:focus { outline: none; border-color: var(--focus); }
+  .name { width: 100%; border: 0; padding: 2px 0 6px; margin-bottom: 8px; background: none; font: 700 25px var(--display); color: var(--ink); border-bottom: 2px solid transparent; } .name:hover { border-color: var(--line-2); } .name:focus { outline: none; border-color: var(--focus); }
   .looks { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
   .does { display: grid; gap: 8px; margin-bottom: 10px; justify-items: start; } .one { width: 100%; display: flex; gap: 6px; padding: 8px 8px 8px 12px; border-radius: 12px; background: var(--raise); box-shadow: inset 0 0 0 1px var(--line); } .one > div { flex: 1; min-width: 0; } .one .btn { margin: 4px 6px 2px 0; }
   .x { width: 24px; height: 24px; border-radius: 7px; display: grid; place-items: center; color: var(--ink-2); flex: none; } .x:hover { background: var(--hover); color: var(--bad); }

@@ -49,8 +49,8 @@
   </Group>
 {/if}
 
-<Group title="On the desktop" open={!pack}>
-  <Tri label="Desktop icons" yes="Show" no="Hide" bind:value={t.icons.showDesktopIcons} /><Tri label="Shortcut arrows" yes="Hide" no="Show" bind:value={t.icons.hideShortcutArrow} />
+<Group title="Desktop" open={!pack}>
+  <Tri label="Icons" yes="Show" no="Hide" bind:value={t.icons.showDesktopIcons} /><Tri label="Arrows" yes="Hide" no="Show" bind:value={t.icons.hideShortcutArrow} />
   <Maybe label="Set the size" bind:value={t.icons.desktopSize} make={() => 48}><Slider label="Size" min={16} max={256} step={8} bind:value={() => t.icons.desktopSize ?? 48, (v) => (t.icons.desktopSize = v)} /></Maybe>
   {#each SYSTEM as [id, name] (id)}<AssetField label={name} kind="icon" clearable="Leave" bind:value={() => t.icons.system[id] ?? null, (v) => { if (v) t.icons.system[id] = v; else delete t.icons.system[id]; }} />{/each}
 </Group>

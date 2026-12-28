@@ -17,13 +17,13 @@
 </script>
 
 <ul>
-  {#each STARTERS as s (s.id)}<li><button type="button" disabled={!!busy} onclick={() => take(s)}><img src={s.picture} alt="" /><b>{s.name}</b><small class="hint">{busy === s.id ? 'Setting the stage…' : s.about}</small></button></li>{/each}
+  {#each STARTERS as s (s.id)}<li><button type="button" disabled={!!busy} onclick={() => take(s)}><span class="pic"><img src={s.picture} alt="" />{#each s.cast as c, i (i)}<i style="{c.style};background-image:url({c.url})"></i>{/each}</span><b>{s.name}</b><small class="hint">{busy === s.id ? 'Setting the stage…' : s.about}</small></button></li>{/each}
   {#each own as { theme, scene } (theme.meta.id)}<li><button type="button" class="slim" onclick={() => put(JSON.parse(JSON.stringify(scene)) as Scene)}><Icon name="scene" size={18} /><b>{theme.meta.name}</b></button></li>{/each}
   <li><button type="button" class="slim" onclick={() => put(emptyScene())}><Icon name="plus" size={18} /><b>Empty stage</b></button></li>
 </ul>
 
 <style>
-  ul { display: grid; gap: 14px; } button { display: block; width: 100%; text-align: left; border-radius: 12px; } img { width: 100%; aspect-ratio: 16 / 8; object-fit: cover; border-radius: 12px; display: block; margin-bottom: 7px; box-shadow: 0 0 0 1px var(--line-2); transition: transform .25s var(--spring); } button:hover img { transform: translateY(-2px); }
+  ul { display: grid; gap: 14px; } button { display: block; width: 100%; text-align: left; border-radius: 12px; } .pic { position: relative; display: block; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 12px; margin-bottom: 7px; box-shadow: 0 0 0 1px var(--line-2); transition: transform .25s var(--spring); } button:hover .pic { transform: translateY(-2px); } .pic img { width: 100%; height: 100%; object-fit: cover; display: block; } .pic i { position: absolute; }
   b { font: 750 15px var(--display); } small { display: block; }
   .slim { display: flex; align-items: center; gap: 10px; padding: 11px 12px; background: var(--raise); box-shadow: inset 0 0 0 1px var(--line-2); } .slim:hover { box-shadow: inset 0 0 0 1px var(--ink-3); }
 </style>

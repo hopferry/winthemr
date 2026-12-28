@@ -19,7 +19,7 @@ for (const [width, height] of SIZES) for (const mode of ['light', 'dark'] as con
         const out: string[] = [];
         if (document.documentElement.scrollWidth > innerWidth || document.documentElement.scrollHeight > innerHeight) out.push('the page scrolls');
         for (const el of document.querySelectorAll('button, input, select, label, h1, h2, h3, p')) {
-          const r = el.getBoundingClientRect(), box = el.closest('.scroll, .grid, .strip, .hi, [role=dialog]')?.getBoundingClientRect();
+          const r = el.getBoundingClientRect(), box = el.closest('.scroll, .grid, .strip, .hi, dialog, [role=dialog]')?.getBoundingClientRect();
           if (r.width && !el.closest('.over, .handles') && (r.right > innerWidth + 1 || r.left < -1) && !el.closest('.strip')) out.push(`outside: ${el.tagName} ${el.textContent?.trim().slice(0, 40)}`);
           if (r.width && box && el.matches('.panel button, .panel input, .panel select') && r.right > box.right + 1) out.push(`cut off: ${el.tagName} ${el.getAttribute('aria-label') ?? el.textContent?.trim().slice(0, 40)}`);
         }

@@ -71,9 +71,9 @@
 </Popover>
 
 <style>
-  .word { font-weight: 700; padding: 2px 5px 1px; margin: 0 1px; border-radius: 6px; background: linear-gradient(var(--sun), var(--sun)) 5px calc(100% - 1px) / calc(100% - 10px) 2.5px no-repeat; transition: background-size .16s var(--ease); }
-  :global(.slot):hover .word { background-size: calc(100% - 10px) calc(100% - 2px); color: var(--on-sun); }
-  .extra { font-weight: 550; font-size: 12.5px; color: var(--ink-2); background-size: calc(100% - 10px) 1px; }
+  .word { font-weight: 700; padding: 2px 2px 1px; border-radius: 6px; background: linear-gradient(var(--sun), var(--sun)) 2px calc(100% - 1px) / calc(100% - 4px) 2.5px no-repeat; transition: background-size .16s var(--ease); }
+  :global(.slot):hover .word { background-size: 100% 100%; color: var(--on-sun); }
+  .extra { font-weight: 550; font-size: 12.5px; color: var(--ink-2); background-size: calc(100% - 4px) 1px; margin-left: 5px; }
   .missing { color: var(--bad); }
   :global(.slot) { display: inline; line-height: 1.5; }
   .options { display: grid; max-height: 290px; margin: -4px; } .options button { padding: 7px 9px; border-radius: 8px; font-weight: 600; } .options button:hover { background: var(--hover); } .options .on { background: var(--sun); color: var(--on-sun); } .options .on small { color: inherit; } .options small { display: block; font-weight: 450; } .options p { padding: 6px; }

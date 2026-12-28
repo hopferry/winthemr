@@ -32,15 +32,15 @@
     </Popover>
   </div>
 
-  <div class="line"><b>When</b><div>{#each rule.when as w, i (w)}<p>{#if i}<em>or</em> {/if}<Words part="Trigger" value={said(w)} {cast} />{#if rule.when.length > 1}{@render drop('Remove this', () => rule.when.splice(i, 1))}{/if}</p>{/each}<AddWord part="Trigger" {cast} {who} quiet={rule.when.length > 0} label={rule.when.length ? 'or when…' : 'Choose when'} onadd={(v) => rule.when.push(v as never)} /></div></div>
-  <div class="line"><b>if</b><div>
+  <div class="line"><b>When</b><div>{#each rule.when as w, i (w)}<p>{#if i}<em>or</em> {/if}<Words part="Trigger" value={said(w)} {cast} />{#if rule.when.length > 1}{@render drop('Remove this', () => rule.when.splice(i, 1))}{/if}{#if i === rule.when.length - 1}<AddWord part="Trigger" {cast} {who} mini label="or when…" onadd={(v) => rule.when.push(v as never)} />{/if}</p>{:else}<AddWord part="Trigger" {cast} {who} label="Choose when" onadd={(v) => rule.when.push(v as never)} />{/each}</div></div>
+  {#if rule.onlyIf.length}<div class="line"><b>if</b><div>
     {#each rule.onlyIf as c, i (c)}<p>{#if i}<em>and</em> {/if}
       {#if c.type === 'any'}{#each c.any as o, j (o)}{#if j}<em> or </em>{/if}<Words part="Condition" value={said(o)} {cast} />{/each}
       {:else}<button type="button" class="not" aria-pressed={c.type === 'not'} title={c.type === 'not' ? 'Make it “is”' : 'Make it “is not”'} onclick={() => flip(i)}>{c.type === 'not' ? 'not:' : 'yes:'}</button> <Words part="Condition" value={said(c.type === 'not' ? c.not : c)} {cast} />{/if}
-      {@render drop('Remove this', () => rule.onlyIf.splice(i, 1))}</p>{/each}
-    <AddWord part="Condition" {cast} quiet label={rule.onlyIf.length ? 'and…' : 'always, or only if…'} onadd={(v) => rule.onlyIf.push(v as never)} /></div></div>
-  <div class="line"><b>{rule.pickOne && rule.run.length > 1 ? 'one of' : 'do'}</b><div>{#each rule.run as s, i (s)}<p>{#if s.after > 0 || i > 0}{const wait = $derived({ type: 'wait', get after() { return s.after; }, set after(v) { s.after = v; } } as unknown as Said)}{@render after(wait, s.after)}{/if}<Words part="Do" value={said(s.do)} {cast} />{@render drop('Remove this', () => rule.run.splice(i, 1))}</p>{/each}
-    <AddWord part="Do" {cast} {who} quiet={rule.run.length > 0} label={rule.run.length ? 'and…' : 'Choose what happens'} onadd={(v) => rule.run.push({ after: 0, do: v } as never)} /></div></div>
+      {#if i === rule.onlyIf.length - 1}<AddWord part="Condition" {cast} mini label="and…" onadd={(v) => rule.onlyIf.push(v as never)} />{/if}{@render drop('Remove this', () => rule.onlyIf.splice(i, 1))}</p>{/each}</div></div>{/if}
+  <div class="line"><b>{rule.pickOne && rule.run.length > 1 ? 'either' : 'do'}</b><div>{#each rule.run as s, i (s)}<p>{#if s.after > 0 || i > 0}{const wait = $derived({ type: 'wait', get after() { return s.after; }, set after(v) { s.after = v; } } as unknown as Said)}{@render after(wait, s.after)}{/if}<Words part="Do" value={said(s.do)} {cast} />{@render drop('Remove this', () => rule.run.splice(i, 1))}</p>{/each}
+    {#if !rule.run.length}<AddWord part="Do" {cast} {who} label="Choose what happens" onadd={(v) => rule.run.push({ after: 0, do: v } as never)} />{/if}</div></div>
+  {#if rule.run.length || !rule.onlyIf.length}<div class="more">{#if rule.run.length}<AddWord part="Do" {cast} {who} quiet label={rule.pickOne ? 'or do…' : 'and do…'} onadd={(v) => rule.run.push({ after: 0, do: v } as never)} />{/if}{#if !rule.onlyIf.length}<AddWord part="Condition" {cast} quiet label="only if…" onadd={(v) => rule.onlyIf.push(v as never)} />{/if}</div>{/if}
 </article>
 
 {#snippet after(wait: Said, seconds: number)}<SlotWord gap={{ as: 'number', min: 0, max: 60, step: 0.1, unit: 's' }} value={wait} key="after" cast={cast} label={seconds > 0 ? `after ${seconds} s` : 'and at once'} extra />{/snippet}
@@ -49,10 +49,11 @@
   article { position: relative; padding: 10px 10px 8px 12px; border-radius: var(--r-l); background: var(--raise); box-shadow: inset 0 0 0 1px var(--line); }
   .off { opacity: .6; }
   .tools { position: absolute; right: 5px; top: 5px; display: flex; align-items: center; z-index: 1; }
-  .line { display: grid; grid-template-columns: 42px minmax(0, 1fr); align-items: baseline; }
+  .line { display: grid; grid-template-columns: 50px minmax(0, 1fr); align-items: baseline; }
   .line > b { font: 750 13px/2 var(--display); }
-  .line:first-of-type > div { padding-right: 52px; }
-  p { overflow-wrap: anywhere; } em { font-style: normal; color: var(--ink-2); }
-  .x { vertical-align: middle; width: 20px; height: 20px; margin-left: 3px; border-radius: 6px; display: inline-grid; place-items: center; color: var(--ink-3); opacity: 0; } p:hover .x, .x:focus-visible { opacity: 1; } .x:hover { background: var(--hover); color: var(--bad); }
+  .line:first-of-type > div { padding-right: 46px; }
+  .more { display: flex; gap: 2px; margin: 2px 0 0 40px; }
+  p { position: relative; padding-right: 20px; overflow-wrap: anywhere; } em { font-style: normal; color: var(--ink-2); }
+  .x { position: absolute; right: 0; top: 4px; width: 20px; height: 20px; border-radius: 6px; display: inline-grid; place-items: center; color: var(--ink-3); opacity: 0; } p:hover .x, .x:focus-visible { opacity: 1; } .x:hover { background: var(--hover); color: var(--bad); }
   .not { color: var(--ink-2); padding: 0 2px; border-radius: 5px; } .not:hover { background: var(--hover); color: var(--ink); } .not[aria-pressed='true'] { color: var(--bad); font-weight: 700; }
 </style>
