@@ -47,8 +47,9 @@ function Test-Look([string]$Look, [string]$Shot) {
   Check "$Look is on the desktop" ($change -gt 15) "(average change $change)"
   [void](Run "$dir\winthemr-hook.exe" @('status') 20)
   $hook = Get-Content "$Out\last.txt" -Raw | ConvertFrom-Json
-  $wanted = $theme.taskbar.styled -eq $true
-  Check "${Look}: taskbar styling is $(if ($wanted) { 'on' } else { 'off' })" ($hook.explorer.attached -eq $wanted)
+  # Painted icons need the hook too, also on an otherwise normal taskbar.
+  $wanted = $theme.taskbar.styled -eq $true -or ($theme.icons.pack -and $theme.icons.pack.taskbar -ne $false)
+  Check "${Look}: the taskbar hook is $(if ($wanted) { 'on' } else { 'off' })" ($hook.explorer.attached -eq $wanted)
 }
 function Save-Look([string]$Name) { Clear-Desktop; Set-Start $false; Start-Sleep 1; Save-Screenshot "$Out\$Name.png" }
 
@@ -91,6 +92,11 @@ foreach ($part in 'explorer', 'start') {
   if (-not $styled.$part.attached) { "  note  $part was not styled by this look"; continue }
   for ($i = 0; $i -lt 15 -and -not ($now = Get-Hook).$part.attached; $i++) { Start-Sleep 1 }
   Check "the style of $part comes back after a crash" ($now.$part.attached -and $now.$part.pid -ne $styled.$part.pid) "(process $($styled.$part.pid) -> $($now.$part.pid))"
+}
+if ($script:bad) { # uninstalling removes these
+  Get-Hook | ConvertTo-Json -Depth 6
+  Get-ChildItem "$env:LOCALAPPDATA\WinThemr\hook\disabled*" -ErrorAction SilentlyContinue | ForEach-Object { "$($_.Name): $(Get-Content $_ -Raw)" }
+  Get-ChildItem "$env:LOCALAPPDATA\WinThemr" -Recurse -Filter *.log -ErrorAction SilentlyContinue | ForEach-Object { "--- $($_.Name)"; Get-Content $_ -Tail 40 }
 }
 $explorer = (Get-Process explorer | Sort-Object StartTime | Select-Object -First 1).Id
 Save-Look '03-after-crash'

@@ -104,14 +104,17 @@ fn watch(answer: &[u8]) {
         let mut watched = WATCHED.lock().unwrap();
         if watched.contains(&pid) { continue; }
         // SAFETY: the handle is ours and closed once, by the thread that waits on it.
-        let Ok(process) = (unsafe { OpenProcess(PROCESS_SYNCHRONIZE, false, pid) }) else { continue };
+        let process = match unsafe { OpenProcess(PROCESS_SYNCHRONIZE, false, pid) } {
+            Ok(p) => p,
+            Err(e) => { crate::log!("cannot wait for shell process {pid}: {e}"); continue; }
+        };
         watched.push(pid);
         let process = process.0 as usize;
         std::thread::spawn(move || {
             let process = windows::Win32::Foundation::HANDLE(process as _);
             unsafe { WaitForSingleObject(process, INFINITE); let _ = CloseHandle(process); }
             WATCHED.lock().unwrap().retain(|p| *p != pid);
-            crate::log!("a styled part of the shell ended; styling the new one");
+            crate::log!("shell process {pid} ended; styling the new one");
             for _ in 0..6 {
                 std::thread::sleep(Duration::from_secs(2));
                 let _turn = TURN.lock().unwrap();

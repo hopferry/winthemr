@@ -12,6 +12,11 @@ public static class WtDesktop {
   public static bool StartOpen() { var s = new System.Text.StringBuilder(99); GetClassName(GetForegroundWindow(), s, 99); return s.ToString() == "Windows.UI.Core.CoreWindow"; }
 }
 '@
+# ARM runners start an outdated WSL at any moment, and its console covers the desktop.
+$wsl = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\wsl.exe'
+try { New-Item -Force $wsl | Out-Null; Set-ItemProperty $wsl Debugger "$env:SystemRoot\System32\systray.exe" } catch { "WSL prompt not blocked: $_" }
+Get-Process wsl* -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+
 function Clear-Desktop {
   # Runners keep a console (x64) or the first-run privacy screen (ARM) on top.
   Get-Process WWAHost, UserOOBEBroker -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
