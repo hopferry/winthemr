@@ -53,7 +53,7 @@ const woods = scene('linocut-woods', {
 const HERON = { a: [1404, 49], b: [1466, 110], c: [1404, 171], d: [1325, 243], e: [1512, 300], f: [1566, 424], g: [1703, 390], h: [1775, 503], i: [1788, 644], j: [1339, 566], k: [1556, 709], l: [1526, 874] };
 const joined = (stars, pairs, [left, top], ink, gap = 24) => pairs.split(' ').map(([p, q]) => {
   const [x, y] = stars[p], [u, v] = stars[q], long = Math.hypot(u - x, v - y) - gap * 2;
-  return shape([(x + u) / 2 - left - long / 2, (y + v) / 2 - top - 1, long, 2.4], ink, 1, { rotation: +(Math.atan2(v - y, u - x) * 180 / Math.PI).toFixed(2) });
+  return shape([(x + u) / 2 - left - long / 2, (y + v) / 2 - top - 1.75, long, 3.5], ink, 1.75, { rotation: +(Math.atan2(v - y, u - x) * 180 / Math.PI).toFixed(2) });
 });
 const fade = (actorId, to, seconds, after = 0) => step({ type: 'tween', actor: actorId, property: 'opacity', to, seconds, ease: 'smooth' }, after);
 /** Figure, its place, its size, and the printed star that calls it. */
@@ -61,7 +61,7 @@ const FIGURES = [['hare', 850, 470, 478, 286, 723, 293], ['carp', 800, 960, 392,
 const atlas = scene('star-atlas', {
   actors: [
     ...FIGURES.flatMap(([name, x, y, w, h, sx, sy]) => [actor(name, [x, y, w, h], still('star-atlas', name), { z: 5, opacity: 0 }), actor(`star-of-the-${name}`, [sx, sy + 32, 64, 64], { type: 'area' }, { z: 20, hover: { scale: 1 } })]),
-    actor('lines', [1560, 900, 520, 880], { type: 'layers', layers: joined(HERON, 'ab bc cd de eg gh hi ef fk kl fj', [1300, 20], '#EFE0BC') }, { z: 6, opacity: 0 }),
+    actor('lines', [1560, 900, 520, 880], { type: 'layers', layers: joined(HERON, 'ab bc cd de eg gh hi ef fk kl fj', [1300, 20], '#FFF1CC') }, { z: 6, opacity: 0 }),
     actor('heron', [1560, 620, 470, 400], { type: 'area' }, { z: 10, hover: { scale: 1 } }),
   ],
   rules: [

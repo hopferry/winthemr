@@ -4,6 +4,7 @@ import { completeTheme, type Theme } from '$lib/model';
 import { SampleData } from '$lib/render/data';
 import { DesktopPainter, SHOW_ALL, type Show } from '$lib/render/desktop';
 import { assets } from '$lib/render/images';
+import { loaded, type Player } from '$lib/scene/runner';
 import { knowPacks } from '$lib/render/packs';
 
 export interface Job { theme: Partial<Theme>; width: number; height: number; scale: number; show?: Partial<Show>; mouse?: { x: number; y: number } }
@@ -26,4 +27,28 @@ export async function paint(job: Job): Promise<HTMLCanvasElement> {
   p.destroy();
   return canvas;
 }
-Object.assign(globalThis, { paint });
+/** A moving desktop: one canvas for each of `times` (seconds), with the pointer resting at `job.mouse`. */
+export async function film(job: Job, times: number[]): Promise<HTMLCanvasElement[]> {
+  await paint(job); // loads the pictures
+  await loaded();
+  play(job, times); // asks for the pictures that only show up later
+  await new Promise((done) => setTimeout(done, 1500));
+  return play(job, times);
+}
+function play(job: Job, times: number[]): HTMLCanvasElement[] {
+  const canvas = document.createElement('canvas'), p = new DesktopPainter(canvas, data), out: HTMLCanvasElement[] = [];
+  p.destroy(); // off the shared clock: this one runs on its own
+  const start = performance.now() / 1000;
+  Object.assign(p, { theme: completeTheme(job.theme).value, w: job.width, h: job.height, shaderWidth: job.width * job.scale, show: { ...SHOW_ALL, mouse: false, ...job.show }, mouse: job.mouse ?? null });
+  p.resize(job.width * job.scale, job.height * job.scale);
+  for (let i = 0, t = 0; i < times.length; t += 0.1) {
+    p.tick(start + t);
+    // The studio passes the pointer on itself; the stage fills the picture.
+    if (job.mouse) (p as unknown as { player: Player | null }).player?.move(job.mouse.x * 1920 / job.width, job.mouse.y * 1080 / job.height);
+    if (t < times[i]) continue;
+    const copy = document.createElement('canvas'); copy.width = canvas.width; copy.height = canvas.height;
+    copy.getContext('2d')!.drawImage(canvas, 0, 0); out.push(copy); i++;
+  }
+  return out;
+}
+Object.assign(globalThis, { paint, film });

@@ -1,0 +1,24 @@
+{
+ "id": "riso-club",
+ "name": "Riso Club",
+ "description": "A happy little band, printed in three loud inks.",
+ "tags": [
+  "light",
+  "music",
+  "bold",
+  "moving"
+ ],
+ "wallpaper": {
+  "type": "scene",
+  "background": "builtin:image/riso-club/wallpaper",
+  "actors": [
+   {"id": "stork", "x": 850, "y": 1004, "width": 510, "height": 534, "look": {"type": "picture", "asset": "builtin:image/riso-club/stork"}, "z": 3, "tags": ["band"], "hover": {"scale": 1.02}, "moves": [{"type": "loop", "kind": "sway", "amount": 2, "seconds": 2.6}, {"type": "dance", "amount": 34}]},
+   {"id": "rabbit", "x": 1165, "y": 1012, "width": 478, "height": 548, "look": {"type": "picture", "asset": "builtin:image/riso-club/rabbit"}, "z": 4, "tags": ["band"], "hover": {"scale": 1.02}, "moves": [{"type": "loop", "kind": "sway", "amount": 3, "seconds": 1.9}, {"type": "dance", "amount": 34}]},
+   {"id": "bear", "x": 1690, "y": 1006, "width": 500, "height": 592, "look": {"type": "picture", "asset": "builtin:image/riso-club/bear"}, "z": 2, "tags": ["band"], "hover": {"scale": 1.02}, "moves": [{"type": "loop", "kind": "sway", "amount": 1.6, "seconds": 3.1}, {"type": "dance", "amount": 34}]},
+   {"id": "dog", "x": 1425, "y": 1016, "width": 452, "height": 540, "look": {"type": "picture", "asset": "builtin:image/riso-club/dog"}, "z": 5, "tags": ["band"], "hover": {"scale": 1.02}, "moves": [{"type": "loop", "kind": "sway", "amount": 3.2, "seconds": 2.2}, {"type": "dance", "amount": 34}]}
+  ],
+  "rules": [
+   {"name": "Encore", "when": [{"type": "click", "actor": "band"}], "cooldown": 0.4, "run": [{"after": 0, "do": {"type": "burst", "actor": "band", "style": "notes", "colors": ["#FFE800", "#FF48A0", "#FFFFFF"]}}]}
+  ]
+ }
+}

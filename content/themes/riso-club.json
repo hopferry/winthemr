@@ -1,0 +1,121 @@
+{
+ "format": 1,
+ "meta": {
+  "id": "riso-club",
+  "name": "Riso Club",
+  "author": "WinThemr",
+  "description": "A happy little band, printed in three loud inks.",
+  "version": "1.0.0",
+  "tags": [
+   "light",
+   "music",
+   "bold",
+   "moving"
+  ],
+  "preview": "builtin:preview/theme/riso-club"
+ },
+ "palette": {
+  "accent": "#FFE800",
+  "accent2": "#FF7DBB",
+  "bg": "#0F3FE0",
+  "surface": "#FFF6EC",
+  "text": "#FFFFFF",
+  "muted": "#D6DFFF"
+ },
+ "wallpapers": [
+  {
+   "source": {"type": "scene", "background": "builtin:image/riso-club/wallpaper", "actors": [{"id": "stork", "x": 850, "y": 1004, "width": 510, "height": 534, "look": {"type": "picture", "asset": "builtin:image/riso-club/stork"}, "z": 3, "tags": ["band"], "hover": {"scale": 1.02}, "moves": [{"type": "loop", "kind": "sway", "amount": 2, "seconds": 2.6}, {"type": "dance", "amount": 34}]}, {"id": "rabbit", "x": 1165, "y": 1012, "width": 478, "height": 548, "look": {"type": "picture", "asset": "builtin:image/riso-club/rabbit"}, "z": 4, "tags": ["band"], "hover": {"scale": 1.02}, "moves": [{"type": "loop", "kind": "sway", "amount": 3, "seconds": 1.9}, {"type": "dance", "amount": 34}]}, {"id": "bear", "x": 1690, "y": 1006, "width": 500, "height": 592, "look": {"type": "picture", "asset": "builtin:image/riso-club/bear"}, "z": 2, "tags": ["band"], "hover": {"scale": 1.02}, "moves": [{"type": "loop", "kind": "sway", "amount": 1.6, "seconds": 3.1}, {"type": "dance", "amount": 34}]}, {"id": "dog", "x": 1425, "y": 1016, "width": 452, "height": 540, "look": {"type": "picture", "asset": "builtin:image/riso-club/dog"}, "z": 5, "tags": ["band"], "hover": {"scale": 1.02}, "moves": [{"type": "loop", "kind": "sway", "amount": 3.2, "seconds": 2.2}, {"type": "dance", "amount": 34}]}], "rules": [{"name": "Encore", "when": [{"type": "click", "actor": "band"}], "cooldown": 0.4, "run": [{"after": 0, "do": {"type": "burst", "actor": "band", "style": "notes", "colors": ["#FFE800", "#FF48A0", "#FFFFFF"]}}]}]}
+  }
+ ],
+ "widgets": [
+  {
+   "id": "poster",
+   "name": "Day Poster",
+   "width": 620,
+   "height": 190,
+   "anchor": "topLeft",
+   "x": 140,
+   "y": 70,
+   "rotation": -4,
+   "clickThrough": true,
+   "layers": [{"x": 0, "y": 0, "width": 620, "height": 126, "content": {"type": "text", "text": "{date:dddd}", "style": {"font": "Shrikhand", "size": 100, "weight": 400, "italic": false, "fill": {"type": "solid", "color": "$accent"}, "align": "left", "valign": "middle", "letterSpacing": 0, "glow": 0}}}, {"x": 6, "y": 126, "width": 614, "height": 52, "content": {"type": "text", "text": "{date:d MMMM}, {time:H:mm}", "style": {"font": "Shrikhand", "size": 34, "weight": 400, "italic": false, "fill": {"type": "solid", "color": "$text"}, "align": "left", "valign": "middle", "letterSpacing": 0, "glow": 0}}}]
+  },
+  {
+   "id": "record-sleeve",
+   "name": "Record Sleeve",
+   "width": 344,
+   "height": 406,
+   "layers": [{"x": 26, "y": 14, "width": 292, "height": 292, "shadow": {"color": "#00000070", "blur": 26, "x": 0, "y": 12}, "onClick": {"type": "media", "command": "playPause"}, "content": {"type": "image", "asset": "{media.art|builtin:image/widget/sleeve}", "fit": "cover", "radius": 1}, "visible": "{media.present}"}, {"x": 26, "y": 14, "width": 292, "height": 292, "content": {"type": "image", "asset": "builtin:image/widget/sleeve-wear", "fit": "cover", "radius": 0}, "visible": "{media.present}"}, {"x": 56, "y": 132, "width": 56, "height": 56, "hoverOnly": true, "onClick": {"type": "media", "command": "previous"}, "shadow": {"color": "#000000B3", "blur": 14, "x": 0, "y": 1}, "content": {"type": "icon", "glyph": "E892", "color": "#FFFFFF"}, "visible": "{media.present}"}, {"x": 138, "y": 126, "width": 68, "height": 68, "hoverOnly": true, "onClick": {"type": "media", "command": "playPause"}, "shadow": {"color": "#000000B3", "blur": 14, "x": 0, "y": 1}, "content": {"type": "icon", "glyph": "{media.playing:E769/E768}", "color": "#FFFFFF"}, "visible": "{media.present}"}, {"x": 228, "y": 132, "width": 56, "height": 56, "hoverOnly": true, "onClick": {"type": "media", "command": "next"}, "shadow": {"color": "#000000B3", "blur": 14, "x": 0, "y": 1}, "content": {"type": "icon", "glyph": "E893", "color": "#FFFFFF"}, "visible": "{media.present}"}, {"x": 26, "y": 322, "width": 292, "height": 36, "content": {"type": "text", "text": "{media.title}", "style": {"font": "Shrikhand", "size": 26, "weight": 700, "italic": false, "fill": {"type": "solid", "color": "$text"}, "align": "left", "valign": "middle", "letterSpacing": 0, "glow": 0}}, "visible": "{media.present}"}, {"x": 26, "y": 358, "width": 292, "height": 30, "content": {"type": "text", "text": "{media.artist}", "style": {"font": "Shrikhand", "size": 19, "weight": 300, "italic": false, "fill": {"type": "solid", "color": "$text"}, "align": "left", "valign": "middle", "letterSpacing": 0, "glow": 0}}, "visible": "{media.present}"}],
+   "anchor": "bottomLeft",
+   "x": 118,
+   "y": -76,
+   "scale": 0.8
+  }
+ ],
+ "taskbar": {
+  "styled": true,
+  "mode": "full",
+  "background": {
+   "type": "solid",
+   "color": "#0A2FB3F0"
+  },
+  "text": "$text",
+  "indicator": "line",
+  "indicatorColor": "$accent"
+ },
+ "mouse": {
+  "cursors": {
+   "builtin": "facet",
+   "fill": "#FFE800",
+   "outline": "#0A1E78"
+  }
+ },
+ "windows": {
+  "accent": "#D61F79",
+  "darkApps": true,
+  "darkSystem": true,
+  "transparency": true
+ },
+ "sounds": {
+  "pack": "retro"
+ },
+ "terminal": {
+  "background": "#0A1E78",
+  "foreground": "#FFF6EC",
+  "cursor": "#FFE800",
+  "selection": "#2A46C8",
+  "ansi": [
+   "#142B94",
+   "#FF82BE",
+   "#8FE388",
+   "#FFE800",
+   "#8FB2FF",
+   "#FF9BD0",
+   "#7FE3F0",
+   "#E6EBFF",
+   "#7C90E0",
+   "#FFA5D2",
+   "#B2F0AC",
+   "#FFF06B",
+   "#B0C9FF",
+   "#FFBDE0",
+   "#A9EFF7",
+   "#FFFFFF"
+  ],
+  "font": "Cascadia Mono"
+ },
+ "icons": {
+  "pack": {
+   "builtin": "builtin:iconpack/riso-club"
+  }
+ },
+ "lockScreen": {
+  "image": "builtin:image/riso-club/wallpaper"
+ },
+ "hotkeys": [
+  {
+   "keys": "Ctrl+Alt+W",
+   "action": {"type": "system", "command": "studio"}
+  }
+ ]
+}

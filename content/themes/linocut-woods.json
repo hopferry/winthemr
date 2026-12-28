@@ -1,0 +1,109 @@
+{
+ "format": 1,
+ "meta": {
+  "id": "linocut-woods",
+  "name": "Linocut Woods",
+  "author": "WinThemr",
+  "description": "A winter wood in two inks. Wait for the fox.",
+  "version": "1.0.0",
+  "tags": [
+   "light",
+   "craft",
+   "nature",
+   "moving"
+  ],
+  "preview": "builtin:preview/theme/linocut-woods"
+ },
+ "palette": {
+  "accent": "#B9471B",
+  "accent2": "#2B3B52",
+  "bg": "#F1EFEB",
+  "surface": "#FFFFFF",
+  "text": "#25324A",
+  "muted": "#566076"
+ },
+ "wallpapers": [
+  {
+   "source": {"type": "scene", "background": "builtin:image/linocut-woods/wallpaper", "actors": [{"id": "fox", "x": 900, "y": 962, "width": 300, "height": 222, "look": {"type": "sprite", "asset": "builtin:image/linocut-woods/fox", "columns": 4, "rows": 2, "animations": {"walk": {"frames": [0, 1, 2, 3], "fps": 7}, "idle": {"frames": [5, 5, 5, 5, 5, 4, 4, 6, 6, 4], "fps": 0.45}, "sleep": {"frames": [7], "fps": 1}}}, "z": 20, "hover": {"scale": 1}}, {"id": "crow", "x": -220, "y": 420, "width": 210, "height": 190, "look": {"type": "sprite", "asset": "builtin:image/linocut-woods/crow", "columns": 4, "rows": 1, "animations": {"walk": {"frames": [0, 1, 2, 3], "fps": 6}, "idle": {"frames": [0, 1, 2, 3], "fps": 6}}}, "z": 30}], "rules": [{"name": "The fox goes, and comes back", "when": [{"type": "every", "seconds": 170, "vary": 90}, {"type": "click", "actor": "fox"}], "cooldown": 110, "run": [{"after": 0, "do": {"type": "moveTo", "actor": "fox", "x": 2150, "y": 985, "seconds": 11, "ease": "linear"}}, {"after": 70, "do": {"type": "moveTo", "actor": "fox", "x": -260, "y": 975, "seconds": 0}}, {"after": 72, "do": {"type": "moveTo", "actor": "fox", "x": 900, "y": 962, "seconds": 11, "ease": "linear"}}]}, {"name": "A crow crosses", "when": [{"type": "every", "seconds": 65, "vary": 80}], "run": [{"after": 0, "do": {"type": "moveTo", "actor": "crow", "x": 2160, "y": 250, "seconds": 15, "ease": "linear"}}, {"after": 16, "do": {"type": "moveTo", "actor": "crow", "x": -220, "y": 420, "seconds": 0}}]}]}
+  }
+ ],
+ "widgets": [
+  {
+   "id": "almanac",
+   "name": "Almanac",
+   "width": 420,
+   "height": 250,
+   "anchor": "topLeft",
+   "x": 360,
+   "y": 44,
+   "clickThrough": true,
+   "layers": [{"x": 0, "y": 0, "width": 420, "height": 60, "content": {"type": "text", "text": "{date:dddd}", "style": {"font": "Grenze Gotisch", "size": 48, "weight": 500, "italic": false, "fill": {"type": "solid", "color": "$text"}, "align": "left", "valign": "middle", "letterSpacing": 0, "glow": 0}}}, {"x": 0, "y": 44, "width": 300, "height": 178, "content": {"type": "text", "text": "{date:d}", "style": {"font": "Grenze Gotisch", "size": 176, "weight": 600, "italic": false, "fill": {"type": "solid", "color": "$accent"}, "align": "left", "valign": "middle", "letterSpacing": -4, "glow": 0}}}, {"x": 0, "y": 206, "width": 420, "height": 40, "content": {"type": "text", "text": "{date:MMMM}, {time:H:mm}", "style": {"font": "Grenze Gotisch", "size": 29, "weight": 400, "italic": false, "fill": {"type": "solid", "color": "$text"}, "align": "left", "valign": "middle", "letterSpacing": 0, "glow": 0}}}]
+  }
+ ],
+ "taskbar": {
+  "styled": true,
+  "mode": "full",
+  "background": {
+   "type": "solid",
+   "color": "#F4F2EEF2"
+  },
+  "text": "$text",
+  "indicator": "line",
+  "indicatorColor": "$accent"
+ },
+ "mouse": {
+  "cursors": {
+   "builtin": "nib",
+   "fill": "#FFFFFF",
+   "outline": "#25324A"
+  }
+ },
+ "windows": {
+  "accent": "$accent",
+  "darkApps": false,
+  "darkSystem": false,
+  "transparency": true
+ },
+ "sounds": {
+  "pack": "wood"
+ },
+ "terminal": {
+  "background": "#F5F3EF",
+  "foreground": "#25324A",
+  "cursor": "#B9471B",
+  "selection": "#D5D9E0",
+  "ansi": [
+   "#25324A",
+   "#A83A22",
+   "#3F6B4F",
+   "#80601C",
+   "#2F5D8C",
+   "#7B4A72",
+   "#2D6A70",
+   "#5C6476",
+   "#566076",
+   "#B9471B",
+   "#47744F",
+   "#806220",
+   "#3D6A9A",
+   "#85557C",
+   "#34727A",
+   "#25324A"
+  ],
+  "font": "Cascadia Mono"
+ },
+ "icons": {
+  "pack": {
+   "builtin": "builtin:iconpack/linocut-woods"
+  }
+ },
+ "lockScreen": {
+  "image": "builtin:image/linocut-woods/wallpaper"
+ },
+ "hotkeys": [
+  {
+   "keys": "Ctrl+Alt+W",
+   "action": {"type": "system", "command": "studio"}
+  }
+ ]
+}

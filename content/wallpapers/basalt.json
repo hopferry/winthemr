@@ -1,0 +1,15 @@
+{
+ "id": "basalt",
+ "name": "Basalt",
+ "description": "Dark stone with one vein of quartz.",
+ "tags": [
+  "dark",
+  "calm",
+  "clean",
+  "still"
+ ],
+ "wallpaper": {
+  "type": "image",
+  "asset": "builtin:image/basalt/wallpaper"
+ }
+}

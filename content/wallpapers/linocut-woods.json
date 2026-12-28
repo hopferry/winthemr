@@ -1,0 +1,23 @@
+{
+ "id": "linocut-woods",
+ "name": "Linocut Woods",
+ "description": "A winter wood in two inks. Wait for the fox.",
+ "tags": [
+  "light",
+  "craft",
+  "nature",
+  "moving"
+ ],
+ "wallpaper": {
+  "type": "scene",
+  "background": "builtin:image/linocut-woods/wallpaper",
+  "actors": [
+   {"id": "fox", "x": 900, "y": 962, "width": 300, "height": 222, "look": {"type": "sprite", "asset": "builtin:image/linocut-woods/fox", "columns": 4, "rows": 2, "animations": {"walk": {"frames": [0, 1, 2, 3], "fps": 7}, "idle": {"frames": [5, 5, 5, 5, 5, 4, 4, 6, 6, 4], "fps": 0.45}, "sleep": {"frames": [7], "fps": 1}}}, "z": 20, "hover": {"scale": 1}},
+   {"id": "crow", "x": -220, "y": 420, "width": 210, "height": 190, "look": {"type": "sprite", "asset": "builtin:image/linocut-woods/crow", "columns": 4, "rows": 1, "animations": {"walk": {"frames": [0, 1, 2, 3], "fps": 6}, "idle": {"frames": [0, 1, 2, 3], "fps": 6}}}, "z": 30}
+  ],
+  "rules": [
+   {"name": "The fox goes, and comes back", "when": [{"type": "every", "seconds": 170, "vary": 90}, {"type": "click", "actor": "fox"}], "cooldown": 110, "run": [{"after": 0, "do": {"type": "moveTo", "actor": "fox", "x": 2150, "y": 985, "seconds": 11, "ease": "linear"}}, {"after": 70, "do": {"type": "moveTo", "actor": "fox", "x": -260, "y": 975, "seconds": 0}}, {"after": 72, "do": {"type": "moveTo", "actor": "fox", "x": 900, "y": 962, "seconds": 11, "ease": "linear"}}]},
+   {"name": "A crow crosses", "when": [{"type": "every", "seconds": 65, "vary": 80}], "run": [{"after": 0, "do": {"type": "moveTo", "actor": "crow", "x": 2160, "y": 250, "seconds": 15, "ease": "linear"}}, {"after": 16, "do": {"type": "moveTo", "actor": "crow", "x": -220, "y": 420, "seconds": 0}}]}
+  ]
+ }
+}

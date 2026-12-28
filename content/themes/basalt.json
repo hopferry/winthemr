@@ -1,0 +1,97 @@
+{
+ "format": 1,
+ "meta": {
+  "id": "basalt",
+  "name": "Basalt",
+  "author": "WinThemr",
+  "description": "Dark stone with one vein of quartz.",
+  "version": "1.0.0",
+  "tags": [
+   "dark",
+   "calm",
+   "clean",
+   "still"
+  ],
+  "preview": "builtin:preview/theme/basalt"
+ },
+ "palette": {
+  "accent": "#C9973F",
+  "accent2": "#8D979E",
+  "bg": "#24272A",
+  "surface": "#2E3235",
+  "text": "#ECEDED",
+  "muted": "#A9AFB2"
+ },
+ "wallpapers": [
+  {
+   "source": {"type": "image", "asset": "builtin:image/basalt/wallpaper"}
+  }
+ ],
+ "widgets": [],
+ "taskbar": {
+  "styled": true,
+  "mode": "full",
+  "background": {
+   "type": "solid",
+   "color": "#1D2022EB"
+  },
+  "text": "$text",
+  "indicator": "line",
+  "indicatorColor": "$accent"
+ },
+ "mouse": {
+  "cursors": {
+   "builtin": "nimbus",
+   "fill": "#26292B",
+   "outline": "#E8E9E8"
+  }
+ },
+ "windows": {
+  "accent": "$accent",
+  "darkApps": true,
+  "darkSystem": true,
+  "transparency": true
+ },
+ "sounds": {
+  "pack": "wood"
+ },
+ "terminal": {
+  "background": "#202325",
+  "foreground": "#E4E5E4",
+  "cursor": "#C9973F",
+  "selection": "#454B50",
+  "ansi": [
+   "#2E3235",
+   "#D4776B",
+   "#8FB07C",
+   "#D6AE5E",
+   "#7FA3C4",
+   "#B794B8",
+   "#82B5B2",
+   "#C9CDCE",
+   "#747C81",
+   "#E8968B",
+   "#A9CB95",
+   "#EBC879",
+   "#9ABFE0",
+   "#D0AFD1",
+   "#9CD0CC",
+   "#F5F5F4"
+  ],
+  "font": "Cascadia Mono"
+ },
+ "icons": {
+  "pack": {
+   "builtin": "builtin:iconpack/basalt"
+  }
+ },
+ "lockScreen": {
+  "image": "builtin:image/basalt/wallpaper"
+ },
+ "hotkeys": [
+  {
+   "keys": "Ctrl+Alt+W",
+   "action": {"type": "system", "command": "studio"}
+  }
+ ]
+}
