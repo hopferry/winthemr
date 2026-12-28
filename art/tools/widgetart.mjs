@@ -63,7 +63,7 @@ const jobs = {
     }
     await save('sleeve-wear', await buffer(out), 640);
     // Songs without a cover get a painted one.
-    await sharp('art/raw/riso-club/key/out.png').extract({ left: 880, top: 181, width: 760, height: 760 }).resize(560).jpeg({ quality: 86, mozjpeg: true }).toFile(`${OUT}/sleeve.jpg`);
+    await sharp('art/raw/star-atlas/key/out.png').extract({ left: 860, top: 24, width: 740, height: 740 }).resize(560).jpeg({ quality: 86, mozjpeg: true }).toFile(`${OUT}/sleeve.jpg`);
   },
   async cassette() { await save('cassette', await buffer(cells(await sheet('cassette'), 1, 1)[0]), 760); },
   async frame() { await save('frame', await buffer(cells(await sheet('frame'), 1, 1)[0]), 760); },
