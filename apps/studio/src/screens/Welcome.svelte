@@ -45,7 +45,7 @@
   .hi :focus-visible { outline-color: currentColor; }
   .skip { position: absolute; right: 24px; top: 20px; padding: 8px 14px; border-radius: 10px; font-weight: 650; z-index: 1; } .skip:hover { background: color-mix(in srgb, currentColor 14%, transparent); }
   .one { display: grid; justify-items: start; gap: 22px; max-width: 900px; }
-  h1 { font-size: clamp(44px, 7.6vw, 116px); font-weight: 800; letter-spacing: -.025em; line-height: .88; } em { font-style: normal; display: inline-block; animation: wide 5s ease-in-out infinite alternate; transform-origin: left; } @keyframes wide { from { } to { } }
+  h1 { font-size: clamp(44px, 7.6vw, 116px); font-weight: 800; letter-spacing: -.025em; line-height: .95; padding-bottom: .1em; } em { font-style: normal; display: inline-block; animation: wide 5s ease-in-out infinite alternate; transform-origin: left; } @keyframes wide { from { font-weight: 500; } to { font-weight: 800; } }
   p { font-size: 18px; max-width: 46ch; color: var(--soft); font-weight: 500; } .go { background: var(--key); color: var(--on-key); min-width: 150px; } .go:hover { background: color-mix(in oklab, var(--key), var(--on-key) 14%) !important; }
   .two { display: grid; gap: clamp(16px, 3.4vh, 32px); justify-items: start; width: min(1080px, 100%); } .head { display: flex; align-items: center; gap: 20px; } .two h1 { font-size: clamp(32px, 4.6vw, 64px); }
   .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px 20px; width: 100%; max-width: calc((100vh - 290px) * 2.35); --ground: var(--bg); --focus: var(--fg); --line-2: color-mix(in srgb, var(--fg) 30%, transparent); }

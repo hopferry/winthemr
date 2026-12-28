@@ -14,8 +14,8 @@ const plays = (r: Rule) => r.run.some((s) => s.do.type === 'sound');
 export function changes(t: Theme): Change[] {
   const out: Change[] = [];
   const kinds: Record<string, string> = { color: 'a plain colour', gradient: 'a gradient', image: 'a picture', video: 'a video', shader: 'moving light', particles: 'moving particles', slideshow: 'a slideshow' };
-  if (t.wallpapers.length) out.push({ icon: 'image', title: 'Wallpaper', detail: list([...new Set(t.wallpapers.filter((w) => w.source.type !== 'scene').map((w) => kinds[w.source.type] ?? 'something new'))]) || 'a scene' });
-  for (const s of scenes(t)) out.push({ icon: 'scene', title: 'Scene', detail: `${count(s.actors.length, 'actor')}${s.pages.length > 1 ? ` on ${s.pages.length} pages` : ''}, ${s.animated ? (s.interactive ? 'moves, and you can play with it' : 'moves by itself') : s.interactive ? 'waits for your clicks' : 'a still picture'}` });
+  if (t.wallpapers.some((w) => w.source.type !== 'scene')) out.push({ icon: 'image', title: 'Wallpaper', detail: list([...new Set(t.wallpapers.filter((w) => w.source.type !== 'scene').map((w) => kinds[w.source.type] ?? 'something new'))]) });
+  for (const s of scenes(t)) out.push({ icon: 'scene', title: 'Living wallpaper', detail: `${count(s.actors.length, 'actor')}${s.pages.length > 1 ? ` on ${s.pages.length} pages` : ''}, ${s.animated ? (s.interactive ? 'moves, and you can play with it' : 'moves by itself') : s.interactive ? 'waits for your clicks' : 'a still picture'}` });
   if (t.widgets.length) out.push({ icon: 'widgets', title: count(t.widgets.length, 'widget'), detail: list(t.widgets.slice(0, 4).map((w) => w.name).concat(t.widgets.length > 4 ? [`${t.widgets.length - 4} more`] : [])) });
   const bar = t.taskbar;
   if (bar.styled || bar.alignment !== null || bar.autoHide !== null || bar.showSearch !== null || bar.showTaskView !== null || bar.showWidgetsButton !== null) out.push({ icon: 'taskbar', title: 'Taskbar', detail: bar.styled ? (bar.mode === 'hidden' ? 'hidden' : `new look, ${bar.mode}`) : 'a few settings' });
