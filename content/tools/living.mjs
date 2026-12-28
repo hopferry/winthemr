@@ -124,8 +124,8 @@ const tide = {
   ],
   light: [['05:30', '#0E1F4A6E'], ['07:00', '#FFB98022'], ['08:30', '#FFFFFF00'], ['17:00', '#FFD9A000'], ['19:00', '#FF9A5A30'], ['20:15', '#3A3A7A60'], ['21:30', '#0E1F4A6E']].map(([at, color]) => ({ at, color })),
   actors: [
-    // One film at four steps a second. Layers that drift by themselves would have a third of the screen painted anew for every frame.
-    actor('light', [1310, 720, 1060, 600], sheet(TP, 'light', 4, 6, { idle: [Array.from({ length: 24 }, (_, n) => n), 4] }), { z: 1, locked: true }),
+    // One film at three steps a second. Layers that drift by themselves would have a third of the screen painted anew for every frame.
+    actor('light', [1310, 720, 1060, 600], sheet(TP, 'light', 4, 6, { idle: [Array.from({ length: 24 }, (_, n) => n), 3] }), { z: 1, locked: true }),
     // Written with a finger: dark in the furrow, light on the far edge. Part of the scene, so that it grows dark with the sand and crabs walk over it.
     actor('writing', [430, 268, 340, 170], { type: 'layers', layers: [text([0, 0, 340, 112], '{time:H:mm}', [HAND, 100, 400], '#8C7C6A', furrow), text([6, 112, 334, 50], '{date:ddd d MMM}', [HAND, 38, 400], '#85755F', furrow)] }, { z: 2, rotation: -6, locked: true }),
     actor('water', [1310, 640, 580, 400], { type: 'area' }, { z: 0, hover: { scale: 1 }, tags: ['wet'] }), actor('small-water', [900, 850, 210, 140], { type: 'area' }, { z: 0, hover: { scale: 1 }, tags: ['wet'] }),
@@ -262,23 +262,24 @@ const hotel = {
 // ---- Slow Train: strips of country behind a carriage window ---------------
 const ST = 'slow-train';
 /** Two copies side by side; the picture repeats without a seam. */
-const strip = (name, y, z, speed) => [0, 1].map((n) => actor(`${name}-${n + 1}`, [960 + n * 1920, y, 1920, 691], still(ST, name), { z, locked: true, moves: [{ type: 'drift', x: -speed }] }));
+const strip = (name, y, height, z, speed) => [0, 1].map((n) => actor(`${name}-${n + 1}`, [960 + n * 1920, y, 1920, height], still(ST, name), { z, locked: true, moves: [{ type: 'drift', x: -speed }] }));
 /** Something that goes by now and then, from right to left. `flip` because it is painted for a train that goes right. */
 const passes = (id, [y, w, h], seconds, z, when) => [actor(id, [2060 + w / 2, y, w, h], still(ST, id), { z, flip: true, locked: true }),
   rule(`The ${id} goes by`, when, [go(id, 180 - w / 2, y, seconds), go(id, 2060 + w / 2, y, 0, seconds + 1)], { cooldown: seconds + 3 })];
 const PASSING = [
   passes('station', [772, 872, 698], 29, 30, every(260, 200)), passes('signal', [800, 300, 514], 20.2, 34, every(170, 120)), passes('bridge', [905, 640, 452], 17, 41, every(390, 260)),
   passes('oak', [748, 640, 551], 36, 25, every(75, 70)), passes('cows', [700, 270, 77], 71.7, 21, every(110, 60))];
-const night = (id, color) => actor(id, [960, 1080, 1920, 1080], { type: 'layers', layers: [shape([0, 0, 1920, 1080], color)] }, { z: 60, opacity: 0, locked: true });
+const night = (id, color) => actor(id, [1095, 812, 1650, 780], { type: 'layers', layers: [shape([0, 0, 1650, 780], color)] }, { z: 60, opacity: 0, locked: true });
 const train = {
   interactive: false, state: { night: 0 }, background: null, fill: solid('#A9CDF4'),
   // Only a little on the carriage; outside, the panes below do the rest.
   light: [['05:30', '#1C1A3A48'], ['07:30', '#FFC89018'], ['09:30', '#FFFFFF00'], ['16:30', '#FFD9A000'], ['19:00', '#FF9A4A30'], ['20:30', '#5A2E3A38'], ['22:00', '#1C1A3A48']].map(([at, color]) => ({ at, color })),
   actors: [
-    ...strip('sky', 740, 0, 3), ...strip('hills', 586, 10, 9), ...strip('fields', 790, 20, 30), ...strip('near', 1036, 40, 108),
+    // Cut to what can be seen; art/tools/livingart.mjs says why.
+    ...strip('sky', 411, 362, 0, 3), ...strip('hills', 581, 216, 10, 9), ...strip('fields', 790, 540, 20, 30), ...strip('near', 813, 270, 40, 108),
     actor('pole', [2200, 812, 271, 470], still(ST, 'pole'), { z: 35, locked: true, moves: [{ type: 'drift', x: -108 }] }),
     ...PASSING.map(([a]) => a), night('evening', '#101C46'),
-    actor('carriage', [960, 1080, 1920, 1080], still(ST, 'carriage'), { z: 100, locked: true }),
+    ...[['top', 0, 0, 1920, 104], ['left', 0, 102, 346, 676], ['right', 1860, 102, 60, 676], ['cup', 1290, 600, 270, 178], ['table', 0, 776, 1920, 304]].map(([name, x, y, w, h]) => actor(`carriage-${name}`, [x + w / 2, y + h, w, h], still(ST, `carriage-${name}`), { z: 100, locked: true })),
   ],
   rules: [...daylight('20:15', '06:20', (s) => [fade('evening', 0.72, s * 5)], (s) => [fade('evening', 0, s * 5)], 60), ...PASSING.map(([, r]) => r)],
 };
@@ -294,7 +295,7 @@ const lamp = (n, x, y) => [
   actor(`lantern-${n}`, [x, y + 52, 45, 52], still(RR, 'globe'), { z: 41, locked: true, moves: [loop('sway', 2.2, 5.5 + n * 0.8)] })];
 const drops = [[1130, 885], [1210, 868], [1090, 942], [1180, 951], [1330, 850], [1560, 925], [1690, 880], [1450, 905], [980, 900], [700, 968], [420, 972], [1290, 1000], [860, 1002], [1770, 965]];
 const rainy = {
-  interactive: false, background: picture(RR, 'roof'), weather: { style: 'rain', count: 170, speed: 0.8, size: 1.6, colors: ['#C9D8EC70', '#AFC3DE50'], mouse: 'none', audio: 0 },
+  interactive: false, background: picture(RR, 'roof'), weather: { style: 'rain', count: 150, speed: 0.8, size: 1.6, colors: ['#C9D8EC70', '#AFC3DE50'], mouse: 'none', audio: 0 },
   // The picture is dusk; the day is a paler grey and the night a deeper blue.
   light: [['05:30', '#070C2459'], ['08:00', '#C9D6E61E'], ['12:00', '#D3DEEA2E'], ['16:30', '#C9D6E61E'], ['18:30', '#00000000'], ['21:00', '#070C2440'], ['23:00', '#070C2459']].map(([at, color]) => ({ at, color })),
   actors: [
@@ -325,6 +326,7 @@ const WORLDS = [
     terminal: terminal('#10294F', '#EAF3FF', '#F2A33A', '#2A5796', '1B3B6B FF8F7A 7FD68A F5C860 7DBBFF D7A6F0 6FD8DE D6E4F5 6E8FBE FFAA99 9FE5A8 FFDA85 A3CFFF E6C3F8 9BE8EC FFFFFF') },
 
   { meta: [TP, 'Tide Pool', 'Low tide. Crabs to carry, shells to collect, anemones that close.', 'light painted nature interactive'],
+    performance: { maxFps: 24 },
     palette: { accent: '#C8503C', accent2: '#2E8C8C', bg: '#DCD5CC', surface: '#EFEAE3', text: '#2E3A40', muted: '#5C625F' }, scene: tide,
     widgets: [],
     taskbar: tinted('#E9E3DAF2'), mouse: { cursors: { builtin: 'bubble', fill: '#EAF8F7', outline: '#1F5C66' } }, windows: { accent: '$accent2', darkApps: false, darkSystem: false, transparency: true }, sounds: pack('water', 'soft'), lockScreen: 'beach',
@@ -349,7 +351,7 @@ const WORLDS = [
     terminal: terminal('#143526', '#F6F0E1', '#E8B45A', '#2F6249', '1C4632 F28A73 A8CE82 E8C06A 92BFDC DDA3B8 8ECBB5 DDE3CF 7F9F87 FFA590 BFDF9C F6D88C B2D5EA EFC0CF ACDECB FFFCF3') },
 
   { meta: [RR, 'Rooftop Rain', 'Rain on a flat roof. A cat watches the city, and now and then a train.', 'dark painted rain moving'],
-    performance: { maxFps: 24 }, // rain at the pace of a film
+    performance: { maxFps: 15 }, // a drawn film; rain has the whole screen painted anew every time
     palette: { accent: '#F0B95A', accent2: '#C9654F', bg: '#18233C', surface: '#233252', text: '#EEF2F8', muted: '#A9B6CC' }, scene: rainy,
     widgets: [{ id: 'clock', name: 'Clock', width: 480, height: 190, anchor: 'topLeft', x: 250, y: 92, clickThrough: true, layers: [text([0, 0, 480, 136], '{time:H:mm}', ['IM FELL Double Pica', 132, 400], '#EEF2F8', { shadow: { color: '#0B122480', blur: 12, x: 0, y: 3 } }), text([6, 138, 474, 44], '{date:dddd, d MMMM}', ['IM FELL Double Pica', 32, 400], '#EEF2F8', { shadow: { color: '#0B122490', blur: 8, x: 0, y: 2 } })] }],
     taskbar: tinted('#141D33F2'), mouse: { cursors: { builtin: 'nib', fill: '#F3DFA8', outline: '#18233C' } }, windows: { accent: '#A9683A', darkApps: true, darkSystem: true, transparency: true }, sounds: pack('water', 'water'), lockScreen: 'roof',

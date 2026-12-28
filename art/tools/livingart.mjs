@@ -15,6 +15,13 @@ async function shaded(world, name) {
   if (!existsSync(kept)) { mkdirSync(CUT, { recursive: true }); copyFileSync(`${OUT}/${world}/${name}.jpg`, kept); }
   writeFileSync(`${OUT}/${world}/${name}.jpg`, await inShade(readFileSync(kept)));
 }
+/** Any picture as art/build.sh made it, kept aside once. */
+async function kept(world, file) {
+  const at = `${CUT}/${world}-${file}`; if (!existsSync(at)) { mkdirSync(CUT, { recursive: true }); copyFileSync(`${OUT}/${world}/${file}`, at); }
+  return readFileSync(at);
+}
+/** The carriage around its window: name, x, y, width, height. living.mjs puts them together again. */
+const CARRIAGE = [['carriage-top', 0, 0, 1920, 104], ['carriage-left', 0, 102, 346, 676], ['carriage-right', 1860, 102, 60, 676], ['carriage-cup', 1290, 600, 270, 178], ['carriage-table', 0, 776, 1920, 304]];
 /** The cut-out as art/build.sh made it. Kept aside once, so this can run again. */
 async function original(world, name) {
   const kept = `${CUT}/${world}-${name}.png`;
@@ -192,7 +199,7 @@ const jobs = {
     const edge = await sharp(mask, { raw: { width: W, height: H, channels: 1 } }).blur(16).extractChannel(0).raw().toBuffer(), light = blank(W, H);
     for (let p = 0; p < W * H; p++) { light.d.set([238, 255, 236], p * 4); light.d[p * 4 + 3] = Math.max(0, Math.min(170, (one[p] - wide[p] - 5) * 7)) * Math.max(0, edge[p] / 127.5 - 1); }
     // Two nets that drift through each other, as one short film at half size: the engine then paints that
-    // third of the screen four times a second instead of thirty. No step is longer than two pixels.
+    // third of the screen three times a second instead of thirty. No step is longer than two pixels.
     const net = await sharp(light.d, { raw: { width: W, height: H, channels: 4 } }).blur(1).extractChannel(3).raw().toBuffer();
     const FRAMES = 24, COLUMNS = 4, HW = W / 2, HH = H / 2, film = blank(HW * COLUMNS, HH * FRAMES / COLUMNS);
     const seen = (x, y) => { const l = Math.floor(x), t = Math.floor(y), u = x - l, v = y - t, a = (i, j) => (i < 0 || j < 0 || i >= W || j >= H ? 0 : net[j * W + i]); return (a(l, t) * (1 - u) + a(l + 1, t) * u) * (1 - v) + (a(l, t + 1) * (1 - u) + a(l + 1, t + 1) * u) * v; };
@@ -266,8 +273,12 @@ const jobs = {
     const w = 'slow-train';
     // The magenta is in the middle of the picture, not at its edge, so the key is named here.
     const cut = cutout(await load(`art/raw/${w}/inside/out.png`), [255, 0, 255]), all = sharp(cut.d, { raw: { width: cut.w, height: cut.h, channels: 4 } }).resize(1920, 1080);
-    const info = await all.webp({ quality: 88, alphaQuality: 90 }).toBuffer({ resolveWithObject: true }); console.log('as webp', Math.round(info.info.size / 1024));
-    await all.png({ palette: true, quality: 95, dither: 0.8, effort: 10 }).toFile(`${OUT}/${w}/carriage.png`);
+    // Every frame paints all of this again, so nothing is kept that cannot be seen: the carriage without its
+    // empty panes, in pieces that overlap where they are solid, and of the country only what the next layer leaves open.
+    const whole = await all.png().toBuffer();
+    for (const [name, left, top, width, height] of CARRIAGE) await sharp(whole).extract({ left, top, width, height }).png({ palette: true, quality: 95, dither: 0.8, effort: 10 }).toFile(`${OUT}/${w}/${name}.png`);
+    for (const [name, top, height] of [['hills', 470, 216], ['fields', 151, 540], ['near', 198, 270]]) await save(w, name, await read(await sharp((await kept(w, `${name}.png`))).extract({ left: 0, top, width: 1920, height }).png().toBuffer()), { quality: 95 });
+    writeFileSync(`${OUT}/${w}/sky.jpg`, await sharp(await kept(w, 'sky.jpg')).extract({ left: 0, top: 0, width: 1920, height: 362 }).jpeg({ quality: 92, mozjpeg: true, chromaSubsampling: '4:4:4' }).toBuffer());
   },
   async 'rooftop-rain'() {
     const w = 'rooftop-rain', soft = { dither: 0.5, quality: 92 };

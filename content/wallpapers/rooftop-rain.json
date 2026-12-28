@@ -14,7 +14,7 @@
   "background": "builtin:image/rooftop-rain/roof",
   "weather": {
    "style": "rain",
-   "count": 170,
+   "count": 150,
    "speed": 0.8,
    "size": 1.6,
    "colors": ["#C9D8EC70", "#AFC3DE50"],
