@@ -85,6 +85,7 @@ rooftop-rain() {
   $P sprites $r/cat/out.png $o/pigeon.png 4x2 --only 5,6 --cols 2 --height 150
   $P sprites $r/cat/out.png $o/lantern.png 4x2 --only 7 --cols 1 --height 260
   $P cut $r/train/out.png $o/train.png --height 120
+  living rooftop-rain; rm $o/lantern.png
 }
 
 for world in "${@:-pocket-harbour tide-pool toy-shelf grand-hotel slow-train rooftop-rain}"; do for w in $world; do $w; done; done

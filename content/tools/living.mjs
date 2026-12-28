@@ -282,6 +282,36 @@ const train = {
   rules: [...daylight('20:15', '06:20', (s) => [fade('evening', 0.72, s * 5)], (s) => [fade('evening', 0, s * 5)], 60), ...PASSING.map(([, r]) => r)],
 };
 
+// ---- Rooftop Rain: a wet roof in the evening ------------------------------
+const RR = 'rooftop-rain';
+/** The deck of the viaduct, from near to far: middle of the train, its rail, its height. The far end is in the mist. */
+const DECK = [[1360, 546, 35], [1173, 552, 31], [880, 569, 21], [600, 591, 13], [390, 608, 7]], LONG = 514 / 80;
+const LEGS = [3.2, 6.5, 10, 13];
+const along = DECK.slice(1).flatMap(([x, y, h], i) => { const from = LEGS.slice(0, i).reduce((a, b) => a + b, 0); return [go('train', x, y, LEGS[i], from), tween('train', 'height', h, LEGS[i], from, 'linear'), tween('train', 'width', h * LONG, LEGS[i], from, 'linear')]; });
+const lamp = (n, x, y) => [
+  actor(`glow-${n}`, [x, y + 113, 170, 170], still(RR, 'glow'), { z: 40, locked: true, moves: [loop('pulse', 6, 5 + n)] }),
+  actor(`lantern-${n}`, [x, y + 52, 45, 52], still(RR, 'globe'), { z: 41, locked: true, moves: [loop('sway', 2.2, 5.5 + n * 0.8)] })];
+const drops = [[1130, 885], [1210, 868], [1090, 942], [1180, 951], [1330, 850], [1560, 925], [1690, 880], [1450, 905], [980, 900], [700, 968], [420, 972], [1290, 1000], [860, 1002], [1770, 965]];
+const rainy = {
+  interactive: false, background: picture(RR, 'roof'), weather: { style: 'rain', count: 170, speed: 0.8, size: 1.6, colors: ['#C9D8EC70', '#AFC3DE50'], mouse: 'none', audio: 0 },
+  // The picture is dusk; the day is a paler grey and the night a deeper blue.
+  light: [['05:30', '#070C2459'], ['08:00', '#C9D6E61E'], ['12:00', '#D3DEEA2E'], ['16:30', '#C9D6E61E'], ['18:30', '#00000000'], ['21:00', '#070C2440'], ['23:00', '#070C2459']].map(([at, color]) => ({ at, color })),
+  actors: [
+    actor('train', [DECK[0][0], DECK[0][1], 35 * LONG, 35], still(RR, 'train'), { z: 10, rotation: -4, opacity: 0.92, locked: true }),
+    actor('front', [1217.5, 600, 565, 170], still(RR, 'front'), { z: 20, locked: true }),
+    actor('line', [1127, 454, 256, 42], still(RR, 'line'), { z: 39, locked: true }),
+    ...lamp(1, 1045, 429), ...lamp(2, 1105, 443), ...lamp(3, 1165, 444),
+    actor('cat', [1070, 795, 62, 141], sheet(RR, 'cat', 4, 1, { idle: [[0, 0, 0, 0, 1, 1, 0, 0, 0, 2, 2, 0], 1.1], look: [[3, 3, 3, 3, 0], 1.1, once] }), { z: 50, locked: true }),
+    ...[['pigeon-1', 806, 751, 48, 42], ['pigeon-2', 852, 750, 46, 40], ['pigeon-3', 925, 422, 39, 34]].map(([id, x, y, w, h], i) => actor(id, [x, y, w, h], sheet(RR, 'pigeon', 2, 1, { idle: [i === 1 ? [1] : [0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1], 0.3], wake: [[0, 0, 0, 0], 0.5, once] }), { z: 48 + i, flip: i === 1, locked: true })),
+    ...drops.map(([x, y], i) => actor(`drop-${i + 1}`, [x, y, 34 + (y - 850) / 10, 13 + (y - 850) / 28], sheet(RR, 'drop', 12, 1, { idle: [[0, 1, 2, 3, 4, 5, 6, ...Array(4 + ((i * 5) % 9)).fill(11)], 9] }), { z: 30, opacity: 0.8, locked: true })),
+  ],
+  rules: [
+    rule('The evening train', every(210, 180), [...along, fade('train', 0, 5, 27.7), go('train', DECK[0][0], DECK[0][1], 0, 34), tween('train', 'height', 35, 0, 34), tween('train', 'width', 35 * LONG, 0, 34), fade('train', 0.92, 0, 35), sound('nature/train', 0.12, 1), play('cat', 'look', 3)], { cooldown: 60 }),
+    rule('The cat looks round', every(70, 80), [play('cat', 'look')]),
+    rule('A pigeon wakes', every(55, 60), [play('pigeon-2', 'wake')]),
+  ],
+};
+
 const JERSEY = 'Jersey 15';
 /** Pixel type with a hard shadow, as in old games. */
 const raised = (box, value, font, more) => [text(box, value, font, '#FFFFFF', { shadow: { color: '#16417F', blur: 0, x: 4, y: 4 }, ...more })];
@@ -315,6 +345,12 @@ const WORLDS = [
     widgets: [{ id: 'clock', name: 'Clock', width: 480, height: 170, anchor: 'topLeft', x: 344, y: 84, clickThrough: true, layers: [text([0, 0, 480, 116], '{time:H:mm}', ['Hammersmith One', 108, 400], '#FFFFFF', { shadow: { color: '#2B527A66', blur: 10, x: 0, y: 3 } }), text([5, 116, 475, 44], '{date:dddd, d MMMM}', ['Hammersmith One', 30, 400], '#FFFFFF', { shadow: { color: '#2B527A80', blur: 8, x: 0, y: 2 } })] }],
     taskbar: tinted('#143A28F2'), mouse: { cursors: { builtin: 'nimbus', fill: '#FAF4E6', outline: '#5A2A18' } }, windows: { accent: '#B9452E', darkApps: false, darkSystem: true, transparency: true }, sounds: pack('wood', 'wood'), lockScreen: 'fields',
     terminal: terminal('#143526', '#F6F0E1', '#E8B45A', '#2F6249', '1C4632 F28A73 A8CE82 E8C06A 92BFDC DDA3B8 8ECBB5 DDE3CF 7F9F87 FFA590 BFDF9C F6D88C B2D5EA EFC0CF ACDECB FFFCF3') },
+
+  { meta: [RR, 'Rooftop Rain', 'Rain on a flat roof. A cat watches the city, and now and then a train.', 'dark painted rain moving'],
+    palette: { accent: '#F0B95A', accent2: '#C9654F', bg: '#18233C', surface: '#233252', text: '#EEF2F8', muted: '#A9B6CC' }, scene: rainy,
+    widgets: [{ id: 'clock', name: 'Clock', width: 480, height: 190, anchor: 'topLeft', x: 250, y: 92, clickThrough: true, layers: [text([0, 0, 480, 136], '{time:H:mm}', ['IM FELL Double Pica', 132, 400], '#EEF2F8', { shadow: { color: '#0B122480', blur: 12, x: 0, y: 3 } }), text([6, 138, 474, 44], '{date:dddd, d MMMM}', ['IM FELL Double Pica', 32, 400], '#EEF2F8', { shadow: { color: '#0B122490', blur: 8, x: 0, y: 2 } })] }],
+    taskbar: tinted('#141D33F2'), mouse: { cursors: { builtin: 'nib', fill: '#F3DFA8', outline: '#18233C' } }, windows: { accent: '#A9683A', darkApps: true, darkSystem: true, transparency: true }, sounds: pack('water', 'water'), lockScreen: 'roof',
+    terminal: terminal('#141D33', '#E6ECF6', '#F0B95A', '#33466E', '233252 E9877A 9DC495 F0C274 8FB4E3 C6A2D6 86C6CC D3DCEA 7687A6 F7A498 B7D9AE F7D597 AFCBF0 DABDE6 A6DDE1 F8FAFD') },
 ];
 
 for (const { meta: [id, name, description, tags], scene, lockScreen, ...rest } of WORLDS) {

@@ -1,0 +1,68 @@
+{
+ "id": "rooftop-rain",
+ "name": "Rooftop Rain",
+ "description": "Rain on a flat roof. A cat watches the city, and now and then a train.",
+ "tags": [
+  "dark",
+  "painted",
+  "rain",
+  "moving"
+ ],
+ "wallpaper": {
+  "type": "scene",
+  "interactive": false,
+  "background": "builtin:image/rooftop-rain/roof",
+  "weather": {
+   "style": "rain",
+   "count": 170,
+   "speed": 0.8,
+   "size": 1.6,
+   "colors": ["#C9D8EC70", "#AFC3DE50"],
+   "mouse": "none",
+   "audio": 0
+  },
+  "light": [
+   {"at": "05:30", "color": "#070C2459"},
+   {"at": "08:00", "color": "#C9D6E61E"},
+   {"at": "12:00", "color": "#D3DEEA2E"},
+   {"at": "16:30", "color": "#C9D6E61E"},
+   {"at": "18:30", "color": "#00000000"},
+   {"at": "21:00", "color": "#070C2440"},
+   {"at": "23:00", "color": "#070C2459"}
+  ],
+  "actors": [
+   {"id": "train", "x": 1360, "y": 546, "width": 224.875, "height": 35, "look": {"type": "picture", "asset": "builtin:image/rooftop-rain/train"}, "z": 10, "rotation": -4, "opacity": 0.92, "locked": true},
+   {"id": "front", "x": 1217.5, "y": 600, "width": 565, "height": 170, "look": {"type": "picture", "asset": "builtin:image/rooftop-rain/front"}, "z": 20, "locked": true},
+   {"id": "line", "x": 1127, "y": 454, "width": 256, "height": 42, "look": {"type": "picture", "asset": "builtin:image/rooftop-rain/line"}, "z": 39, "locked": true},
+   {"id": "glow-1", "x": 1045, "y": 542, "width": 170, "height": 170, "look": {"type": "picture", "asset": "builtin:image/rooftop-rain/glow"}, "z": 40, "locked": true, "moves": [{"type": "loop", "kind": "pulse", "amount": 6, "seconds": 6}]},
+   {"id": "lantern-1", "x": 1045, "y": 481, "width": 45, "height": 52, "look": {"type": "picture", "asset": "builtin:image/rooftop-rain/globe"}, "z": 41, "locked": true, "moves": [{"type": "loop", "kind": "sway", "amount": 2.2, "seconds": 6.3}]},
+   {"id": "glow-2", "x": 1105, "y": 556, "width": 170, "height": 170, "look": {"type": "picture", "asset": "builtin:image/rooftop-rain/glow"}, "z": 40, "locked": true, "moves": [{"type": "loop", "kind": "pulse", "amount": 6, "seconds": 7}]},
+   {"id": "lantern-2", "x": 1105, "y": 495, "width": 45, "height": 52, "look": {"type": "picture", "asset": "builtin:image/rooftop-rain/globe"}, "z": 41, "locked": true, "moves": [{"type": "loop", "kind": "sway", "amount": 2.2, "seconds": 7.1}]},
+   {"id": "glow-3", "x": 1165, "y": 557, "width": 170, "height": 170, "look": {"type": "picture", "asset": "builtin:image/rooftop-rain/glow"}, "z": 40, "locked": true, "moves": [{"type": "loop", "kind": "pulse", "amount": 6, "seconds": 8}]},
+   {"id": "lantern-3", "x": 1165, "y": 496, "width": 45, "height": 52, "look": {"type": "picture", "asset": "builtin:image/rooftop-rain/globe"}, "z": 41, "locked": true, "moves": [{"type": "loop", "kind": "sway", "amount": 2.2, "seconds": 7.9}]},
+   {"id": "cat", "x": 1070, "y": 795, "width": 62, "height": 141, "look": {"type": "sprite", "asset": "builtin:image/rooftop-rain/cat", "columns": 4, "rows": 1, "animations": {"idle": {"frames": [0, 0, 0, 0, 1, 1, 0, 0, 0, 2, 2, 0], "fps": 1.1}, "look": {"frames": [3, 3, 3, 3, 0], "fps": 1.1, "repeat": false, "then": "idle"}}}, "z": 50, "locked": true},
+   {"id": "pigeon-1", "x": 806, "y": 751, "width": 48, "height": 42, "look": {"type": "sprite", "asset": "builtin:image/rooftop-rain/pigeon", "columns": 2, "rows": 1, "animations": {"idle": {"frames": [0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1], "fps": 0.3}, "wake": {"frames": [0, 0, 0, 0], "fps": 0.5, "repeat": false, "then": "idle"}}}, "z": 48, "flip": false, "locked": true},
+   {"id": "pigeon-2", "x": 852, "y": 750, "width": 46, "height": 40, "look": {"type": "sprite", "asset": "builtin:image/rooftop-rain/pigeon", "columns": 2, "rows": 1, "animations": {"idle": {"frames": [1], "fps": 0.3}, "wake": {"frames": [0, 0, 0, 0], "fps": 0.5, "repeat": false, "then": "idle"}}}, "z": 49, "flip": true, "locked": true},
+   {"id": "pigeon-3", "x": 925, "y": 422, "width": 39, "height": 34, "look": {"type": "sprite", "asset": "builtin:image/rooftop-rain/pigeon", "columns": 2, "rows": 1, "animations": {"idle": {"frames": [0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1], "fps": 0.3}, "wake": {"frames": [0, 0, 0, 0], "fps": 0.5, "repeat": false, "then": "idle"}}}, "z": 50, "flip": false, "locked": true},
+   {"id": "drop-1", "x": 1130, "y": 885, "width": 37.5, "height": 14.25, "look": {"type": "sprite", "asset": "builtin:image/rooftop-rain/drop", "columns": 12, "rows": 1, "animations": {"idle": {"frames": [0, 1, 2, 3, 4, 5, 6, 11, 11, 11, 11], "fps": 9}}}, "z": 30, "opacity": 0.8, "locked": true},
+   {"id": "drop-2", "x": 1210, "y": 868, "width": 35.8, "height": 13.643, "look": {"type": "sprite", "asset": "builtin:image/rooftop-rain/drop", "columns": 12, "rows": 1, "animations": {"idle": {"frames": [0, 1, 2, 3, 4, 5, 6, 11, 11, 11, 11, 11, 11, 11, 11, 11], "fps": 9}}}, "z": 30, "opacity": 0.8, "locked": true},
+   {"id": "drop-3", "x": 1090, "y": 942, "width": 43.2, "height": 16.286, "look": {"type": "sprite", "asset": "builtin:image/rooftop-rain/drop", "columns": 12, "rows": 1, "animations": {"idle": {"frames": [0, 1, 2, 3, 4, 5, 6, 11, 11, 11, 11, 11], "fps": 9}}}, "z": 30, "opacity": 0.8, "locked": true},
+   {"id": "drop-4", "x": 1180, "y": 951, "width": 44.1, "height": 16.607, "look": {"type": "sprite", "asset": "builtin:image/rooftop-rain/drop", "columns": 12, "rows": 1, "animations": {"idle": {"frames": [0, 1, 2, 3, 4, 5, 6, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11], "fps": 9}}}, "z": 30, "opacity": 0.8, "locked": true},
+   {"id": "drop-5", "x": 1330, "y": 850, "width": 34, "height": 13, "look": {"type": "sprite", "asset": "builtin:image/rooftop-rain/drop", "columns": 12, "rows": 1, "animations": {"idle": {"frames": [0, 1, 2, 3, 4, 5, 6, 11, 11, 11, 11, 11, 11], "fps": 9}}}, "z": 30, "opacity": 0.8, "locked": true},
+   {"id": "drop-6", "x": 1560, "y": 925, "width": 41.5, "height": 15.679, "look": {"type": "sprite", "asset": "builtin:image/rooftop-rain/drop", "columns": 12, "rows": 1, "animations": {"idle": {"frames": [0, 1, 2, 3, 4, 5, 6, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11], "fps": 9}}}, "z": 30, "opacity": 0.8, "locked": true},
+   {"id": "drop-7", "x": 1690, "y": 880, "width": 37, "height": 14.071, "look": {"type": "sprite", "asset": "builtin:image/rooftop-rain/drop", "columns": 12, "rows": 1, "animations": {"idle": {"frames": [0, 1, 2, 3, 4, 5, 6, 11, 11, 11, 11, 11, 11, 11], "fps": 9}}}, "z": 30, "opacity": 0.8, "locked": true},
+   {"id": "drop-8", "x": 1450, "y": 905, "width": 39.5, "height": 14.964, "look": {"type": "sprite", "asset": "builtin:image/rooftop-rain/drop", "columns": 12, "rows": 1, "animations": {"idle": {"frames": [0, 1, 2, 3, 4, 5, 6, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11], "fps": 9}}}, "z": 30, "opacity": 0.8, "locked": true},
+   {"id": "drop-9", "x": 980, "y": 900, "width": 39, "height": 14.786, "look": {"type": "sprite", "asset": "builtin:image/rooftop-rain/drop", "columns": 12, "rows": 1, "animations": {"idle": {"frames": [0, 1, 2, 3, 4, 5, 6, 11, 11, 11, 11, 11, 11, 11, 11], "fps": 9}}}, "z": 30, "opacity": 0.8, "locked": true},
+   {"id": "drop-10", "x": 700, "y": 968, "width": 45.8, "height": 17.214, "look": {"type": "sprite", "asset": "builtin:image/rooftop-rain/drop", "columns": 12, "rows": 1, "animations": {"idle": {"frames": [0, 1, 2, 3, 4, 5, 6, 11, 11, 11, 11], "fps": 9}}}, "z": 30, "opacity": 0.8, "locked": true},
+   {"id": "drop-11", "x": 420, "y": 972, "width": 46.2, "height": 17.357, "look": {"type": "sprite", "asset": "builtin:image/rooftop-rain/drop", "columns": 12, "rows": 1, "animations": {"idle": {"frames": [0, 1, 2, 3, 4, 5, 6, 11, 11, 11, 11, 11, 11, 11, 11, 11], "fps": 9}}}, "z": 30, "opacity": 0.8, "locked": true},
+   {"id": "drop-12", "x": 1290, "y": 1000, "width": 49, "height": 18.357, "look": {"type": "sprite", "asset": "builtin:image/rooftop-rain/drop", "columns": 12, "rows": 1, "animations": {"idle": {"frames": [0, 1, 2, 3, 4, 5, 6, 11, 11, 11, 11, 11], "fps": 9}}}, "z": 30, "opacity": 0.8, "locked": true},
+   {"id": "drop-13", "x": 860, "y": 1002, "width": 49.2, "height": 18.429, "look": {"type": "sprite", "asset": "builtin:image/rooftop-rain/drop", "columns": 12, "rows": 1, "animations": {"idle": {"frames": [0, 1, 2, 3, 4, 5, 6, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11], "fps": 9}}}, "z": 30, "opacity": 0.8, "locked": true},
+   {"id": "drop-14", "x": 1770, "y": 965, "width": 45.5, "height": 17.107, "look": {"type": "sprite", "asset": "builtin:image/rooftop-rain/drop", "columns": 12, "rows": 1, "animations": {"idle": {"frames": [0, 1, 2, 3, 4, 5, 6, 11, 11, 11, 11, 11, 11], "fps": 9}}}, "z": 30, "opacity": 0.8, "locked": true}
+  ],
+  "rules": [
+   {"name": "The evening train", "when": [{"type": "every", "seconds": 210, "vary": 180}], "run": [{"after": 0, "do": {"type": "moveTo", "actor": "train", "x": 1173, "y": 552, "seconds": 3.2, "ease": "linear"}}, {"after": 0, "do": {"type": "tween", "actor": "train", "property": "height", "to": 31, "seconds": 3.2, "ease": "linear"}}, {"after": 0, "do": {"type": "tween", "actor": "train", "property": "width", "to": 199.175, "seconds": 3.2, "ease": "linear"}}, {"after": 3.2, "do": {"type": "moveTo", "actor": "train", "x": 880, "y": 569, "seconds": 6.5, "ease": "linear"}}, {"after": 3.2, "do": {"type": "tween", "actor": "train", "property": "height", "to": 21, "seconds": 6.5, "ease": "linear"}}, {"after": 3.2, "do": {"type": "tween", "actor": "train", "property": "width", "to": 134.925, "seconds": 6.5, "ease": "linear"}}, {"after": 9.7, "do": {"type": "moveTo", "actor": "train", "x": 600, "y": 591, "seconds": 10, "ease": "linear"}}, {"after": 9.7, "do": {"type": "tween", "actor": "train", "property": "height", "to": 13, "seconds": 10, "ease": "linear"}}, {"after": 9.7, "do": {"type": "tween", "actor": "train", "property": "width", "to": 83.525, "seconds": 10, "ease": "linear"}}, {"after": 19.7, "do": {"type": "moveTo", "actor": "train", "x": 390, "y": 608, "seconds": 13, "ease": "linear"}}, {"after": 19.7, "do": {"type": "tween", "actor": "train", "property": "height", "to": 7, "seconds": 13, "ease": "linear"}}, {"after": 19.7, "do": {"type": "tween", "actor": "train", "property": "width", "to": 44.975, "seconds": 13, "ease": "linear"}}, {"after": 27.7, "do": {"type": "tween", "actor": "train", "property": "opacity", "to": 0, "seconds": 5, "ease": "smooth"}}, {"after": 34, "do": {"type": "moveTo", "actor": "train", "x": 1360, "y": 546, "seconds": 0, "ease": "linear"}}, {"after": 34, "do": {"type": "tween", "actor": "train", "property": "height", "to": 35, "seconds": 0, "ease": "smooth"}}, {"after": 34, "do": {"type": "tween", "actor": "train", "property": "width", "to": 224.875, "seconds": 0, "ease": "smooth"}}, {"after": 35, "do": {"type": "tween", "actor": "train", "property": "opacity", "to": 0.92, "seconds": 0, "ease": "smooth"}}, {"after": 1, "do": {"type": "sound", "sounds": ["builtin:sound/nature/train"], "volume": 0.12, "vary": 0.06}}, {"after": 3, "do": {"type": "animate", "actor": "cat", "animation": "look"}}], "cooldown": 60},
+   {"name": "The cat looks round", "when": [{"type": "every", "seconds": 70, "vary": 80}], "run": [{"after": 0, "do": {"type": "animate", "actor": "cat", "animation": "look"}}]},
+   {"name": "A pigeon wakes", "when": [{"type": "every", "seconds": 55, "vary": 60}], "run": [{"after": 0, "do": {"type": "animate", "actor": "pigeon-2", "animation": "wake"}}]}
+  ]
+ }
+}

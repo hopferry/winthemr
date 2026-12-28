@@ -231,5 +231,36 @@ const jobs = {
     const info = await all.webp({ quality: 88, alphaQuality: 90 }).toBuffer({ resolveWithObject: true }); console.log('as webp', Math.round(info.info.size / 1024));
     await all.png({ palette: true, quality: 95, dither: 0.8, effort: 10 }).toFile(`${OUT}/${w}/carriage.png`);
   },
+  async 'rooftop-rain'() {
+    const w = 'rooftop-rain', soft = { dither: 0.5, quality: 92 };
+    // The magenta they were painted on still shines through hair and edges.
+    const clean = (s, all) => { for (let p = 0; p < s.d.length; p += 4) { const extra = Math.min(s.d[p], s.d[p + 2]) - s.d[p + 1]; if (extra > 6 && (all || s.d[p + 3] < 250)) { s.d[p] -= extra; s.d[p + 2] -= extra * 0.8; } } return s; };
+    const small = async (s, width, height) => { const { data, info } = await sharp(s.d, { raw: { width: s.w, height: s.h, channels: 4 } }).resize(width, height, { fit: 'fill' }).raw().toBuffer({ resolveWithObject: true }); return { w: info.width, h: info.height, d: data }; };
+    await save(w, 'cat', await small(clean(await original(w, 'cat'), true), 488, 278), soft);
+    const birds = await small(clean(await original(w, 'pigeon'), false), 184, 80); birds.d.forEach((v, p) => { if (p % 4 < 3) birds.d[p] = v * [0.8, 0.84, 0.92][p % 4]; }); // it is dusk
+    await save(w, 'pigeon', birds, soft);
+    await save(w, 'train', await small(clean(await original(w, 'train'), true), 514, 80), soft);
+    // Only the paper globe with its ring; the bracket stays behind.
+    const lamp = clean(await original(w, 'lantern'), true), globe = blank(150, 172);
+    for (let y = 0; y < 172; y++) for (let x = 0; x < 150; x++) { const from = ((y + 86) * lamp.w + x) * 4; if (y + 86 < lamp.h && x < lamp.w && !(y < 26 && x > 96)) globe.d.set(lamp.d.subarray(from, from + 4), at(globe, x, y)); }
+    await save(w, 'globe', await small(globe, 75, 86), soft);
+    // What the train goes behind: the pole, the awning, its struts and the wall.
+    const [X, Y, W2, H2] = [935, 430, 565, 170], z = (points) => `<polygon points="${points.map(([a, b]) => `${880 + a / 3 - X},${380 + b / 3 - Y}`).join(' ')}"/>`;
+    const mask = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${W2}" height="${H2}" fill="#fff">${z([[187, 100], [227, 100], [223, 700], [181, 700]])}${z([[894, 368], [1125, 240], [1260, 150], [1870, 150], [1870, 700], [1120, 700], [1080, 640], [1080, 530], [1090, 445], [1060, 450], [990, 448], [955, 441], [910, 452]])}${z([[938, 440], [960, 440], [1000, 700], [977, 700]])}</svg>`);
+    const roof = await sharp(`${OUT}/${w}/roof.jpg`).resize(1920, 1080).extract({ left: X, top: Y, width: W2, height: H2 }).toBuffer();
+    await sharp(roof).ensureAlpha().composite([{ input: mask, blend: 'dest-in' }]).png({ palette: true, quality: 95, dither: 0.6 }).toFile(`${OUT}/${w}/front.png`);
+    // The line the lanterns hang from: from the crossbar of the pole down and up to the eaves.
+    await sharp(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="256" height="42"><path d="M1 2 Q 120 62 255 16" fill="none" stroke="#1d2233" stroke-width="2"/></svg>')).png({ palette: true }).toFile(`${OUT}/${w}/line.png`);
+    // Rain on the wet roof: a drop's ring widens and is gone; then the place is still for a while.
+    const N = 12, RW = 60, RH = 24, drop = blank(RW * N, RH);
+    for (let n = 0; n < 7; n++) for (let y = 0; y < RH; y++) for (let x = 0; x < RW; x++) {
+      const t = (n + 0.5) / 7, r = Math.hypot((x + 0.5 - RW / 2) / (RW / 2), (y + 0.5 - RH / 2) / (RH / 2)), v = Math.exp(-(((r - 0.15 - t * 0.7) / 0.13) ** 2)) * (1 - t);
+      const p = at(drop, n * RW + x, y); drop.d.set([206, 220, 240, Math.round(210 * v)], p);
+    }
+    await save(w, 'drop', drop, soft);
+    const G = 128, glow = blank(G, G);
+    for (let y = 0; y < G; y++) for (let x = 0; x < G; x++) glow.d.set([255, 206, 128, Math.round(120 * Math.max(0, 1 - Math.hypot(x - 63.5, y - 63.5) / 64) ** 2)], at(glow, x, y));
+    await save(w, 'glow', glow, { dither: 1, quality: 100 });
+  },
 };
 for (const name of process.argv.length > 2 ? process.argv.slice(2) : Object.keys(jobs)) await jobs[name]();
