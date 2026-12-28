@@ -71,7 +71,8 @@ $changed = Compare-Area "$Out/stock.png" "$Out/plain.png" 0 -48 ($width - 240) 4
 Assert-That ($changed -gt 0.5 -and $changed -lt 4) "nothing else changed ($changed%)"
 
 Write-Host '== a program that starts later, with badge, progress and flashing'
-$form = Start-Process pwsh -PassThru -WindowStyle Hidden -ArgumentList '-NoProfile', '-File', "$PSScriptRoot/badge.ps1"
+# A hidden console would hide the window as well.
+$form = Start-Process pwsh -PassThru -NoNewWindow -ArgumentList '-NoProfile', '-File', "$PSScriptRoot/badge.ps1"
 Start-Sleep 7
 Save-Screenshot "$Out/badge.png"
 $late = Get-Buttons
@@ -93,7 +94,20 @@ foreach ($tint in @{ name = 'dark'; color = '#1E2A2ECC'; text = '#F2EFE6FF' }, @
   Assert-That ($share -gt 40) "$($tint.name): the pictures stay ($share%)"
 }
 
+Write-Host '== a dark taskbar with light apps'
+Set-WindowsMode -Dark -LightApps
+Set-Style @{ taskbar = @{ styled = $true; mode = 'full'; background = @{ type = 'glass'; blur = 20; tint = '#1E2A2ECC' }; text = '#F2EFE6FF' }; icons = $icons }
+Invoke-Hook reload | Out-Null; Select-Notepad; Start-Sleep 1
+Save-Screenshot "$Out/mixed.png"
+
+Write-Host '== detach'
+Invoke-Hook detach | Out-Null
+Set-WindowsMode
+Assert-Stock 'detached'
+
 Write-Host '== a higher scale'
+Set-Style @{ taskbar = @{ styled = $false }; icons = $icons }
+Invoke-Hook attach | Out-Null
 [WtScale]::Set(1); Start-Sleep 5
 $scaled = Get-Buttons
 Save-Screenshot "$Out/scaled.png"
@@ -101,10 +115,11 @@ Write-Host "button width $($before[$files].Width) -> $($scaled[$files].Width)"
 $share = Get-Share "$Out/scaled.png" $scaled[$files] $orange
 Assert-That ($share -gt 40) "the pictures survive a new scale ($share%)"
 [WtScale]::Set(0); Start-Sleep 5
-
-Write-Host '== detach'
+Select-Notepad; Start-Sleep 1
+Save-Screenshot "$Out/unscaled.png"
+$changed = Compare-Area "$Out/plain.png" "$Out/unscaled.png" 0 -48 ($width - 240) 48
+Assert-That ($changed -lt 0.2) "back at the first scale all is as before ($changed%)"
 Invoke-Hook detach | Out-Null
-Assert-That ($script:HookExit -eq 0) 'detached'
-Set-WindowsMode
-Assert-Stock 'detached'
+Assert-That ($script:HookExit -eq 0) 'detached after a change of scale'
+Assert-Stock 'detached-scaled'
 Complete-Test $Out $Bin

@@ -24,11 +24,14 @@ public static class WtShell {
   }
   [DllImport("user32")] static extern IntPtr GetForegroundWindow();
   public static uint ForegroundPid() { uint pid; GetWindowThreadProcessId(GetForegroundWindow(), out pid); return pid; }
+  // Real pixels at any scale, also after the scale changes.
+  [DllImport("user32")] public static extern IntPtr SetThreadDpiAwarenessContext(IntPtr c);
   public static uint TaskbarPid() { uint pid; GetWindowThreadProcessId(FindWindowW("Shell_TrayWnd", null), out pid); return pid; }
 }
 '@
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 [void][WtDesktop]::SetProcessDPIAware()
+[void][WtShell]::SetThreadDpiAwarenessContext([IntPtr]-4)
 
 function Invoke-Hook([string]$Command) {
   $text = & $script:HookExe $Command | Out-String
@@ -65,11 +68,14 @@ function Open-Start {
   }
   throw 'Start did not open'
 }
-# The engine switches Windows between dark and light along with a theme.
-function Set-WindowsMode([switch]$Dark, [switch]$NoWait) {
+# The engine switches Windows between dark and light along with a theme, apps
+# and taskbar together. People can also have a dark taskbar with light apps.
+function Set-WindowsMode([switch]$Dark, [switch]$NoWait, [switch]$LightApps) {
   $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'
   $value = [int](-not $Dark)
-  if ((Get-ItemProperty $key).SystemUsesLightTheme -eq $value) { return }
+  $apps = [int](-not $Dark -or $LightApps); $now = Get-ItemProperty $key
+  if ($now.SystemUsesLightTheme -eq $value -and $now.AppsUseLightTheme -eq $apps) { return }
+  Set-ItemProperty $key AppsUseLightTheme $apps -Type DWord
   Set-ItemProperty $key SystemUsesLightTheme $value -Type DWord
   [WtShell]::Announce('ImmersiveColorSet'); if (-not $NoWait) { Start-Sleep 2 }
 }
@@ -113,7 +119,7 @@ function Compare-Area([string]$A, [string]$B, [int]$X, [int]$Y, [int]$W, [int]$H
   [Math]::Round(100 * $different / $total, 2)
 }
 # The same button must be the active one in every picture.
-function Select-Notepad { [void](New-Object -ComObject WScript.Shell).AppActivate((Get-Process notepad)[0].Id) }
+function Select-Notepad { Close-Messages; [void](New-Object -ComObject WScript.Shell).AppActivate((Get-Process notepad)[0].Id) }
 
 # Waits for a quiet desktop and photographs how Windows looks by itself.
 function Save-StockLook([switch]$SearchIcon) {

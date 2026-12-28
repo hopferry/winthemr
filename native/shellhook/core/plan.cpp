@@ -28,8 +28,8 @@ constexpr Part kParts[] = {
     {"bar.root", 0, kAny, "Taskbar.TaskbarFrame > Grid#RootGrid"},
     {"widgets.surface", 0, kAny, "Taskbar.AugmentedEntryPointButton Border#BackgroundElement"},
     {"widgets.button", 0, kAny, "Taskbar.AugmentedEntryPointButton"},
-    {"search.box", 0, kAny, "SearchUx.SearchUI.SearchBoxButton Border#BackgroundElement"},
-    {"search.text", 0, kAny, "SearchUx.SearchUI.SearchButtonRootGrid TextBlock#SearchBoxTextBlock"},
+    {"search.box", 0, kAny, "SearchUx.SearchUI.SearchBoxButton > SearchUx.SearchUI.SearchButtonRootGrid@CommonStates > Border#BackgroundElement"},
+    {"search.text", 0, kAny, "SearchUx.SearchUI.SearchButtonRootGrid@CommonStates > TextBlock#SearchBoxTextBlock"},
     {"task.button", 0, kAny, "Taskbar.TaskListButton"},
     {"task.tile", 0, kAny,
      "Taskbar.TaskListButton > *#IconPanel@CommonStates > Border#BackgroundElement, "
@@ -132,6 +132,11 @@ private:
 
 }  // namespace
 
+bool stateApplies(const std::string& wanted, const std::string& state) {
+    if (wanted.starts_with('!')) return state.find(wanted.substr(1)) == state.npos;
+    return wanted.empty() || wanted == state;
+}
+
 BarLayout layoutBar(const TaskbarStyle& s) {
     BarLayout l;
     bool apart = s.mode == BarMode::Floating || s.mode == BarMode::Islands;
@@ -166,6 +171,8 @@ Plan planTaskbar(const TaskbarStyle& s, int build, bool icons) {
     const bool islands = s.mode == BarMode::Islands, full = s.mode == BarMode::Full;
     const double r = std::min(s.radius, l.height / 2);
     const Corners corners = full ? Corners{r, r, 0, 0} : Corners{r, r, r, r};
+    constexpr Color kWhite{255, 255, 255, 255};
+    const bool lightBar = s.text && s.text->isDark();
     const Brush background = s.background.value_or(Brush{.color = {0, 0, 0, 0}});
 
     b.part("bar.fill", {{Property::Opacity, "", 0.0}});
@@ -173,15 +180,16 @@ Plan planTaskbar(const TaskbarStyle& s, int build, bool icons) {
 
     if (s.text) {
         // Windows picks these for its own light or dark bar, not for this one.
+        // Like Windows, a light bar gets white tiles: dark ones look dirty.
         std::vector<Setter> tile;
-        auto shade = [&](const char* state, double level) {
-            tile.push_back({Property::Background, state, Brush{.color = s.text->alpha(level)}});
-            tile.push_back({Property::BorderBrush, state, Brush{.color = s.text->alpha(level / 2)}});
+        auto shade = [&](const char* state, double onDark, double onLight) {
+            tile.push_back({Property::Background, state, Brush{.color = lightBar ? kWhite.alpha(onLight) : s.text->alpha(onDark)}});
+            tile.push_back({Property::BorderBrush, state, Brush{.color = s.text->alpha(lightBar ? 0.08 : onDark / 2)}});
         };
-        for (const char* state : {"ActiveNormal", "MultiWindowActive"}) shade(state, 0.13);
-        for (const char* state : {"ActivePointerOver", "MultiWindowPointerOver"}) shade(state, 0.18);
-        for (const char* state : {"ActivePressed", "MultiWindowPressed", "InactivePointerOver"}) shade(state, 0.09);
-        shade("InactivePressed", 0.06);
+        for (const char* state : {"ActiveNormal", "MultiWindowActive"}) shade(state, 0.13, 0.6);
+        for (const char* state : {"ActivePointerOver", "MultiWindowPointerOver"}) shade(state, 0.18, 0.75);
+        for (const char* state : {"ActivePressed", "MultiWindowPressed", "InactivePointerOver"}) shade(state, 0.09, 0.45);
+        shade("InactivePressed", 0.06, 0.3);
         b.part("task.tile", std::move(tile));
     }
 
@@ -228,8 +236,15 @@ Plan planTaskbar(const TaskbarStyle& s, int build, bool icons) {
         const Brush text{.color = *s.text};
         b.part("tray.text", {{Property::Foreground, "", text}});
         b.part("task.label", {{Property::Foreground, "", text}});
-        b.part("search.box", {{Property::Background, "", Brush{.color = s.text->alpha(0.10)}}, {Property::BorderBrush, "", Brush{.color = s.text->alpha(0.14)}}});
-        b.part("search.text", {{Property::Foreground, "", Brush{.color = s.text->alpha(0.75)}}});
+        // The magnifier is a picture that Windows picks for its own mode: dark
+        // in light Windows and, with light apps in dark Windows, in the states
+        // of a "custom theme". When it would not stand out from our box, the
+        // whole box stays the way Windows made it.
+        const char* state = "!CustomTheme";
+        const auto when = lightBar ? Setter::When::Light : Setter::When::Dark;
+        b.part("search.box", {{Property::Background, state, Brush{.color = lightBar ? kWhite.alpha(0.6) : s.text->alpha(0.10)}, when},
+                              {Property::BorderBrush, state, Brush{.color = s.text->alpha(0.14)}, when}});
+        b.part("search.text", {{Property::Foreground, state, Brush{.color = s.text->alpha(0.75)}, when}});
     }
 
     const Color mark = s.indicatorColor.value_or(s.accent);

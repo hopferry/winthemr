@@ -15,6 +15,7 @@ struct Color {
     uint8_t r = 0, g = 0, b = 0, a = 255;
     bool operator==(const Color&) const = default;
     Color alpha(double factor) const;
+    bool isDark() const { return r * 0.299 + g * 0.587 + b * 0.114 < 128; }
 };
 
 // `#RGB`, `#RRGGBB` or `#RRGGBBAA`, alpha last as everywhere in WinThemr.

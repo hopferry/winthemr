@@ -153,7 +153,7 @@ InstanceHandle handleOf(const wf::IInspectable& element) {
 }
 
 struct Styler::Slot {
-    struct Option { int group; std::string state; Value value; };
+    struct Option { int group; std::string state; Value value; Setter::When when; };
     Property property{};
     wux::DependencyProperty dp{nullptr};
     std::vector<Option> options;  // later ones win
@@ -172,7 +172,8 @@ struct Styler::Tracked : std::enable_shared_from_this<Tracked> {
     std::vector<size_t> rules;
     std::vector<Slot> slots;
     std::vector<Group> groups;
-    bool writing = false;
+    winrt::event_token themeToken;
+    bool writing = false, stopped = false;
 
     int groupIndex(const wux::VisualStateGroup& group) {
         for (size_t i = 0; i < groups.size(); ++i)
@@ -196,10 +197,12 @@ struct Styler::Tracked : std::enable_shared_from_this<Tracked> {
     }
 
     void refresh(Slot& s) {
+        if (stopped) return;
         int want = -1;
         for (size_t i = 0; i < s.options.size(); ++i) {
             const auto& o = s.options[i];
-            if (o.group < 0 || groups[o.group].state == o.state) want = static_cast<int>(i);
+            if (o.when != Setter::When::Always && (o.when == Setter::When::Dark) != (element.ActualTheme() == wux::ElementTheme::Dark)) continue;
+            if (o.group < 0 || stateApplies(o.state, groups[o.group].state)) want = static_cast<int>(i);
         }
         if (want == s.current) return;
         if (want < 0) {
@@ -254,6 +257,18 @@ struct Styler::Tracked : std::enable_shared_from_this<Tracked> {
                 });
             });
         }
+        bool byMode = std::any_of(slots.begin(), slots.end(), [](const Slot& s) {
+            return std::any_of(s.options.begin(), s.options.end(), [](const Slot::Option& o) { return o.when != Setter::When::Always; });
+        });
+        if (byMode) guarded([&] {
+            themeToken = element.ActualThemeChanged([weak](auto&&, auto&&) {
+                // Later, because reading a value under the other theme gets here too.
+                if (auto queue = winrt::Windows::System::DispatcherQueue::GetForCurrentThread())
+                    queue.TryEnqueue([weak] {
+                        guarded([&] { if (auto self = weak.lock()) for (auto& s : self->slots) guarded([&] { self->refresh(s); }); });
+                    });
+            });
+        });
         for (size_t i = 0; i < groups.size(); ++i) {
             guarded([&] {
                 groups[i].token = groups[i].group.CurrentStateChanged([weak, i](auto&&, const wux::VisualStateChangedEventArgs& e) {
@@ -270,6 +285,8 @@ struct Styler::Tracked : std::enable_shared_from_this<Tracked> {
     }
 
     void stop() {
+        stopped = true;
+        if (themeToken) guarded([&] { element.ActualThemeChanged(themeToken); });
         for (auto& g : groups)
             if (g.token) guarded([&] { g.group.CurrentStateChanged(g.token); });
         for (auto& s : slots) {
@@ -382,7 +399,7 @@ void Styler::consider(const XamlNode& node) {
         for (const auto& setter : rule.setters) {
             if (!setter.state.empty() && group < 0) continue;
             if (auto dp = dependencyProperty(node.element(), setter.property))
-                t->slot(setter.property, dp).options.push_back({setter.state.empty() ? -1 : group, setter.state, setter.value});
+                t->slot(setter.property, dp).options.push_back({setter.state.empty() ? -1 : group, setter.state, setter.value, setter.when});
         }
     }
     if (!t) return;
