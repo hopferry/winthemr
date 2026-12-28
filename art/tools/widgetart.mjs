@@ -8,6 +8,12 @@ import { blank, cells, cutout, image, load } from './process.mjs';
 const RAW = 'art/raw/widgets', OUT = 'content/images/widget';
 mkdirSync(OUT, { recursive: true });
 const sheet = async (name) => cutout(await load(`${RAW}/${name}/out.png`));
+/** The same for parts without any violet of their own: what is left of the key's tint goes. */
+const plain = async (name) => {
+  const s = await sheet(name);
+  for (let i = 0; i < s.d.length; i += 4) { const m = Math.min(s.d[i], s.d[i + 2]) - s.d[i + 1]; if (m > 0) { s.d[i] -= m; s.d[i + 2] -= m; } }
+  return s;
+};
 const buffer = (img) => image(img).png().toBuffer();
 /** `width` in pixels: about twice the size it has on the desktop. */
 async function save(name, input, width, more = {}) {
@@ -25,13 +31,13 @@ const crop = (img, l, t, w, h) => { const out = blank(w, h); for (let y = 0; y <
 
 const jobs = {
   // The boss is not quite in the middle of the plate, so the picture is cut around it.
-  async dial() { const s = await sheet('dial'), half = 610; await save('dial', await buffer(crop(s, 626 - half, 617 - half + 9, half * 2, half * 2)), 640); },
-  async gauge() { const s = await sheet('gauge'), half = 600; await save('gauge', await buffer(crop(s, 619 - half, 630 - half, half * 2, half * 2)), 560); },
+  async dial() { const s = await plain('dial'), half = 610; await save('dial', await buffer(crop(s, 626 - half, 617 - half + 9, half * 2, half * 2)), 640); },
+  async gauge() { const s = await plain('gauge'), half = 600; await save('gauge', await buffer(crop(s, 619 - half, 630 - half, half * 2, half * 2)), 560); },
   async hands() {
-    const needle = cells(await sheet('hands'), 4, 1)[3];
+    const needle = cells(await plain('hands'), 4, 1)[3];
     await pivoted('needle', needle, [1268, 754], 640, 480);
     // Scaled against the dial: the minute hand just touches the minute ring. The holes are closed, a boss sits on them.
-    const [hour, minute, second] = cells(await sheet('hands2'), 3, 1);
+    const [hour, minute, second] = cells(await plain('hands2'), 3, 1);
     await pivoted('hand-hour', hour, [388, 851], 1005, 700); await pivoted('hand-minute', minute, [771, 851], 1005, 700); await pivoted('hand-second', second, [1128, 851], 1005, 700);
   },
   async papers() {
@@ -67,7 +73,7 @@ const jobs = {
   },
   async cassette() { await save('cassette', await buffer(cells(await sheet('cassette'), 1, 1)[0]), 760); },
   async frame() { await save('frame', await buffer(cells(await sheet('frame'), 1, 1)[0]), 760); },
-  async shelf() { await save('shelf', await buffer(cells(await sheet('shelf'), 1, 1)[0]), 1000); },
+  async shelf() { await save('shelf', await buffer(cells(await plain('shelf'), 1, 1)[0]), 1000); },
   async skies() {
     const names = ['clear', 'night', 'partly', 'cloudy', 'fog', 'rain', 'snow', 'storm'], all = cells(await sheet('skies'), 4, 2);
     mkdirSync('content/images/sky', { recursive: true });
