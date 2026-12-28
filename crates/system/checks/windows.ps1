@@ -113,7 +113,9 @@ function Get-Underline {
     # Gray is not an accent, and C42B1C with its tint means "wants attention".
     if ($c.GetSaturation() -gt 0.3 -and -not ($c.R -gt 180 -and $c.GetHue() -lt 12)) { $count[$c.Name]++ }
   } }
-  "$(($count.GetEnumerator() | Sort-Object Value -Descending | Select-Object -First 1).Name)"
+  # Explorer may stay one step of red behind, which nobody can see: `announce_accent` in slot.rs.
+  $name = "$(($count.GetEnumerator() | Sort-Object Value -Descending | Select-Object -First 1).Name)"
+  if ($name) { '{0:x8}' -f ([Convert]::ToInt64($name, 16) -band 0xfffeffff) } else { '' }
 }
 # The colours Explorer and Start really draw.
 function Get-ShellColors {

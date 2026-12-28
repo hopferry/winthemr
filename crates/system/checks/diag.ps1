@@ -1,54 +1,43 @@
-# TEMPORARY: what leaves the old accent on the taskbar, and what clears it.
-param([string]$Case, [string]$Out, [string]$Exe)
+# TEMPORARY: how to make Explorer show a folder's new picture every time.
+param([string]$Out)
 $ErrorActionPreference = 'Continue'
 $Out = (New-Item -ItemType Directory -Force $Out).FullName
 . "$PSScriptRoot\windows.ps1"
 . "$PSScriptRoot\..\..\..\scripts\ci\desktop.ps1"
-function Check { }
+Add-Type -AssemblyName System.Drawing
 Add-Type @"
 using System; using System.Runtime.InteropServices;
-public static class Tell {
-  [DllImport("user32", CharSet = CharSet.Unicode)] static extern IntPtr SendMessageTimeout(IntPtr h, uint m, IntPtr w, string l, uint f, uint t, IntPtr r);
-  [DllImport("user32")] static extern IntPtr SendMessageTimeout(IntPtr h, uint m, IntPtr w, IntPtr l, uint f, uint t, IntPtr r);
-  public static void Setting(string area) { SendMessageTimeout(new IntPtr(0xffff), 0x1A, IntPtr.Zero, area, 2, 500, IntPtr.Zero); }
-  public static void Plain(uint m) { SendMessageTimeout(new IntPtr(0xffff), m, IntPtr.Zero, IntPtr.Zero, 2, 500, IntPtr.Zero); }
-}
+public static class Tell { [DllImport("shell32", CharSet = CharSet.Unicode)] public static extern void SHChangeNotify(int e, uint f, string a, string b); }
 "@
-$env:WINTHEMR_DATA = Join-Path $env:RUNNER_TEMP 'winthemr-data'
-$Exe = (Resolve-Path $Exe).Path
-$accent = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Accent'
-$p = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'
-$t = Join-Path $env:RUNNER_TEMP 'accent'; New-Item -ItemType Directory -Force $t | Out-Null
-[IO.File]::WriteAllText("$t\theme.json", '{ "windows": { "accent": "#1F8A4C" } }')
-$full = Join-Path $env:RUNNER_TEMP 'everything'; New-EverythingTheme $full
-Clear-Desktop
-$own = 'ff0078d4'
-function Look { if ($Case -like 'plain*') { Get-Underline } else { (Get-ShellColors).Underline } }
-function Nudge([int]$Wait) {
-  $was = (Get-ItemProperty $accent).AccentColorMenu; $pal = (Get-ItemProperty $accent).AccentPalette
-  $other = [byte[]]$pal.Clone(); $other[12] = $other[12] -bxor 1
-  Set-ItemProperty $accent AccentPalette $other; Set-ItemProperty $accent AccentColorMenu ($was -bxor 1); [Tell]::Setting('ImmersiveColorSet'); Start-Sleep -Milliseconds $Wait
-  Set-ItemProperty $accent AccentPalette $pal; Set-ItemProperty $accent AccentColorMenu $was; [Tell]::Setting('ImmersiveColorSet')
+$desk = [Environment]::GetFolderPath('Desktop')
+$colors = [ordered]@{ now = 'FF0000'; again = '00FF00'; flagfirst = '0000FF'; date = 'FF00FF'; dir = '00FFFF' }
+foreach ($v in $colors.Keys) {
+  $bmp = New-Object Drawing.Bitmap 48, 48; $g = [Drawing.Graphics]::FromImage($bmp); $g.Clear([Drawing.ColorTranslator]::FromHtml("#$($colors[$v])")); $g.Dispose()
+  $s = [IO.File]::Create("$env:RUNNER_TEMP\$v.ico"); [Drawing.Icon]::FromHandle($bmp.GetHicon()).Save($s); $s.Close()
 }
-if ($Case -eq 'icons') {
-  $own = [Environment]::GetFolderPath('Desktop'); $all = [Environment]::GetFolderPath('CommonDesktopDirectory')
-  foreach ($d in $own, $all) { Write-Host "DIAG folder $d holds: $((Get-ChildItem $d -Force).Name -join ' | ')" }
-  icacls $all | ForEach-Object { Write-Host "DIAG acl $_" }
-  $pack = Join-Path $env:RUNNER_TEMP 'pack'; New-Item -ItemType Directory -Force $pack | Out-Null
-  [IO.File]::WriteAllText("$pack\theme.json", '{ "icons": { "pack": { "builtin": "builtin:iconpack/grand-hotel" } } }')
-  & $Exe apply $pack 2>&1 | ForEach-Object { Write-Host "DIAG apply says $_" }
-  Start-Sleep 5; Save-Screenshot "$Out\i1-shared.png"; & $Exe restore
-  # The same shortcuts as the user's own, under the same names.
-  Copy-Item "$all\*.lnk" $own; Start-Sleep 3; Save-Screenshot "$Out\i2-copies.png"
-  & $Exe apply $pack 2>&1 | ForEach-Object { Write-Host "DIAG apply says $_" }
-  Start-Sleep 5; Save-Screenshot "$Out\i3-copies-pack.png"; & $Exe restore
-  exit 0
-}
-[void](Look); Write-Host "DIAG $Case start $(Look)"
-foreach ($round in 1..25) {
-  $use = if ($Case -eq 'full' -and $round % 2) { $full } else { $t }
-  & $Exe apply $use | Out-Null; Start-Sleep 1; $on = Look
-  & $Exe restore | Out-Null; Start-Sleep 1; $off = Look
-  Write-Host "DIAG $Case $round on $on off $off $(if ($off -ne $own) { 'STUCK' })"
+function Item($path) { [Tell]::SHChangeNotify(0x2000, 0x1005, $path, $null) }
+Clear-Desktop; Set-Start $false
+foreach ($round in 1..12) {
+  $made = foreach ($n in 1..4) { foreach ($v in $colors.Keys) { $f = "$desk\$round$v$n"; New-Item -ItemType Directory $f | Out-Null; [pscustomobject]@{ V = $v; Path = $f } } }
+  Start-Sleep 5
+  foreach ($m in $made) {
+    $v = $m.V; $f = $m.Path; $was = (Get-Item $f).LastWriteTime
+    if ($v -eq 'flagfirst') { (Get-Item $f).Attributes = 'ReadOnly,Directory' }
+    [IO.File]::WriteAllText("$f\desktop.ini", "[.ShellClassInfo]`r`nIconResource=$env:RUNNER_TEMP\$v.ico,0`r`n"); (Get-Item "$f\desktop.ini" -Force).Attributes = 'Hidden,System'
+    if ($v -ne 'flagfirst') { (Get-Item $f).Attributes = 'ReadOnly,Directory' }
+    if ($v -ne 'date') { [IO.Directory]::SetLastWriteTime($f, $was) }
+    Item $f
+  }
+  # What a theme with system icons does right after.
+  if ($round % 2) { Update-Shell }
+  Start-Sleep -Milliseconds 600
+  foreach ($m in $made) { if ($m.V -eq 'again') { Item $m.Path } }
+  [Tell]::SHChangeNotify(0x1000, 0x1005, $desk, $null)
+  Start-Sleep 6; $shot = "$Out\$round.png"; Save-Screenshot $shot
+  $bmp = New-Object Drawing.Bitmap $shot; $n = @{}
+  for ($x = 0; $x -lt 1024; $x += 4) { for ($y = 0; $y -lt 720; $y += 4) { $n[$bmp.GetPixel($x, $y).Name.Substring(2).ToUpper()]++ } }
+  $bmp.Dispose()
+  Write-Host "DIAG round $round assoc $($round % 2) $(($colors.Keys | ForEach-Object { "$_=$([int]$n[$colors[$_]])" }) -join ' ')"
+  $made | ForEach-Object { Remove-Item $_.Path -Recurse -Force }; Start-Sleep 2
 }
 exit 0

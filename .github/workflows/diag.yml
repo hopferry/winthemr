@@ -7,22 +7,13 @@ on:
 permissions: { contents: read }
 jobs:
   diag:
-    strategy: { fail-fast: false, matrix: { os: [windows-11-arm], case: [plain, plain2, full, icons], include: [{ os: windows-2025, case: icons }] } }
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 25
+    strategy: { fail-fast: false, matrix: { copy: [1, 2, 3] } }
+    runs-on: windows-11-arm
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/cache/restore@v4
-        with:
-          path: |
-            ~/.cargo/registry
-            target
-          key: system-${{ matrix.os }}-${{ hashFiles('Cargo.lock', 'crates/system/Cargo.toml') }}
-          restore-keys: system-${{ matrix.os }}-
-      - run: cargo build -p winthemr-system --features testing --example settings
       - shell: powershell
-        timeout-minutes: 14
-        run: ./crates/system/checks/diag.ps1 -Case ${{ matrix.case }} -Out out -Exe target/debug/examples/settings.exe
+        run: ./crates/system/checks/diag.ps1 -Out out
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: "diag-${{ matrix.os }}-${{ matrix.case }}", path: out }
+        with: { name: "diag-${{ matrix.copy }}", path: out }
