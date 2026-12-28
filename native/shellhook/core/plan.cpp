@@ -30,6 +30,7 @@ constexpr Part kParts[] = {
     {"widgets.button", 0, kAny, "Taskbar.AugmentedEntryPointButton"},
     {"search.box", 0, kAny, "SearchUx.SearchUI.SearchBoxButton > SearchUx.SearchUI.SearchButtonRootGrid@CommonStates > Border#BackgroundElement"},
     {"search.text", 0, kAny, "SearchUx.SearchUI.SearchButtonRootGrid@CommonStates > TextBlock#SearchBoxTextBlock"},
+    {"search.icon", 0, kAny, "SearchUx.SearchUI.SearchIconButton > SearchUx.SearchUI.SearchButtonRootGrid > Border#BackgroundElement"},
     {"task.button", 0, kAny, "Taskbar.TaskListButton"},
     {"task.tile", 0, kAny,
      "Taskbar.TaskListButton > *#IconPanel@CommonStates > Border#BackgroundElement, "
@@ -133,7 +134,7 @@ private:
 }  // namespace
 
 bool stateApplies(const std::string& wanted, const std::string& state) {
-    if (wanted.starts_with('!')) return state.find(wanted.substr(1)) == state.npos;
+    if (wanted.starts_with('*')) return state.find(wanted.substr(1)) != state.npos;
     return wanted.empty() || wanted == state;
 }
 
@@ -238,13 +239,22 @@ Plan planTaskbar(const TaskbarStyle& s, int build, bool icons) {
         b.part("task.label", {{Property::Foreground, "", text}});
         // The magnifier is a picture that Windows picks for its own mode: dark
         // in light Windows and, with light apps in dark Windows, in the states
-        // of a "custom theme". When it would not stand out from our box, the
-        // whole box stays the way Windows made it.
-        const char* state = "!CustomTheme";
-        const auto when = lightBar ? Setter::When::Light : Setter::When::Dark;
-        b.part("search.box", {{Property::Background, state, Brush{.color = lightBar ? kWhite.alpha(0.6) : s.text->alpha(0.10)}, when},
-                              {Property::BorderBrush, state, Brush{.color = s.text->alpha(0.14)}, when}});
-        b.part("search.text", {{Property::Foreground, state, Brush{.color = s.text->alpha(0.75)}, when}});
+        // of a "custom theme". Where it would not stand out from the bar, the
+        // box gets solid behind it.
+        using When = Setter::When;
+        const When other = lightBar ? When::Dark : When::Light;
+        const Color back = lightBar ? Color{32, 32, 32, 235} : Color{255, 255, 255, 235}, front = lightBar ? Color{255, 255, 255, 200} : Color{0, 0, 0, 160};
+        std::vector<Setter> box{{Property::Background, "", Brush{.color = lightBar ? kWhite.alpha(0.6) : s.text->alpha(0.10)}},
+                                {Property::BorderBrush, "", Brush{.color = s.text->alpha(0.14)}}};
+        std::vector<Setter> label{{Property::Foreground, "", Brush{.color = s.text->alpha(0.75)}}};
+        for (auto [state, when] : {std::pair{"", other}, {"*CustomTheme", When::Always}}) {
+            box.push_back({Property::Background, state, Brush{.color = back}, when});
+            label.push_back({Property::Foreground, state, Brush{.color = front}, when});
+        }
+        b.part("search.box", std::move(box));
+        b.part("search.text", std::move(label));
+        // The same when only the magnifier is there.
+        b.part("search.icon", {{Property::Background, "", Brush{.color = back}, other}});
     }
 
     const Color mark = s.indicatorColor.value_or(s.accent);

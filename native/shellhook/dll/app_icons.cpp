@@ -6,6 +6,7 @@
 #include <winrt/Windows.UI.Xaml.Media.Imaging.h>
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstring>
 
@@ -13,6 +14,9 @@
 
 namespace wt {
 namespace {
+
+constexpr int kMaxLooks = 6;
+constexpr auto kLookEvery = std::chrono::milliseconds(700);
 
 constexpr size_t kPictureBytes = static_cast<size_t>(kPictureSize) * kPictureSize * 4;
 
@@ -55,6 +59,7 @@ struct AppIcons::Button {
     std::unique_ptr<HeldValue> value;
     std::string app;
     int picture = -1;
+    int looks = 0;
 };
 
 AppIcons::AppIcons(IconPack pack, std::vector<uint8_t> pixels) : pack_(std::move(pack)), pixels_(std::move(pixels)) {
@@ -62,7 +67,31 @@ AppIcons::AppIcons(IconPack pack, std::vector<uint8_t> pixels) : pack_(std::move
 }
 
 AppIcons::~AppIcons() {
+    if (timer_) guarded([&] { timer_.Stop(); });
     for (auto& s : screens_) guarded([&] { s.root.Changed(s.token); });
+}
+
+// A new button can be there before Windows knows which program is behind its
+// id, so buttons without a picture get a few more looks.
+void AppIcons::lookAgain() {
+    if (!timer_) {
+        timer_ = wux::DispatcherTimer();
+        timer_.Interval(kLookEvery);
+        timer_.Tick([this](auto&&, auto&&) {
+            guarded([&] {
+                bool more = false;
+                for (auto& b : buttons_) {
+                    if (b->picture >= 0 || b->looks >= kMaxLooks) continue;
+                    ++b->looks;
+                    known_.erase(b->app);
+                    show(*b);
+                    more |= b->picture < 0 && b->looks < kMaxLooks;
+                }
+                if (!more) timer_.Stop();
+            });
+        });
+    }
+    if (!timer_.IsEnabled()) timer_.Start();
 }
 
 int AppIcons::pictureFor(const std::string& app) {
@@ -91,7 +120,10 @@ void AppIcons::show(Button& button) {
         auto image = button.value->element();
         button.app = appOf(image);
         button.picture = pictureFor(button.app);
-        if (button.picture < 0) return button.value->putBack();
+        if (button.picture < 0) {
+            if (button.looks < kMaxLooks) lookAgain();
+            return button.value->putBack();
+        }
         double width = image.Width();
         if (!(width > 0)) width = image.ActualWidth() > 0 ? image.ActualWidth() : 24;
         auto root = image.XamlRoot();
@@ -127,6 +159,7 @@ void AppIcons::use(const std::vector<wux::FrameworkElement>& images) {
         button->value = std::make_unique<HeldValue>(image, wuxc::Image::SourceProperty(), [this, weak] {
             auto b = weak.lock();
             if (!b) return;
+            b->looks = 0;
             show(*b);
             // The taskbar reuses its buttons. If it sets the picture before it
             // says which app this is now, the second look gets it right.

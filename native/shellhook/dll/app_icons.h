@@ -31,6 +31,7 @@ private:
     wuxm::ImageSource source(int picture, int pixels);
     void watchScale(const wux::XamlRoot& root);
     void show(Button& button);
+    void lookAgain();
 
     IconPack pack_;
     std::vector<uint8_t> pixels_;
@@ -38,6 +39,7 @@ private:
     std::map<std::pair<int, int>, wuxm::ImageSource> sources_;
     std::vector<std::shared_ptr<Button>> buttons_;
     std::vector<Screen> screens_;
+    wux::DispatcherTimer timer_{nullptr};
 };
 
 }  // namespace wt

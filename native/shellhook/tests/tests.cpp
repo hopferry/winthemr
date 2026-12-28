@@ -192,13 +192,13 @@ static void testPlan() {
     CHECK(has(planTaskbar(bar(R"("clockFormat":"HH:mm")"), 26100), "clock.time"));
     CHECK(planStart({}, 26100).rules.empty());
 
-    // White tiles on a light bar, and a search box only where its magnifier shows.
+    // White tiles on a light bar, and something solid behind a magnifier that would not show.
     auto first = [](const Plan& plan, const char* label) { return std::find_if(plan.rules.begin(), plan.rules.end(), [&](const Rule& r) { return r.label == label; })->setters.at(0); };
     auto light = planTaskbar(bar(R"("text":"#2B2622")"), 26100), dark = planTaskbar(bar(R"("text":"#F2EFE6")"), 26100);
     CHECK(std::get<Brush>(first(light, "task.tile").value).color.r == 255 && std::get<Brush>(first(dark, "task.tile").value).color.r == 0xF2);
-    CHECK(first(light, "search.box").when == Setter::When::Light && first(dark, "search.box").when == Setter::When::Dark);
+    CHECK(first(light, "search.icon").when == Setter::When::Dark && first(dark, "search.icon").when == Setter::When::Light);
     CHECK(stateApplies("", "A") && stateApplies("A", "A") && !stateApplies("A", "AB"));
-    CHECK(stateApplies("!CustomTheme", "InactiveNormal") && stateApplies("!CustomTheme", "") && !stateApplies("!CustomTheme", "InactiveNormal_SearchBoxCustomTheme"));
+    CHECK(!stateApplies("*CustomTheme", "InactiveNormal") && !stateApplies("*CustomTheme", "") && stateApplies("*CustomTheme", "InactiveNormal_SearchBoxCustomTheme"));
 }
 
 static void testIcons() {

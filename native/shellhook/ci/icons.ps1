@@ -44,6 +44,9 @@ function New-Picture([string]$Path, [Drawing.Color]$Color, [string]$Letter) {
   $bmp.Save($Path); $g.Dispose(); $bmp.Dispose()
 }
 
+# Explorer rounds some positions differently after the scale went up and down,
+# also without us, so do that before the first picture.
+[WtScale]::Set(1); Start-Sleep 4; [WtScale]::Set(0); Start-Sleep 4
 Save-StockLook -SearchIcon
 $before = Get-Buttons
 $before.Keys | Sort-Object | ForEach-Object { Write-Host "button: $_" }
@@ -99,6 +102,14 @@ Set-WindowsMode -Dark -LightApps
 Set-Style @{ taskbar = @{ styled = $true; mode = 'full'; background = @{ type = 'glass'; blur = 20; tint = '#1E2A2ECC' }; text = '#F2EFE6FF' }; icons = $icons }
 Invoke-Hook reload | Out-Null; Select-Notepad; Start-Sleep 1
 Save-Screenshot "$Out/mixed.png"
+Set-Style @{ taskbar = @{ styled = $false }; icons = $icons }
+# The other way round, first the way Windows does it.
+$key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'
+Set-ItemProperty $key AppsUseLightTheme 0 -Type DWord; Set-ItemProperty $key SystemUsesLightTheme 1 -Type DWord
+[WtShell]::Announce('ImmersiveColorSet'); Start-Sleep 2
+Invoke-Hook reload | Out-Null; Save-Screenshot "$Out/mixed-stock.png"
+Set-Style @{ taskbar = @{ styled = $true; mode = 'full'; background = @{ type = 'glass'; blur = 20; tint = '#F3E9D8CC' }; text = '#2B2622FF' }; icons = $icons }
+Invoke-Hook reload | Out-Null; Start-Sleep 1; Save-Screenshot "$Out/mixed-light.png"
 
 Write-Host '== detach'
 Invoke-Hook detach | Out-Null
