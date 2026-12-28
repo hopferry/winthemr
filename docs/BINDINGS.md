@@ -46,7 +46,7 @@ The theme crate does these. `Lookup::get` is never asked for them.
 | `minute.percent`, `hour.percent`, `day.percent`, `week.percent`, `month.percent`, `year.percent` | Number 0..100, how much has passed |
 | `day.ofYear`, `year.daysLeft` | Number |
 | `until`, `since` | Duration, always with `@` |
-| `moon.percent` (lit part of the disc), `moon.name`, `moon.icon` (emoji) | Number, text, text |
+| `moon.percent` (lit part of the disc), `moon.phase` (0 new, 50 full, 100 new again), `moon.name`, `moon.icon` (emoji) | Number, number, text, text |
 | `quote` | Text, a new short line each day |
 
 ## Live sources

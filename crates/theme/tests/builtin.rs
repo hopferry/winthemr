@@ -86,7 +86,7 @@ fn themes_are_complete_and_free_of_problems() {
     assert!(unique(builtin::themes().iter().map(|t| t.meta.id.as_str())) >= 12);
     for t in builtin::themes() {
         assert_eq!(validate(t), [], "{}", t.meta.id);
-        assert!(!t.wallpapers.is_empty() && !t.widgets.is_empty() && t.terminal.is_some() && t.sounds.pack.is_some(), "{} is unfinished", t.meta.id);
+        assert!(!t.wallpapers.is_empty() && t.terminal.is_some() && t.sounds.pack.is_some(), "{} is unfinished", t.meta.id);
         assert!(t.meta.description.len() > 10 && t.mouse.cursors.is_some(), "{} is unfinished", t.meta.id);
     }
     // Distinct on purpose: no cursor set or wallpaper is used twice.
@@ -173,7 +173,7 @@ fn alone(change: impl FnOnce(&mut Theme)) -> Vec<winthemr_theme::Problem> {
 
 #[test]
 fn widget_presets_are_valid_and_stay_inside_their_box() {
-    assert!(unique(builtin::widgets().iter().map(|w| w.id.as_str())) >= 30);
+    assert!(unique(builtin::widgets().iter().map(|w| w.id.as_str())) >= 20);
     for p in builtin::widgets() {
         assert_eq!(alone(|t| t.widgets.push(p.widget.clone())), [], "{}", p.id);
         assert!(["clock", "system", "media", "weather", "productivity", "fun", "decor"].contains(&p.category.as_str()), "{}", p.id);

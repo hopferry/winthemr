@@ -272,7 +272,7 @@ impl Checker<'_> {
         }
         if let Some(action) = &l.on_click { self.action(at, action); }
         if let Some(t) = &l.turn { self.binding(&format!("{at}.turn"), &t.value, &w.props); self.range(&format!("{at}.turn"), t.from, -3600.0, 3600.0); self.range(&format!("{at}.turn"), t.to, -3600.0, 3600.0); }
-        if let Some(r) = &l.reveal { self.binding(&format!("{at}.reveal"), &r.value, &w.props); self.choice(&format!("{at}.reveal"), &r.side, &["bottom", "top", "left", "right"]); }
+        if let Some(r) = &l.reveal { self.binding(&format!("{at}.reveal"), &r.value, &w.props); self.choice(&format!("{at}.reveal"), &r.side, &["bottom", "top", "left", "right"]); self.count(&format!("{at}.reveal"), r.steps as usize, 100); }
         match &l.content {
             Content::Text { text, style } => { self.binding(at, text, &w.props); self.text(at, style); }
             Content::Shape { shape, fill, stroke, radius } => {

@@ -30,7 +30,10 @@ fn layer(p: &Painter, l: &Layer, v: &LayerValues, scene: &Scene) {
     let motion = l.animation.as_ref().filter(|a| a.when != "hover" || scene.hover).map(|a| Motion::at(a, scene.time)).unwrap_or_default();
     p.with_offset(0.0, motion.lift, |p| p.with_spin(area.center(), l.rotation + v.turned + motion.turn, motion.size, |p| {
         p.with_opacity(l.opacity.clamp(0.0, 1.0) * motion.opacity, |p| {
-            let draw = |p: &Painter| p.with_shadow(l.shadow.as_ref(), |p| match l.reveal.as_ref().filter(|_| v.revealed < 1.0) {
+            // Shadows fall the same way however the layer itself is turned.
+            let (sin, cos) = (l.rotation + v.turned + motion.turn).to_radians().sin_cos();
+            let shadow = l.shadow.as_ref().map(|s| winthemr_theme::Shadow { x: s.x * cos + s.y * sin, y: s.y * cos - s.x * sin, ..s.clone() });
+            let draw = |p: &Painter| p.with_shadow(shadow.as_ref(), |p| match l.reveal.as_ref().filter(|_| v.revealed < 1.0) {
                 Some(r) => p.with_clip(&Shape::Rect(shown_part(area, &r.side, v.revealed)), |p| content(p, l, v, scene, area)),
                 None => content(p, l, v, scene, area),
             });

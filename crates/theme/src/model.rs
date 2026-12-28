@@ -195,8 +195,10 @@ pub struct Reveal {
     pub value: String,
     /// The side it grows from: bottom | top | left | right
     pub side: String,
+    /// Shown in this many equal steps, such as ten matches; 0 = smoothly.
+    pub steps: u32,
 }
-impl Default for Reveal { fn default() -> Self { Self { value: String::new(), side: "bottom".into() } } }
+impl Default for Reveal { fn default() -> Self { Self { value: String::new(), side: "bottom".into(), steps: 0 } } }
 
 /// Text fields accept bindings: `{time:HH:mm}`, `{cpu.percent:0}`, `{prop.city}`.
 /// See docs/BINDINGS.md for every source.
@@ -224,7 +226,7 @@ pub enum Content {
     Launcher { items: Vec<LaunchItem>, #[serde(default = "forty")] icon_size: f32, #[serde(default)] columns: u32 },
     /// A little animated creature. kind: cat | slime | ghost | fox | duck
     Pet { kind: String, #[serde(default = "one")] speed: f32 },
-    /// A painted animal from a sheet of equal cells, looking right. It strolls
+    /// A painted animal from a sheet of equal square cells, looking right. It strolls
     /// along the layer (`walk`), rests (`idle`, `sit`) and sleeps at night
     /// (`sleep`), with whichever of these animations exist.
     Sprite { asset: AssetRef, columns: u32, rows: u32, #[serde(default)] animations: BTreeMap<String, crate::scene::Frames>, #[serde(default = "one")] speed: f32 },

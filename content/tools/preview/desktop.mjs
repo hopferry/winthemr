@@ -1,5 +1,5 @@
 // Bundles the studio's renderer for use in a page. Needs `npm ci` in apps/studio.
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -19,11 +19,17 @@ export async function desktopScript() {
 }
 
 function builtinFiles() {
-  const all = {};
-  const add = (folder, kind, make) => { for (const f of readdirSync(join(CONTENT, folder))) { const [, id, ext] = /^(.*)\.(\w+)$/.exec(f) ?? []; if (id && ext !== 'md') all[`builtin:${kind}/${id}`] = make(readFileSync(join(CONTENT, folder, f)), ext); } };
-  const data = (bytes, ext) => `data:image/${{ svg: 'svg+xml', jpg: 'jpeg' }[ext] ?? ext};base64,${bytes.toString('base64')}`;
-  add('shaders', 'shader', (b) => b.toString('utf8'));
-  add('images', 'image', data);
-  add('icons', 'icon', data);
+  const all = {}, TYPES = { svg: 'image/svg+xml', jpg: 'image/jpeg', png: 'image/png', ttf: 'font/ttf', otf: 'font/otf' };
+  const add = (folder, kind) => {
+    const root = join(CONTENT, folder);
+    if (!existsSync(root)) return;
+    for (const f of readdirSync(root, { recursive: true }).map((f) => f.replaceAll('\\', '/'))) {
+      const [, id, ext] = /^(.*)\.(\w+)$/.exec(f) ?? [];
+      if (!id || id.startsWith('preview/') || !(ext === 'hlsl' || ext in TYPES)) continue;
+      const bytes = readFileSync(join(root, f));
+      all[`builtin:${kind}/${id}`] = ext === 'hlsl' ? bytes.toString('utf8') : `data:${TYPES[ext]};base64,${bytes.toString('base64')}`;
+    }
+  };
+  add('shaders', 'shader'); add('images', 'image'); add('icons', 'icon'); add('iconpacks', 'iconpack'); add('fonts', 'font');
   return all;
 }

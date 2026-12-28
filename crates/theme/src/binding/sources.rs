@@ -27,7 +27,7 @@ pub const SOURCES: &[(&str, Kind, Refresh)] = {
         ("week.percent", Number, Minute), ("month.percent", Number, Minute), ("year.percent", Number, Minute),
         ("day.ofYear", Number, Day), ("year.daysLeft", Number, Day),
         ("until", Kind::Duration, Second), ("since", Kind::Duration, Second),
-        ("moon.percent", Number, Day), ("moon.name", Text, Day), ("moon.icon", Text, Day), ("quote", Text, Day),
+        ("moon.percent", Number, Day), ("moon.phase", Number, Minute), ("moon.name", Text, Day), ("moon.icon", Text, Day), ("quote", Text, Day),
         // Live, answered by the engine.
         ("cpu.percent", Number, Second), ("cpu.ghz", Number, Second), ("cpu.temp", Number, Second),
         ("ram.percent", Number, Second), ("ram.used", Bytes, Second), ("ram.free", Bytes, Second), ("ram.total", Bytes, Never),
@@ -148,6 +148,7 @@ pub(super) fn value(source: &str, argument: Option<&str>, lookup: &dyn Lookup) -
         "year.daysLeft" => Some(Value::Number(f64::from(now.days_in_year() - now.day_of_year()))),
         // How much of the disc is lit.
         "moon.percent" => Some(Value::Number((1.0 - (now.moon_phase() * std::f64::consts::TAU).cos()) * 50.0)),
+        "moon.phase" => Some(Value::Number(now.moon_phase() * 100.0)),
         "moon.name" | "moon.icon" => {
             const PHASES: [(&str, &str); 8] = [("New moon", "🌑"), ("Waxing crescent", "🌒"), ("First quarter", "🌓"), ("Waxing gibbous", "🌔"),
                 ("Full moon", "🌕"), ("Waning gibbous", "🌖"), ("Last quarter", "🌗"), ("Waning crescent", "🌘")];

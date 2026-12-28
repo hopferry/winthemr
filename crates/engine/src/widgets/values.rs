@@ -80,7 +80,11 @@ impl LayerValues {
             }
         };
         let turned = l.turn.as_ref().map_or(0.0, |t| ((t.from + (t.to - t.from) * number(&self.turn) as f32 / 100.0) * 2.0).round() / 2.0);
-        let revealed = if self.reveal.is_some() { (number(&self.reveal) * 5.0).round() as f32 / 500.0 } else { 1.0 };
+        let revealed = l.reveal.as_ref().map_or(1.0, |r| {
+            let part = number(&self.reveal) as f32 / 100.0;
+            // A little left is still something left.
+            if r.steps > 0 { (part * r.steps as f32 - 0.02).ceil().max(0.0) / r.steps as f32 } else { (part * 500.0).round() / 500.0 }
+        });
         let changed = now != self.shown || turned != self.turned || revealed != self.revealed;
         (self.shown, self.turned, self.revealed) = (now, turned, revealed);
         changed
