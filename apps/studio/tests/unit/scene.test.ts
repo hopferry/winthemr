@@ -34,6 +34,8 @@ describe('sentences', () => {
   it('says what a tag means', () => expect(sentence('Trigger', { type: 'click', actor: 'bird' }, { scene: true, actors: [{ id: 'd', name: 'Duck', tags: ['bird'], animations: [] }], zones: [], pages: [], playlists: [], names: [] })).toBe('any bird is clicked'));
 });
 
+it('has words for what has no name of its own', () => { const c: Cast = { scene: true, actors: [], zones: [], pages: ['A'], playlists: [], names: [] }; expect(sentence('Do', { type: 'hide', actor: 'this' }, c)).toBe('the same one disappears'); expect(sentence('Do', { type: 'page', page: 'next' }, c)).toBe('open the next page'); });
+
 describe('starters', () => {
   for (const [name, raw] of Object.entries({ pond, shelf, roofs, cabinet })) it(`${name} is complete and reads well`, () => {
     const { value: s, problems } = complete<Scene>('Scene', raw);

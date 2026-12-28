@@ -8,7 +8,7 @@
   import Slider from '$lib/controls/Slider.svelte';
   import { SOURCES } from '$lib/render/bindings';
   import SoundList from '$lib/sound/SoundList.svelte';
-  import { DAYS, type Cast, type Said, type Slot } from './words';
+  import { DOES, DAYS, type Cast, type Said, type Slot } from './words';
 
   let { gap: slot, value, key, cast, label, extra = false }: { gap: Slot; value: Said; key: string; cast: Cast; label: string; /** A quiet extra after the sentence. */ extra?: boolean } = $props();
   let open = $state(false);
@@ -19,13 +19,15 @@
   const options = $derived.by((): Option[] | null => {
     const tags = [...new Set(cast.actors.flatMap((a) => a.tags))].map((t): Option => [t, `Any ${t}`, 'Everyone with this tag']);
     const actors = cast.actors.map((a): Option => [a.id, a.name || a.id]);
+    // Only something that is done can be about whoever set it off.
+    const doing = DOES.some((w) => w.first.type === value.type);
     switch (slot.as) {
-      case 'actor': return [...(slot.pointer ? [['pointer', 'The pointer'] as Option] : []), ...(slot.none ? [[null, slot.none] as Option] : []), ...actors, ...tags];
+      case 'actor': return [...(slot.pointer ? [['pointer', 'The pointer'] as Option] : []), ...(slot.none ? [[null, slot.none] as Option] : []), ...actors, ...(doing && (tags.length || actors.length > 1) ? [['this', 'The same one', 'Whoever set this off'] as Option] : []), ...tags];
       case 'zone': return [[null, slot.none[0].toUpperCase() + slot.none.slice(1)], ...cast.zones.map((z): Option => [z, z])];
       case 'drop': return [[null, 'Anywhere'], ...cast.zones.map((z): Option => [z, z, 'Area']), ...actors, ...tags];
-      case 'page': return cast.pages.map((p) => [p, p]);
+      case 'page': return [...cast.pages.map((p): Option => [p, p]), ...(doing && cast.pages.length > 2 ? [['next', 'The next one'] as Option, ['previous', 'The previous one'] as Option] : [])];
       case 'playlist': return cast.playlists.map((p) => [p.id, p.name]);
-      case 'animation': return (cast.actors.find((a) => a.id === value[slot.of])?.animations ?? []).map((a) => [a, a]);
+      case 'animation': return [...new Set(cast.actors.filter((a) => a.id === value[slot.of] || a.tags.includes(String(value[slot.of])) || value[slot.of] === 'this').flatMap((a) => a.animations))].map((a) => [a, a]);
       case 'choice': return slot.options.map(([id, name]) => [id, name[0].toUpperCase() + name.slice(1)]);
       case 'yes': return [[true, slot.yes[0].toUpperCase() + slot.yes.slice(1)], [false, slot.no[0].toUpperCase() + slot.no.slice(1)]];
       default: return null;

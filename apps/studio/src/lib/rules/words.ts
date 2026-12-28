@@ -116,7 +116,7 @@ export const DOES: Word<Do>[] = [
   { id: 'tween', group: 'Move', icon: 'resize', menu: 'Grow, turn or fade', say: 'change the {property} of {actor} to {to} in {seconds}, {ease}', fields: { property: { as: 'choice', options: [['width', 'width'], ['height', 'height'], ['rotation', 'turn'], ['opacity', 'strength'], ['x', 'place across'], ['y', 'place down']] }, actor: WHO, to: { as: 'number', min: 0, max: 1920, step: 0.1 }, seconds: SECONDS(0, 20), ease: EASE }, first: { type: 'tween', property: 'rotation', to: 15, ease: 'smooth' }, scene: true },
   { id: 'spawn', group: 'Move', icon: 'copy', menu: 'Add another one', say: 'add another {actor} {atPointer}, at most {limit}', fields: { actor: WHO, atPointer: { as: 'yes', yes: 'at the pointer', no: 'in its area' }, limit: { as: 'number', min: 1, max: 100 } }, first: { type: 'spawn', atPointer: true, limit: 20 }, scene: true },
   { id: 'remove', group: 'Move', icon: 'trash', menu: 'Take something away', say: 'take {actor} away', fields: { actor: WHO }, first: { type: 'remove' }, scene: true },
-  { id: 'page', group: 'Do', icon: 'pages', menu: 'Go to a page', say: 'go to the page {page}', fields: { page: { as: 'page' } }, first: { type: 'page' }, scene: true },
+  { id: 'page', group: 'Do', icon: 'pages', menu: 'Go to a page', say: 'open {page}', fields: { page: { as: 'page' } }, first: { type: 'page' }, scene: true },
   { id: 'act', group: 'Do', icon: 'rocket', menu: 'Open an app, control music…', say: '{action}', fields: { action: { as: 'action' } }, first: { type: 'act', action: { type: 'open', target: '' } } as never },
   { id: 'add', group: 'Count', icon: 'plus', menu: 'Add to a number', say: 'add {by} to {name}', fields: { by: { as: 'number', min: -100, max: 100 }, name: { as: 'name', what: 'number' } }, first: { type: 'add', by: 1 }, scene: true },
   { id: 'set', group: 'Count', icon: 'text', menu: 'Set a value', say: 'set {name} to {to}', fields: { name: { as: 'name', what: 'value' }, to: { as: 'value' } }, first: { type: 'set', to: 0 }, scene: true },
@@ -166,6 +166,7 @@ const fileName = (ref: string) => (ref.split('/').pop() ?? '').replace(/(-[0-9a-
 
 export const whoIs = (cast: Cast, id: string) => {
   if (id === 'pointer') return 'the pointer';
+  if (id === 'this') return 'the same one';
   const a = cast.actors.find((x) => x.id === id);
   if (a) return a.name || a.id;
   return cast.actors.some((x) => x.tags.includes(id)) ? `any ${id}` : '';
@@ -177,7 +178,7 @@ export function show(slot: Slot, value: unknown, cast: Cast, action: (v: unknown
     case 'actor': return value ? whoIs(cast, String(value)) : slot.none ?? '';
     case 'zone': return value ? (cast.zones.includes(String(value)) ? String(value) : '') : slot.none;
     case 'drop': return value ? `on ${whoIs(cast, String(value)) || value}` : 'anywhere';
-    case 'page': return cast.pages.includes(String(value)) ? String(value) : '';
+    case 'page': if (value === 'next' || value === 'previous') return `the ${value} page`; return cast.pages.includes(String(value)) ? String(value) : '';
     case 'playlist': return cast.playlists.find((p) => p.id === value)?.name ?? '';
     case 'number': {
       const n = Number(value) || 0, word = slot.words?.find(([to]) => n <= to)?.[1];
