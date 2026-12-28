@@ -1,0 +1,96 @@
+//! A stage together with its rules: the whole scene except pictures, sound and
+//! opening things. The engine and the studio both run this.
+use super::{Input, Places, Stage};
+use crate::{binding::{DateTime, Lookup, Names, Value}, rules::{from_json, Happening, Order, Rules, World}, scene::{Do, Scene}};
+use serde::{Deserialize, Serialize};
+use std::{borrow::Cow, collections::BTreeMap};
+
+/// Kept after a restart, on this PC only.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Memory { pub state: BTreeMap<String, serde_json::Value>, pub places: Places }
+
+pub struct Play { pub stage: Stage, pub rules: Rules, remember: Vec<String>, saved: Memory }
+
+/// The world as the scene sees it: with its own page and `state.` values.
+pub struct Inside<'a> { pub world: &'a dyn World, pub page: Option<String>, pub state: Option<&'a BTreeMap<String, serde_json::Value>> }
+impl Lookup for Inside<'_> {
+    fn get(&self, source: &str) -> Option<Value> {
+        match (source.strip_prefix("state."), self.state) { (Some(name), Some(state)) => from_json(state.get(name)?), _ => self.world.get(source) }
+    }
+    fn now(&self) -> DateTime { self.world.now() }
+    fn names(&self) -> Cow<'_, Names> { self.world.names() }
+}
+impl World for Inside<'_> {
+    fn app_running(&self, app: &str) -> bool { self.world.app_running(app) }
+    fn music_playing(&self) -> bool { self.world.music_playing() }
+    fn full_screen(&self) -> bool { self.world.full_screen() }
+    fn on_battery(&self) -> bool { self.world.on_battery() }
+    fn page(&self) -> Option<String> { self.page.clone() }
+    fn southern(&self) -> bool { self.world.southern() }
+}
+
+/// Rules may set each other off this often in one go.
+const ROUNDS: usize = 16;
+
+impl Play {
+    /// `now` is any clock in seconds that only goes forward.
+    pub fn new(scene: &Scene, memory: &Memory, seed: u32, now: f64, clock: &DateTime) -> Self {
+        let mut stage = Stage::new(scene, seed);
+        stage.set_places(&memory.places);
+        let mut state = scene.state.clone();
+        for name in &scene.remember { if let Some(v) = memory.state.get(name) { state.insert(name.clone(), v.clone()); } }
+        let rules = Rules::new(&scene.rules, state, seed ^ 0x5bd1, now, clock);
+        Self { stage, rules, remember: scene.remember.clone(), saved: memory.clone() }
+    }
+
+    /// Moves the scene forward, does what is due, and returns what is left for
+    /// others: sounds, music, actions, signals and changed values.
+    pub fn advance(&mut self, seconds: f32, input: &Input, now: f64, world: &dyn World) -> Vec<Order> {
+        self.stage.advance(seconds, input);
+        let orders = self.rules.tick(now, &Inside { world, page: Some(self.stage.page().into()), state: None });
+        self.settle(orders, now, world)
+    }
+    /// Something happened outside the stage, such as an app that opened.
+    pub fn happen(&mut self, what: &Happening, now: f64, world: &dyn World) -> Vec<Order> {
+        let orders = self.rules.happen(now, what, &Inside { world, page: Some(self.stage.page().into()), state: None });
+        self.settle(orders, now, world)
+    }
+    pub fn values_changed(&mut self, now: f64, world: &dyn World) -> Vec<Order> {
+        let orders = self.rules.values_changed(now, &Inside { world, page: Some(self.stage.page().into()), state: None });
+        self.settle(orders, now, world)
+    }
+    pub fn set_state(&mut self, name: &str, value: serde_json::Value, now: f64, world: &dyn World) -> Vec<Order> {
+        let orders = self.rules.set_state(name, value, now, &Inside { world, page: Some(self.stage.page().into()), state: None });
+        self.settle(orders, now, world)
+    }
+
+    /// Carries out orders on the stage and tells the rules what came of it.
+    pub fn settle(&mut self, mut orders: Vec<Order>, now: f64, world: &dyn World) -> Vec<Order> {
+        let mut outside = vec![];
+        for _ in 0..ROUNDS {
+            outside.extend(orders.drain(..).filter(|o| !self.stage.carry_out(&o.what, &o.by)));
+            let news = self.stage.take_happenings();
+            if news.is_empty() { break; }
+            for what in news { orders.extend(self.rules.happen(now, &what, &Inside { world, page: Some(self.stage.page().into()), state: None })); }
+        }
+        outside
+    }
+
+    /// Seconds until something looks different or a rule is due.
+    pub fn quiet_for(&self, now: f64, clock: &DateTime) -> Option<f32> {
+        let rules = self.rules.due(now, clock).map(|at| (at - now).max(0.0) as f32);
+        self.stage.quiet_for().into_iter().chain(rules).min_by(f32::total_cmp)
+    }
+
+    /// What to write down, if that changed since the last call.
+    pub fn take_memory(&mut self) -> Option<Memory> {
+        let state: BTreeMap<_, _> = self.remember.iter().filter_map(|n| Some((n.clone(), self.rules.state().get(n)?.clone()))).collect();
+        let places = if self.stage.take_places_changed() { self.stage.places() } else { self.saved.places.clone() };
+        let now = Memory { state, places };
+        (now != self.saved).then(|| { self.saved = now.clone(); now })
+    }
+}
+
+/// Changed values only concern texts that show them.
+pub fn changes_values(o: &Order) -> bool { matches!(o.what, Do::Set { .. } | Do::Add { .. }) }

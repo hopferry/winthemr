@@ -14,6 +14,7 @@ pub mod rules;
 pub mod scene;
 pub mod package;
 pub mod shader;
+pub mod stage;
 pub mod validate;
 
 pub use asset::{resolve_asset, Asset};

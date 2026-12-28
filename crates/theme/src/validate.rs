@@ -175,25 +175,72 @@ impl Checker<'_> {
     }
 
     fn scene(&mut self, at: &str, scene: &crate::scene::Scene) {
+        use crate::scene::{Look, Move};
         self.range(&format!("{at}.width"), scene.width, 16.0, 16_384.0);
         self.range(&format!("{at}.height"), scene.height, 16.0, 16_384.0);
         self.count(&format!("{at}.actors"), scene.actors.len(), 500);
         if let Some(picture) = &scene.background { self.asset(at, picture, IMAGES); }
+        self.fill(at, &scene.fill);
+        self.choice(&format!("{at}.pageChange"), &scene.page_change, &["none", "fade", "slide", "zoom"]);
+        for p in &scene.permissions { self.choice(&format!("{at}.permissions"), p, &["network", "media", "launch", "clipboard"]); }
+        for l in &scene.light { self.color(&format!("{at}.light"), &l.color); if crate::rules::minutes(&l.at).is_none() { self.report(&format!("{at}.light"), "Write the time like 21:30."); } }
+        for z in &scene.zones { if z.points.len() < 3 { self.report(&format!("{at}.zones.{}", z.id), "An area needs at least three corners."); } }
+        let zone = |id: &Option<String>| id.as_ref().is_none_or(|id| id.is_empty() || scene.zones.iter().any(|z| z.id == *id));
+        const NO_ZONE: &str = "This uses an area that does not exist.";
         let mut ids = std::collections::HashSet::new();
         for actor in &scene.actors {
             let at = format!("{at}.actors.{}", actor.id);
             if actor.id.is_empty() || !ids.insert(actor.id.as_str()) { self.report(&at, "Every actor needs its own name."); }
-            if actor.zone.as_ref().is_some_and(|zone| !scene.zones.iter().any(|z| z.id == *zone)) { self.report(&at, "This actor uses an area that does not exist."); }
+            if !zone(&actor.zone) || !zone(&actor.grab.as_ref().and_then(|g| g.zone.clone())) || actor.moves.iter().any(|m| matches!(m, Move::Wander { zone: z, .. } if !zone(z))) { self.report(&at, NO_ZONE); }
+            if actor.page.as_ref().is_some_and(|p| !p.is_empty() && !scene.pages.contains(p)) { self.report(&at, "This is on a page that does not exist."); }
+            self.count(&format!("{at}.count"), actor.count as usize, 200);
+            if let Some(visible) = &actor.visible { self.binding(&format!("{at}.visible"), visible, &Default::default()); }
             match &actor.look {
-                crate::scene::Look::Picture { asset } => self.asset(&at, asset, IMAGES),
-                crate::scene::Look::Sprite { asset, columns, rows, animations } => {
+                Look::Picture { asset } => self.asset(&at, asset, IMAGES),
+                Look::Sprite { asset, columns, rows, animations } => {
                     self.asset(&at, asset, IMAGES);
                     let cells = columns.saturating_mul(*rows);
                     if cells == 0 || animations.values().flat_map(|a| &a.frames).any(|f| *f >= cells) { self.report(&at, "An animation uses a cell the picture does not have."); }
                 }
+                Look::Layers { layers } => {
+                    self.count(&format!("{at}.layers"), layers.len(), 200);
+                    let card = Widget { width: actor.width, height: actor.height, ..Default::default() };
+                    for (i, layer) in layers.iter().enumerate() { self.layer(&format!("{at}.layers[{i}]"), layer, &card); }
+                }
+                Look::Area => {}
+            }
+        }
+        self.count(&format!("{at}.rules"), scene.rules.len(), 500);
+        for (i, rule) in scene.rules.iter().enumerate() { self.scene_rule(&format!("{at}.rules[{i}]"), rule, scene); }
+    }
+
+    /// Names in a scene's rules that mean nothing there.
+    fn scene_rule(&mut self, at: &str, rule: &crate::scene::Rule, scene: &crate::scene::Scene) {
+        use crate::scene::{Do, Trigger};
+        let mut names = vec![];
+        let mut zones = vec![];
+        let mut pages = vec![];
+        for t in &rule.when {
+            match t {
+                Trigger::Click { actor } | Trigger::DoubleClick { actor } | Trigger::HoverStart { actor } | Trigger::HoverEnd { actor } | Trigger::Grabbed { actor } | Trigger::Landed { actor } | Trigger::Dropped { actor, .. } => names.push(actor),
+                Trigger::Meets { actor, other } => names.extend([actor, other]),
+                Trigger::Enters { actor, zone } => { names.push(actor); zones.push(zone); }
+                Trigger::PageOpened { page } => pages.push(page),
                 _ => {}
             }
         }
+        for s in &rule.run {
+            match &s.what {
+                Do::Animate { actor, .. } | Do::MoveTo { actor, .. } | Do::Tween { actor, .. } | Do::Show { actor } | Do::Hide { actor } | Do::Spawn { actor, .. } | Do::Remove { actor } | Do::Say { actor, .. } => names.push(actor),
+                Do::Burst { actor, style, .. } => { names.push(actor); self.choice(at, style, &crate::stage::sparks::STYLES); }
+                Do::Page { page } if page != "next" && page != "previous" => pages.push(page),
+                _ => {}
+            }
+        }
+        let known = |n: &str| n.is_empty() || n == "this" || scene.actors.iter().any(|a| a.id == n || a.tags.iter().any(|t| t == n));
+        for n in names { if !known(n) { self.report(at, format!("Nothing in this scene is called \"{n}\".")); } }
+        for z in zones { if !scene.zones.iter().any(|a| a.id == *z) { self.report(at, format!("There is no area called \"{z}\".")); } }
+        for p in pages { if !scene.pages.contains(p) { self.report(at, format!("There is no page called \"{p}\".")); } }
     }
 
     fn widget(&mut self, at: &str, w: &Widget) {
