@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { defaultOf, type Actor, type Scene } from '$lib/model';
+import { defaultOf, type Actor, type IconPack, type LaunchItem, type Scene } from '$lib/model';
 import { schema } from '$lib/model/generated';
 import { CONDITIONS, DOES, listFor, make, MOVES, sentence, TRIGGERS, type Cast, type Part, type Said } from '$lib/rules/words';
 import { clearColor, flatColor, guessCells } from '$lib/scene/sheet';
@@ -10,6 +10,7 @@ import pond from '../../src/starters/pond/scene.json';
 import shelf from '../../src/starters/shelf/scene.json';
 import roofs from '../../src/starters/window/scene.json';
 import { complete } from '$lib/model';
+import { dressed, knowPacks, roleOf } from '$lib/render/packs';
 import { resting } from '$lib/render/stage';
 
 const castOf = (s: Scene): Cast => ({ scene: true, actors: s.actors.map((a) => ({ id: a.id, name: a.name, tags: a.tags, animations: a.look.type === 'sprite' ? Object.keys(a.look.animations) : [] })), zones: s.zones.map((z) => z.id), pages: s.pages, playlists: [{ id: 'm', name: 'Music' }], names: ['eggs'] });
@@ -64,4 +65,20 @@ it('draws lower actors in front and hides other pages', () => {
   const a = (id: string, y: number, page: string | null = null): Actor => ({ ...defaultOf<Actor>('Actor'), id, y, page });
   const s = { ...defaultOf<Scene>('Scene'), pages: ['Home', 'More'], actors: [a('front', 900), a('back', 300), a('other', 500, 'More')] };
   expect(resting(s).map((v) => s.actors[v.actor].id)).toEqual(['back', 'front']);
+});
+
+describe('icon packs', () => {
+  // The same cases as in crates/theme/src/iconpack.rs.
+  it('knows what an app is', () => {
+    for (const [app, role] of [['C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe', 'browser'], ['Chrome.Profile 1', 'browser'], ['OUTLOOK.EXE', 'mail'], ['Microsoft.Office.WINWORD.EXE.15', 'documents'], ['SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify', 'music'], ['ms-settings:display', 'settings'], ['https://example.org/a.exe', 'browser'], ['Browser', 'browser'], ['trashFull', 'trashFull'], ['', null], ['steam://rungameid/400', null], ['my-tool.exe', null]] as const) expect(roleOf(app), app).toBe(role);
+  });
+  it('dresses apps, but not pictures the theme chose', () => {
+    knowPacks([{ id: 'x', roles: ['files', 'mail'] }]);
+    const pack = { ...defaultOf<IconPack>('IconPack'), builtin: 'builtin:iconpack/x', files: { 'spotify.exe': 'assets/s.png' } }, item = (icon: string | null, target = ''): LaunchItem => ({ name: '', icon, action: target ? { type: 'open', target, args: null } as LaunchItem['action'] : { type: 'none' } });
+    expect(dressed(pack, item('builtin:icon/mail')).icon).toBe('builtin:iconpack/x/mail');
+    expect(dressed(pack, item(null, 'C:\\a\\Spotify.exe')).icon).toBe('assets/s.png');
+    expect(dressed(pack, item('assets/own.png', 'spotify.exe')).icon).toBe('assets/own.png');
+    expect(dressed(pack, item(null, 'winword.exe')).icon).toBe('builtin:iconpack/x/files');
+    expect(dressed(pack, item(null, 'my-tool.exe')).icon).toBeNull();
+  });
 });

@@ -6,11 +6,17 @@ import { render } from './bindings';
 import { mix, resolve, css } from './color';
 import { fillPath, paint, roundRect, type Box, type Ctx, type Scene } from './scene';
 import { ellipsis, fontOf } from './text';
-import { appIcon } from './widget';
+import { dressed } from './packs';
+import { appIcon as drawIcon } from './widget';
 
 // The apps a preview pretends are installed, with WinThemr's own pictures.
 const APPS: [string, string][] = [['Files', 'files'], ['Web', 'browser'], ['Mail', 'mail'], ['Music', 'music'], ['Photos', 'photos'], ['Terminal', 'terminal'], ['Settings', 'settings'], ['Books', 'book'], ['Notes', 'notes'], ['Calendar', 'calendar'], ['Store', 'store'], ['Paint', 'paint'], ['Games', 'games'], ['Video', 'video'], ['Chat', 'chat'], ['Camera', 'camera'], ['Calculator', 'calculator'], ['Maps', 'map']];
 export const SAMPLE_APPS = APPS.map(([name, icon]): LaunchItem => ({ name, icon: `builtin:icon/${icon}`, action: { type: 'none' } }));
+/** In our own dock and Start; the real taskbar has a switch of its own. */
+function appIcon(ctx: Ctx, s: Scene, item: LaunchItem, x: number, y: number, size: number, place: 'dock' | 'taskbar' = 'dock') {
+  const pack = s.theme.icons.pack;
+  drawIcon(ctx, s, dressed(pack?.[place] ? pack : null, item), x, y, size);
+}
 const RUNNING = [0, 1, 3];
 
 function label(ctx: Ctx, s: Scene, text: string, x: number, y: number, size: number, color: string, align: CanvasTextAlign = 'left', weight = 400, max = 9999) {
@@ -112,7 +118,7 @@ export function paintTaskbar(ctx: Ctx, s: Scene, base: DOMMatrix, startOpen: boo
   });
   for (const e of extras) cell((cx) => paintIcon(ctx, e, cx - icon * 0.42, mid - icon * 0.42, icon * 0.84, ink));
   apps.forEach((a, i) => cell((cx) => {
-    appIcon(ctx, s, a, cx - icon / 2, mid - icon / 2, icon);
+    appIcon(ctx, s, a, cx - icon / 2, mid - icon / 2, icon, 'taskbar');
     if (RUNNING.includes(i)) indicator(ctx, s, styled ? t.indicator : 'line', styled ? t.indicatorColor ?? '$accent' : s.theme.windows.accent ?? '$accent', cx, y + h - 3.5, i === 1, mid, icon);
   }));
 

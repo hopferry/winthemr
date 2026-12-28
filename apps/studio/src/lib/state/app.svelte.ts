@@ -4,6 +4,7 @@ import { clone, completeTheme, slug, type Theme } from '$lib/model';
 import { SampleData } from '$lib/render/data';
 import { assets } from '$lib/render/images';
 import { doc } from './doc.svelte';
+import { knowPacks } from '$lib/render/packs';
 import { files } from './files.svelte';
 
 export type Screen = 'home' | 'edit' | 'incoming';
@@ -213,6 +214,7 @@ export async function start() {
   watch('(prefers-reduced-motion: reduce)', (on) => (app.calm = on));
   try {
     [app.content, app.library, app.applied] = await Promise.all([backend.content(), backend.library(), backend.applied()]);
+    knowPacks(app.content.iconPacks);
   } catch (e) { console.error(e); app.toast('Could not read your themes.', 'bad'); }
   void app.checkEngine();
   backend.onIncoming((i) => app.show(i), (m) => app.toast(m, 'bad'), (on) => { app.dragging = on; files.over(on); });

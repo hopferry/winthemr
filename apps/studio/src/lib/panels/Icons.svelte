@@ -8,6 +8,7 @@
   import Slider from '$lib/controls/Slider.svelte';
   import Switch from '$lib/controls/Switch.svelte';
   import Tri from '$lib/controls/Tri.svelte';
+  import { picture } from '$lib/render/packs';
   import { app } from '$lib/state/app.svelte';
   import { doc } from '$lib/state/doc.svelte';
   import { files } from '$lib/state/files.svelte';
@@ -16,7 +17,8 @@
   const ROLES: [string, string][] = [['files', 'Files'], ['browser', 'Browser'], ['mail', 'Mail'], ['music', 'Music'], ['photos', 'Photos'], ['video', 'Video'], ['notes', 'Notes'], ['terminal', 'Terminal'], ['settings', 'Settings'], ['store', 'Store'], ['games', 'Games'], ['chat', 'Chat'], ['code', 'Code'], ['calendar', 'Calendar'], ['calculator', 'Calculator'], ['camera', 'Camera'], ['documents', 'Documents'], ['downloads', 'Downloads'], ['folder', 'Folder'], ['trash', 'Bin'], ['trashFull', 'Full bin'], ['map', 'Maps'], ['clock', 'Clock'], ['paint', 'Paint'], ['weather', 'Weather'], ['start', 'Start'], ['other', 'Other apps']];
   const SHOWN = ['files', 'browser', 'mail', 'music', 'settings'];
   const nice = (id: string) => { const n = id.replace(/-/g, ' '); return n[0].toUpperCase() + n.slice(1); };
-  const urlOf = (p: IconPack | null, role: string) => { const ref = p?.files[role] ?? (p?.builtin && app.content.iconPacks.find((x) => `builtin:iconpack/${x.id}` === p.builtin)?.roles.includes(role) ? `${p.builtin}/${role}` : null); return ref ? backend.assetUrl(ref, root) : null; };
+  // The same choice as on the desktop, so a pack without this picture shows its stand-in.
+  const urlOf = (p: IconPack | null, role: string) => { const ref = p && picture(p, role); return ref ? backend.assetUrl(ref, root) : null; };
   const make = (): IconPack => ({ ...defaultOf<IconPack>('IconPack'), taskbar: true, desktop: true, dock: true });
   function choose(id: string | null) { if (!id) { t.icons.pack = null; return; } t.icons.pack = { ...(pack ?? make()), builtin: `builtin:iconpack/${id}` }; }
   function put(role: string, ref: string) { t.icons.pack ??= make(); t.icons.pack.files[role] = ref; }
