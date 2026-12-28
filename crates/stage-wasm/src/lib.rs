@@ -119,19 +119,19 @@ pub fn answer(text: &[u8]) -> Vec<u8> {
 }
 
 /// Memory for a request, or for freeing an answer: exactly `len` bytes.
-#[no_mangle]
+#[cfg_attr(target_arch = "wasm32", no_mangle)]
 pub extern "C" fn alloc(len: usize) -> *mut u8 { Box::into_raw(vec![0u8; len].into_boxed_slice()).cast() }
 
 /// # Safety
 /// `ptr` and `len` come from `alloc` or from an answer of `call`.
-#[no_mangle]
+#[cfg_attr(target_arch = "wasm32", no_mangle)]
 pub unsafe extern "C" fn free(ptr: *mut u8, len: usize) { drop(unsafe { Box::from_raw(std::ptr::slice_from_raw_parts_mut(ptr, len)) }); }
 
 /// Returns `ptr << 32 | len` of the answer, which the caller frees.
 ///
 /// # Safety
 /// `ptr` and `len` name the caller's request, which stays the caller's.
-#[no_mangle]
+#[cfg_attr(target_arch = "wasm32", no_mangle)]
 pub unsafe extern "C" fn call(ptr: *const u8, len: usize) -> u64 {
     let said = answer(unsafe { std::slice::from_raw_parts(ptr, len) }).into_boxed_slice();
     let len = said.len() as u64;
