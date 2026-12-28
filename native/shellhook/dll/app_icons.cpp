@@ -78,11 +78,11 @@ int AppIcons::pictureFor(const std::string& app) {
 wuxm::ImageSource AppIcons::source(int picture, int size) {
     auto& cached = sources_[{picture, size}];
     if (!cached) {
-        auto small = scalePicture(pixels_.data() + pack_.pictures.size() + picture * kPictureBytes, kPictureSize, size);
+        auto scaled = scalePicture(pixels_.data() + pack_.pictures.size() + picture * kPictureBytes, kPictureSize, size);
         wuxm::Imaging::WriteableBitmap bitmap(size, size);
         auto buffer = bitmap.PixelBuffer();
-        if (buffer.Length() != small.size()) throw winrt::hresult_error(E_UNEXPECTED);
-        std::memcpy(buffer.data(), small.data(), small.size());
+        if (buffer.Length() != scaled.size()) throw winrt::hresult_error(E_UNEXPECTED);
+        std::memcpy(buffer.data(), scaled.data(), scaled.size());
         bitmap.Invalidate();
         cached = bitmap;
     }
