@@ -251,7 +251,7 @@ test('from an empty stage to a walking, clickable animal', async ({ page, open }
   expect(duck.moves).toMatchObject([{ type: 'wander', zone: s.zones[0].id }]);
   expect(s.rules[0]).toMatchObject({ when: [{ type: 'click', actor: duck.id }], run: [{ do: { type: 'burst', style: 'hearts', actor: duck.id } }] });
   // Everything goes back, one step at a time.
-  for (let i = 0; i < 12; i++) { const undo = page.getByRole('button', { name: 'Undo', exact: true }); if (await undo.isDisabled()) break; await undo.click(); await page.waitForTimeout(80); }
+  for (let i = 0; i < 40; i++) { const undo = page.getByRole('button', { name: 'Undo', exact: true }); if (await undo.isDisabled()) break; await undo.click(); await page.waitForTimeout(80); }
   await expect.poll(async () => await scene(page)).toBeUndefined();
 });
 

@@ -3,6 +3,7 @@ import { defaultOf, type Actor, type IconPack, type LaunchItem, type Scene } fro
 import { schema } from '$lib/model/generated';
 import { CONDITIONS, DOES, listFor, make, MOVES, sentence, TRIGGERS, type Cast, type Part, type Said } from '$lib/rules/words';
 import { clearColor, flatColor, guessCells } from '$lib/scene/sheet';
+import { icons } from '$lib/ui/icons';
 import { sayAction } from '$lib/rules/actions';
 import type { Action } from '$lib/model';
 import cabinet from '../../src/starters/cabinet/scene.json';
@@ -35,6 +36,8 @@ describe('sentences', () => {
 });
 
 it('has words for what has no name of its own', () => { const c: Cast = { scene: true, actors: [], zones: [], pages: ['A'], playlists: [], names: [] }; expect(sentence('Do', { type: 'hide', actor: 'this' }, c)).toBe('the same one disappears'); expect(sentence('Do', { type: 'page', page: 'next' }, c)).toBe('open the next page'); });
+
+it('has a picture for every word', () => { for (const w of [...TRIGGERS, ...CONDITIONS, ...DOES, ...MOVES]) expect(w.icon in icons, `${w.id}: ${w.icon}`).toBe(true); });
 
 describe('starters', () => {
   for (const [name, raw] of Object.entries({ pond, shelf, roofs, cabinet })) it(`${name} is complete and reads well`, () => {
