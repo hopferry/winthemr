@@ -180,6 +180,10 @@ impl<'a> Painter<'a> {
             Fill::Solid { color } | Fill::Glass { tint: color, .. } => self.solid(self.theme.color(color)),
             Fill::Linear { stops, angle } => self.linear(&colors(stops), *angle, bounds),
             Fill::Radial { stops } => self.radial(&colors(stops), bounds),
+            Fill::Image { asset } => {
+                let Picture::Bitmap(image) = self.gfx.images.get(self.gfx, self.theme, asset, bounds.w.max(bounds.h) * self.scale)? else { return None };
+                self.bitmap_brush(&image, placed(&image, fit(pixels(&image), bounds, Fit::Cover)), D2D1_EXTEND_MODE_CLAMP)
+            }
         }
     }
 
@@ -331,6 +335,7 @@ impl<'a> Painter<'a> {
             Fill::Solid { color } | Fill::Glass { tint: color, .. } => self.theme.color(color),
             Fill::Linear { stops, .. } | Fill::Radial { stops } => self.theme.color(stops.first().map_or("$accent", |s| s)),
             Fill::None => self.theme.color("$accent"),
+            Fill::Image { .. } => self.theme.color("$text"),
         }
     }
     /// Width and height the text needs. `max_width` wraps it.
@@ -369,16 +374,26 @@ impl<'a> Painter<'a> {
     }
 
     pub fn bitmap(&self, image: &ID2D1Bitmap1, area: RectF, how: Fit, radius: f32, opacity: f32) {
-        let size = unsafe { image.GetPixelSize() };
-        let (w, h) = (size.width as f32, size.height as f32);
-        let place = fit((w, h), area, how);
-        let m = Matrix3x2 { m11: place.w / w, m12: 0.0, m21: 0.0, m22: place.h / h, m31: place.x, m32: place.y };
+        let place = fit(pixels(image), area, how);
+        let m = placed(image, place);
         let extend = if how == Fit::Tile { D2D1_EXTEND_MODE_WRAP } else { D2D1_EXTEND_MODE_CLAMP };
         let Some(brush) = self.bitmap_brush(image, m, extend) else { return };
         unsafe { brush.SetOpacity(opacity); }
         let (x, y) = (place.x.max(area.x), place.y.max(area.y));
         let shown = if how == Fit::Tile { area } else { RectF::new(x, y, place.right().min(area.right()) - x, place.bottom().min(area.bottom()) - y) };
         self.fill_brush(&if radius > 0.0 { Shape::Round(shown, radius) } else { Shape::Rect(shown) }, &brush);
+    }
+
+    /// One cell of a sheet of equal cells, mirrored when `flip` is set.
+    pub fn cell(&self, asset: &str, (columns, rows): (u32, u32), index: u32, area: RectF, flip: bool) {
+        let (columns, rows) = (columns.max(1), rows.max(1));
+        let wanted = (area.w * columns as f32).max(area.h * rows as f32) * self.scale;
+        let Some(Picture::Bitmap(image)) = self.gfx.images.get(self.gfx, self.theme, asset, wanted) else { return };
+        let (w, h) = pixels(&image);
+        let (cw, ch) = (w / columns as f32, h / rows as f32);
+        let from = RectF::new(cw * (index % columns) as f32, ch * (index / columns % rows) as f32, cw, ch);
+        let draw = |p: &Self| unsafe { p.dc.DrawBitmap(&image, Some(&area.d2d()), 1.0, D2D1_INTERPOLATION_MODE_LINEAR, Some(&from.d2d()), None); };
+        if flip { let x = area.center().0; self.with_transform(Matrix3x2 { m11: -1.0, m12: 0.0, m21: 0.0, m22: 1.0, m31: x * 2.0, m32: 0.0 }, draw); } else { draw(self); }
     }
 
     fn svg(&self, svg: &ID2D1SvgDocument, area: RectF) {
@@ -416,6 +431,12 @@ impl<'a> Painter<'a> {
     pub fn faded(&self, color: &str, k: f32) -> ColorF { with_alpha(self.theme.color(color), k) }
 }
 
+fn pixels(image: &ID2D1Bitmap1) -> (f32, f32) { let s = unsafe { image.GetPixelSize() }; (s.width as f32, s.height as f32) }
+/// Stretches a picture over a place.
+fn placed(image: &ID2D1Bitmap1, to: RectF) -> Matrix3x2 {
+    let (w, h) = pixels(image);
+    Matrix3x2 { m11: to.w / w, m12: 0.0, m21: 0.0, m22: to.h / h, m31: to.x, m32: to.y }
+}
 fn round(r: &RectF, radius: f32) -> D2D1_ROUNDED_RECT {
     let radius = radius.min(r.w / 2.0).min(r.h / 2.0).max(0.0);
     D2D1_ROUNDED_RECT { rect: r.d2d(), radiusX: radius, radiusY: radius }

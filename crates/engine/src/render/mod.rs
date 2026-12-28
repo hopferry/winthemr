@@ -20,6 +20,7 @@ pub use host::{Command, Component, Controller, Cx, Host, Placement, Poster, Powe
 pub use host::test_poster;
 pub use monitor::{monitors, Monitor};
 pub use paint::{ColorF, Painter, Shape};
+pub use text::share_with_gdi;
 pub use system_window::{SystemEvent, TRAY_MESSAGE};
 pub use theme::{mix, with_alpha, ThemeCtx};
 pub use window::{class_name, Button, Cursor, SurfaceWindow, WindowEvent, WindowId, WindowOptions, Z};

@@ -94,7 +94,7 @@ impl WidgetsPart {
         let (x, y) = place::to_widget(&item.widget, &item.frame, x, y);
         for (n, l) in item.widget.layers.iter().enumerate().rev() {
             let area = RectF::new(l.x, l.y, l.width, l.height);
-            if item.values[n].shown == Shown::Hidden || !area.contains(x, y) { continue; }
+            if item.values[n].shown == Shown::Hidden || (l.hover_only && !item.hover) || !area.contains(x, y) { continue; }
             if let Content::Launcher { items, icon_size, columns } = &l.content {
                 if let Some((i, _)) = draw::launcher_cells(items, *icon_size, *columns, area).into_iter().find(|(_, r)| r.inflate(4.0).contains(x, y)) { return Some(Target::Act(i.action.clone())); }
             }
@@ -190,7 +190,7 @@ impl WidgetsPart {
             self.notes.as_ref()?.get(&Self::note_key(&theme, &item.widget, l))
         };
         let icon = |target: &str, px: f32| match self.icons.as_ref()?.borrow_mut().get(target, px) { crate::apps::Icon::Ready(b) => Some(b.clone()), _ => None };
-        let scene = draw::Scene { time, hover: item.hover, bands, note: &note, icon: &icon };
+        let scene = draw::Scene { time, hover: item.hover, hour: sources::local_now().hour, bands, note: &note, icon: &icon };
         let result = item.window.paint(&cx.theme, dirty, |p| {
             draw::widget(p, &item.widget, &item.values, &scene, item.frame.center);
             if let Some(edit) = &self.edit { around(p, item, |p| edit.outline(p, &item.widget, index)); }
@@ -326,7 +326,8 @@ impl Component for WidgetsPart {
             WindowEvent::MouseMove { x, y } => {
                 let hand = self.target_at(index, *x, *y).is_some();
                 self.items[index].window.set_cursor(if hand { Cursor::Hand } else { Cursor::Arrow });
-                if !std::mem::replace(&mut self.items[index].hover, true) { cx.redraw(); }
+                let item = &mut self.items[index];
+                if !std::mem::replace(&mut item.hover, true) { item.fresh |= item.widget.layers.iter().any(|l| l.hover_only); cx.redraw(); }
             }
             WindowEvent::MouseLeave => { self.items[index].hover = false; self.items[index].fresh = true; cx.redraw(); }
             WindowEvent::MouseDown { button: Button::Left, x, y, .. } => self.pressed = self.target_at(index, *x, *y).map(|t| (index, t)),
@@ -443,7 +444,7 @@ impl Component for WidgetsPart {
                     let was = v.shown == Shown::Hidden;
                     let mut changed = look && v.update(l, &live, tick);
                     if v.shown == Shown::Hidden && was { continue; }
-                    if draw::moves(l, item.hover) { changed = true; wake = wake.or(if matches!(l.content, Content::Pet { .. }) && l.animation.is_none() { Wake::At(cx.now + PET_FRAME) } else { Wake::Frame }); }
+                    if draw::moves(l, item.hover) { changed = true; wake = wake.or(if matches!(l.content, Content::Pet { .. } | Content::Sprite { .. }) && l.animation.is_none() { Wake::At(cx.now + pets::pause(l, time, now.hour).unwrap_or(PET_FRAME)) } else { Wake::Frame }); }
                     if matches!(l.content, Content::Visualizer { .. }) && !quiet { changed = true; wake = wake.or(Wake::Frame); }
                     if changed { let r = place::reach(l); dirty = Some(dirty.map_or(r, |d| d.union(&r))); }
                 }
@@ -484,7 +485,7 @@ fn preview(p: &Painter, w: &Widget, size: RectF) {
         if let Content::Graph { samples, .. } = &l.content { v.history = values::sample_history(*samples, 0.45); }
     }
     let bands = std::array::from_fn(|i| { let x = i as f32 / 63.0; ((0.85 - 0.5 * x) * (0.55 + 0.45 * (x * 21.0).sin().abs())).clamp(0.05, 1.0) });
-    let scene = draw::Scene { time: 0.35, hover: false, bands: Some(bands), note: &|_| None, icon: &|_, _| None };
+    let scene = draw::Scene { time: 0.35, hover: false, hour: 10, bands: Some(bands), note: &|_| None, icon: &|_, _| None };
     let at = place::place(w, (size.w, size.h));
     p.with_opacity(w.opacity, |p| draw::widget(p, w, &values, &scene, at.center()));
 }

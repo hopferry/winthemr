@@ -42,7 +42,7 @@ pub const SOURCES: &[(&str, Kind, Refresh)] = {
         ("media.length", Kind::Duration, Event), ("media.percent", Number, Second), ("media.art", Text, Event),
         ("weather.temp", Number, Event), ("weather.feels", Number, Event), ("weather.high", Number, Event),
         ("weather.low", Number, Event), ("weather.humidity", Number, Event), ("weather.wind", Number, Event),
-        ("weather.rain", Number, Event), ("weather.text", Text, Event), ("weather.icon", Text, Event), ("weather.city", Text, Event),
+        ("weather.rain", Number, Event), ("weather.text", Text, Event), ("weather.icon", Text, Event), ("weather.kind", Text, Event), ("weather.city", Text, Event),
         ("volume", Number, Event), ("muted", Bool, Event), ("audio.level", Number, Second),
         ("uptime", Kind::Duration, Second), ("user", Text, Never), ("pc", Text, Never),
     ]
@@ -63,11 +63,16 @@ fn find(source: &str) -> Option<(Kind, Refresh)> {
         }
         "weather" => {
             let (day, field) = rest.strip_prefix("day")?.split_once('.')?;
-            let kind = match field { "high" | "low" | "rain" => Kind::Number, "icon" | "text" => Kind::Text, "date" => Kind::Time, _ => return None };
+            let kind = match field { "high" | "low" | "rain" => Kind::Number, "icon" | "kind" | "text" => Kind::Text, "date" => Kind::Time, _ => return None };
             matches!(day, "1" | "2" | "3" | "4" | "5").then_some((kind, Refresh::Event))
         }
         _ => None,
     }
+}
+
+/// One word for a weather emoji, to choose a painted picture by.
+pub fn weather_kind(icon: &str) -> &'static str {
+    match icon.trim_end_matches('\u{fe0f}') { "☀" => "clear", "🌙" => "night", "🌤" | "⛅" => "partly", "🌫" => "fog", "🌦" | "🌧" => "rain", "🌨" => "snow", "⛈" => "storm", _ => "cloudy" }
 }
 
 pub(super) fn kind(source: &str) -> Option<Kind> { find(source).map(|f| f.0) }

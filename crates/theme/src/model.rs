@@ -169,12 +169,34 @@ pub struct Layer {
     pub shadow: Option<Shadow>,
     pub animation: Option<Animation>,
     pub on_click: Option<Action>,
+    /// Only while the pointer is over the widget, such as playback buttons.
+    pub hover_only: bool,
+    /// Turned around its middle by a live value: painted clock hands, needles.
+    pub turn: Option<Turn>,
+    /// Shown only up to a live value: a candle that burns down, a filling jar.
+    pub reveal: Option<Reveal>,
     pub content: Content,
 }
 impl Default for Layer {
     fn default() -> Self { Self { id: String::new(), x: 0.0, y: 0.0, width: 100.0, height: 100.0, rotation: 0.0, opacity: 1.0,
-        visible: None, shadow: None, animation: None, on_click: None, content: Content::default() } }
+        visible: None, shadow: None, animation: None, on_click: None, hover_only: false, turn: None, reveal: None, content: Content::default() } }
 }
+
+/// `value` is a binding giving 0..100, spread over `from`..`to` degrees.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Turn { pub value: String, pub from: f32, pub to: f32 }
+impl Default for Turn { fn default() -> Self { Self { value: String::new(), from: 0.0, to: 360.0 } } }
+
+/// `value` is a binding giving 0..100; the rest of the layer is cut away.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Reveal {
+    pub value: String,
+    /// The side it grows from: bottom | top | left | right
+    pub side: String,
+}
+impl Default for Reveal { fn default() -> Self { Self { value: String::new(), side: "bottom".into() } } }
 
 /// Text fields accept bindings: `{time:HH:mm}`, `{cpu.percent:0}`, `{prop.city}`.
 /// See docs/BINDINGS.md for every source.
@@ -194,14 +216,18 @@ pub enum Content {
     AnalogClock { #[serde(default)] face: Fill, #[serde(default)] hands: Option<Color>, #[serde(default)] seconds: Option<Color>, #[serde(default)] ticks: bool },
     /// style: bars | wave | ring | dots
     Visualizer { #[serde(default)] style: String, #[serde(default = "thirty_two")] bars: u32, #[serde(default)] fill: Fill },
-    /// Month grid.
-    Calendar { #[serde(default)] style: TextStyle, #[serde(default)] today: Option<Color> },
+    /// Month grid. `mark` is a picture put around today instead of a dot.
+    Calendar { #[serde(default)] style: TextStyle, #[serde(default)] today: Option<Color>, #[serde(default)] mark: Option<AssetRef> },
     /// Editable text saved locally, never inside the theme file.
     Note { placeholder: String, #[serde(default)] style: TextStyle },
     /// Row or grid of shortcuts.
     Launcher { items: Vec<LaunchItem>, #[serde(default = "forty")] icon_size: f32, #[serde(default)] columns: u32 },
     /// A little animated creature. kind: cat | slime | ghost | fox | duck
     Pet { kind: String, #[serde(default = "one")] speed: f32 },
+    /// A painted animal from a sheet of equal cells, looking right. It strolls
+    /// along the layer (`walk`), rests (`idle`, `sit`) and sleeps at night
+    /// (`sleep`), with whichever of these animations exist.
+    Sprite { asset: AssetRef, columns: u32, rows: u32, #[serde(default)] animations: BTreeMap<String, crate::scene::Frames>, #[serde(default = "one")] speed: f32 },
 }
 impl Default for Content { fn default() -> Self { Self::Shape { shape: "rect".into(), fill: Fill::default(), stroke: None, radius: 16.0 } } }
 
@@ -214,6 +240,8 @@ pub enum Fill {
     Radial { stops: Vec<Color> },
     /// Blurs the wallpaper behind the shape.
     Glass { #[serde(default = "twenty")] blur: f32, #[serde(default)] tint: Color },
+    /// A picture stretched over the shape or the letters: paper, ink, wood.
+    Image { asset: AssetRef },
 }
 impl Default for Fill { fn default() -> Self { Self::Solid { color: "$surface".into() } } }
 
@@ -232,10 +260,14 @@ pub struct TextStyle {
     pub valign: String,
     pub letter_spacing: f32,
     pub glow: f32,
+    /// Figures of equal width, so a clock does not wobble (if the font has them).
+    pub tabular: bool,
+    /// Distance between lines as a part of the size; 0 = 1.33.
+    pub line_height: f32,
 }
 impl Default for TextStyle {
     fn default() -> Self { Self { font: "Segoe UI Variable Display".into(), size: 16.0, weight: 400, italic: false,
-        fill: Fill::Solid { color: "$text".into() }, align: "left".into(), valign: "middle".into(), letter_spacing: 0.0, glow: 0.0 } }
+        fill: Fill::Solid { color: "$text".into() }, align: "left".into(), valign: "middle".into(), letter_spacing: 0.0, glow: 0.0, tabular: false, line_height: 0.0 } }
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]

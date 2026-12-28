@@ -111,7 +111,7 @@ fn widgets_fit_on_common_screens_without_touching() {
 /// The colours a fill can show, painted over `below`.
 fn shades(t: &Theme, fill: &Fill, below: &[Rgba]) -> Vec<Rgba> {
     let inks: Vec<Rgba> = match fill {
-        Fill::None => return below.to_vec(),
+        Fill::None | Fill::Image { .. } => return below.to_vec(),
         Fill::Solid { color } | Fill::Glass { tint: color, .. } => vec![resolve_color(t, color)],
         Fill::Linear { stops, .. } | Fill::Radial { stops } => stops.iter().map(|c| resolve_color(t, c)).collect(),
     };
@@ -119,6 +119,7 @@ fn shades(t: &Theme, fill: &Fill, below: &[Rgba]) -> Vec<Rgba> {
 }
 
 /// Checks each text against the shapes under it, or `$bg` where there are none.
+/// Text on a painted picture is left to the eye: look at the previews.
 fn check_contrast(name: &str, t: &Theme, w: &Widget, weak: &mut Vec<String>) {
     let bg = vec![resolve_color(t, "$bg")];
     for (i, layer) in w.layers.iter().enumerate() {
@@ -126,6 +127,8 @@ fn check_contrast(name: &str, t: &Theme, w: &Widget, weak: &mut Vec<String>) {
         if style.font.contains("Emoji") { continue; }
         let (x, y) = match style.align.as_str() { "center" => (layer.x + layer.width / 2.0, layer.y + layer.height / 2.0), "right" => (layer.x + layer.width - 8.0, layer.y + layer.height / 2.0),
             _ => (layer.x + 8.0, layer.y + layer.height / 2.0) };
+        let on_picture = w.layers[..i].iter().any(|l| matches!(&l.content, Content::Image { .. } | Content::Shape { fill: Fill::Image { .. }, .. }) && l.x <= x && x <= l.x + l.width && l.y <= y && y <= l.y + l.height);
+        if on_picture { continue; }
         let under = w.layers[..i].iter().fold(bg.clone(), |below, l| match &l.content {
             Content::Shape { fill, .. } if l.x <= x && x <= l.x + l.width && l.y <= y && y <= l.y + l.height => shades(t, fill, &below),
             _ => below,

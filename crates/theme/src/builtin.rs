@@ -108,6 +108,11 @@ pub fn icon_packs() -> &'static [(&'static str, Vec<&'static str>)] {
     })
 }
 
+/// Every built-in font file, by name. Text finds them by family name.
+pub fn fonts() -> impl Iterator<Item = (&'static str, &'static [u8])> {
+    files("fonts").filter(|(name, _)| name.ends_with(".ttf") || name.ends_with(".otf"))
+}
+
 /// Looks up `<kind>/<id>`: shader, image, icon, iconpack, sound, or preview.
 /// `preview/theme/<id>` and `preview/wallpaper/<id>` are pictures for galleries.
 pub(crate) fn asset(reference: &str) -> Option<Asset> {

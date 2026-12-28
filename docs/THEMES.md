@@ -37,7 +37,27 @@ A widget holds on to an `anchor` (a corner, an edge or the centre). `x` and `y` 
 Live text is described in [BINDINGS.md](BINDINGS.md), shaders in [`content/shaders`](../content/shaders/README.md), and cursors in [`content/cursors`](../content/cursors/README.md).
 
 ## Fonts
-Use fonts that come with Windows 11, or put a font in `assets/` if its licence lets you share it. The built-in themes use Segoe UI Variable, Bahnschrift, Cascadia Mono, Georgia and Segoe Print.
+Three kinds work anywhere a font name is asked for: fonts that come with Windows 11, the built-in ones below by their family name, and files you put in `assets/` if their licence lets you share them.
+
+| Family | Weights | Character | At home in |
+| --- | --- | --- | --- |
+| Averia Serif Libre | 300, 400, 700, italic | The average of hundreds of serifs: soft edges, like ink on paper | Paper Garden, Tide Pool, long text |
+| IM FELL Double Pica | 400, italic | A 17th-century type, with every dent of the original metal | Star Atlas |
+| Grenze Gotisch | 100 to 900 | Half blackletter, half roman, as if cut with a knife | Linocut Woods |
+| Shrikhand | 400 | Fat, happy sign painting | Riso Club |
+| League Gothic | 400 | The narrow poster face of 1903 | Posters, headlines |
+| Antonio | 100 to 700 | Tall and narrow with even figures | Clocks, Basalt |
+| B612 | 400, 700, italic | Drawn for aircraft cockpits; even figures | Meters, dials, small numbers |
+| Zilla Slab | 300 to 700 | A friendly slab | Calendars, tickets |
+| Cutive Mono | 400 | An office typewriter with a light touch | Labels, letters |
+| Jersey 15 | 400 | Pixels from sports shirts, easy to read | Pocket Harbour |
+| Grand Hotel | 400 | One flowing line of sign lettering | Signs, names |
+| Federo | 400 | Pen-drawn grotesque from 1909 | Grand Hotel |
+| Mynerve | 400 | Neat, real handwriting | Notes |
+| Hammersmith One | 400 | The tradition of British railway signs | Slow Train |
+| Londrina Solid | 100, 300, 400, 900 | Street lettering that looks cut out with scissors | Toy Shelf |
+
+All are under the SIL Open Font License, unchanged from [google/fonts](https://github.com/google/fonts), each with its licence in `content/fonts/<name>/OFL.txt`. Characters a font lacks, such as Cyrillic in most of them, come from Segoe UI. Set `tabular` on a clock with seconds, so it does not wobble.
 
 ## Adding to the built-in content
 Everything in `content/` is written by small scripts, so shared parts stay the same everywhere:

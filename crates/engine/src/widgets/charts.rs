@@ -142,7 +142,7 @@ pub fn visualizer(p: &Painter, area: RectF, heard: Option<&[f32; crate::sources:
     }
 }
 
-pub fn calendar(p: &Painter, area: RectF, (year, month, day): (i32, u32, u32), style: &TextStyle, today: Option<&Color>) {
+pub fn calendar(p: &Painter, area: RectF, (year, month, day): (i32, u32, u32), style: &TextStyle, today: Option<&Color>, mark: Option<&str>) {
     let first = DateTime { year, month, day: 1, hour: 0, minute: 0, second: 0, offset: 0 }.weekday();
     let days = DateTime::days_in_month(year, month);
     let rows = (first + days as usize).div_ceil(7);
@@ -155,6 +155,14 @@ pub fn calendar(p: &Painter, area: RectF, (year, month, day): (i32, u32, u32), s
         let r = cell(at % 7, at / 7 + 1);
         if d != day { p.text(&d.to_string(), r, &style); continue; }
         let color = today.map_or("$accent", |c| c.as_str());
+        if let Some(mark) = mark {
+            // A ring drawn by hand is a little larger than its cell.
+            let size = cw.min(ch) * 1.35;
+            let (cx, cy) = r.center();
+            p.image(mark, RectF::new(cx - size / 2.0, cy - size / 2.0, size, size), winthemr_theme::Fit::Contain, 0.0, None);
+            p.text(&d.to_string(), r, &style);
+            continue;
+        }
         let size = cw.min(ch) * 0.92;
         let (cx, cy) = r.center();
         p.fill_color(&Shape::Ellipse(RectF::new(cx - size / 2.0, cy - size / 2.0, size, size)), p.theme.color(color));

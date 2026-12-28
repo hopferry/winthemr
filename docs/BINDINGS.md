@@ -78,7 +78,8 @@ The engine answers these through `Lookup::get`. Return `None` when a value is no
 | `weather.wind` | Number | In the user's unit |
 | `weather.text`, `weather.city` | Text | |
 | `weather.icon` | Text | A weather emoji such as ☀️, ⛅ or 🌧️, for a text layer |
-| `weather.day1.high`, `.low`, `.rain`, `.icon`, `.text`, `.date` | As above | `day1` is tomorrow, up to `day5` |
+| `weather.kind` | Text | `clear`, `night`, `partly`, `cloudy`, `fog`, `rain`, `snow` or `storm`, to choose a picture: `builtin:image/sky/{weather.kind\|partly}` |
+| `weather.day1.high`, `.low`, `.rain`, `.icon`, `.kind`, `.text`, `.date` | As above | `day1` is tomorrow, up to `day5` |
 | `volume` | Number | 0..100 |
 | `muted` | Yes or no | |
 | `audio.level` | Number | 0..100, loudness of what is playing |

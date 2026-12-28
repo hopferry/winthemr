@@ -86,6 +86,7 @@ impl Checker<'_> {
             Fill::Solid { color } => self.color(path, color),
             Fill::Linear { stops, angle } => { self.colors(path, stops, 2); self.range(path, *angle, -360.0, 360.0); }
             Fill::Radial { stops } => self.colors(path, stops, 2),
+            Fill::Image { asset } => self.asset(path, asset, IMAGES),
             Fill::Glass { blur, tint } => { self.range(path, *blur, 0.0, 100.0); if !tint.is_empty() { self.color(path, tint); } }
         }
     }
@@ -220,6 +221,8 @@ impl Checker<'_> {
             self.range(&format!("{at}.animation"), a.seconds, 0.1, 3600.0);
         }
         if let Some(action) = &l.on_click { self.action(at, action); }
+        if let Some(t) = &l.turn { self.binding(&format!("{at}.turn"), &t.value, &w.props); self.range(&format!("{at}.turn"), t.from, -3600.0, 3600.0); self.range(&format!("{at}.turn"), t.to, -3600.0, 3600.0); }
+        if let Some(r) = &l.reveal { self.binding(&format!("{at}.reveal"), &r.value, &w.props); self.choice(&format!("{at}.reveal"), &r.side, &["bottom", "top", "left", "right"]); }
         match &l.content {
             Content::Text { text, style } => { self.binding(at, text, &w.props); self.text(at, style); }
             Content::Shape { shape, fill, stroke, radius } => {
@@ -258,10 +261,16 @@ impl Checker<'_> {
                 self.range(at, *bars as f32, 4.0, 256.0);
                 self.fill(at, fill);
             }
-            Content::Calendar { style, today } => { self.text(at, style); self.maybe_color(at, today); }
+            Content::Calendar { style, today, mark } => { self.text(at, style); self.maybe_color(at, today); if let Some(m) = mark { self.asset(at, m, IMAGES); } }
             Content::Note { style, .. } => self.text(at, style),
             Content::Launcher { items, icon_size, .. } => { self.items(at, items); self.range(at, *icon_size, 8.0, 256.0); }
             Content::Pet { kind, speed } => { self.choice(at, kind, &["cat", "slime", "ghost", "fox", "duck"]); self.range(at, *speed, 0.0, 5.0); }
+            Content::Sprite { asset, columns, rows, animations, speed } => {
+                self.asset(at, asset, IMAGES);
+                self.range(at, *speed, 0.0, 5.0);
+                let cells = columns.saturating_mul(*rows);
+                if cells == 0 || animations.values().flat_map(|a| &a.frames).any(|f| *f >= cells) { self.report(at, "An animation uses a cell the picture does not have."); }
+            }
         }
     }
 
@@ -269,6 +278,7 @@ impl Checker<'_> {
         self.range(&format!("{at}.size"), s.size, 1.0, 1000.0);
         self.range(&format!("{at}.weight"), s.weight as f32, 100.0, 900.0);
         self.range(&format!("{at}.glow"), s.glow, 0.0, 100.0);
+        self.range(&format!("{at}.lineHeight"), s.line_height, 0.0, 5.0);
         self.choice(&format!("{at}.align"), &s.align, &["left", "center", "right"]);
         self.choice(&format!("{at}.valign"), &s.valign, &["top", "middle", "bottom"]);
         self.fill(at, &s.fill);

@@ -12,3 +12,8 @@ WinThemr is GPL-3.0. Code adapted from other projects is listed here with its li
 - **TranslucentTB** (ExplorerTAP) by the TranslucentTB contributors,
   [TranslucentTB](https://github.com/TranslucentTB/TranslucentTB), GPL-3.0. The Windhawk mods base their tree watcher and
   blur brush on it, and ours follows the same design (`dll/diagnostics.cpp`, `dll/brushes.cpp`), written anew.
+
+## Fonts (`content/fonts`)
+
+Fifteen typefaces under the SIL Open Font License 1.1, unchanged, from [google/fonts](https://github.com/google/fonts).
+Each folder holds the font's own `OFL.txt` with its copyright; `docs/THEMES.md` lists them.

@@ -4,7 +4,7 @@ use super::{http, worker::Signals, Board};
 use anyhow::{Context, Result};
 use serde_json::Value as Json;
 use std::{collections::HashMap, time::Duration};
-use winthemr_theme::binding::{DateTime, Value};
+use winthemr_theme::binding::{weather_kind, DateTime, Value};
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct Place { pub city: String, pub fahrenheit: bool }
@@ -58,6 +58,7 @@ fn parse(j: &Json) -> Option<Vec<(String, Value)>> {
     let (text, icon) = describe(now["weather_code"].as_u64().unwrap_or(0), now["is_day"].as_u64() != Some(0));
     add("weather.text".into(), Some(Value::Text(text.into())));
     add("weather.icon".into(), Some(Value::Text(icon.into())));
+    add("weather.kind".into(), Some(Value::Text(weather_kind(icon).into())));
     for day in 0..6 {
         let base = if day == 0 { "weather".to_string() } else { format!("weather.day{day}") };
         add(format!("{base}.high"), number(&daily["temperature_2m_max"][day]));
@@ -67,6 +68,7 @@ fn parse(j: &Json) -> Option<Vec<(String, Value)>> {
             let (text, icon) = describe(daily["weather_code"][day].as_u64().unwrap_or(0), true);
             add(format!("{base}.text"), Some(Value::Text(text.into())));
             add(format!("{base}.icon"), Some(Value::Text(icon.into())));
+            add(format!("{base}.kind"), Some(Value::Text(weather_kind(icon).into())));
             add(format!("{base}.date"), daily["time"][day].as_str().and_then(|d| DateTime::parse(d, 0)).map(Value::Time));
         }
     }

@@ -11,6 +11,8 @@ pub struct Scene<'a> {
     /// Seconds, for motion.
     pub time: f32,
     pub hover: bool,
+    /// Hour of the day, so animals know when to sleep.
+    pub hour: u32,
     pub bands: Option<[f32; crate::sources::audio::BANDS]>,
     /// The text the user wrote into a note layer.
     pub note: &'a dyn Fn(&str) -> Option<String>,
@@ -20,18 +22,30 @@ pub struct Scene<'a> {
 /// The whole widget around `center`. `only` skips layers that are not dirty.
 pub fn widget(p: &Painter, w: &Widget, values: &[LayerValues], scene: &Scene, center: (f32, f32)) {
     let place = Matrix3x2::translation(-w.width / 2.0, -w.height / 2.0) * Matrix3x2::scale(w.scale, w.scale) * Matrix3x2::rotation(w.rotation) * Matrix3x2::translation(center.0, center.1);
-    p.with_transform(place, |p| for (l, v) in w.layers.iter().zip(values) { if v.shown != Shown::Hidden { layer(p, l, v, scene); } });
+    p.with_transform(place, |p| for (l, v) in w.layers.iter().zip(values) { if v.shown != Shown::Hidden && (scene.hover || !l.hover_only) { layer(p, l, v, scene); } });
 }
 
 fn layer(p: &Painter, l: &Layer, v: &LayerValues, scene: &Scene) {
     let area = RectF::new(l.x, l.y, l.width, l.height);
     let motion = l.animation.as_ref().filter(|a| a.when != "hover" || scene.hover).map(|a| Motion::at(a, scene.time)).unwrap_or_default();
-    p.with_offset(0.0, motion.lift, |p| p.with_spin(area.center(), l.rotation + motion.turn, motion.size, |p| {
+    p.with_offset(0.0, motion.lift, |p| p.with_spin(area.center(), l.rotation + v.turned + motion.turn, motion.size, |p| {
         p.with_opacity(l.opacity.clamp(0.0, 1.0) * motion.opacity, |p| {
-            let draw = |p: &Painter| p.with_shadow(l.shadow.as_ref(), |p| content(p, l, v, scene, area));
+            let draw = |p: &Painter| p.with_shadow(l.shadow.as_ref(), |p| match l.reveal.as_ref().filter(|_| v.revealed < 1.0) {
+                Some(r) => p.with_clip(&Shape::Rect(shown_part(area, &r.side, v.revealed)), |p| content(p, l, v, scene, area)),
+                None => content(p, l, v, scene, area),
+            });
             if motion.hue != 0.0 { p.with_hue(motion.hue, |p| draw(p)); } else { draw(p); }
         });
     }));
+}
+
+fn shown_part(a: RectF, side: &str, k: f32) -> RectF {
+    match side {
+        "top" => RectF { h: a.h * k, ..a },
+        "left" => RectF { w: a.w * k, ..a },
+        "right" => RectF { x: a.x + a.w * (1.0 - k), w: a.w * k, ..a },
+        _ => RectF { y: a.y + a.h * (1.0 - k), h: a.h * k, ..a },
+    }
 }
 
 struct Motion { lift: f32, turn: f32, size: f32, opacity: f32, hue: f32 }
@@ -92,7 +106,7 @@ fn content(p: &Painter, l: &Layer, v: &LayerValues, scene: &Scene, area: RectF) 
             if let Shown::Clock(h, m, s) = v.shown { charts::clock(p, area, (h, m, s), face, hands.as_ref(), seconds.as_ref(), *ticks); }
         }
         Content::Visualizer { style, bars, fill } => charts::visualizer(p, area, scene.bands.as_ref(), scene.time, style, *bars, fill),
-        Content::Calendar { style, today } => if let Shown::Day(y, m, d) = v.shown { charts::calendar(p, area, (y, m, d), style, today.as_ref()); },
+        Content::Calendar { style, today, mark } => if let Shown::Day(y, m, d) = v.shown { charts::calendar(p, area, (y, m, d), style, today.as_ref(), mark.as_deref()); },
         Content::Note { style, .. } => {
             let style = TextStyle { valign: "top".into(), ..style.clone() };
             match (scene.note)(&l.id).filter(|t| !t.is_empty()) {
@@ -102,13 +116,14 @@ fn content(p: &Painter, l: &Layer, v: &LayerValues, scene: &Scene, area: RectF) 
         }
         Content::Launcher { items, icon_size, columns } => for (item, r) in launcher_cells(items, *icon_size, *columns, area) { launch_icon(p, item, r, scene); },
         Content::Pet { kind, speed } => pets::draw(p, kind, scene.time * speed, area),
+        Content::Sprite { asset, columns, rows, animations, speed } => pets::sprite(p, asset, (*columns, *rows), animations, scene.time * speed, scene.hour, area),
     }
 }
 
 /// Wraps only when there is room for a second line; otherwise long text ends
 /// in an ellipsis instead of being cut in half.
 fn words(p: &Painter, text: &str, area: RectF, style: &TextStyle) {
-    let line = style.size * 1.33;
+    let line = style.size * if style.line_height > 0.0 { style.line_height } else { 1.33 };
     if text.contains('\n') || (area.h >= line * 1.9 && p.text_size(text, style, None).0 > area.w) { p.text_wrapped(text, area, style); }
     else if p.text_size(text, style, None).0 <= area.w + 1.0 {
         // Exact fits must not lose their last letter to rounding.
@@ -155,12 +170,12 @@ fn launch_icon(p: &Painter, item: &LaunchItem, r: RectF, scene: &Scene) {
 
 /// The layer keeps moving by itself.
 pub fn moves(l: &Layer, hover: bool) -> bool {
-    matches!(l.content, Content::Pet { .. }) || l.animation.as_ref().is_some_and(|a| !a.kind.is_empty() && (a.when != "hover" || hover))
+    matches!(l.content, Content::Pet { .. } | Content::Sprite { .. }) || l.animation.as_ref().is_some_and(|a| !a.kind.is_empty() && (a.when != "hover" || hover))
 }
 pub fn uses_glass(w: &Widget) -> bool {
     w.layers.iter().any(|l| matches!(&l.content, Content::Shape { fill: Fill::Glass { .. }, .. } | Content::AnalogClock { face: Fill::Glass { .. }, .. }))
 }
 /// Reacts to a click, so its window has to catch the mouse.
 pub fn is_interactive(l: &Layer) -> bool {
-    l.on_click.as_ref().is_some_and(|a| *a != Action::None) || matches!(l.content, Content::Note { .. } | Content::Launcher { .. }) || l.animation.as_ref().is_some_and(|a| a.when == "hover")
+    l.hover_only || l.on_click.as_ref().is_some_and(|a| *a != Action::None) || matches!(l.content, Content::Note { .. } | Content::Launcher { .. }) || l.animation.as_ref().is_some_and(|a| a.when == "hover")
 }

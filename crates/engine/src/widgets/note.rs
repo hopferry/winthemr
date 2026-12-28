@@ -51,6 +51,7 @@ pub fn edit(theme: &ThemeCtx, poster: &Poster, key: String, text: &str, style: &
         let _ = DwmSetWindowAttribute(window, DWMWA_WINDOW_CORNER_PREFERENCE, (&raw const round).cast(), 4);
         let boxed = WINDOW_STYLE((ES_MULTILINE | ES_AUTOVSCROLL | ES_WANTRETURN) as u32);
         let edit = CreateWindowExW(WINDOW_EX_STYLE(0), w!("EDIT"), &HSTRING::from(text.replace('\n', "\r\n")), WS_CHILD | WS_VISIBLE | boxed, pad, pad, rect.w, rect.h, Some(window), None, Some(instance), None)?;
+        crate::render::share_with_gdi();
         let font = CreateFontW(-(style.size * scale) as i32, 0, 0, 0, style.weight as i32, style.italic as u32, 0, 0, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, 0, &HSTRING::from(style.font.as_str()));
         SendMessageW(edit, WM_SETFONT, Some(WPARAM(font.0 as usize)), Some(LPARAM(1)));
         OPEN.set(Some(Editor { edit, key, poster: poster.clone(), font, brush: CreateSolidBrush(back), text: ink, back }));

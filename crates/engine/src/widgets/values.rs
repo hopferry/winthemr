@@ -20,7 +20,9 @@ pub enum Shown {
 }
 
 /// A layer's bindings, parsed once.
-pub struct LayerValues { main: Option<Template>, visible: Option<Template>, pub shown: Shown, pub history: VecDeque<f32>, points: u64 }
+pub struct LayerValues { main: Option<Template>, visible: Option<Template>, turn: Option<Template>, reveal: Option<Template>, pub shown: Shown, pub history: VecDeque<f32>, points: u64,
+    /// Degrees from `Layer::turn`, and the shown part 0..1 of `Layer::reveal`.
+    pub turned: f32, pub revealed: f32 }
 
 impl LayerValues {
     pub fn new(l: &Layer) -> Self {
@@ -33,9 +35,11 @@ impl LayerValues {
             _ => None,
         };
         Self { main: main.map(Template::parse_or_plain), visible: l.visible.as_deref().filter(|v| !v.is_empty()).map(Template::parse_or_plain),
-            shown: Shown::Hidden, history: VecDeque::new(), points: 0 }
+            turn: l.turn.as_ref().map(|t| Template::parse_or_plain(&t.value)), reveal: l.reveal.as_ref().map(|r| Template::parse_or_plain(&r.value)),
+            shown: Shown::Hidden, history: VecDeque::new(), points: 0, turned: 0.0, revealed: 1.0 }
     }
-    pub fn sources(&self) -> impl Iterator<Item = &str> { self.main.iter().chain(&self.visible).flat_map(|t| t.sources()) }
+    fn templates(&self) -> impl Iterator<Item = &Template> { self.main.iter().chain(&self.visible).chain(&self.turn).chain(&self.reveal) }
+    pub fn sources(&self) -> impl Iterator<Item = &str> { self.templates().flat_map(|t| t.sources()) }
 
     pub fn refresh(&self, l: &Layer) -> Refresh {
         let own = match &l.content {
@@ -43,14 +47,14 @@ impl LayerValues {
             Content::Calendar { .. } => Refresh::Day,
             _ => Refresh::Never,
         };
-        self.main.iter().chain(&self.visible).map(|t| t.refresh()).fold(own, Refresh::max)
+        self.templates().map(|t| t.refresh()).fold(own, Refresh::max)
     }
 
     /// A temperature line without any reading, like "--° and calm", is not
     /// worth showing. Names and hints such as "Your city" are.
     fn awaits_weather(&self, l: &Layer, look: &dyn Lookup) -> bool {
         let Content::Text { .. } = l.content else { return false };
-        let is_reading = |s: &str| s.starts_with("weather.") && !["city", "text", "icon", "date"].iter().any(|end| s.ends_with(end));
+        let is_reading = |s: &str| s.starts_with("weather.") && !["city", "text", "icon", "kind", "date"].iter().any(|end| s.ends_with(end));
         let mut readings = self.main.iter().flat_map(|t| t.sources()).filter(|s| is_reading(s)).peekable();
         readings.peek().is_some() && readings.all(|s| look.get(s).is_none())
     }
@@ -75,8 +79,10 @@ impl LayerValues {
                 _ => match &self.main { Some(t) => Shown::Text(t.render(look)), None => Shown::Fixed },
             }
         };
-        let changed = now != self.shown;
-        self.shown = now;
+        let turned = l.turn.as_ref().map_or(0.0, |t| ((t.from + (t.to - t.from) * number(&self.turn) as f32 / 100.0) * 2.0).round() / 2.0);
+        let revealed = if self.reveal.is_some() { (number(&self.reveal) * 5.0).round() as f32 / 500.0 } else { 1.0 };
+        let changed = now != self.shown || turned != self.turned || revealed != self.revealed;
+        (self.shown, self.turned, self.revealed) = (now, turned, revealed);
         changed
     }
 }
@@ -121,7 +127,7 @@ impl Lookup for Sample<'_> {
         if let Some((day, field)) = source.strip_prefix("weather.day").and_then(|s| s.split_once('.')) {
             let n: usize = day.parse().ok()?;
             let w = WEEK.get(n.checked_sub(1)?)?;
-            return Some(match field { "high" => Value::Number(w.2), "low" => Value::Number(w.3), "rain" => Value::Number(w.4), "icon" => Value::Text(w.1.into()), "text" => Value::Text(w.0.into()),
+            return Some(match field { "high" => Value::Number(w.2), "low" => Value::Number(w.3), "rain" => Value::Number(w.4), "icon" => Value::Text(w.1.into()), "kind" => Value::Text(winthemr_theme::binding::weather_kind(w.1).into()), "text" => Value::Text(w.0.into()),
                 _ => Value::Time(DateTime::from_unix(self.now().unix() + n as i64 * 86_400, 0)) });
         }
         // Any drive looks like the main one.
@@ -144,7 +150,7 @@ impl Lookup for Sample<'_> {
             "battery.left" => Value::Duration(15_600.0),
             "media.title" => Value::Text("Paper Lanterns".into()), "media.artist" => Value::Text("Low Tide Radio".into()), "media.album" => Value::Text("Night Swimming".into()), "media.app" => Value::Text("Music".into()),
             "media.position" => Value::Duration(81.0), "media.length" => Value::Duration(214.0),
-            "weather.text" => Value::Text("Partly cloudy".into()), "weather.icon" => Value::Text("⛅".into()), "weather.city" => Value::Text("Lisbon".into()),
+            "weather.text" => Value::Text("Partly cloudy".into()), "weather.icon" => Value::Text("⛅".into()), "weather.kind" => Value::Text("partly".into()), "weather.city" => Value::Text("Lisbon".into()),
             "uptime" => Value::Duration(12_061.0), "user" => Value::Text("Sam".into()), "pc" => Value::Text("STUDIO-PC".into()),
             _ => return None,
         })

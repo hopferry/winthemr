@@ -9,7 +9,7 @@ mod sources;
 
 pub use date::DateTime;
 pub use format::Names;
-pub use sources::{Kind, Refresh, SOURCES};
+pub use sources::{weather_kind, Kind, Refresh, SOURCES};
 
 use std::borrow::Cow;
 

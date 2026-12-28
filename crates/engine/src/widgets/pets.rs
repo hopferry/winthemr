@@ -2,8 +2,10 @@
 //! looking right. The studio draws the same ones.
 use super::path;
 use crate::render::{mix, ColorF, Painter, RectF, Shape};
+use std::{collections::BTreeMap, time::Duration};
 use windows::core::Interface;
 use windows_numerics::Matrix3x2;
+use winthemr_theme::{scene::Frames, Content, Layer};
 
 const WHITE: ColorF = ColorF { r: 1.0, g: 1.0, b: 1.0, a: 1.0 };
 const INK: ColorF = ColorF { r: 0.094, g: 0.086, b: 0.133, a: 1.0 };
@@ -26,6 +28,51 @@ impl Stage<'_, '_> {
     fn legs(&self, c: ColorF, xs: [f32; 4], top: f32) {
         for (i, x) in xs.iter().enumerate() { self.p.line((*x, top), (x + self.gait * if i % 2 == 1 { 5.0 } else { -5.0 }, 88.0), c, 8.0); }
     }
+}
+
+/// What a painted animal does at a moment: its place 0..1 along the layer,
+/// whether it looks left, and the animation with the time spent in it.
+struct Doing { along: f32, left: bool, what: &'static str, since: f32 }
+
+/// Walks across, rests for a while, walks back. The studio does the same.
+fn doing(animations: &BTreeMap<String, Frames>, time: f32, hour: u32, room: f32) -> Doing {
+    let has = |name: &str| animations.contains_key(name);
+    if has("sleep") && !(6..23).contains(&hour) { return Doing { along: 0.0, left: false, what: "sleep", since: time }; }
+    const PACE: f32 = 26.0;
+    const REST: f32 = 34.0;
+    let walk = if room > 1.0 && has("walk") { room / PACE } else { 0.0 };
+    let t = time % ((walk + REST) * 2.0);
+    let (back, t) = (t >= walk + REST, t % (walk + REST));
+    let along = |k: f32| if back { 1.0 - k } else { k };
+    if t < walk { return Doing { along: along(t / walk), left: back, what: "walk", since: t }; }
+    let t = t - walk;
+    // It looks around first, sits down, and gets up before leaving.
+    let (what, since) = if has("sit") && t > 3.0 && t < REST - 2.0 { ("sit", t - 3.0) } else { ("idle", t) };
+    Doing { along: if walk > 0.0 { along(1.0) } else { 0.0 }, left: back, what, since }
+}
+
+fn cell_size(area: RectF) -> f32 { area.h.min(area.w) }
+
+pub fn sprite(p: &Painter, asset: &str, grid: (u32, u32), animations: &BTreeMap<String, Frames>, time: f32, hour: u32, area: RectF) {
+    let size = cell_size(area);
+    let room = area.w - size;
+    let now = doing(animations, time, hour, room);
+    let index = animations.get(now.what).or(animations.get("idle")).filter(|a| !a.frames.is_empty()).map_or(0, |a| {
+        let n = (now.since * a.fps.max(0.1)) as usize;
+        a.frames[if a.repeat { n % a.frames.len() } else { n.min(a.frames.len() - 1) }]
+    });
+    p.cell(asset, grid, index, RectF::new(area.x + room * now.along, area.bottom() - size, size, size), now.left);
+}
+
+/// How long the picture stays the same; `None` while it walks.
+pub fn pause(l: &Layer, time: f32, hour: u32) -> Option<Duration> {
+    let Content::Sprite { animations, speed, .. } = &l.content else { return None };
+    let speed = speed.max(0.05);
+    let area = RectF::new(l.x, l.y, l.width, l.height);
+    let now = doing(animations, time * speed, hour, area.w - cell_size(area));
+    if now.what == "walk" { return None; }
+    let fps = animations.get(now.what).or(animations.get("idle")).map_or(1.0, |a| a.fps) * speed;
+    Some(Duration::from_secs_f32(1.0 / fps.clamp(0.5, 15.0)))
 }
 
 /// `time` in seconds, already multiplied by the pet's speed.
