@@ -115,11 +115,6 @@ Set-WindowsMode
 Assert-Stock 'detached'
 
 Write-Host '== a higher scale'
-# After such a round trip Explorer places some things a fraction of a pixel
-# off, also without us, so that is what to compare with.
-[WtScale]::Set(1); Start-Sleep 4; [WtScale]::Set(0); Start-Sleep 5
-Select-Notepad; Start-Sleep 1
-Save-Screenshot "$Out/scaled-stock.png"; Copy-Item "$Out/stock-start.png" "$Out/scaled-stock-start.png"
 Set-Style @{ taskbar = @{ styled = $false }; icons = $icons }
 Invoke-Hook attach | Out-Null
 [WtScale]::Set(1); Start-Sleep 5
@@ -128,12 +123,16 @@ Save-Screenshot "$Out/scaled.png"
 Write-Host "button width $($before[$files].Width) -> $($scaled[$files].Width)"
 $share = Get-Share "$Out/scaled.png" $scaled[$files] $orange
 Assert-That ($share -gt 40) "the pictures survive a new scale ($share%)"
-[WtScale]::Set(0); Start-Sleep 5
+[WtScale]::Set(0); Start-Sleep 4
+# After such a round trip Explorer leaves everything a fraction of a pixel off,
+# also without us, until a button comes or goes.
+$form = Start-Process pwsh -PassThru -NoNewWindow -ArgumentList '-NoProfile', '-File', "$PSScriptRoot/badge.ps1"
+Start-Sleep 5; Stop-Process -Id $form.Id -Force; Start-Sleep 2
 Select-Notepad; Start-Sleep 1
 Save-Screenshot "$Out/unscaled.png"
-$changed = Compare-Area "$Out/scaled-stock.png" "$Out/unscaled.png" 0 -48 ($width - 240) 48
-Assert-That ($changed -gt 0.5 -and $changed -lt 4) "back at the first scale only the pictures differ ($changed%)"
+$changed = Compare-Area "$Out/plain.png" "$Out/unscaled.png" 0 -48 ($width - 240) 48
+Assert-That ($changed -lt 0.2) "back at the first scale all is as before ($changed%)"
 Invoke-Hook detach | Out-Null
 Assert-That ($script:HookExit -eq 0) 'detached after a change of scale'
-Assert-Stock 'detached-scaled' 'scaled-stock'
+Assert-Stock 'detached-scaled'
 Complete-Test $Out $Bin
