@@ -55,6 +55,8 @@ function Save-Look([string]$Name) { Clear-Desktop; Set-Start $false; Start-Sleep
 
 function Save-Start([string]$Name) { Set-Start $true; Start-Sleep 1; Save-Screenshot "$Out\$Name.png"; Set-Start $false }
 
+# The runner's own console only stays down the second time.
+Clear-Desktop; Set-Start $true; Set-Start $false; Clear-Desktop
 Save-Look '00-before'; Save-Start '00-before-start'
 $before = Get-Look
 $explorer = (Get-Process explorer | Sort-Object StartTime | Select-Object -First 1).Id
@@ -96,7 +98,7 @@ foreach ($part in 'explorer', 'start') {
 if ($script:bad) { # uninstalling removes these
   Get-Hook | ConvertTo-Json -Depth 6
   Get-ChildItem "$env:LOCALAPPDATA\WinThemr\hook\disabled*" -ErrorAction SilentlyContinue | ForEach-Object { "$($_.Name): $(Get-Content $_ -Raw)" }
-  Get-ChildItem "$env:LOCALAPPDATA\WinThemr" -Recurse -Filter *.log -ErrorAction SilentlyContinue | ForEach-Object { "--- $($_.Name)"; Get-Content $_ -Tail 40 }
+  Get-ChildItem "$env:LOCALAPPDATA\WinThemr" -Recurse -Include engine.log, hook-*.log -ErrorAction SilentlyContinue | ForEach-Object { "--- $($_.Name)"; Get-Content $_ -Tail 40 }
 }
 $explorer = (Get-Process explorer | Sort-Object StartTime | Select-Object -First 1).Id
 Save-Look '03-after-crash'

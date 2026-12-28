@@ -15,6 +15,9 @@ public static class WtDesktop {
 # ARM runners start an outdated WSL at any moment, and its console covers the desktop.
 $wsl = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\wsl.exe'
 try { New-Item -Force $wsl | Out-Null; Set-ItemProperty $wsl Debugger "$env:SystemRoot\System32\systray.exe" } catch { "WSL prompt not blocked: $_" }
+# After a restart of Explorer they ask for privacy settings before showing a taskbar.
+$oobe = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\OOBE'
+try { New-Item -Force $oobe | Out-Null; Set-ItemProperty $oobe DisablePrivacyExperience 1 -Type DWord } catch { "First-run questions not blocked: $_" }
 Get-Process wsl* -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 
 function Clear-Desktop {

@@ -115,8 +115,10 @@ fn watch(answer: &[u8]) {
             unsafe { WaitForSingleObject(process, INFINITE); let _ = CloseHandle(process); }
             WATCHED.lock().unwrap().retain(|p| *p != pid);
             crate::log!("shell process {pid} ended; styling the new one");
-            for _ in 0..6 {
-                std::thread::sleep(Duration::from_secs(2));
+            // Windows can hold the taskbar back for a while, for example behind
+            // its first-run questions, so the tries get further apart.
+            for wait in [2, 2, 2, 5, 5, 10, 20, 30, 60, 60] {
+                std::thread::sleep(Duration::from_secs(wait));
                 let _turn = TURN.lock().unwrap();
                 let Some(theme) = SHOWN.lock().unwrap().clone() else { return };
                 if show(&theme).is_none() || folder().join("disabled").exists() || folder().join("disabled-start").exists() { return; }
