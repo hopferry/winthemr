@@ -36,9 +36,10 @@ export class SampleData implements DataSource {
     if (disk) s = `disk.${disk[2]}`;
     const day = /^weather\.day(\d)\.(\w+)$/.exec(s);
     if (day) {
+      const KINDS: Record<string, string> = { Sunny: 'clear', Rain: 'rain', Cloudy: 'cloudy' };
       const [w, icon, hi, lo, rain] = WEEK[Number(day[1]) - 1];
       const now = this.clock(0);
-      return { high: num(hi), low: num(lo), rain: num(rain), icon: text(icon), text: text(w), date: { kind: 'time', v: new Clock(now.unix + Number(day[1]) * 86400, now.offset) } as Value }[day[2]] ?? null;
+      return { high: num(hi), low: num(lo), rain: num(rain), icon: text(icon), kind: text(KINDS[w] ?? 'partly'), text: text(w), date: { kind: 'time', v: new Clock(now.unix + Number(day[1]) * 86400, now.offset) } as Value }[day[2]] ?? null;
     }
     const song = (t + 71) % SONG.length;
     const ram = wave(t, 2, 52, 10, 0.03);
@@ -83,6 +84,7 @@ export class SampleData implements DataSource {
       case 'weather.rain': return num(20);
       case 'weather.text': return text('Partly cloudy');
       case 'weather.icon': return text('⛅');
+      case 'weather.kind': return text('partly');
       case 'weather.city': return text('Lisbon');
       case 'volume': return num(46);
       case 'audio.level': return num(this.loudness(t) * 100);

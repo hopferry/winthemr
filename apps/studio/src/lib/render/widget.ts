@@ -4,8 +4,9 @@ import { icons, paintIcon, type IconName } from '$lib/ui/icons';
 import { isOn, number, render, type Lookup } from './bindings';
 import { contrast, css, mix, resolve, shiftHue } from './color';
 import { paintGlyph } from './glyphs';
+import { wantFont } from './fonts';
 import { assets } from './images';
-import { paintPet } from './pets';
+import { paintPet, paintSprite } from './pets';
 import { drawFitted, fillPath, fillStyle, mainColor, paint, roundRect, type Box, type Ctx, type Scene } from './scene';
 import { fontOf, paintText } from './text';
 
@@ -21,7 +22,7 @@ export function paintWidget(ctx: Ctx, s: Scene, w: Widget, box: Box, hover: bool
   ctx.translate(-w.width / 2, -w.height / 2);
   ctx.globalAlpha *= Math.min(1, w.opacity);
   for (const layer of w.layers) {
-    if (layer.visible && !isOn(layer.visible, look)) continue;
+    if ((layer.hoverOnly && !hover) || (layer.visible && !isOn(layer.visible, look))) continue;
     paintLayer(ctx, s, layer, look, hover, base, w);
   }
   ctx.restore();
@@ -32,16 +33,26 @@ function paintLayer(ctx: Ctx, s: Scene, l: Layer, look: Lookup, hover: boolean, 
   ctx.globalAlpha *= Math.max(0, Math.min(1, l.opacity));
   const cx = l.x + l.width / 2, cy = l.y + l.height / 2;
   ctx.translate(cx, cy);
-  if (l.rotation) ctx.rotate((l.rotation * Math.PI) / 180);
+  const turn = l.turn ? l.turn.from + (l.turn.to - l.turn.from) * part(l.turn.value, look) : 0;
+  if (l.rotation + turn) ctx.rotate(((l.rotation + turn) * Math.PI) / 180);
   const hue = l.animation && (l.animation.when !== 'hover' || hover) ? animate(ctx, l.animation, s.time) : 0;
   ctx.translate(-cx, -cy);
   if (l.shadow && l.shadow.blur + Math.abs(l.shadow.x) + Math.abs(l.shadow.y) > 0) {
     ctx.shadowColor = paint(s, l.shadow.color); ctx.shadowBlur = l.shadow.blur * s.px;
     ctx.shadowOffsetX = l.shadow.x * s.px; ctx.shadowOffsetY = l.shadow.y * s.px;
   }
+  if (l.reveal) {
+    let k = part(l.reveal.value, look);
+    if (l.reveal.steps > 0) k = Math.max(0, Math.ceil(k * l.reveal.steps - 0.02)) / l.reveal.steps;
+    const side = l.reveal.side, w = side === 'left' || side === 'right' ? l.width * k : l.width, h = side === 'left' || side === 'right' ? l.height : l.height * k;
+    ctx.beginPath(); ctx.rect(side === 'right' ? l.x + l.width - w : l.x, side === 'left' || side === 'right' || side === 'top' ? l.y : l.y + l.height - h, w, h); ctx.clip();
+  }
   paintContent(ctx, hue ? hueScene(s, hue) : s, l.content, { x: l.x, y: l.y, w: l.width, h: l.height }, look, base, w, l);
   ctx.restore();
 }
+
+/** A live value as 0..1. */
+const part = (value: string, look: Lookup) => Math.max(0, Math.min(100, number(value, look) ?? 0)) / 100;
 
 /** Applies motion to the canvas; returns a hue turn in degrees. */
 function animate(ctx: Ctx, a: Animation, time: number): number {
@@ -91,6 +102,7 @@ function paintContent(ctx: Ctx, s: Scene, c: Content, b: Box, look: Lookup, base
     }
     case 'launcher': launcher(ctx, s, c.items, c.iconSize, c.columns, b); break;
     case 'pet': paintPet(ctx, s, c.kind, c.speed, b); break;
+    case 'sprite': paintSprite(ctx, s, c, b, look.now().hour); break;
   }
   void layer;
 }
@@ -240,14 +252,19 @@ function calendar(ctx: Ctx, s: Scene, c: Extract<Content, { type: 'calendar' }>,
   const days = new Date(Date.UTC(now.year, now.month, 0)).getUTCDate(), rows = Math.ceil((first + days) / 7);
   const cw = b.w / 7, ch = b.h / (rows + 1);
   const color = paint(s, mainColor(c.style.fill)), today = c.today ?? '$accent';
-  ctx.font = fontOf(c.style); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  wantFont(c.style.font); ctx.font = fontOf(c.style); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.fillStyle = color;
   ctx.save(); ctx.globalAlpha *= 0.55;
   'MTWTFSS'.split('').forEach((d, i) => ctx.fillText(d, b.x + cw * (i + 0.5), b.y + ch / 2));
   ctx.restore();
   for (let d = 1; d <= days; d++) {
     const at = first + d - 1, x = b.x + cw * ((at % 7) + 0.5), y = b.y + ch * (Math.floor(at / 7) + 1.5);
-    if (d === now.day) {
+    const ring = d === now.day && c.mark ? assets.image(c.mark, s.root) : null;
+    if (ring) {
+      const size = Math.min(cw, ch) * 1.35;
+      drawFitted(ctx, ring, { x: x - size / 2, y: y - size / 2, w: size, h: size }, 'contain');
+      ctx.fillStyle = color;
+    } else if (d === now.day) {
       ctx.fillStyle = paint(s, today); ctx.beginPath(); ctx.arc(x, y, Math.min(cw, ch) * 0.46, 0, TAU); ctx.fill();
       const bg = resolve(s.theme.palette, today), own = resolve(s.theme.palette, mainColor(c.style.fill));
       ctx.fillStyle = contrast(bg, own) > 3 ? color : contrast(bg, { r: 0, g: 0, b: 0, a: 1 }) > 6 ? '#101214' : '#fff';
@@ -286,6 +303,6 @@ export function appIcon(ctx: Ctx, s: Scene, item: LaunchItem, x: number, y: numb
 
 /** True when drawing this once a second would look wrong. */
 export function widgetMoves(w: Widget): boolean {
-  return w.layers.some((l) => (l.animation && l.animation.when !== 'hover' && l.animation.kind) || l.content.type === 'visualizer' || l.content.type === 'pet');
+  return w.layers.some((l) => (l.animation && l.animation.when !== 'hover' && l.animation.kind) || l.content.type === 'visualizer' || l.content.type === 'pet' || l.content.type === 'sprite');
 }
 export const usesGlass = (fills: (Fill | undefined)[]) => fills.some((f) => f?.type === 'glass');

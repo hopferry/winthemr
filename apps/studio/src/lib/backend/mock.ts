@@ -13,15 +13,23 @@ const docks = import.meta.glob('../../../../../content/docks/*.json', { eager: t
 const cursors = import.meta.glob('../../../../../content/cursors/*.json', { eager: true, import: 'default' });
 const sounds = import.meta.glob('../../../../../content/sounds/*.json', { eager: true, import: 'default' });
 const shaders = import.meta.glob('../../../../../content/shaders/*.hlsl', { eager: true, query: '?raw', import: 'default' }) as Record<string, string>;
-const files = import.meta.glob('../../../../../content/{images,icons,sounds}/**/*.{jpg,png,svg,wav}', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+const files = import.meta.glob('../../../../../content/{images,icons,sounds,iconpacks}/**/*.{jpg,png,svg,wav}', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+
+const fontFiles = import.meta.glob('../../../../../content/fonts/**/*.{ttf,otf}', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 
 const idOf = (path: string) => path.split('/').pop()!.replace(/\.\w+$/, '');
 const names = (folder: string) => Object.keys(files).filter((p) => new RegExp(`content/${folder}/[^/]+$`).test(p)).map(idOf);
 const byRef = new Map<string, string>();
 for (const [path, url] of Object.entries(files)) {
   const [folder, ...rest] = path.split('content/')[1].replace(/\.\w+$/, '').split('/');
-  const kind = { images: 'image', icons: 'icon', sounds: 'sound' }[folder]!;
+  const kind = { images: 'image', icons: 'icon', sounds: 'sound', iconpacks: 'iconpack' }[folder]!;
   byRef.set(rest[0] === 'preview' ? `builtin:preview/${rest.slice(1).join('/')}` : `builtin:${kind}/${rest.join('/')}`, url);
+}
+for (const [path, url] of Object.entries(fontFiles)) byRef.set(`builtin:font/${path.split('content/fonts/')[1].replace(/\.\w+$/, '')}`, url);
+function packs() {
+  const all = new Map<string, string[]>();
+  for (const ref of byRef.keys()) { const m = /^builtin:iconpack\/([^/]+)\/(.+)$/.exec(ref); if (m) all.set(m[1], [...(all.get(m[1]) ?? []), m[2]]); }
+  return [...all].map(([id, roles]) => ({ id, roles }));
 }
 const shaderById = new Map(Object.entries(shaders).map(([p, s]) => [idOf(p), s]));
 
@@ -29,6 +37,8 @@ const STORE = 'winthemr.mock';
 interface Store { library: Theme[]; applied: string | null; assets: Record<string, string> }
 const store: Store = { library: [], applied: null, assets: {}, ...JSON.parse(localStorage.getItem(STORE) ?? '{}') };
 let autostart = false;
+let held: File[] = [];
+let droppedHere: ((at: { x: number; y: number }) => void) | null = null;
 const keep = () => { try { localStorage.setItem(STORE, JSON.stringify(store)); } catch { /* Big pictures may not fit; fine for a pretend PC. */ } };
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -56,6 +66,7 @@ export const backend: Backend = {
       launchers: json<LaunchPreset>(docks).map((d) => ({ ...d, taskbar: d.taskbar ? complete<Taskbar>('Taskbar', d.taskbar).value : null, start: d.start ? complete<StartMenu>('StartMenu', d.start).value : null, dock: d.dock ? complete<Dock>('Dock', d.dock).value : null })),
       cursors: json<CursorArt>(cursors), sounds: json<SoundPack>(sounds).map((s) => ({ ...s, silent: !!s.silent })),
       shaders: [...shaderById].map(([id, source]) => ({ id, source })), images: names('images'), icons: names('icons'),
+      soundFiles: [...byRef.keys()].filter((r) => r.startsWith('builtin:sound/')).map((r) => r.slice(14)), iconPacks: packs(),
     };
   },
   library: async () => store.library.map((t) => completeTheme(t).value),
@@ -86,10 +97,11 @@ export const backend: Backend = {
     return ref;
   },
   async pickAsset(root, kind: AssetKind) {
-    const input = Object.assign(document.createElement('input'), { type: 'file', accept: { image: 'image/*', video: 'video/*', shader: '.hlsl', cursor: '.cur,.ani', icon: '.ico', sound: '.wav', font: '.ttf,.otf' }[kind] });
+    const input = Object.assign(document.createElement('input'), { type: 'file', accept: { image: 'image/*', video: 'video/*', shader: '.hlsl', cursor: '.cur,.ani', icon: '.ico', sound: '.wav,.ogg,.mp3,.m4a,.flac', font: '.ttf,.otf' }[kind] });
     const file = await new Promise<File | null>((r) => { input.onchange = () => r(input.files?.[0] ?? null); input.oncancel = () => r(null); input.click(); });
     return file && this.addAsset(root, file.name.replace(/[^\w.-]+/g, '-'), new Uint8Array(await file.arrayBuffer()));
   },
+  themeFonts: async (root) => Object.keys(store.assets).filter((k) => k.startsWith(`${root}/`) && /\.(ttf|otf|woff2)$/.test(k)).map((k) => { const asset = k.slice(root.length + 1); return { asset, family: asset.slice(7).replace(/(-[0-9a-f]{8})?\.\w+$/, '').replace(/-/g, ' ') }; }),
   async exportTheme(theme, preview) { await wait(500); void preview; return `Documents\\${slug(theme.meta.name)}.winthemr`; },
   async pickImport() { await wait(150); return sample('rainy-window.winthemr'); },
   async acceptImport() { const t = sample('').theme; await this.save(t); return t; },
@@ -102,9 +114,14 @@ export const backend: Backend = {
     addEventListener('drop', (e) => {
       e.preventDefault(); depth = 0; dragging(false);
       const f = e.dataTransfer?.files[0];
-      if (f) if (f.name.endsWith('.winthemr')) got(sample(f.name)); else failed('That isn’t a .winthemr file.');
+      if (!f) return;
+      if (f.name.endsWith('.winthemr')) got(sample(f.name));
+      else if (droppedHere) { held = [...e.dataTransfer!.files]; droppedHere({ x: e.clientX, y: e.clientY }); }
+      else failed('That isn’t a .winthemr file.');
     });
   },
+  onDropped(fn) { droppedHere = fn; },
+  async keepDropped(root) { const list = held; held = []; return Promise.all(list.map(async (f) => this.addAsset(root, f.name.replace(/[^\w.-]+/g, '-'), new Uint8Array(await f.arrayBuffer())))); },
   autostart: async () => autostart,
   async setAutostart(on) { autostart = on; },
   engine: {
@@ -128,4 +145,4 @@ export const backend: Backend = {
 };
 
 const decode = (url: string | undefined) => (url === undefined ? undefined : new TextDecoder().decode(Uint8Array.from(atob(url.split(',')[1]), (c) => c.charCodeAt(0))));
-const mime = (n: string) => ({ png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', svg: 'image/svg+xml', mp4: 'video/mp4', webm: 'video/webm' })[n.split('.').pop()!.toLowerCase()] ?? 'application/octet-stream';
+const mime = (n: string) => ({ png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', svg: 'image/svg+xml', mp4: 'video/mp4', webm: 'video/webm', wav: 'audio/wav', ogg: 'audio/ogg', mp3: 'audio/mpeg', m4a: 'audio/mp4', flac: 'audio/flac', ttf: 'font/ttf', otf: 'font/otf' })[n.split('.').pop()!.toLowerCase()] ?? 'application/octet-stream';

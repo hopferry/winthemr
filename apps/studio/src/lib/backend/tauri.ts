@@ -4,7 +4,7 @@ import { convertFileSrc, invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import type { Event as EngineEvent, Theme } from '$lib/model';
-import type { Backend, Content, EngineState, Incoming } from './types';
+import type { Backend, Content, EngineState, Incoming, OwnFont } from './types';
 
 const win = getCurrentWindow();
 
@@ -20,6 +20,7 @@ export const backend: Backend = {
   assetText: (reference, root) => invoke<string>('asset_text', { reference, root }),
   addAsset: (root, name, bytes) => invoke<string>('add_asset', bytes, { headers: { root, name: encodeURIComponent(name) } }),
   pickAsset: (root, kind) => invoke<string | null>('pick_asset', { root, kind }),
+  themeFonts: (root) => invoke<OwnFont[]>('theme_fonts', { root }),
   exportTheme: (theme, preview) => invoke<string | null>('export_theme', { theme, preview: preview && Array.from(preview) }),
   pickImport: () => invoke<Incoming | null>('pick_import'),
   acceptImport: (token) => invoke<Theme>('accept_import', { token }),
@@ -31,6 +32,8 @@ export const backend: Backend = {
     // Files that opened the app waited for this window to be ready.
     void invoke('take_launch_files');
   },
+  onDropped: (fn) => void listen<[number, number]>('dropped', (e) => fn({ x: e.payload[0], y: e.payload[1] })),
+  keepDropped: (root) => invoke<string[]>('keep_dropped', { root }),
   autostart: () => invoke<boolean>('autostart'),
   setAutostart: (on) => invoke('set_autostart', { on }),
   engine: {

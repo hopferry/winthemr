@@ -5,6 +5,7 @@ pub mod autostart;
 pub mod content;
 #[cfg(windows)]
 pub mod engine;
+pub mod fonts;
 pub mod store;
 
 /// Errors end up in front of the user, so they are plain sentences.

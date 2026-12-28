@@ -1,0 +1,18 @@
+{
+  "background": "@stage.jpg",
+  "zones": [
+    { "id": "meadow", "points": [[60, 830], [1860, 790], [1860, 1040], [60, 1050]] }
+  ],
+  "actors": [
+    { "id": "duck", "name": "Duck", "x": 760, "y": 930, "width": 185, "height": 180, "zone": "meadow", "tags": ["bird"],
+      "look": { "type": "sprite", "asset": "@duck.png", "columns": 4, "rows": 2, "animations": {
+        "idle": { "frames": [4, 4, 4, 4, 4, 4, 5, 4], "fps": 3 }, "walk": { "frames": [0, 1, 2, 3], "fps": 7 }, "held": { "frames": [6] }, "sleep": { "frames": [7] }, "happy": { "frames": [6, 4], "fps": 5, "repeat": false, "then": "idle" } } },
+      "moves": [{ "type": "wander", "zone": "meadow", "speed": 55, "rest": 3 }],
+      "grab": { "zone": "meadow", "throw": true, "gravity": true, "bounce": 0.2, "remember": true } }
+  ],
+  "rules": [
+    { "name": "Hello duck", "when": [{ "type": "click", "actor": "duck" }], "run": [{ "do": { "type": "burst", "actor": "duck", "style": "hearts" } }] },
+    { "name": "Chatty", "when": [{ "type": "every", "seconds": 45, "vary": 40 }], "pickOne": true, "run": [{ "do": { "type": "say", "actor": "duck", "text": "Quack.", "seconds": 3 } }, { "do": { "type": "say", "actor": "duck", "text": "Is that bread?", "seconds": 3 } }, { "do": { "type": "say", "actor": "duck", "text": "It is {time:HH:mm}, by the way.", "seconds": 4 } }] }
+  ],
+  "light": [{ "at": "04:30", "color": "#1b2a5a90" }, { "at": "06:00", "color": "#ffb07a30" }, { "at": "09:00", "color": "#ffffff00" }, { "at": "17:30", "color": "#ffffff00" }, { "at": "20:30", "color": "#1b2a5a80" }]
+}

@@ -102,6 +102,7 @@
   {:else if c.type === 'calendar'}<ColorField label="Today" clearable="Main colour" bind:value={c.today} /><TextStyleField bind:style={c.style} />
   {:else if c.type === 'note'}<TextInput label="Hint while empty" bind:value={c.placeholder} /><TextStyleField bind:style={c.style} />
   {:else if c.type === 'launcher'}<LaunchList bind:items={c.items} /><Slider label="Icon size" min={16} max={128} bind:value={c.iconSize} /><Slider label="Columns" hint={c.columns === 0 ? 'As many as fit' : ''} min={0} max={12} bind:value={c.columns} />
+  {:else if c.type === 'sprite'}<AssetField label="Sheet" bind:value={() => c.asset, (v) => (c.asset = v ?? '')} /><Slider label="Pictures across" min={1} max={32} bind:value={c.columns} /><Slider label="Pictures down" min={1} max={32} bind:value={c.rows} /><Slider label="Speed" min={0} max={4} step={0.1} bind:value={c.speed} />
   {:else}<Pick label="Who" options={[['cat', 'Cat'], ['fox', 'Fox'], ['duck', 'Duck'], ['ghost', 'Ghost'], ['slime', 'Slime']] as [string, string][]} bind:value={c.kind} /><Slider label="Energy" min={0} max={4} step={0.1} bind:value={c.speed} />{/if}
 {/snippet}
 

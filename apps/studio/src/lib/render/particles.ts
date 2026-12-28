@@ -10,13 +10,16 @@ export interface ParticleView { w: number; h: number; time: number; audio: numbe
 const wrap = (v: number, max: number) => ((v % max) + max) % max;
 const KATA = 'アイウエオカキクケコサシスセソタチツテトナニヌネノ0123456789';
 
-export function paintParticles(ctx: Ctx, p: Particles, v: ParticleView) {
+/** `over`: only the particles, to lie on top of something else. */
+export function paintParticles(ctx: Ctx, p: Particles, v: ParticleView, over = false) {
   const { w, h } = v;
-  const back = (p.background.length ? p.background : ['$bg']).map((c) => resolve(v.palette, c));
-  const g = ctx.createLinearGradient(0, 0, w * 0.3, h);
-  back.forEach((c, i) => g.addColorStop(back.length > 1 ? i / (back.length - 1) : 0, css(c)));
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, w, h);
+  if (!over) {
+    const back = (p.background.length ? p.background : ['$bg']).map((c) => resolve(v.palette, c));
+    const g = ctx.createLinearGradient(0, 0, w * 0.3, h);
+    back.forEach((c, i) => g.addColorStop(back.length > 1 ? i / (back.length - 1) : 0, css(c)));
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+  }
 
   const colors = (p.colors.length ? p.colors : ['$accent']).map((c) => resolve(v.palette, c));
   const pick = (i: number): Rgba => {

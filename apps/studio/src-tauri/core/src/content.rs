@@ -6,6 +6,7 @@ use winthemr_theme::{builtin::{self, LaunchPreset, SoundPack, WallpaperPreset, W
 pub struct Shader { id: &'static str, source: &'static str }
 
 #[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Content {
     themes: &'static [Theme],
     widgets: &'static [WidgetPreset],
@@ -16,12 +17,21 @@ pub struct Content {
     shaders: Vec<Shader>,
     images: Vec<&'static str>,
     icons: Vec<&'static str>,
+    sound_files: Vec<&'static str>,
+    icon_packs: Vec<Pack>,
 }
+
+#[derive(Serialize)]
+pub struct Pack { id: &'static str, roles: &'static [&'static str] }
+
+/// Made by build.rs from `content/sounds`.
+const SOUNDS: &[&str] = include!(concat!(env!("OUT_DIR"), "/sounds.rs"));
 
 pub fn all() -> Content {
     Content {
         themes: builtin::themes(), widgets: builtin::widgets(), wallpapers: builtin::wallpapers(), launchers: builtin::docks(), cursors: builtin::cursor_sets(), sounds: builtin::sounds(),
         shaders: builtin::shaders().iter().map(|s| Shader { id: &s.id, source: s.source }).collect(),
         images: builtin::asset_ids("image"), icons: builtin::asset_ids("icon"),
+        sound_files: SOUNDS.to_vec(), icon_packs: builtin::icon_packs().iter().map(|(id, roles)| Pack { id, roles }).collect(),
     }
 }

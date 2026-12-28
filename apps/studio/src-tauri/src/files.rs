@@ -18,7 +18,8 @@ fn find(store: &Store, request: &Request<Vec<u8>>) -> Option<Response<Vec<u8>>> 
     let asset = store.asset(root, reference).ok()?;
     let kind = match asset.extension().as_str() {
         "png" => "image/png", "jpg" | "jpeg" => "image/jpeg", "webp" => "image/webp", "gif" => "image/gif", "bmp" => "image/bmp", "ico" | "cur" => "image/x-icon", "svg" => "image/svg+xml",
-        "mp4" => "video/mp4", "webm" => "video/webm", "mkv" => "video/x-matroska", "wav" => "audio/wav", _ => return None,
+        "mp4" => "video/mp4", "webm" => "video/webm", "mkv" => "video/x-matroska", "wav" => "audio/wav", "ogg" => "audio/ogg", "mp3" => "audio/mpeg", "m4a" => "audio/mp4", "flac" => "audio/flac",
+        "ttf" => "font/ttf", "otf" => "font/otf", "woff2" => "font/woff2", _ => return None,
     };
     let answer = Response::builder()
         .header(header::CONTENT_TYPE, kind).header(header::ACCEPT_RANGES, "bytes").header(header::ACCESS_CONTROL_ALLOW_ORIGIN, "http://tauri.localhost")

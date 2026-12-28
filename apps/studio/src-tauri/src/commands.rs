@@ -1,11 +1,11 @@
 //! What the page may ask for. Paths never go to the page: it names a theme by
 //! its library id and a file by its reference inside that theme.
-use crate::window::{self, Waiting};
+use crate::window::{self, Dropped, Waiting};
 use percent_encoding::percent_decode_str;
 use rfd::AsyncFileDialog;
 use std::path::Path;
 use tauri::{command, ipc::{InvokeBody, Request as Raw}, AppHandle, State, WebviewWindow};
-use winthemr_studio_core::{autostart, content::{self, Content}, engine::{self, Engine}, store::{Incoming, Store}, Result};
+use winthemr_studio_core::{autostart, content::{self, Content}, engine::{self, Engine}, fonts::Font, store::{Incoming, Store}, Result};
 use winthemr_theme::{ipc::{Request, Response, Stats}, Theme};
 
 #[command(async)]
@@ -25,6 +25,9 @@ pub fn bring_back(store: State<'_, Store>, id: String) -> Result<()> { store.bri
 #[command(async)]
 pub fn asset_text(store: State<'_, Store>, reference: String, root: String) -> Result<String> { store.asset_text(&root, &reference) }
 
+#[command(async)]
+pub fn theme_fonts(store: State<'_, Store>, root: String) -> Result<Vec<Font>> { store.fonts(&root) }
+
 /// The file travels as the raw body, its name and theme as headers.
 #[command(async)]
 pub fn add_asset(store: State<'_, Store>, request: Raw<'_>) -> Result<String> {
@@ -38,11 +41,18 @@ pub fn add_asset(store: State<'_, Store>, request: Raw<'_>) -> Result<String> {
 pub async fn pick_asset(store: State<'_, Store>, window: WebviewWindow, root: String, kind: String) -> Result<Option<String>> {
     let (title, types): (&str, &[&str]) = match kind.as_str() {
         "image" => ("Pictures", &["png", "jpg", "jpeg", "webp", "gif", "bmp", "svg"]), "video" => ("Videos", &["mp4", "webm", "mkv"]), "shader" => ("Shaders", &["hlsl"]),
-        "cursor" => ("Pointers", &["cur", "ani"]), "icon" => ("Icons", &["ico"]), "sound" => ("Sounds", &["wav"]), "font" => ("Fonts", &["ttf", "otf"]), _ => return Err("Unknown kind of file.".into()),
+        "cursor" => ("Pointers", &["cur", "ani"]), "icon" => ("Icons", &["ico"]), "sound" => ("Sounds", &["wav", "ogg", "mp3", "m4a", "flac"]), "font" => ("Fonts", &["ttf", "otf"]), _ => return Err("Unknown kind of file.".into()),
     };
     let Some(file) = AsyncFileDialog::new().set_parent(&window).add_filter(title, types).pick_file().await else { return Ok(None) };
-    let bytes = tokio::fs::read(file.path()).await.map_err(|e| e.to_string())?;
-    store.add_asset(&root, &file.file_name(), &bytes).map(Some)
+    store.add_file(&root, file.path()).map(Some)
+}
+
+/// Copies what was just dropped on the window into a theme.
+#[command(async)]
+pub fn keep_dropped(store: State<'_, Store>, dropped: State<'_, Dropped>, root: String) -> Result<Vec<String>> {
+    let paths = std::mem::take(&mut *dropped.0.lock().unwrap());
+    if paths.len() > 100 { return Err("That is more than 100 files at once.".into()); }
+    paths.iter().map(|p| store.add_file(&root, p)).collect()
 }
 
 #[command]

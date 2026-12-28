@@ -4,6 +4,7 @@ import { clone, completeTheme, slug, type Theme } from '$lib/model';
 import { SampleData } from '$lib/render/data';
 import { assets } from '$lib/render/images';
 import { doc } from './doc.svelte';
+import { files } from './files.svelte';
 
 export type Screen = 'home' | 'edit' | 'incoming';
 export type Level = 'easy' | 'studio' | 'code';
@@ -22,7 +23,7 @@ class App {
   level = $state<Level>(remember('level', 'easy'));
   mode = $state<Mode>(remember('mode', 'auto'));
   welcomed = $state(remember('welcomed', false));
-  content = $state.raw<Content>({ themes: [], widgets: [], wallpapers: [], launchers: [], cursors: [], sounds: [], shaders: [], images: [], icons: [] });
+  content = $state.raw<Content>({ themes: [], widgets: [], wallpapers: [], launchers: [], cursors: [], sounds: [], shaders: [], images: [], icons: [], soundFiles: [], iconPacks: [] });
   library = $state.raw<Theme[]>([]);
   /** Id of the theme now on the real desktop. */
   applied = $state<string | null>(null);
@@ -214,7 +215,11 @@ export async function start() {
     [app.content, app.library, app.applied] = await Promise.all([backend.content(), backend.library(), backend.applied()]);
   } catch (e) { console.error(e); app.toast('Could not read your themes.', 'bad'); }
   void app.checkEngine();
-  backend.onIncoming((i) => app.show(i), (m) => app.toast(m, 'bad'), (on) => (app.dragging = on));
+  backend.onIncoming((i) => app.show(i), (m) => app.toast(m, 'bad'), (on) => { app.dragging = on; files.over(on); });
+  backend.onDropped((at) => {
+    if (!files.wanted || !doc.theme) { app.toast('Open a theme first, or drop a .winthemr file.', 'bad'); return; }
+    files.drop(doc.theme.meta.id, at).catch((e) => app.toast(String(e instanceof Error ? e.message : e), 'bad'));
+  });
   backend.window.onMaximized((on) => (app.maximized = on));
   // Leaving must not leave a half-made look on the desktop.
   backend.window.onClose(async () => { await doc.close(); await app.stopPreview(); });

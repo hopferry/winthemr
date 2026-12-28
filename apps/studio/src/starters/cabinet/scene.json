@@ -1,0 +1,519 @@
+{
+ "background": "@stage.jpg",
+ "animated": false,
+ "actors": [
+  {
+   "id": "map",
+   "name": "Map",
+   "x": 236,
+   "y": 654,
+   "width": 285,
+   "height": 300,
+   "look": {
+    "type": "area"
+   },
+   "hover": {
+    "scale": 1,
+    "tooltip": "Maps"
+   }
+  },
+  {
+   "id": "map-card",
+   "name": "Maps card",
+   "x": 236,
+   "y": 726,
+   "width": 285,
+   "height": 40,
+   "look": {
+    "type": "layers",
+    "layers": [
+     {
+      "id": "t",
+      "x": 0,
+      "y": 0,
+      "width": 285,
+      "height": 40,
+      "content": {
+       "type": "text",
+       "text": "Maps",
+       "style": {
+        "font": "IM FELL Double Pica",
+        "size": 25,
+        "align": "center",
+        "valign": "middle",
+        "fill": {
+         "type": "solid",
+         "color": "#3a2a1c"
+        }
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "compass",
+   "name": "Compass",
+   "x": 531,
+   "y": 654,
+   "width": 276,
+   "height": 300,
+   "look": {
+    "type": "area"
+   },
+   "hover": {
+    "scale": 1,
+    "tooltip": "Browser"
+   }
+  },
+  {
+   "id": "compass-card",
+   "name": "Browser card",
+   "x": 531,
+   "y": 726,
+   "width": 276,
+   "height": 40,
+   "look": {
+    "type": "layers",
+    "layers": [
+     {
+      "id": "t",
+      "x": 0,
+      "y": 0,
+      "width": 276,
+      "height": 40,
+      "content": {
+       "type": "text",
+       "text": "Browser",
+       "style": {
+        "font": "IM FELL Double Pica",
+        "size": 25,
+        "align": "center",
+        "valign": "middle",
+        "fill": {
+         "type": "solid",
+         "color": "#3a2a1c"
+        }
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "letters",
+   "name": "Letters",
+   "x": 820,
+   "y": 654,
+   "width": 279,
+   "height": 300,
+   "look": {
+    "type": "area"
+   },
+   "hover": {
+    "scale": 1,
+    "tooltip": "Mail"
+   }
+  },
+  {
+   "id": "letters-card",
+   "name": "Mail card",
+   "x": 820,
+   "y": 726,
+   "width": 279,
+   "height": 40,
+   "look": {
+    "type": "layers",
+    "layers": [
+     {
+      "id": "t",
+      "x": 0,
+      "y": 0,
+      "width": 279,
+      "height": 40,
+      "content": {
+       "type": "text",
+       "text": "Mail",
+       "style": {
+        "font": "IM FELL Double Pica",
+        "size": 25,
+        "align": "center",
+        "valign": "middle",
+        "fill": {
+         "type": "solid",
+         "color": "#3a2a1c"
+        }
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "flute",
+   "name": "Flute",
+   "x": 1118,
+   "y": 654,
+   "width": 279,
+   "height": 300,
+   "look": {
+    "type": "area"
+   },
+   "hover": {
+    "scale": 1,
+    "tooltip": "Music"
+   }
+  },
+  {
+   "id": "flute-card",
+   "name": "Music card",
+   "x": 1118,
+   "y": 726,
+   "width": 279,
+   "height": 40,
+   "look": {
+    "type": "layers",
+    "layers": [
+     {
+      "id": "t",
+      "x": 0,
+      "y": 0,
+      "width": 279,
+      "height": 40,
+      "content": {
+       "type": "text",
+       "text": "Music",
+       "style": {
+        "font": "IM FELL Double Pica",
+        "size": 25,
+        "align": "center",
+        "valign": "middle",
+        "fill": {
+         "type": "solid",
+         "color": "#3a2a1c"
+        }
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "camera",
+   "name": "Camera",
+   "x": 1410,
+   "y": 654,
+   "width": 276,
+   "height": 300,
+   "look": {
+    "type": "area"
+   },
+   "hover": {
+    "scale": 1,
+    "tooltip": "Photos"
+   }
+  },
+  {
+   "id": "camera-card",
+   "name": "Photos card",
+   "x": 1410,
+   "y": 726,
+   "width": 276,
+   "height": 40,
+   "look": {
+    "type": "layers",
+    "layers": [
+     {
+      "id": "t",
+      "x": 0,
+      "y": 0,
+      "width": 276,
+      "height": 40,
+      "content": {
+       "type": "text",
+       "text": "Photos",
+       "style": {
+        "font": "IM FELL Double Pica",
+        "size": 25,
+        "align": "center",
+        "valign": "middle",
+        "fill": {
+         "type": "solid",
+         "color": "#3a2a1c"
+        }
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "paints",
+   "name": "Paint box",
+   "x": 1701,
+   "y": 654,
+   "width": 276,
+   "height": 300,
+   "look": {
+    "type": "area"
+   },
+   "hover": {
+    "scale": 1,
+    "tooltip": "Paint"
+   }
+  },
+  {
+   "id": "paints-card",
+   "name": "Paint card",
+   "x": 1701,
+   "y": 726,
+   "width": 276,
+   "height": 40,
+   "look": {
+    "type": "layers",
+    "layers": [
+     {
+      "id": "t",
+      "x": 0,
+      "y": 0,
+      "width": 276,
+      "height": 40,
+      "content": {
+       "type": "text",
+       "text": "Paint",
+       "style": {
+        "font": "IM FELL Double Pica",
+        "size": 25,
+        "align": "center",
+        "valign": "middle",
+        "fill": {
+         "type": "solid",
+         "color": "#3a2a1c"
+        }
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "hello",
+   "name": "Clock",
+   "x": 960,
+   "y": 300,
+   "width": 1200,
+   "height": 160,
+   "look": {
+    "type": "layers",
+    "layers": [
+     {
+      "id": "t",
+      "x": 0,
+      "y": 0,
+      "width": 1200,
+      "height": 110,
+      "content": {
+       "type": "text",
+       "text": "{time:HH:mm}",
+       "style": {
+        "font": "IM FELL Double Pica",
+        "size": 92,
+        "align": "center",
+        "valign": "middle",
+        "fill": {
+         "type": "solid",
+         "color": "#e9dcc0"
+        }
+       }
+      }
+     },
+     {
+      "id": "d",
+      "x": 0,
+      "y": 112,
+      "width": 1200,
+      "height": 44,
+      "content": {
+       "type": "text",
+       "text": "{date:dddd, d MMMM}",
+       "style": {
+        "font": "IM FELL Double Pica",
+        "size": 30,
+        "align": "center",
+        "valign": "middle",
+        "fill": {
+         "type": "solid",
+         "color": "#e9dcc0bb"
+        }
+       }
+      }
+     }
+    ]
+   }
+  }
+ ],
+ "rules": [
+  {
+   "name": "Map",
+   "when": [
+    {
+     "type": "click",
+     "actor": "map"
+    }
+   ],
+   "run": [
+    {
+     "do": {
+      "type": "burst",
+      "actor": "map",
+      "style": "dust"
+     }
+    },
+    {
+     "do": {
+      "type": "act",
+      "action": {
+       "type": "open",
+       "target": "https://www.openstreetmap.org"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "Compass",
+   "when": [
+    {
+     "type": "click",
+     "actor": "compass"
+    }
+   ],
+   "run": [
+    {
+     "do": {
+      "type": "burst",
+      "actor": "compass",
+      "style": "dust"
+     }
+    },
+    {
+     "do": {
+      "type": "act",
+      "action": {
+       "type": "open",
+       "target": "https://www.wikipedia.org"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "Letters",
+   "when": [
+    {
+     "type": "click",
+     "actor": "letters"
+    }
+   ],
+   "run": [
+    {
+     "do": {
+      "type": "burst",
+      "actor": "letters",
+      "style": "dust"
+     }
+    },
+    {
+     "do": {
+      "type": "act",
+      "action": {
+       "type": "open",
+       "target": "mailto:"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "Flute",
+   "when": [
+    {
+     "type": "click",
+     "actor": "flute"
+    }
+   ],
+   "run": [
+    {
+     "do": {
+      "type": "burst",
+      "actor": "flute",
+      "style": "dust"
+     }
+    },
+    {
+     "do": {
+      "type": "act",
+      "action": {
+       "type": "media",
+       "command": "playPause"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "Camera",
+   "when": [
+    {
+     "type": "click",
+     "actor": "camera"
+    }
+   ],
+   "run": [
+    {
+     "do": {
+      "type": "burst",
+      "actor": "camera",
+      "style": "dust"
+     }
+    },
+    {
+     "do": {
+      "type": "act",
+      "action": {
+       "type": "open",
+       "target": "ms-photos:"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "Paint box",
+   "when": [
+    {
+     "type": "click",
+     "actor": "paints"
+    }
+   ],
+   "run": [
+    {
+     "do": {
+      "type": "burst",
+      "actor": "paints",
+      "style": "dust"
+     }
+    },
+    {
+     "do": {
+      "type": "act",
+      "action": {
+       "type": "open",
+       "target": "mspaint.exe"
+      }
+     }
+    }
+   ]
+  }
+ ]
+}

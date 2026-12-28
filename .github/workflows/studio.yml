@@ -2,9 +2,9 @@ name: Studio
 on:
   push:
     branches: [main]
-    paths: ["apps/studio/**", "content/**", "crates/theme/**", ".github/workflows/studio.yml"]
+    paths: ["apps/studio/**", "content/**", "crates/theme/**", "crates/stage-wasm/stage.wasm", ".github/workflows/studio.yml"]
   pull_request:
-    paths: ["apps/studio/**", "content/**", "crates/theme/**", ".github/workflows/studio.yml"]
+    paths: ["apps/studio/**", "content/**", "crates/theme/**", "crates/stage-wasm/stage.wasm", ".github/workflows/studio.yml"]
   workflow_dispatch:
 permissions:
   contents: read

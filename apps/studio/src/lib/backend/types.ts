@@ -11,11 +11,16 @@ export interface ShaderPreset { id: string; source: string }
 export interface Content {
   themes: Theme[]; widgets: WidgetPreset[]; wallpapers: WallpaperPreset[]; launchers: LaunchPreset[];
   cursors: CursorArt[]; sounds: SoundPack[]; shaders: ShaderPreset[]; images: string[]; icons: string[];
+  /** Every built-in sound, such as `wood/ask`. */
+  soundFiles: string[];
+  iconPacks: { id: string; roles: string[] }[];
 }
 
 /** A shared file that has been looked at but not added yet. */
 export interface Incoming { token: string; file: string; bytes: number; assets: number; theme: Theme; problems: Problem[]; replaces: boolean }
 
+/** A font file inside a theme, and the name texts use for it. */
+export interface OwnFont { family: string; asset: string }
 export type AssetKind = 'image' | 'video' | 'shader' | 'cursor' | 'icon' | 'sound' | 'font';
 export type EngineState = 'off' | 'starting' | 'on' | 'missing';
 
@@ -48,6 +53,7 @@ export interface Backend {
   /** Stores a file in the theme and returns its reference. */
   addAsset(root: string, name: string, bytes: Uint8Array): Promise<string>;
   pickAsset(root: string, kind: AssetKind): Promise<string | null>;
+  themeFonts(root: string): Promise<OwnFont[]>;
   /** Null when the user changed their mind. */
   exportTheme(theme: Theme, preview: Uint8Array | null): Promise<string | null>;
   pickImport(): Promise<Incoming | null>;
@@ -55,6 +61,10 @@ export interface Backend {
   dropImport(token: string): Promise<void>;
   /** Files dropped on the window or double-clicked in Explorer. */
   onIncoming(got: (i: Incoming) => void, failed: (message: string) => void, dragging: (over: boolean) => void): void;
+  /** Any other files dropped on the window, and where. They stay on the PC's side until `keepDropped`. */
+  onDropped(fn: (at: { x: number; y: number }) => void): void;
+  /** Stores the files of the last drop in a theme; returns their references. */
+  keepDropped(root: string): Promise<string[]>;
   /** Whether the look comes back by itself after signing in to Windows. */
   autostart(): Promise<boolean>;
   setAutostart(on: boolean): Promise<void>;

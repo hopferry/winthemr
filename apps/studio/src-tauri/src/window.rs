@@ -7,6 +7,11 @@ use winthemr_studio_core::{engine::Engine, store::Store};
 #[derive(Default)]
 pub struct Waiting(pub Mutex<Option<Vec<PathBuf>>>);
 
+/// The last files let go over the window. The page may take them into a theme
+/// once; it never sees a path.
+#[derive(Default)]
+pub struct Dropped(pub Mutex<Vec<PathBuf>>);
+
 pub fn run() {
     let store = Store::open(Store::default_folder());
     let mut given: Vec<PathBuf> = std::env::args_os().skip(1).map(PathBuf::from).collect();
@@ -20,13 +25,14 @@ pub fn run() {
             open(app, args.iter().skip(1).map(|a| PathBuf::from(&folder).join(a)).collect());
         }))
         .manage(store)
+        .manage(Dropped::default())
         .manage(Waiting(Mutex::new(Some(given))))
         .register_asynchronous_uri_scheme_protocol("wt", |context, request, respond| {
             let app = context.app_handle().clone();
             tauri::async_runtime::spawn_blocking(move || respond.respond(files::serve(&app.state::<Store>(), &request)));
         })
         .invoke_handler(tauri::generate_handler![
-            commands::content, commands::library, commands::applied, commands::save, commands::duplicate, commands::remove, commands::bring_back, commands::asset_text, commands::add_asset, commands::pick_asset,
+            commands::content, commands::library, commands::applied, commands::save, commands::duplicate, commands::remove, commands::bring_back, commands::asset_text, commands::add_asset, commands::pick_asset, commands::keep_dropped, commands::theme_fonts,
             commands::export_theme, commands::pick_import, commands::accept_import, commands::drop_import, commands::take_launch_files,
             commands::autostart, commands::set_autostart, commands::engine_state, commands::engine_preview, commands::engine_cancel_preview, commands::engine_apply, commands::engine_restore, commands::engine_edit_mode, commands::engine_pause, commands::engine_stats
         ])
@@ -53,7 +59,13 @@ pub fn run() {
         .on_window_event(|window, event| match event {
             WindowEvent::DragDrop(DragDropEvent::Enter { .. }) => { let _ = window.emit("dragging", true); }
             WindowEvent::DragDrop(DragDropEvent::Leave) => { let _ = window.emit("dragging", false); }
-            WindowEvent::DragDrop(DragDropEvent::Drop { paths, .. }) => { let _ = window.emit("dragging", false); open(window.app_handle(), paths.clone()); }
+            WindowEvent::DragDrop(DragDropEvent::Drop { paths, position }) => {
+                let _ = window.emit("dragging", false);
+                if paths.iter().any(|p| is_theme(p)) { open(window.app_handle(), paths.clone()); return; }
+                *window.state::<Dropped>().0.lock().unwrap() = paths.clone();
+                let at = position.to_logical::<f64>(window.scale_factor().unwrap_or(1.0));
+                let _ = window.emit("dropped", (at.x, at.y));
+            }
             // The page saves and then closes. If it hangs, close anyway: setup
             // waits ten seconds for this before it gives up on an upgrade.
             WindowEvent::CloseRequested { .. } => {
@@ -95,6 +107,8 @@ pub fn fit(window: &tauri::WebviewWindow) {
     if (x, y) != (at.x, at.y) { let _ = window.set_position(tauri::PhysicalPosition::new(x, y)); }
 }
 
+fn is_theme(path: &std::path::Path) -> bool { path.extension().is_some_and(|e| e.eq_ignore_ascii_case("winthemr")) }
+
 /// Shows the first theme file in the page, now or as soon as it is ready.
 pub fn open(app: &AppHandle, paths: Vec<PathBuf>) {
     {
@@ -106,7 +120,7 @@ pub fn open(app: &AppHandle, paths: Vec<PathBuf>) {
     let app = app.clone();
     // Unpacking a big file must not freeze the window.
     tauri::async_runtime::spawn_blocking(move || {
-        let Some(path) = paths.iter().find(|p| p.extension().is_some_and(|e| e.eq_ignore_ascii_case("winthemr"))) else {
+        let Some(path) = paths.iter().find(|p| is_theme(p)) else {
             let _ = app.emit("incoming-failed", "That isn’t a .winthemr file.");
             return;
         };

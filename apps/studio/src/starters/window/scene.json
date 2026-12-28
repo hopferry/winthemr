@@ -1,0 +1,92 @@
+{
+ "background": "@stage.jpg",
+ "interactive": false,
+ "weather": {
+  "style": "rain",
+  "count": 90,
+  "speed": 0.55,
+  "size": 2.4,
+  "colors": [
+   "#c9d8ea88",
+   "#8fa6c488"
+  ],
+  "background": [],
+  "mouse": "none",
+  "audio": 0
+ },
+ "light": [
+  {
+   "at": "05:00",
+   "color": "#0a102e66"
+  },
+  {
+   "at": "07:00",
+   "color": "#ffffff00"
+  },
+  {
+   "at": "18:00",
+   "color": "#ffffff00"
+  },
+  {
+   "at": "22:00",
+   "color": "#0a102e66"
+  }
+ ],
+ "actors": [
+  {
+   "id": "clock",
+   "name": "Clock",
+   "x": 275,
+   "y": 560,
+   "width": 480,
+   "height": 240,
+   "look": {
+    "type": "layers",
+    "layers": [
+     {
+      "id": "time",
+      "x": 0,
+      "y": 0,
+      "width": 480,
+      "height": 150,
+      "content": {
+       "type": "text",
+       "text": "{time:HH:mm}",
+       "style": {
+        "font": "Federo",
+        "size": 124,
+        "align": "center",
+        "valign": "middle",
+        "fill": {
+         "type": "solid",
+         "color": "#f0e6d2"
+        }
+       }
+      }
+     },
+     {
+      "id": "day",
+      "x": 0,
+      "y": 160,
+      "width": 480,
+      "height": 50,
+      "content": {
+       "type": "text",
+       "text": "{date:dddd d MMMM}",
+       "style": {
+        "font": "Federo",
+        "size": 30,
+        "align": "center",
+        "valign": "middle",
+        "fill": {
+         "type": "solid",
+         "color": "#f0e6d2cc"
+        }
+       }
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

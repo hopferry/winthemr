@@ -158,11 +158,14 @@
       "type": "shape"
     },
     "height": 100.0,
+    "hoverOnly": false,
     "id": "",
     "onClick": null,
     "opacity": 1.0,
+    "reveal": null,
     "rotation": 0.0,
     "shadow": null,
+    "turn": null,
     "visible": null,
     "width": 100.0,
     "x": 0.0,
@@ -230,6 +233,11 @@
     "shuffle": false,
     "tracks": [],
     "volume": 1.0
+  },
+  "Reveal": {
+    "side": "bottom",
+    "steps": 0,
+    "value": ""
   },
   "Rule": {
     "chance": 1.0,
@@ -357,7 +365,9 @@
     "glow": 0.0,
     "italic": false,
     "letterSpacing": 0.0,
+    "lineHeight": 0.0,
     "size": 16.0,
+    "tabular": false,
     "valign": "middle",
     "weight": 400
   },
@@ -521,6 +531,11 @@
     "length": 0.4,
     "size": 6.0,
     "style": "comet"
+  },
+  "Turn": {
+    "from": 0.0,
+    "to": 360.0,
+    "value": ""
   },
   "Wallpaper": {
     "color": "$bg",

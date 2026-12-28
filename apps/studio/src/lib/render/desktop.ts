@@ -1,10 +1,12 @@
 // One live picture of a desktop on one canvas. Redraws only when something
 // changed or moves; everything on screen shares a single animation frame.
-import { wallpaperFor, type Theme, type Widget } from '$lib/model';
+import { wallpaperFor, type Scene as Living, type Theme, type Wallpaper, type Widget } from '$lib/model';
+import { Player, ready } from '$lib/scene/runner';
 import type { DataSource } from './data';
 import { assets } from './images';
 import { MouseFx } from './mousefx';
 import { place } from './place';
+import { placeStage } from './stage';
 import { Backdrop, paintWallpaper, wallpaperMoves, type Box, type Ctx, type Scene } from './scene';
 import { paintDesktopIcons, paintDock, paintStart, paintTaskbar } from './shell';
 import { paintWidget, widgetMoves } from './widget';
@@ -64,7 +66,27 @@ export class DesktopPainter {
   time(now = performance.now() / 1000) { return this.playing ? now - this.started : STILL_AT; }
 
   private scene(time: number): Scene {
-    return { theme: this.theme!, root: this.root, w: this.w, h: this.h, px: this.canvas.width / this.w, time, data: this.data, mouse: this.mouse, backdrop: this.backdrop, shaderWidth: Math.round(this.shaderWidth * loop.quality), still: !this.playing };
+    return { theme: this.theme!, root: this.root, w: this.w, h: this.h, px: this.canvas.width / this.w, time, data: this.data, mouse: this.mouse, backdrop: this.backdrop, shaderWidth: Math.round(this.shaderWidth * loop.quality), still: !this.playing, frame: this.player?.frame ?? null };
+  }
+
+  /** A living wallpaper in this preview. Starts over when the scene changes. */
+  private player: Player | null = null;
+  private played = '';
+  private stage(w: Wallpaper, now: number) {
+    if (w.type !== 'scene' || !this.running) { this.player = null; this.played = ''; return; }
+    if (!ready()) return;
+    if (this.player && !this.wallDirty) { this.step(w, now); return; }
+    const key = JSON.stringify(w);
+    if (key !== this.played) {
+      this.played = key;
+      try { this.player = new Player(JSON.parse(key) as typeof w, this.root, this.data); } catch (e) { console.warn('Scene did not start', e); this.player = null; }
+    }
+    this.step(w, now);
+  }
+  private step(w: Living, now: number) {
+    const at = placeStage(w, this.w, this.h);
+    this.player?.advance(Math.max(0, Math.min(0.25, now - this.last)), this.time(now), this.mouse && [(this.mouse.x - at.x) / at.sx, (this.mouse.y - at.y) / at.sy]);
+    this.player?.take();
   }
 
   /** Called every animation frame; returns true while it wants more. */
@@ -80,6 +102,7 @@ export class DesktopPainter {
   }
 
   private paint(now: number, wallMoves: boolean) {
+    if (this.show.wallpaper) this.stage(wallpaperFor(this.theme!, this.monitor), now);
     const time = this.time(now), s = this.scene(time);
     const wctx = this.wall.getContext('2d', { alpha: false })!;
     if (this.wallDirty || (this.playing && wallMoves)) {

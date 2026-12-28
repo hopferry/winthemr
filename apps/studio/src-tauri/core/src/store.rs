@@ -3,7 +3,7 @@
 //! An empty file named `mine` marks a theme that was made on this PC. The
 //! engine lets those open things without asking, so a theme that came from
 //! someone else must never get one, and neither may a copy of it.
-use crate::{words, Result};
+use crate::{fonts::{self, family, is_font, Font}, words, Result};
 use serde::Serialize;
 use std::{fs, hash::Hasher, path::{Path, PathBuf}, sync::atomic::{AtomicU32, Ordering}, time::SystemTime};
 use winthemr_theme::{builtin, load_dir, pack, package::ASSET_EXTENSIONS, resolve_asset, unpack, validate_in, Asset, Problem, Theme};
@@ -104,6 +104,8 @@ impl Store {
         fs::rename(self.data.join("removed").join(id), folder).map_err(words)
     }
 
+    pub fn fonts(&self, root: &str) -> Result<Vec<Font>> { Ok(fonts::list(&self.root(root)?)) }
+
     pub fn asset(&self, root: &str, reference: &str) -> Result<Asset> { resolve_asset(self.root(root)?, reference).map_err(words) }
 
     pub fn asset_text(&self, root: &str, reference: &str) -> Result<String> {
@@ -123,6 +125,16 @@ impl Store {
             write_whole(&path, bytes)?;
         }
         Ok(reference)
+    }
+
+    /// Copies a file from this PC into a theme.
+    pub fn add_file(&self, root: &str, path: &Path) -> Result<String> {
+        let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
+        hashed_name(&name, &[])?; // Says so before reading a file it can't use.
+        let info = fs::metadata(path).map_err(words)?;
+        if !info.is_file() { return Err("Drop files, not folders.".into()); }
+        if info.len() > MAX_ASSET { return Err("That file is over 300 MB.".into()); }
+        self.add_asset(root, &name, &fs::read(path).map_err(words)?)
     }
 
     /// Unpacks a shared file beside the library to look at it.
@@ -224,7 +236,9 @@ fn tidy(folder: &Path) {
     for entry in fs::read_dir(folder.join("assets")).into_iter().flatten().flatten() {
         let Ok(name) = entry.file_name().into_string() else { continue };
         let ours = name.rsplit_once('.').is_some_and(|(stem, _)| hash_at(stem).is_some());
-        if ours && !json.contains(&name) { let _ = fs::remove_file(entry.path()); }
+        // Texts name a font by its family, not by its file.
+        let wanted = || is_font(&name) && fs::read(entry.path()).ok().and_then(|b| family(&b)).is_none_or(|f| json.contains(serde_json::to_string(&f).unwrap_or_default().trim_matches('"')));
+        if ours && !json.contains(&name) && !wanted() { let _ = fs::remove_file(entry.path()); }
     }
 }
 

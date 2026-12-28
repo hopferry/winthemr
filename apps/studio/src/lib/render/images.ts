@@ -13,7 +13,10 @@ class AssetStore {
 
   use(loader: Loader) { this.loader = loader; }
   onReady(fn: () => void) { this.listeners.add(fn); return () => { this.listeners.delete(fn); }; }
-  private changed() { for (const fn of this.listeners) fn(); }
+  /** Something arrived that pictures may show differently, such as a font. */
+  changed() { for (const fn of this.listeners) fn(); }
+  /** Something else that previews wait for is ready. */
+  touch() { this.changed(); }
   url(ref: string, root: string) { return this.loader.url(ref, root); }
 
   /** Call after a file inside a theme was replaced. */

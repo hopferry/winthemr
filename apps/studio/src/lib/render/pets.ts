@@ -1,10 +1,37 @@
 // The little creatures. Drawn from a few curves on a 100 × 100 stage, feet at
 // y = 92, looking right.
 import { css, mix, resolve, type Rgba } from './color';
+import type { Content } from '$lib/model';
+import { assets, sizeOf } from './images';
 import type { Box, Ctx, Scene } from './scene';
 import { noise } from './rand';
 
 const WHITE: Rgba = { r: 255, g: 255, b: 255, a: 1 }, INK: Rgba = { r: 24, g: 22, b: 34, a: 1 };
+
+/** A painted animal: walks across, rests, walks back. Like `pets::sprite` in the engine. */
+export function paintSprite(ctx: Ctx, s: Scene, c: Extract<Content, { type: 'sprite' }>, b: Box, hour: number) {
+  const sheet = assets.image(c.asset, s.root);
+  if (!sheet) return;
+  const size = Math.min(b.w, b.h), room = b.w - size, all = c.animations ?? {}, time = s.time * c.speed;
+  const walk = room > 1 && all.walk ? room / 26 : 0, REST = 34;
+  let along = 0, left = false, what = 'sleep', since = time;
+  if (!(all.sleep && (hour < 6 || hour >= 23))) {
+    let t = time % ((walk + REST) * 2);
+    left = t >= walk + REST; t %= walk + REST;
+    if (t < walk) { along = left ? 1 - t / walk : t / walk; what = 'walk'; since = t; } else {
+      t -= walk; along = walk > 0 && !left ? 1 : 0;
+      [what, since] = all.sit && t > 3 && t < REST - 2 ? ['sit', t - 3] : ['idle', t];
+    }
+  }
+  const a = all[what] ?? all.idle, n = Math.floor(since * Math.max(0.1, a?.fps ?? 1));
+  const cell = a?.frames.length ? a.frames[a.repeat ? n % a.frames.length : Math.min(n, a.frames.length - 1)] : 0;
+  const { w, h } = sizeOf(sheet), cw = w / c.columns, ch = h / c.rows;
+  ctx.save();
+  ctx.translate(b.x + room * along + size / 2, b.y + b.h - size);
+  if (left) ctx.scale(-1, 1);
+  ctx.drawImage(sheet, cw * (cell % c.columns), ch * Math.floor(cell / c.columns), cw, ch, -size / 2, 0, size, size);
+  ctx.restore();
+}
 
 export function paintPet(ctx: Ctx, s: Scene, kind: string, speed: number, b: Box) {
   const t = s.time * speed;

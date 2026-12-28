@@ -61,7 +61,7 @@
   {:else if w.type === 'video'}
     <AssetField label="Video" kind="video" bind:value={() => w.asset || null, (v) => (w.asset = v ?? '')} /><Pick label="Fit" options={FITS} bind:value={w.fit} /><Slider label="Speed" min={0.25} max={2} step={0.05} unit="×" bind:value={w.speed} /><Switch label="No sound" bind:checked={w.muted} />
   {:else if w.type === 'scene'}
-    <p class="hint">The scene editor is on its way.</p>
+    <button class="btn main" onclick={() => (doc.panel = 'scene')}><Icon name="scene" size={16} />Open the scene editor</button>
   {:else}
     <ul class="slides">{#each w.assets as ref, i (i)}<li><img src={backend.assetUrl(ref, theme.meta.id)} alt="Slide {i + 1}" /><button class="btn small square" aria-label="Remove slide {i + 1}" onclick={() => w.assets.splice(i, 1)}><Icon name="close" size={13} /></button></li>{/each}</ul>
     <button class="btn small" onclick={addSlide}><Icon name="plus" size={14} />Add a picture</button>

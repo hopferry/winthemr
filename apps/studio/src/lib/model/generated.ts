@@ -96,7 +96,27 @@ export interface Layer {
   shadow: Shadow | null;
   animation: Animation | null;
   onClick: Action | null;
+  /** Only while the pointer is over the widget, such as playback buttons. */
+  hoverOnly: boolean;
+  /** Turned around its middle by a live value: painted clock hands, needles. */
+  turn: Turn | null;
+  /** Shown only up to a live value: a candle that burns down, a filling jar. */
+  reveal: Reveal | null;
   content: Content;
+}
+
+export interface Turn {
+  value: string;
+  from: number;
+  to: number;
+}
+
+export interface Reveal {
+  value: string;
+  /** The side it grows from: bottom | top | left | right */
+  side: string;
+  /** Shown in this many equal steps, such as ten matches; 0 = smoothly. */
+  steps: number;
 }
 
 export interface TextStyle {
@@ -112,6 +132,10 @@ export interface TextStyle {
   valign: string;
   letterSpacing: number;
   glow: number;
+  /** Figures of equal width, so a clock does not wobble (if the font has them). */
+  tabular: boolean;
+  /** Distance between lines as a part of the size; 0 = 1.33. */
+  lineHeight: number;
 }
 
 export interface Stroke {
@@ -360,17 +384,19 @@ export type Content =
   | { type: 'graph'; value: string; style: string; fill: Fill; samples: number }
   | { type: 'analogClock'; face: Fill; hands: Color | null; seconds: Color | null; ticks: boolean }
   | { type: 'visualizer'; style: string; bars: number; fill: Fill }
-  | { type: 'calendar'; style: TextStyle; today: Color | null }
+  | { type: 'calendar'; style: TextStyle; today: Color | null; mark: AssetRef | null }
   | { type: 'note'; placeholder: string; style: TextStyle }
   | { type: 'launcher'; items: LaunchItem[]; iconSize: number; columns: number }
-  | { type: 'pet'; kind: string; speed: number };
+  | { type: 'pet'; kind: string; speed: number }
+  | { type: 'sprite'; asset: AssetRef; columns: number; rows: number; animations: Record<string, Frames>; speed: number };
 
 export type Fill =
   | { type: 'none' }
   | { type: 'solid'; color: Color }
   | { type: 'linear'; stops: Color[]; angle: number }
   | { type: 'radial'; stops: Color[] }
-  | { type: 'glass'; blur: number; tint: Color };
+  | { type: 'glass'; blur: number; tint: Color }
+  | { type: 'image'; asset: AssetRef };
 
 export type Action =
   | { type: 'none' }
@@ -626,6 +652,8 @@ export type Request =
   | { cmd: 'editMode'; on: boolean }
   | { cmd: 'pause'; on: boolean }
   | { cmd: 'stats' }
+  | { cmd: 'sound'; volume: number | null; muted: boolean | null }
+  | { cmd: 'trySound'; asset: string; root: string; volume: number }
   | { cmd: 'quit' };
 
 export type Response =
@@ -633,7 +661,8 @@ export type Response =
   | { kind: 'pong'; version: string }
   | { kind: 'error'; message: string }
   | { kind: 'applied'; warnings: string[] }
-  | ({ kind: 'stats' } & Stats);
+  | ({ kind: 'stats' } & Stats)
+  | { kind: 'sound'; volume: number; muted: boolean };
 
 export type Event =
   | { event: 'widgetMoved'; id: string; x: number; y: number; width: number; height: number; monitor: number; scale: number }
@@ -928,9 +957,49 @@ export const schema: { structs: Record<string, Record<string, FieldSchema>>; enu
     "name": "Action",
     "nullable": true
    },
+   "hoverOnly": {
+    "t": "bool",
+    "doc": "Only while the pointer is over the widget, such as playback buttons."
+   },
+   "turn": {
+    "t": "ref",
+    "name": "Turn",
+    "nullable": true,
+    "doc": "Turned around its middle by a live value: painted clock hands, needles."
+   },
+   "reveal": {
+    "t": "ref",
+    "name": "Reveal",
+    "nullable": true,
+    "doc": "Shown only up to a live value: a candle that burns down, a filling jar."
+   },
    "content": {
     "t": "ref",
     "name": "Content"
+   }
+  },
+  "Turn": {
+   "value": {
+    "t": "string"
+   },
+   "from": {
+    "t": "number"
+   },
+   "to": {
+    "t": "number"
+   }
+  },
+  "Reveal": {
+   "value": {
+    "t": "string"
+   },
+   "side": {
+    "t": "string",
+    "doc": "The side it grows from: bottom | top | left | right"
+   },
+   "steps": {
+    "t": "int",
+    "doc": "Shown in this many equal steps, such as ten matches; 0 = smoothly."
    }
   },
   "TextStyle": {
@@ -964,6 +1033,14 @@ export const schema: { structs: Record<string, Record<string, FieldSchema>>; enu
    },
    "glow": {
     "t": "number"
+   },
+   "tabular": {
+    "t": "bool",
+    "doc": "Figures of equal width, so a clock does not wobble (if the font has them)."
+   },
+   "lineHeight": {
+    "t": "number",
+    "doc": "Distance between lines as a part of the size; 0 = 1.33."
    }
   },
   "Stroke": {
@@ -2287,9 +2364,15 @@ export const schema: { structs: Record<string, Record<string, FieldSchema>>; enu
        "alias": "Color",
        "nullable": true,
        "default": null
+      },
+      "mark": {
+       "t": "string",
+       "alias": "AssetRef",
+       "nullable": true,
+       "default": null
       }
      },
-     "doc": "Month grid."
+     "doc": "Month grid. `mark` is a picture put around today instead of a dot."
     },
     "note": {
      "fields": {
@@ -2335,6 +2418,33 @@ export const schema: { structs: Record<string, Record<string, FieldSchema>>; enu
       }
      },
      "doc": "A little animated creature. kind: cat | slime | ghost | fox | duck"
+    },
+    "sprite": {
+     "fields": {
+      "asset": {
+       "t": "string",
+       "alias": "AssetRef"
+      },
+      "columns": {
+       "t": "int"
+      },
+      "rows": {
+       "t": "int"
+      },
+      "animations": {
+       "t": "map",
+       "of": {
+        "t": "ref",
+        "name": "Frames"
+       },
+       "default": null
+      },
+      "speed": {
+       "t": "number",
+       "default": 1
+      }
+     },
+     "doc": "A painted animal from a sheet of equal square cells, looking right. It strolls along the layer (`walk`), rests (`idle`, `sit`) and sleeps at night (`sleep`), with whichever of these animations exist."
     }
    }
   },
@@ -2391,6 +2501,15 @@ export const schema: { structs: Record<string, Record<string, FieldSchema>>; enu
       }
      },
      "doc": "Blurs the wallpaper behind the shape."
+    },
+    "image": {
+     "fields": {
+      "asset": {
+       "t": "string",
+       "alias": "AssetRef"
+      }
+     },
+     "doc": "A picture stretched over the shape or the letters: paper, ink, wood."
     }
    }
   },

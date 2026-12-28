@@ -4,6 +4,7 @@ import type { DataSource } from './data';
 import { assets, sizeOf } from './images';
 import { paintParticles } from './particles';
 import { shaders } from './shader';
+import { paintStage, type Frame } from './stage';
 
 export type Ctx = CanvasRenderingContext2D;
 
@@ -24,6 +25,8 @@ export interface Scene {
   /** Scale limit for shader wallpapers, in pixels wide. */
   shaderWidth: number;
   still: boolean;
+  /** Where everything on a living wallpaper is right now. */
+  frame?: Frame | null;
 }
 
 export const palette = (s: Scene): Record<string, Color> => s.theme.palette;
@@ -62,11 +65,19 @@ export class Backdrop {
 export interface Box { x: number; y: number; w: number; h: number }
 
 /** `null` for glass and "none", which are not plain canvas styles. */
-export function fillStyle(ctx: Ctx, s: Scene, fill: Fill, b: Box): string | CanvasGradient | null {
+export function fillStyle(ctx: Ctx, s: Scene, fill: Fill, b: Box): string | CanvasGradient | CanvasPattern | null {
   switch (fill.type) {
     case 'none': return null;
     case 'glass': return null;
     case 'solid': return paint(s, fill.color);
+    case 'image': {
+      const img = assets.image(fill.asset, s.root);
+      const pattern = img && ctx.createPattern(img, 'no-repeat');
+      if (!pattern) return paint(s, '$text');
+      const { w, h } = sizeOf(img), k = Math.max(b.w / w, b.h / h);
+      pattern.setTransform(new DOMMatrix([k, 0, 0, k, b.x + (b.w - w * k) / 2, b.y + (b.h - h * k) / 2]));
+      return pattern;
+    }
     case 'linear': {
       // Like CSS and the engine: 0 runs up, 90 to the right, 180 down.
       const a = (fill.angle * Math.PI) / 180, dx = Math.sin(a), dy = -Math.cos(a);
@@ -91,6 +102,7 @@ export function mainColor(fill: Fill): Color {
     case 'solid': return fill.color;
     case 'linear': case 'radial': return fill.stops[0] ?? '$accent';
     case 'glass': return fill.tint || '$surface';
+    case 'image': return '$text';
     default: return '#00000000';
   }
 }
@@ -123,7 +135,7 @@ export function roundRect(b: Box, r: number): Path2D {
 
 export const wallpaperMoves = (w: Wallpaper) =>
   w.type === 'shader' || w.type === 'particles' || w.type === 'video' || (w.type === 'gradient' && w.animate) || (w.type === 'slideshow' && w.assets.length > 1)
-  || (w.type === 'image' && w.parallax > 0);
+  || (w.type === 'image' && w.parallax > 0) || (w.type === 'scene' && (w.animated || w.interactive));
 
 export function paintWallpaper(ctx: Ctx, s: Scene, w: Wallpaper) {
   ctx.fillStyle = paint(s, '$bg');
@@ -138,6 +150,7 @@ export function paintWallpaper(ctx: Ctx, s: Scene, w: Wallpaper) {
       break;
     }
     case 'image': picture(ctx, s, w.asset, w.fit, w.blur, w.dim, w.parallax); break;
+    case 'scene': paintStage(ctx, s, w, s.frame ?? null); break;
     case 'video': picture(ctx, s, w.asset, w.fit, 0, 0, 0, w.speed); break;
     case 'slideshow':
       if (w.assets.length) picture(ctx, s, w.assets[Math.floor(s.time / Math.max(2, w.seconds)) % w.assets.length], w.fit, 0, 0, 0);

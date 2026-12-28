@@ -22,7 +22,7 @@ export const SOURCES: { name: string; kind: Kind; group: string; label: string }
     ['Clock', 'week.percent', 'Number', 'Week gone'], ['Clock', 'month.percent', 'Number', 'Month gone'], ['Clock', 'year.percent', 'Number', 'Year gone'],
     ['Clock', 'day.ofYear', 'Number', 'Day of the year'], ['Clock', 'year.daysLeft', 'Number', 'Days left this year'],
     ['Clock', 'until', 'Duration', 'Countdown'], ['Clock', 'since', 'Duration', 'Time since'],
-    ['Sky', 'moon.percent', 'Number', 'Moon lit'], ['Sky', 'moon.name', 'Text', 'Moon phase'], ['Sky', 'moon.icon', 'Text', 'Moon picture'], ['Fun', 'quote', 'Text', 'Quote of the day'],
+    ['Sky', 'moon.percent', 'Number', 'Moon lit'], ['Sky', 'moon.phase', 'Number', 'Moon cycle'], ['Sky', 'moon.name', 'Text', 'Moon phase'], ['Sky', 'moon.icon', 'Text', 'Moon picture'], ['Fun', 'quote', 'Text', 'Quote of the day'],
     ['Processor', 'cpu.percent', 'Number', 'CPU use'], ['Processor', 'cpu.ghz', 'Number', 'CPU speed'], ['Processor', 'cpu.temp', 'Number', 'CPU heat'],
     ['Memory', 'ram.percent', 'Number', 'Memory use'], ['Memory', 'ram.used', 'Bytes', 'Memory used'], ['Memory', 'ram.free', 'Bytes', 'Memory free'], ['Memory', 'ram.total', 'Bytes', 'Memory size'],
     ['Graphics', 'gpu.percent', 'Number', 'GPU use'], ['Graphics', 'gpu.memory', 'Bytes', 'GPU memory'], ['Graphics', 'gpu.temp', 'Number', 'GPU heat'],
@@ -34,7 +34,7 @@ export const SOURCES: { name: string; kind: Kind; group: string; label: string }
     ['Music', 'media.present', 'Bool', 'Has a player'], ['Music', 'media.playing', 'Bool', 'Playing'], ['Music', 'media.position', 'Duration', 'Song position'], ['Music', 'media.length', 'Duration', 'Song length'],
     ['Music', 'media.percent', 'Number', 'Song progress'], ['Music', 'media.art', 'Text', 'Album art'],
     ['Sky', 'weather.temp', 'Number', 'Temperature'], ['Sky', 'weather.feels', 'Number', 'Feels like'], ['Sky', 'weather.high', 'Number', 'Today’s high'], ['Sky', 'weather.low', 'Number', 'Today’s low'],
-    ['Sky', 'weather.humidity', 'Number', 'Humidity'], ['Sky', 'weather.wind', 'Number', 'Wind'], ['Sky', 'weather.rain', 'Number', 'Chance of rain'], ['Sky', 'weather.text', 'Text', 'Weather'], ['Sky', 'weather.icon', 'Text', 'Weather picture'], ['Sky', 'weather.city', 'Text', 'City'],
+    ['Sky', 'weather.humidity', 'Number', 'Humidity'], ['Sky', 'weather.wind', 'Number', 'Wind'], ['Sky', 'weather.rain', 'Number', 'Chance of rain'], ['Sky', 'weather.text', 'Text', 'Weather'], ['Sky', 'weather.icon', 'Text', 'Weather picture'], ['Sky', 'weather.kind', 'Text', 'Weather in one word'], ['Sky', 'weather.city', 'Text', 'City'],
     ['Sound', 'volume', 'Number', 'Volume'], ['Sound', 'muted', 'Bool', 'Muted'], ['Sound', 'audio.level', 'Number', 'Loudness'],
     ['This PC', 'uptime', 'Duration', 'Time since start'], ['This PC', 'user', 'Text', 'Your name'], ['This PC', 'pc', 'Text', 'PC name'],
   ] as [string, string, Kind, string][]
@@ -316,6 +316,7 @@ function valueOf(source: string, arg: string | undefined, look: Lookup): Value |
     case 'day.ofYear': return num(now.dayOfYear);
     case 'year.daysLeft': return num(now.daysInYear - now.dayOfYear);
     case 'moon.percent': return num((1 - Math.cos(now.moon * Math.PI * 2)) * 50);
+    case 'moon.phase': return num(now.moon * 100);
     case 'moon.name': return text(MOON[Math.round(now.moon * 8) % 8][0]);
     case 'moon.icon': return text(MOON[Math.round(now.moon * 8) % 8][1]);
     case 'quote': return text(quotes[(now.dayOfYear + now.year) % quotes.length]);

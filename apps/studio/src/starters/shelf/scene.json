@@ -1,0 +1,258 @@
+{
+ "background": "@stage.jpg",
+ "animated": false,
+ "zones": [
+  {
+   "id": "shelf",
+   "points": [
+    [
+     60,
+     508
+    ],
+    [
+     1860,
+     508
+    ],
+    [
+     1860,
+     540
+    ],
+    [
+     60,
+     540
+    ]
+   ]
+  }
+ ],
+ "actors": [
+  {
+   "id": "train",
+   "name": "Train",
+   "x": 420,
+   "y": 522,
+   "width": 327,
+   "height": 330,
+   "zone": "shelf",
+   "tags": [
+    "toy"
+   ],
+   "look": {
+    "type": "sprite",
+    "asset": "@toys.png",
+    "columns": 4,
+    "rows": 1,
+    "animations": {
+     "idle": {
+      "frames": [
+       0
+      ]
+     }
+    }
+   },
+   "grab": {
+    "zone": "shelf",
+    "throw": true,
+    "gravity": true,
+    "bounce": 0.25,
+    "remember": true
+   },
+   "hover": {
+    "scale": 1.03
+   }
+  },
+  {
+   "id": "ball",
+   "name": "Ball",
+   "x": 800,
+   "y": 522,
+   "width": 297,
+   "height": 300,
+   "zone": "shelf",
+   "tags": [
+    "toy"
+   ],
+   "look": {
+    "type": "sprite",
+    "asset": "@toys.png",
+    "columns": 4,
+    "rows": 1,
+    "animations": {
+     "idle": {
+      "frames": [
+       1
+      ]
+     }
+    }
+   },
+   "grab": {
+    "zone": "shelf",
+    "throw": true,
+    "gravity": true,
+    "bounce": 0.72,
+    "remember": true
+   },
+   "hover": {
+    "scale": 1.03
+   }
+  },
+  {
+   "id": "robot",
+   "name": "Robot",
+   "x": 1180,
+   "y": 522,
+   "width": 327,
+   "height": 330,
+   "zone": "shelf",
+   "tags": [
+    "toy"
+   ],
+   "look": {
+    "type": "sprite",
+    "asset": "@toys.png",
+    "columns": 4,
+    "rows": 1,
+    "animations": {
+     "idle": {
+      "frames": [
+       2
+      ]
+     }
+    }
+   },
+   "grab": {
+    "zone": "shelf",
+    "throw": true,
+    "gravity": true,
+    "bounce": 0.25,
+    "remember": true
+   },
+   "hover": {
+    "scale": 1.03
+   }
+  },
+  {
+   "id": "rings",
+   "name": "Ring tower",
+   "x": 1540,
+   "y": 522,
+   "width": 327,
+   "height": 330,
+   "zone": "shelf",
+   "tags": [
+    "toy"
+   ],
+   "look": {
+    "type": "sprite",
+    "asset": "@toys.png",
+    "columns": 4,
+    "rows": 1,
+    "animations": {
+     "idle": {
+      "frames": [
+       3
+      ]
+     }
+    }
+   },
+   "grab": {
+    "zone": "shelf",
+    "throw": true,
+    "gravity": true,
+    "bounce": 0.25,
+    "remember": true
+   },
+   "hover": {
+    "scale": 1.03
+   }
+  }
+ ],
+ "rules": [
+  {
+   "name": "Bump",
+   "when": [
+    {
+     "type": "landed",
+     "actor": "toy"
+    }
+   ],
+   "run": [
+    {
+     "do": {
+      "type": "burst",
+      "actor": "toy",
+      "style": "dust"
+     }
+    },
+    {
+     "do": {
+      "type": "sound",
+      "sounds": [
+       "builtin:sound/wood/connect",
+       "builtin:sound/wood/info"
+      ],
+      "volume": 0.4,
+      "vary": 0.2
+     }
+    }
+   ]
+  },
+  {
+   "name": "Wind up",
+   "when": [
+    {
+     "type": "click",
+     "actor": "robot"
+    }
+   ],
+   "run": [
+    {
+     "do": {
+      "type": "say",
+      "actor": "robot",
+      "text": "Beep. {date:dddd}.",
+      "seconds": 3
+     }
+    },
+    {
+     "do": {
+      "type": "burst",
+      "actor": "robot",
+      "style": "sparks"
+     }
+    }
+   ]
+  },
+  {
+   "name": "All aboard",
+   "when": [
+    {
+     "type": "doubleClick",
+     "actor": "train"
+    }
+   ],
+   "run": [
+    {
+     "do": {
+      "type": "moveTo",
+      "actor": "train",
+      "x": 1560,
+      "y": 522,
+      "seconds": 3,
+      "ease": "smooth"
+     }
+    },
+    {
+     "after": 4,
+     "do": {
+      "type": "moveTo",
+      "actor": "train",
+      "x": 420,
+      "y": 522,
+      "seconds": 3,
+      "ease": "smooth"
+     }
+    }
+   ]
+  }
+ ]
+}
