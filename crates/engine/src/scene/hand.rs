@@ -112,7 +112,7 @@ impl Hand {
             if let Some(m) = &self.mouse { m.listen(); }
             return Wake::Idle;
         };
-        if self.icons.is_none() && self.looked.is_none() || arrived && self.looked.is_none_or(|t| cx.now > t + ICONS_STALE) {
+        if (arrived || self.icons.is_none()) && self.looked.is_none_or(|t| cx.now > t + ICONS_STALE) {
             self.looked = Some(cx.now);
             icons::look_for(super::OWNER, &cx.poster, &[0]);
         }

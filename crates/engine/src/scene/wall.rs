@@ -157,7 +157,7 @@ impl SceneWall {
         if let Some([r, g, b, a]) = show.light { p.fill_color(&Shape::Rect(f.area), ColorF { r, g, b, a }); }
         for v in views {
             if let Some(b) = &v.bubble { let r = bubble(p, b, layout, f.area, false); if wanted(&r) { bubble(p, b, layout, f.area, true); } }
-            let tip = scene.actors[v.actor].hover.as_ref().and_then(|h| h.tooltip.as_ref()).filter(|t| !t.is_empty() && v.hover > 0.01 && v.bubble.is_none());
+            let tip = scene.actors[v.actor].hover.as_ref().and_then(|h| h.tooltip.as_ref()).filter(|t| !t.is_empty() && v.hover > 0.01 && v.bubble.is_none() && !in_hand(&show, v));
             if let Some(text) = tip { tooltip(p, text, v, layout, f.area); }
         }
     }
@@ -173,6 +173,7 @@ impl SceneWall {
             let mut hash = std::hash::DefaultHasher::new();
             for x in [v.x, v.y, v.height, v.hover, v.bubble.as_ref().map_or(0.0, |b| b.opacity)] { x.to_bits().hash(&mut hash); }
             v.bubble.as_ref().map(|b| &b.text).hash(&mut hash);
+            in_hand(show, v).hash(&mut hash);
             // Measuring text needs a painter; this is room for the largest one.
             let (x, y) = layout.point(v.x, v.y - v.height / 2.0);
             let left = (x - BUBBLE).clamp(0.0, (f.area.w - BUBBLE * 2.0).max(0.0));
@@ -231,6 +232,8 @@ impl Source for SceneWall {
     fn is_stale(&self) -> bool { self.seen != self.show.borrow().version }
     fn changed(&self) -> bool { self.changed }
 }
+
+fn in_hand(show: &Show, v: &View) -> bool { show.stage.body(v.uid).is_some_and(|b| b.is_in_hand()) }
 
 fn picture(p: &Painter, sheet: &Sheet, from: &RectF, to: RectF, opacity: f32) {
     let mode = if sheet.hard { D2D1_INTERPOLATION_MODE_NEAREST_NEIGHBOR } else { D2D1_INTERPOLATION_MODE_LINEAR };

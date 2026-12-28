@@ -349,6 +349,9 @@ extern "system" fn window_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
                 push(WindowEvent::MouseUp { button: button(), x, y });
                 let _ = ReleaseCapture();
             }
+            // A click on something that never takes the keyboard leaves the app
+            // the person works in alone.
+            WM_MOUSEACTIVATE if WINDOW_EX_STYLE(GetWindowLongPtrW(hwnd, GWL_EXSTYLE) as u32).contains(WS_EX_NOACTIVATE) => return LRESULT(MA_NOACTIVATE as isize),
             WM_CAPTURECHANGED if lp.0 != 0 && lp.0 != id.0 => push(WindowEvent::CaptureLost),
             WM_MOUSEWHEEL => {
                 let mut p = POINT { x: i32::from(lp.0 as i16), y: i32::from((lp.0 >> 16) as i16) };

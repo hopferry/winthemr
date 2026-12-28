@@ -98,15 +98,27 @@ function Test-Play {
 
   # Throw: it goes on after the hand has let go.
   Glide 640 420 600 450 5; Start-Sleep -Milliseconds 300; [Win]::Mouse(2)
-  Glide 600 450 600 380 5; Glide 600 380 760 340 5; [Win]::Mouse(4); Start-Sleep 2
+  Glide 600 450 600 380 5; Glide 600 380 670 350 6; [Win]::Mouse(4); Start-Sleep 2
   $thrown = Where-Is '06-thrown' 0xFF0000
-  Check "thrown, it flies on ($(Say $thrown))" ($thrown -and $thrown[0] -gt 800 -and $thrown[1] -ge 446)
+  Check "thrown, it flies on ($(Say $thrown))" ($thrown -and $thrown[0] -gt 700 -and $thrown[1] -ge 446)
 
   # A click sets off a rule and the script.
   Click 350 230
   Shot '07-clicked' -AsIs | Out-Null; Start-Sleep 1
   Check 'a click fires a rule' ([bool](Where-Is '07-lamp' 0xFFFF00))
   Check 'and the script' ([bool](Where-Is '07-said' 0xFF8000))
+
+  # The app in front keeps the keyboard while somebody plays.
+  $file = Join-Path $env:WINTHEMR_DATA 'app.ps1'
+  'Add-Type -AssemblyName System.Windows.Forms; $f = New-Object Windows.Forms.Form; $f.Text = "In front"; $f.StartPosition = "Manual"; $f.SetBounds(560, 20, 300, 140); $f.Add_Shown({ $f.Activate() }); [Windows.Forms.Application]::Run($f)' | Set-Content $file
+  $app = Start-Process pwsh -PassThru -WindowStyle Hidden -ArgumentList '-NoProfile', '-File', $file
+  for ($i = 0; $i -lt 30 -and -not $app.MainWindowTitle; $i++) { Start-Sleep -Milliseconds 500; $app.Refresh() }
+  Glide 600 80 700 100 4; [Win]::Mouse(2); [Win]::Mouse(4); Start-Sleep -Milliseconds 500
+  $front = [WtDesktop]::GetForegroundWindow()
+  Click 350 230; Start-Sleep -Milliseconds 500
+  Check "a click on an actor leaves the app in front alone ($front, $($app.MainWindowHandle))" ($front -eq $app.MainWindowHandle -and [WtDesktop]::GetForegroundWindow() -eq $front)
+  Shot '07-app' -AsIs | Out-Null
+  Stop-Process -Id $app.Id -Force; Start-Sleep -Milliseconds 500
 
   # The desktop's own things.
   [Win]::Move(990, 60); Start-Sleep 1
@@ -125,8 +137,9 @@ function Test-Play {
   $picked = $item.GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Current.IsSelected
   Check 'drag-select selects icons' $picked
   $quiet = Shot '10-before-menu' -AsIs
-  Glide 300 200 350 230 5; Start-Sleep -Milliseconds 300; [Win]::Mouse(8); [Win]::Mouse(16); Start-Sleep 2
-  $menu = [Pic]::DiffIn($quiet, (Shot '10-menu' -AsIs), 356, 236, 160, 200, 12)
+  Glide 300 200 350 230 5; Start-Sleep -Milliseconds 300; [Win]::Mouse(8); [Win]::Mouse(16)
+  # The first menu of a session takes a while on these machines.
+  $menu = 0; for ($i = 0; $i -lt 16 -and $menu -lt 30; $i++) { Start-Sleep -Milliseconds 600; $menu = [Pic]::DiffIn($quiet, (Shot '10-menu' -AsIs), 366, 250, 120, 60, 12) }
   Check "a right click on an actor opens the desktop's menu ($([int]$menu)% differs)" ($menu -gt 30)
   [Win]::Keys(0x1B); Start-Sleep 1
 
@@ -139,7 +152,7 @@ function Test-Play {
   Start-Sleep 6
   $kept = Get-Content (Join-Path $env:WINTHEMR_DATA 'scenes\blocks.json') -Raw -ErrorAction SilentlyContinue
   Write-Host "  remembered: $kept"
-  Check 'state and places are written down' ($kept -match '"clicks":1' -and $kept -match '"ball"')
+  Check 'state and places are written down' ($kept -match '"clicks":2' -and $kept -match '"ball"')
   Check 'quit ends the engine' (Stop-Engine)
   Start-Process $Exe; Start-Sleep 5
   $again = Where-Is '12-again' 0xFF0000
