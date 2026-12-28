@@ -5,7 +5,7 @@
 //! can be put back. A value that is neither was changed by the user.
 use crate::areas::leader;
 use crate::merge::without_ours;
-use crate::slot::{missing_keys, Data, Live, Machine, Slot};
+use crate::slot::{missing_keys, nearly, Data, Live, Machine, Slot};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -23,7 +23,9 @@ pub struct Entry {
 
 impl Entry {
     pub fn is_ours(&self, current: &Option<Data>) -> bool {
-        self.wrote.contains(current)
+        // A crash may also leave the value written just before an accent.
+        let close = current.as_ref().and_then(|now| nearly(&self.slot, now));
+        self.wrote.contains(current) || (close.is_some() && self.wrote.contains(&close))
     }
 }
 

@@ -7,7 +7,7 @@ on:
 permissions: { contents: read }
 jobs:
   diag:
-    strategy: { fail-fast: false, matrix: { os: [windows-11-arm], case: [plain, start, full] } }
+    strategy: { fail-fast: false, matrix: { os: [windows-11-arm], case: [plain, plain2, full, icons], include: [{ os: windows-2025, case: icons }] } }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     steps:
@@ -25,4 +25,4 @@ jobs:
         run: ./crates/system/checks/diag.ps1 -Case ${{ matrix.case }} -Out out -Exe target/debug/examples/settings.exe
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: "diag-${{ matrix.case }}", path: out }
+        with: { name: "diag-${{ matrix.os }}-${{ matrix.case }}", path: out }

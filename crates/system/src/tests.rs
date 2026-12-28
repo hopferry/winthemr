@@ -490,6 +490,21 @@ fn the_taskbar_is_visible_and_quiet_while_colours_change() {
     }
 }
 
+#[test]
+fn a_new_accent_is_announced_twice_and_ends_exact() {
+    let (dir, start) = (Folder::new(), pc());
+    let mut pc = start.clone();
+    let menu = Slot::reg(ACCENT, "AccentColorMenu");
+    pc.log = Some(vec![]);
+    dir.apply(&mut pc, &accent("#112233"));
+    assert_eq!(pc.log.take().unwrap().iter().filter(|s| **s == menu).count(), 2);
+    assert_eq!(pc.get(&menu), Some(&Data::dword(0xff33_2211)));
+    // Power lost between the two: still WinThemr's, not a choice of the user.
+    pc.put(menu, Data::dword(0xff33_2210));
+    assert_eq!(dir.restore(&mut pc), Vec::<String>::new());
+    assert_eq!(pc, start);
+}
+
 fn shortcut(name: &str) -> Slot {
     Slot::Shortcut { path: format!(r"C:\Users\me\Desktop\{name}") }
 }

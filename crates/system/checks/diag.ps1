@@ -23,38 +23,32 @@ $t = Join-Path $env:RUNNER_TEMP 'accent'; New-Item -ItemType Directory -Force $t
 $full = Join-Path $env:RUNNER_TEMP 'everything'; New-EverythingTheme $full
 Clear-Desktop
 $own = 'ff0078d4'
-function Look { if ($Case -eq 'plain') { Get-Underline } else { (Get-ShellColors).Underline } }
+function Look { if ($Case -like 'plain*') { Get-Underline } else { (Get-ShellColors).Underline } }
 function Nudge([int]$Wait) {
   $was = (Get-ItemProperty $accent).AccentColorMenu; $pal = (Get-ItemProperty $accent).AccentPalette
   $other = [byte[]]$pal.Clone(); $other[12] = $other[12] -bxor 1
   Set-ItemProperty $accent AccentPalette $other; Set-ItemProperty $accent AccentColorMenu ($was -bxor 1); [Tell]::Setting('ImmersiveColorSet'); Start-Sleep -Milliseconds $Wait
   Set-ItemProperty $accent AccentPalette $pal; Set-ItemProperty $accent AccentColorMenu $was; [Tell]::Setting('ImmersiveColorSet')
 }
+if ($Case -eq 'icons') {
+  $own = [Environment]::GetFolderPath('Desktop'); $all = [Environment]::GetFolderPath('CommonDesktopDirectory')
+  foreach ($d in $own, $all) { Write-Host "DIAG folder $d holds: $((Get-ChildItem $d -Force).Name -join ' | ')" }
+  icacls $all | ForEach-Object { Write-Host "DIAG acl $_" }
+  $pack = Join-Path $env:RUNNER_TEMP 'pack'; New-Item -ItemType Directory -Force $pack | Out-Null
+  [IO.File]::WriteAllText("$pack\theme.json", '{ "icons": { "pack": { "builtin": "builtin:iconpack/grand-hotel" } } }')
+  & $Exe apply $pack 2>&1 | ForEach-Object { Write-Host "DIAG apply says $_" }
+  Start-Sleep 5; Save-Screenshot "$Out\i1-shared.png"; & $Exe restore
+  # The same shortcuts as the user's own, under the same names.
+  Copy-Item "$all\*.lnk" $own; Start-Sleep 3; Save-Screenshot "$Out\i2-copies.png"
+  & $Exe apply $pack 2>&1 | ForEach-Object { Write-Host "DIAG apply says $_" }
+  Start-Sleep 5; Save-Screenshot "$Out\i3-copies-pack.png"; & $Exe restore
+  exit 0
+}
 [void](Look); Write-Host "DIAG $Case start $(Look)"
-$tries = 'message', 'nudge', 'dwm', 'theme', 'transparency'
-$stuck = 0
-foreach ($round in 1..10) {
+foreach ($round in 1..25) {
   $use = if ($Case -eq 'full' -and $round % 2) { $full } else { $t }
   & $Exe apply $use | Out-Null; Start-Sleep 1; $on = Look
   & $Exe restore | Out-Null; Start-Sleep 1; $off = Look
-  $fix = ''
-  if ($off -ne $own) {
-    Save-Screenshot "$Out\$Case-$round.png"
-    $see = New-Object Windows.UI.ViewManagement.UISettings
-    $said = "ui $($see.GetColorValue(5)) menu $('{0:x}' -f (Get-ItemProperty $accent).AccentColorMenu)"
-    Start-Sleep 4; $later = Look
-    # Every round begins with another remedy.
-    foreach ($i in 0..4) {
-      $try = $tries[($i + $stuck) % 5]
-      switch ($try) {
-        'message' { [Tell]::Setting('ImmersiveColorSet') } 'nudge' { Nudge 600 } 'dwm' { [Tell]::Plain(0x320) } 'theme' { [Tell]::Plain(0x31A) }
-        'transparency' { $v = (Get-ItemProperty $p).EnableTransparency
-          Set-ItemProperty $p EnableTransparency (1 - $v); [Tell]::Setting('ImmersiveColorSet'); Start-Sleep -Milliseconds 600; Set-ItemProperty $p EnableTransparency $v; [Tell]::Setting('ImmersiveColorSet') }
-      }
-      Start-Sleep 1; $seen = Look; $fix += " $try=$seen"; if ($seen -eq $own) { break }
-    }
-    $stuck++; $fix = "STUCK later $later, $said;$fix"
-  }
-  Write-Host "DIAG $Case $round on $on off $off $fix"
+  Write-Host "DIAG $Case $round on $on off $off $(if ($off -ne $own) { 'STUCK' })"
 }
 exit 0

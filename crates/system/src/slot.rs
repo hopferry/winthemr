@@ -2,6 +2,7 @@
 //!
 //! All decisions are made on these types, so they can be tested on any system
 //! with [`crate::fake::Fake`] in place of Windows.
+use crate::areas::ACCENT;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 
@@ -193,6 +194,9 @@ pub fn write_all(machine: &mut dyn Machine, values: &[(&Slot, Option<&Data>)]) -
     };
     let mut accepted = vec![false; values.len()];
     for now in 0..4 {
+        if now == 2 {
+            announce_accent(machine, values);
+        }
         let mut topics = BTreeSet::new();
         let mut wrote = false;
         for (i, (slot, value)) in values.iter().enumerate().filter(|(_, (s, v))| step(s, *v) == now) {
@@ -208,6 +212,38 @@ pub fn write_all(machine: &mut dyn Machine, values: &[(&Slot, Option<&Data>)]) -
         }
     }
     accepted
+}
+
+/// Explorer misses about one new accent in ten on slower PCs. It then keeps the
+/// old one on the taskbar until the accent changes again; the same message a
+/// second time does not help. So it gets to see two changes, and if it misses
+/// the last one, nobody can tell the difference.
+fn announce_accent(machine: &mut dyn Machine, values: &[(&Slot, Option<&Data>)]) {
+    let mut wrote = false;
+    for (slot, value) in values {
+        if let Some(close) = value.and_then(|v| nearly(slot, v)) {
+            wrote |= machine.write(slot, Some(&close)).is_ok();
+        }
+    }
+    if wrote {
+        machine.notify(Topic::Colors);
+        machine.settle();
+    }
+}
+
+/// An accent one step of red away from `value`. `None` for other settings.
+pub fn nearly(slot: &Slot, value: &Data) -> Option<Data> {
+    let Slot::Reg { key, name } = slot else { return None };
+    // Where the accent itself is among the shades of the palette.
+    let at = match name.as_str() {
+        "AccentPalette" if key == ACCENT => 12,
+        "AccentColorMenu" if key == ACCENT => 0,
+        _ => return None,
+    };
+    let Data::Reg(kind, _) = value else { return None };
+    let mut bytes = value.reg_bytes()?;
+    *bytes.get_mut(at)? ^= 1;
+    Some(Data::from_reg(*kind, &bytes))
 }
 
 /// The key's ancestors that do not exist yet, outermost first, itself included.
@@ -256,5 +292,13 @@ mod tests {
         assert_eq!(Data::expand_string("%A%\\é").as_string().unwrap(), "%A%\\é");
         assert_eq!(Data::Reg(3, "zz".into()).reg_bytes(), None);
         assert_eq!(Data::Reg(3, "é".into()).reg_bytes(), None);
+    }
+
+    #[test]
+    fn nearly_the_same_accent() {
+        let menu = Slot::reg(ACCENT, "AccentColorMenu");
+        assert_eq!(nearly(&menu, &Data::dword(0xffd4_7800)), Some(Data::dword(0xffd4_7801)));
+        assert_eq!(nearly(&Slot::reg(ACCENT, "AccentPalette"), &Data::binary(&[0; 4])), None);
+        assert_eq!(nearly(&Slot::reg("Other", "AccentColorMenu"), &Data::dword(1)), None);
     }
 }
