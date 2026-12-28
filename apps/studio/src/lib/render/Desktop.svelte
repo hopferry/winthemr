@@ -3,6 +3,7 @@
   import { onMount } from 'svelte';
   import type { Theme } from '$lib/model';
   import { app, sample } from '$lib/state/app.svelte';
+  import { wantFonts } from '$lib/state/fonts.svelte';
   import { DesktopPainter, SHOW_ALL, type Show } from './desktop';
 
   interface Props {
@@ -27,6 +28,7 @@
     return () => { size.disconnect(); view.disconnect(); p?.destroy(); p = painter = null; };
   });
 
+  $effect(() => wantFonts(root));
   $effect(() => {
     const text = JSON.stringify(theme);
     if (!p) return;

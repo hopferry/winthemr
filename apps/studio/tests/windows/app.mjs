@@ -39,14 +39,16 @@ try {
   await wait(2500);
   shoot('real-1-gallery');
 
-  await page.getByRole('region', { name: 'All themes' }).getByRole('button', { name: 'Paper Hills', exact: true }).click();
+  const card = page.getByRole('region', { name: 'All themes' }).getByRole('button').first(), THEME = await card.getAttribute('aria-label') ?? (await card.innerText()).trim();
+  await card.click();
   await page.getByRole('button', { name: 'Make it mine' }).click();
   await page.getByLabel('Theme name').waitFor();
-  ok('the copy is on disk and marked as made here', existsSync(join(data, 'library/my-paper-hills/theme.json')) && existsSync(join(data, 'library/my-paper-hills/mine')));
+  const ID = readdirSync(join(data, 'library'))[0], theme = () => JSON.parse(readFileSync(join(data, 'library', ID, 'theme.json'), 'utf8'));
+  ok('the copy is on disk and marked as made here', ID.startsWith('my-') && existsSync(join(data, 'library', ID, 'theme.json')) && existsSync(join(data, 'library', ID, 'mine')));
   await page.getByRole('radio', { name: 'Studio' }).check({ force: true });
   await page.getByRole('navigation').getByRole('button', { name: 'Dock' }).click();
   await page.getByRole('slider', { name: 'Icon size' }).fill('80');
-  await until('the change to be saved', () => JSON.parse(readFileSync(join(data, 'library/my-paper-hills/theme.json'), 'utf8')).dock.iconSize === 80);
+  await until('the change to be saved', () => theme().dock.iconSize === 80);
   await until('the engine to wake for the preview', () => running('winthemr-engine') > 0);
   ok('a preview remembers nothing', !existsSync(join(data, 'state.json')) || !JSON.parse(readFileSync(join(data, 'state.json'), 'utf8')).theme);
   await wait(4000);
@@ -65,8 +67,22 @@ try {
   await page.getByRole('button', { name: 'Arrange on my desktop' }).waitFor();
   ok('widgets can be arranged on the desktop', true);
 
+  // A living wallpaper: its pictures go into the theme, and it plays in the window.
+  await page.getByRole('navigation').getByRole('button', { name: 'Scene' }).click();
+  await page.getByRole('button', { name: /^A duck of your own/ }).click();
+  await until('the scene to be saved', () => theme().wallpapers.some((w) => w.source.type === 'scene' && w.source.actors.length === 1));
+  ok('the pictures of a scene are inside the theme', readdirSync(join(data, 'library', ID, 'assets')).filter((f) => f.startsWith('pond-')).length === 2);
+  await page.getByRole('button', { name: 'Play' }).click();
+  await page.getByRole('button', { name: 'Stop' }).waitFor();
+  await wait(4000);
+  shoot('real-3b-scene-playing');
+  await page.keyboard.press('Escape');
+  await page.getByRole('navigation').getByRole('button', { name: 'Sounds' }).click();
+  await wait(1000);
+  shoot('real-3c-sounds');
+
   await page.getByRole('button', { name: 'Apply', exact: true }).click();
-  await until('the theme to be applied', () => JSON.parse(readFileSync(join(data, 'state.json'), 'utf8')).theme?.meta.id === 'my-paper-hills', 60_000);
+  await until('the theme to be applied', () => JSON.parse(readFileSync(join(data, 'state.json'), 'utf8')).theme?.meta.id === ID, 60_000);
   await page.getByRole('status').getByText(/is on your desktop|On, except/).waitFor({ timeout: 60_000 });
   console.log(`said: ${await page.getByRole('status').innerText()}`);
   await page.getByRole('button', { name: 'Minimise' }).click();
@@ -75,7 +91,7 @@ try {
 
   // A second start brings the window back and hands over its file.
   const pack = join(data, 'shared.winthemr');
-  ps(`$t='${join(data, 'pack')}'; New-Item -ItemType Directory $t | Out-Null; $j = Get-Content -Raw -Encoding UTF8 '${join(data, 'library/my-paper-hills/theme.json')}'; [IO.File]::WriteAllText("$t\\theme.json", $j.Replace('my-paper-hills','from-a-friend')); Compress-Archive "$t\\theme.json" "$t.zip"; Move-Item "$t.zip" '${pack}'`);
+  ps(`$t='${join(data, 'pack')}'; New-Item -ItemType Directory $t | Out-Null; $j = Get-Content -Raw -Encoding UTF8 '${join(data, 'library', ID, 'theme.json')}'; [IO.File]::WriteAllText("$t\\theme.json", $j.Replace('${ID}','from-a-friend')); Compress-Archive "$t\\theme.json" "$t.zip"; Move-Item "$t.zip" '${pack}'`);
   execFileSync(join(here, 'WinThemr.exe'), [pack], { env, timeout: 15_000 });
   await page.getByText('What it changes').waitFor();
   ok('looking at a shared theme adds nothing', readdirSync(join(data, 'library')).length === 1);
@@ -106,7 +122,7 @@ try {
   // Setup closes the window like this, maybe right after a change.
   const back = page.getByRole('button', { name: 'Back to the gallery' });
   if (await back.isVisible()) await back.click();
-  await page.getByRole('region', { name: 'All themes' }).getByRole('button', { name: 'My Paper Hills' }).first().click();
+  await page.getByRole('region', { name: 'All themes' }).getByRole('button', { name: `My ${THEME}` }).first().click();
   await page.locator('.hero').getByRole('button', { name: 'Make it mine' }).click();
   await page.getByLabel('Theme name').fill('Typed just before closing');
   const asked = Date.now();

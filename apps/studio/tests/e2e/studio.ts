@@ -1,5 +1,16 @@
 // Opens the studio in a known state and fails a test on any page error.
+import { readdirSync, readFileSync } from 'node:fs';
 import { expect, test as base, type Page } from '@playwright/test';
+
+// The built-in themes change, so tests ask for a kind of theme, not for one by name.
+const folder = new URL('../../../../content/themes/', import.meta.url);
+const themes = readdirSync(folder).filter((f) => f.endsWith('.json')).map((f) => JSON.parse(readFileSync(new URL(f, folder), 'utf8')) as { meta: { name: string }; widgets?: unknown[]; wallpapers?: { source: { type: string } }[] });
+/** Any theme; the one with most widgets; one with a shader if there is any. */
+export function some(kind: 'any' | 'busy' | 'shader' | 'scene' = 'any', n = 0): string {
+  const kinds = (t: (typeof themes)[number]) => (t.wallpapers ?? []).map((w) => w.source.type);
+  const list = kind === 'busy' ? themes.toSorted((a, b) => (b.widgets?.length ?? 0) - (a.widgets?.length ?? 0)) : kind === 'any' ? themes : themes.filter((t) => kinds(t).includes(kind));
+  return (list[n % Math.max(1, list.length)] ?? themes[0]).meta.name;
+}
 
 export interface Start { mode?: 'light' | 'dark'; level?: 'easy' | 'studio' | 'code'; welcomed?: boolean; calm?: boolean }
 
@@ -26,7 +37,7 @@ export const test = base.extend<{ problems: string[]; open: (s?: Start) => Promi
 export { expect };
 
 /** Picks a theme in the gallery and opens it for editing. */
-export async function edit(page: Page, name = 'Dunes') {
+export async function edit(page: Page, name = some()) {
   await page.getByRole('region', { name: 'All themes' }).getByRole('button', { name, exact: true }).click();
   await page.getByRole('button', { name: 'Make it mine' }).click();
   await expect(page.getByLabel('Theme name')).toHaveValue(`My ${name}`);
@@ -35,3 +46,19 @@ export const panel = (page: Page, name: string) => page.getByRole('navigation', 
 
 /** What the pretend PC has stored. */
 export const stored = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('winthemr.mock') ?? '{}'));
+
+/** Puts one of the ready-made scenes into the open theme. */
+export async function starter(page: Page, name: string) {
+  await panel(page, 'Scene');
+  await page.getByRole('button', { name: new RegExp(`^${name}`) }).click();
+  await expect(page.getByRole('tab', { name: 'Cast' })).toBeVisible();
+}
+/** Lets files go over the window, as Explorer does. */
+export async function drop(page: Page, files: { name: string; type: string; path: URL }[], at = { x: 900, y: 450 }) {
+  const list = files.map((f) => ({ name: f.name, type: f.type, data: readFileSync(f.path).toString('base64') }));
+  await page.evaluate(([list, at]) => {
+    const t = new DataTransfer();
+    for (const f of list) t.items.add(new File([Uint8Array.from(atob(f.data), (c) => c.charCodeAt(0))], f.name, { type: f.type }));
+    for (const type of ['dragenter', 'dragover', 'drop']) document.elementFromPoint(at.x, at.y)!.dispatchEvent(new DragEvent(type, { dataTransfer: t, bubbles: true, cancelable: true, clientX: at.x, clientY: at.y }));
+  }, [list, at] as const);
+}

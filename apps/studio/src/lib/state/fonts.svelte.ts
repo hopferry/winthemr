@@ -17,3 +17,7 @@ export async function loadFonts(root: string): Promise<OwnFont[]> {
   }
   return list;
 }
+
+const asked = new Set<string>();
+/** For previews: only the first one of a theme has to look. */
+export function wantFonts(root: string) { if (root && !asked.has(root)) { asked.add(root); void loadFonts(root); } }

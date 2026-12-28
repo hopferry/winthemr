@@ -2,10 +2,10 @@
 // everything can be read and reached.
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
-import { edit, expect, panel, test } from './studio';
+import { edit, expect, panel, some, starter, test } from './studio';
 
 const SIZES = [[1000, 640], [1440, 900], [1920, 1080]].filter(([w]) => !process.env.WIDTH || Number(process.env.WIDTH) === w);
-const PANELS = ['Colours', 'Wallpaper', 'Widgets', 'Taskbar', 'Start', 'Dock', 'Mouse', 'Windows', 'Hotkeys', 'Speed', 'About'];
+const PANELS = ['Colours', 'Wallpaper', 'Scene', 'Widgets', 'Taskbar', 'Start', 'Dock', 'Mouse', 'Windows', 'Icons', 'Sounds', 'Hotkeys', 'Speed', 'About'];
 
 for (const [width, height] of SIZES) for (const mode of ['light', 'dark'] as const) {
   test.describe(`${width}x${height} ${mode}`, () => {
@@ -59,7 +59,7 @@ for (const [width, height] of SIZES) for (const mode of ['light', 'dark'] as con
 
     test('easy', async ({ page, open }) => {
       await open({ mode, level: 'easy' });
-      await edit(page, 'Paper Hills');
+      await edit(page, some('any', 1));
       await shoot(page, '20-easy');
       await page.locator('.panel').evaluate((el) => el.scrollTo(0, 700));
       await shoot(page, '21-easy-more');
@@ -70,7 +70,7 @@ for (const [width, height] of SIZES) for (const mode of ['light', 'dark'] as con
     test('studio panels', async ({ page, open }) => {
       test.slow();
       await open({ mode });
-      await edit(page, 'Night Drive');
+      await edit(page, some('any', 2));
       for (const [i, name] of PANELS.entries()) {
         await panel(page, name);
         if (name === 'Speed') await page.waitForTimeout(4000);
@@ -79,15 +79,42 @@ for (const [width, height] of SIZES) for (const mode of ['light', 'dark'] as con
       await panel(page, 'Mouse');
       await page.getByRole('tab', { name: 'Draw your own' }).click();
       await page.getByRole('button', { name: 'Start from this set' }).click();
-      await shoot(page, '42-pointer-maker');
+      await shoot(page, '44-pointer-maker');
       await page.getByRole('button', { name: 'Share as a file' }).click();
-      await page.getByRole('img', { name: 'Preview of My Night Drive' }).last().waitFor();
-      await shoot(page, '43-share');
+      await page.getByRole('img', { name: `Preview of My ${some('any', 2)}` }).last().waitFor();
+      await shoot(page, '45-share');
+    });
+
+    test('scenes', async ({ page, open }) => {
+      test.slow();
+      await open({ mode });
+      await edit(page);
+      await starter(page, 'A duck of your own');
+      await shoot(page, '70-scene-duck');
+      await page.getByRole('tab', { name: /^Reactions/ }).click();
+      await shoot(page, '71-scene-reactions');
+      await page.getByRole('tab', { name: 'Stage', exact: true }).click();
+      await shoot(page, '72-scene-stage');
+      await page.getByRole('tab', { name: 'Cast' }).click();
+      await page.getByRole('button', { name: 'Duck', exact: true }).last().click();
+      await shoot(page, '73-scene-actor');
+      await page.getByRole('button', { name: 'Animations' }).click();
+      await shoot(page, '74-scene-sheet');
+      await page.getByRole('dialog').getByRole('button', { name: 'Done' }).click();
+      for (const [i, name] of ['Toy shelf', 'Rain on the roofs', 'Collector’s cabinet'].entries()) {
+        await page.getByRole('button', { name: 'Everyone' }).click({ timeout: 1000 }).catch(() => {});
+        await page.getByRole('button', { name: 'Start from another scene' }).click();
+        await page.getByRole('button', { name: new RegExp(`^${name}`) }).click();
+        await page.waitForTimeout(400);
+        if (i === 1) await page.getByRole('button', { name: 'Play' }).click();
+        await shoot(page, `${75 + i}-scene-${name.split(' ')[0].toLowerCase()}`);
+        if (i === 1) await page.keyboard.press('Escape');
+      }
     });
 
     test('widgets', async ({ page, open }) => {
       await open({ mode });
-      await edit(page, 'Mission Control');
+      await edit(page, some('busy'));
       await panel(page, 'Widgets');
       await page.locator('.panel .name').first().click();
       await shoot(page, '50-widget');
@@ -104,7 +131,7 @@ for (const [width, height] of SIZES) for (const mode of ['light', 'dark'] as con
 
     test('code', async ({ page, open }) => {
       await open({ mode, level: 'code' });
-      await edit(page, 'Northern Lights');
+      await edit(page);
       for (const [i, tab] of ['Theme', 'Shader', 'Scripts', 'Style rules'].entries()) {
         await page.getByRole('tab', { name: tab }).click();
         await shoot(page, `${60 + i}-code-${tab.toLowerCase().replace(' ', '-')}`);
