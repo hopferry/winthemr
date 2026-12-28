@@ -18,8 +18,7 @@
   $effect(() => { if (!open && panel?.matches(':popover-open')) panel.hidePopover(); });
 </script>
 
-<button type="button" bind:this={trigger} class={cls} popovertarget={id} aria-label={name} title={label}>{@render button()}</button>
-<div bind:this={panel} {id} popover="auto" class="pop scroll" style:width="{width}px" role="dialog" aria-label={label} ontoggle={(e) => { open = e.newState === 'open'; if (open) put(); }}>
+<button type="button" bind:this={trigger} class={cls} popovertarget={id} aria-label={name} title={label}>{@render button()}</button><!-- No space here: it would show in a sentence. --><div bind:this={panel} {id} popover="auto" class="pop scroll" style:width="{width}px" role="dialog" aria-label={label} ontoggle={(e) => { open = e.newState === 'open'; if (open) put(); }}>
   {#if open}{@render children()}{/if}
 </div>
 

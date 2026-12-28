@@ -28,6 +28,14 @@ export function clearColor(p: Pixels, color: [number, number, number], reach = 6
 export function guessCells(p: Pixels): { columns: number; rows: number } {
   const { width: w, height: h, data: d } = p, flat = flatColor(p);
   const empty = (x: number, y: number) => { const i = (y * w + x) * 4; return d[i + 3] < 20 || (flat !== null && far(d, i, flat) < 40); };
+  // How full each line is, 0..1.
+  const fill = (length: number, across: number, at: (a: number, b: number) => boolean) => Array.from({ length }, (_, a) => { let n = 0, all = 0; for (let b = 0; b < across; b += Math.max(1, Math.floor(across / 400))) { all++; if (!at(a, b)) n++; } return n / all; });
+  /** Pictures that touch have no gap, but cells are mostly square and thin out at their edges. */
+  const touching = (n: number, full: number[]) => {
+    const mean = full.reduce((a, b) => a + b, 0) / full.length;
+    for (let k = 1; k < n; k++) { const at = Math.round((k * full.length) / n), near = full.slice(Math.max(0, at - Math.ceil(full.length / 100)), at + Math.ceil(full.length / 100)); if (Math.min(...near) > mean * 0.35) return 1; }
+    return Math.min(32, n);
+  };
   const runs = (length: number, across: number, at: (a: number, b: number) => boolean) => {
     let n = 0, inside = false, gap = 0;
     const least = Math.max(1, Math.round(length / 200));
@@ -38,7 +46,10 @@ export function guessCells(p: Pixels): { columns: number; rows: number } {
     }
     return Math.max(1, Math.min(32, n));
   };
-  return { columns: runs(w, h, (x, y) => empty(x, y)), rows: runs(h, w, (y, x) => empty(x, y)) };
+  let columns = runs(w, h, (x, y) => empty(x, y)), rows = runs(h, w, (y, x) => empty(x, y));
+  if (rows === 1 && columns > 1) rows = touching(Math.max(1, Math.round(h / (w / columns))), fill(h, w, (y, x) => empty(x, y)));
+  else if (columns === 1 && rows > 1) columns = touching(Math.max(1, Math.round(w / (h / rows))), fill(w, h, (x, y) => empty(x, y)));
+  return { columns, rows };
 }
 
 export function pixelsOf(img: HTMLImageElement): { ctx: OffscreenCanvasRenderingContext2D; pixels: ImageData; canvas: OffscreenCanvas } {

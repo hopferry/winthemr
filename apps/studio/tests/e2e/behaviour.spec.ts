@@ -310,6 +310,6 @@ test('the scene has its own script, with a start that names its actors', async (
   await expect.poll(async () => (await scene(page)).script).toContain('who == "duck"');
   await page.getByRole('textbox', { name: 'Script' }).click();
   await page.keyboard.press('Control+End');
-  await page.keyboard.type('fn event(kind, who, what) { ');
+  await page.keyboard.type('fn event(kind, who, what) ]');
   await expect(page.locator('.cm-lintRange-error').first()).toBeVisible();
 });

@@ -4,7 +4,7 @@ import { wantFont } from './fonts';
 import { fillStyle, mainColor, type Box, type Ctx, type Scene } from './scene';
 
 /** Fonts the preview falls back to when a theme's font is not installed. */
-const FALLBACK = '"Segoe UI Variable Display", "Segoe UI Variable", "Segoe UI", "Atkinson Hyperlegible Next Variable", "Noto Sans", sans-serif';
+const FALLBACK = '"Segoe UI Variable Display", "Segoe UI Variable", "Segoe UI", "National Park Variable", "Noto Sans", sans-serif';
 
 export const fontOf = (st: Pick<TextStyle, 'font' | 'size' | 'weight' | 'italic'>) =>
   `${st.italic ? 'italic ' : ''}${Math.min(1000, Math.max(1, st.weight || 400))} ${Math.max(1, st.size)}px "${st.font.replace(/["\\]/g, '')}", ${FALLBACK}`;

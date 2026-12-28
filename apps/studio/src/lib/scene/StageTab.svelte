@@ -81,6 +81,6 @@
 <Group title="Script" open={false}><p class="hint">For anything the sentences can’t say.</p><button type="button" class="btn small" onclick={() => app.setLevel('code')}><Icon name="code" size={14} />{s.script ? 'Edit the script' : 'Write a script'}</button></Group>
 
 <style>
-  ul { display: grid; gap: 4px; margin: 8px 0; } li, .light { display: flex; align-items: center; gap: 6px; border-radius: 10px; } li .input { flex: 1; min-width: 0; } .on { box-shadow: 0 0 0 2px var(--sun); } .light { margin: 6px 0; } .light b { flex: 1; } .light .input { width: 108px; } .keep { display: flex; align-items: center; gap: 4px; font-size: 12.5px; }
+  ul { display: grid; gap: 4px; margin: 8px 0; } li, .light { display: flex; align-items: center; gap: 6px; border-radius: 10px; } li .input { flex: 1; min-width: 0; } .on { box-shadow: 0 0 0 2px var(--sun); } .light { margin: 6px 0; } .light b { flex: 1; } .light .input { width: 126px; } .keep { display: flex; align-items: center; gap: 4px; font-size: 12.5px; }
   .btn + :global(.field) { margin-top: 6px; }
 </style>

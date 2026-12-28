@@ -51,6 +51,11 @@ describe('sheets', () => {
     return { width: w, height: h, data: d };
   };
   it('counts the pictures', () => { expect(guessCells(sheet(4, 2))).toEqual({ columns: 4, rows: 2 }); expect(guessCells(sheet(1, 1))).toEqual({ columns: 1, rows: 1 }); });
+  it('counts pictures that touch', () => {
+    const p = sheet(4, 2), touch = (x: number, y: number) => p.data.set([240, 240, 230, 255], (y * p.width + x) * 4);
+    for (let y = 33; y < 47; y++) for (let x = 18; x < 23; x++) touch(x, y);
+    expect(guessCells(p)).toEqual({ columns: 4, rows: 2 });
+  });
   it('removes a flat colour and nothing else', () => {
     const p = sheet(2, 1), c = flatColor(p)!;
     expect(c).toEqual([255, 0, 255]);

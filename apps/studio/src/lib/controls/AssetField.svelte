@@ -11,7 +11,7 @@
   const root = $derived(doc.theme?.meta.id ?? '');
   const visual = $derived(kind === 'image');
   const builtin = $derived(kind === 'image' ? [...app.content.images.map((i) => `builtin:image/${i}`), ...app.content.icons.map((i) => `builtin:icon/${i}`)] : []);
-  const name = $derived(value ? value.split('/').pop()!.replace(/[-_]/g, ' ') : clearable || 'Choose');
+  const name = $derived(value ? value.split('/').pop()!.replace(/(-[0-9a-f]{8})?(\.\w+)?$/, '').replace(/[-_]/g, ' ') : clearable || 'Choose');
   async function own() { try { const ref = await backend.pickAsset(root, kind); if (ref) { value = ref; open = false; } } catch (e) { app.toast(String(e instanceof Error ? e.message : e), 'bad'); } }
 </script>
 

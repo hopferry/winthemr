@@ -85,7 +85,7 @@ try {
   await until('the theme to be applied', () => JSON.parse(readFileSync(join(data, 'state.json'), 'utf8')).theme?.meta.id === ID, 60_000);
   await page.getByRole('status').getByText(/is on your desktop|On, except/).waitFor({ timeout: 60_000 });
   console.log(`said: ${await page.getByRole('status').innerText()}`);
-  await page.getByRole('button', { name: 'Minimise' }).click();
+  await page.getByRole('button', { name: 'Minimise', exact: true }).click();
   await wait(1500);
   shoot('real-4-applied');
 
