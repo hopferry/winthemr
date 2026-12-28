@@ -371,6 +371,18 @@ function Test-Comfort($Pinned, $Wins) {
   # Taller than the dock.
   $Wins = { Ours | Where-Object { [In]::Rect($_).H -gt 400 } }
   Set-Theme $theme 'light'; Start-Sleep -Milliseconds 4000; & $look 'light'
+  # An icon pack: a flat colour for each kind of app, and one for the rest.
+  $files = @{}
+  foreach ($c in @{ files = '#E6194B'; notes = '#4363D8'; terminal = '#911EB4'; paint = '#F58231'; settings = '#3CB44B' }.GetEnumerator()) {
+    $bmp = [Drawing.Bitmap]::new(256, 256); $g = [Drawing.Graphics]::FromImage($bmp); $g.SmoothingMode = 'AntiAlias'
+    $g.FillEllipse([Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml($c.Value)), 8, 8, 240, 240); $g.Dispose()
+    $bmp.Save((Join-Path $work "$($c.Key).png")); $bmp.Dispose(); $files[$c.Key] = "$($c.Key).png"
+  }
+  Set-Theme ($theme + @{ icons = @{ pack = @{ files = $files } } }) 'pack'; Start-Sleep -Milliseconds 2500; & $look 'pack'
+  $bmp = [Drawing.Bitmap]::new((Join-Path $Out 'start-pack.png')); $seen = @{}
+  for ($x = 0; $x -lt $bmp.Width; $x += 3) { for ($y = 0; $y -lt $bmp.Height; $y += 3) { $seen[$bmp.GetPixel($x, $y).Name]++ } }
+  $bmp.Dispose()
+  Check 'the icon pack is used' ($seen['ffe6194b'] -gt 60 -and $seen['ff4363d8'] -gt 60 -and $seen['ff3cb44b'] -gt 60)
   [void][Anim]::SystemParametersInfo(0x1043, 0, [IntPtr]::Zero, 3)
   Set-Theme $theme 'still'; Start-Sleep -Milliseconds 1000; & $look 'still'
   [Contrast]::Set($true); Start-Sleep -Milliseconds 5000
