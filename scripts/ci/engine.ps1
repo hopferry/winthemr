@@ -176,11 +176,11 @@ function Assert-Wallpaper([string]$Name, $Before, $Now) {
 
 function Test-Cost {
   if ($env:GITHUB_STEP_SUMMARY) { "Software rendering (no graphics card on this runner)`n`n| What | CPU, whole PC | CPU, one core | Private memory | Wakeups/s | Frames/s |`n| --- | --- | --- | --- | --- | --- |" | Add-Content $env:GITHUB_STEP_SUMMARY }
-  $widgets = foreach ($id in 'big-clock', 'calendar', 'system-rings', 'storage', 'quote') {
+  $places = [ordered]@{ 'station-clock' = 110, 10; 'boiler-gauge' = 110, 300; 'almanac' = 380, 240; 'shelf' = 400, 500; 'quiet-status' = 110, 650 }
+  $widgets = foreach ($id in $places.Keys) {
     $w = (Get-Content "content/widgets/$id.json" -Raw | ConvertFrom-Json -AsHashtable).widget
-    $w.id = $id; $w.anchor = 'topLeft'; $w
+    $w.id = $id; $w.anchor = 'topLeft'; $w.x, $w.y = $places[$id]; $w
   }
-  0..4 | ForEach-Object { $widgets[$_].x = 110 + 130 * $_; $widgets[$_].y = (20, 240, 240, 480, 600)[$_] }
   $still = New-Theme 'still' @{ wallpapers = @(@{ source = @{ type = 'gradient'; stops = @('#17181C', '#24262C'); angle = 160 } }); widgets = $widgets }
   $moving = New-Theme 'moving' @{ wallpapers = @(@{ source = (Get-Content content/wallpapers/aurora.json -Raw | ConvertFrom-Json -AsHashtable).wallpaper }); widgets = $widgets }
   $light = New-Theme 'light' @{ wallpapers = @(@{ source = (Get-Content content/wallpapers/fireflies.json -Raw | ConvertFrom-Json -AsHashtable).wallpaper }); widgets = $widgets }
