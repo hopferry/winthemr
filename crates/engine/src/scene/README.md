@@ -45,3 +45,21 @@ Animals with `sleep` doze off after 2.5 to 6 minutes without company, between 22
 **Switches.** `animated` off: no moves, no weather, no idle or sleep pictures; what the pointer or a rule starts still plays. `interactive` off: the pointer does nothing, not even parallax.
 
 **Limits.** 500 actors, 600 copies in all, 200 per actor, 400 burst parts, 240 characters per speech bubble. Everything beyond is left out.
+
+## In the engine
+
+`Theatre` (`mod.rs`) belongs to `wallpaper/` and keeps one `Show` per scene; monitors with the same scene share it. A frame: `Hand` looks at the pointer, every visible `Show` moves on, then each `SceneWall` draws its monitor.
+
+**Rules** run in `crate::rules` through a `RuleSet`, which also plays sounds and runs actions. The stage carries out the rest.
+
+**Drawing** (`wall.rs`). Every actor gets a mark: its area and what it looks like. Areas whose mark changed are drawn again, up to 8 of them; from 60% of the screen on, or with weather, everything is. Light and glass lie over that. `Next::Never` when nothing will change.
+
+**Pictures** (`art.rs`) are decoded once, at the size they have on screen, with an empty pixel around every cell and a coarse map of visible places for the pointer. 32 million pixels per scene at most. With `pixelated`, one stage unit becomes a whole number of pixels if that is at most 1.34 times too large.
+
+**The pointer** (`hand.rs`). The wallpaper lies behind the icons and gets no input, and there is no system-wide hook. Raw input wakes us once when the mouse moves; from then on we look once per frame until it rests, or eight times a second while it is over other windows. Over a visible place of something that reacts, a 24 DIP invisible window lies under the pointer, right above the desktop and below all other windows. It is not there over a desktop icon, while any button is down, or before we know where the icons are. A right click on it is handed on to the desktop. Touch and pen reach the desktop, not the actors.
+
+**Memory** (`memory.rs`) is `%LOCALAPPDATA%\WinThemr\scenes\<theme>.json`, written at most every five seconds.
+
+**In the studio's live preview** a changed scene is built anew, and everybody whose place, zone and moves are the same goes on from where they were.
+
+Tests: `cargo test -p winthemr-theme`, and `scripts/ci/scenes.ps1` with a real mouse on a real desktop.
