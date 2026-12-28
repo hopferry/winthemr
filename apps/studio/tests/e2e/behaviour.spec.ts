@@ -246,22 +246,16 @@ test('from an empty stage to a walking, clickable animal', async ({ page, open }
   await page.getByRole('button', { name: 'Choose what happens' }).click();
   await page.getByRole('button', { name: 'Show hearts, stars or a splash' }).click();
   await page.screenshot({ path: 'shots/scene/actor.jpg', quality: 82 });
-  await expect.poll(async () => (await scene(page)).rules.length).toBe(1);
+  await expect.poll(async () => (await scene(page))?.rules.length).toBe(1);
   const s = await scene(page), duck = s.actors[0];
   expect(s.zones).toHaveLength(1);
   expect(duck.y).toBeGreaterThan(1080 * 0.78); // It was put down where it may walk.
   expect(duck.moves).toMatchObject([{ type: 'wander', zone: s.zones[0].id }]);
   expect(s.rules[0]).toMatchObject({ when: [{ type: 'click', actor: duck.id }], run: [{ do: { type: 'burst', style: 'hearts', actor: duck.id } }] });
-  // Everything goes back, one step at a time.
-  const undo = page.getByRole('button', { name: 'Undo', exact: true }), trail: string[] = [];
-  for (let i = 0; i < 25 && await scene(page); i++) {
-    const before = Date.now();
-    await undo.click({ timeout: 5000 }).catch((e: Error) => trail.push(`no click: ${e.message.split('\n')[0]}`));
-    await page.waitForTimeout(120);
-    const now = await scene(page);
-    trail.push(`${Date.now() - before} ms: ${now ? `${now.actors.length} actors, ${now.actors[0]?.moves.length} moves, ${now.zones.length} areas, ${now.rules.length} rules (${now.rules[0]?.run.length}), sheet ${JSON.stringify(now.actors[0]?.look)?.length}, at ${now.actors[0]?.x}` : 'no scene'}`);
-  }
-  console.log(trail.join('\n'));
+  // Everything goes back, one step at a time. What is stored follows a moment later, so
+  // the button can turn off just before a click: such a click must not wait for ever.
+  const undo = page.getByRole('button', { name: 'Undo', exact: true });
+  for (let i = 0; i < 25 && await scene(page); i++) { await undo.click({ timeout: 1000 }).catch(() => {}); await page.waitForTimeout(120); }
   await expect.poll(async () => await scene(page)).toBeUndefined();
 });
 
@@ -271,7 +265,7 @@ test('pages come with a way there and back', async ({ page, open }) => {
   await starter(page, 'Toy shelf');
   await page.getByRole('tab', { name: 'Stage', exact: true }).click();
   await page.getByRole('button', { name: 'Add a page' }).click();
-  await expect.poll(async () => (await scene(page)).pages).toEqual(['Home', 'Page 2']);
+  await expect.poll(async () => (await scene(page))?.pages).toEqual(['Home', 'Page 2']);
   const s = await scene(page);
   expect(s.rules.filter((r: any) => r.run[0].do.type === 'page').map((r: any) => r.run[0].do.page).sort()).toEqual(['Home', 'Page 2']);
   await page.screenshot({ path: 'shots/scene/pages.jpg', quality: 82 });
@@ -317,7 +311,7 @@ test('the scene has its own script, with a start that names its actors', async (
   await page.getByRole('tab', { name: 'Scripts' }).click();
   await expect(page.getByRole('combobox', { name: 'Script of' })).toHaveValue('$scene');
   await page.getByRole('button', { name: 'Write one' }).click();
-  await expect.poll(async () => (await scene(page)).script).toContain('who == "duck"');
+  await expect.poll(async () => (await scene(page))?.script).toContain('who == "duck"');
   await page.getByRole('textbox', { name: 'Script' }).click();
   await page.keyboard.press('Control+End');
   await page.keyboard.type('fn event(kind, who, what) ]');
