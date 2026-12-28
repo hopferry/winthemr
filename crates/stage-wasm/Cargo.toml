@@ -1,0 +1,15 @@
+[package]
+name = "stage-wasm"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Scenes for the studio's preview: the same behaviour as in the engine, as WebAssembly"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+winthemr-theme.workspace = true
+serde.workspace = true
+serde_json.workspace = true

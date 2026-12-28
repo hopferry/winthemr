@@ -1,6 +1,8 @@
 [workspace]
 resolver = "2"
-members = ["crates/theme", "crates/system", "crates/engine"]
+members = ["crates/theme", "crates/system", "crates/engine", "crates/stage-wasm"]
+# The studio builds stage-wasm by itself, for the browser.
+default-members = ["crates/theme", "crates/system", "crates/engine"]
 exclude = ["apps/studio/src-tauri", "apps/setup/src-tauri"]
 
 [workspace.package]
@@ -22,6 +24,13 @@ lto = "thin"
 codegen-units = 4
 strip = true
 panic = "abort"
+
+# Small and quick to load; see crates/stage-wasm.
+[profile.wasm]
+inherits = "release"
+opt-level = "s"
+lto = "fat"
+codegen-units = 1
 
 [profile.dev]
 debug = "line-tables-only"
