@@ -258,6 +258,30 @@ const hotel = {
   ],
 };
 
+// ---- Slow Train: strips of country behind a carriage window ---------------
+const ST = 'slow-train';
+/** Two copies side by side; the picture repeats without a seam. */
+const strip = (name, y, z, speed) => [0, 1].map((n) => actor(`${name}-${n + 1}`, [960 + n * 1920, y, 1920, 691], still(ST, name), { z, locked: true, moves: [{ type: 'drift', x: -speed }] }));
+/** Something that goes by now and then, from right to left. `flip` because it is painted for a train that goes right. */
+const passes = (id, [y, w, h], seconds, z, when) => [actor(id, [2060 + w / 2, y, w, h], still(ST, id), { z, flip: true, locked: true }),
+  rule(`The ${id} goes by`, when, [go(id, 180 - w / 2, y, seconds), go(id, 2060 + w / 2, y, 0, seconds + 1)], { cooldown: seconds + 3 })];
+const PASSING = [
+  passes('station', [772, 872, 698], 29, 30, every(260, 200)), passes('signal', [800, 300, 514], 20.2, 34, every(170, 120)), passes('bridge', [905, 640, 452], 17, 41, every(390, 260)),
+  passes('oak', [748, 640, 551], 36, 25, every(75, 70)), passes('cows', [700, 270, 77], 71.7, 21, every(110, 60))];
+const night = (id, color) => actor(id, [960, 1080, 1920, 1080], { type: 'layers', layers: [shape([0, 0, 1920, 1080], color)] }, { z: 60, opacity: 0, locked: true });
+const train = {
+  interactive: false, state: { night: 0 }, background: null, fill: solid('#A9CDF4'),
+  // Only a little on the carriage; outside, the panes below do the rest.
+  light: [['05:30', '#1C1A3A48'], ['07:30', '#FFC89018'], ['09:30', '#FFFFFF00'], ['16:30', '#FFD9A000'], ['19:00', '#FF9A4A30'], ['20:30', '#5A2E3A38'], ['22:00', '#1C1A3A48']].map(([at, color]) => ({ at, color })),
+  actors: [
+    ...strip('sky', 740, 0, 3), ...strip('hills', 586, 10, 9), ...strip('fields', 790, 20, 30), ...strip('near', 1036, 40, 108),
+    actor('pole', [2200, 812, 340, 589], still(ST, 'pole'), { z: 35, locked: true, moves: [{ type: 'drift', x: -108 }] }),
+    ...PASSING.map(([a]) => a), night('evening', '#101C46'),
+    actor('carriage', [960, 1080, 1920, 1080], still(ST, 'carriage'), { z: 100, locked: true }),
+  ],
+  rules: [...daylight('20:15', '06:20', (s) => [fade('evening', 0.72, s * 5)], (s) => [fade('evening', 0, s * 5)], 60), ...PASSING.map(([, r]) => r)],
+};
+
 const JERSEY = 'Jersey 15';
 /** Pixel type with a hard shadow, as in old games. */
 const raised = (box, value, font, more) => [text(box, value, font, '#FFFFFF', { shadow: { color: '#16417F', blur: 0, x: 4, y: 4 }, ...more })];
@@ -285,10 +309,16 @@ const WORLDS = [
     palette: { accent: '#D9503F', accent2: '#C99A3A', bg: '#0F4450', surface: '#17535F', text: '#FBF3E3', muted: '#C8D3CF' }, scene: hotel, widgets: [],
     taskbar: tinted('#0E3C47F4'), mouse: { cursors: { builtin: 'nib', fill: '#FBF3E3', outline: '#0F4450' } }, windows: { accent: '#C23F30', darkApps: false, darkSystem: true, transparency: true }, sounds: pack('glass', 'glass'), lockScreen: 'lobby',
     terminal: terminal('#0D343E', '#F7EFDF', '#E3B04A', '#1F5F6D', '17535F F08573 9CC49A E3B04A 8DBCD8 D79FB4 86CBC6 DDE2D6 7A9FA3 FFA192 B6D8B2 F3CB74 ACD3EA EBBBCB A6DFDA FFFBF2') },
+
+  { meta: [ST, 'Slow Train', 'Fields, poplars and a small station go by. The tea stays warm.', 'light painted travel moving'],
+    palette: { accent: '#D9543B', accent2: '#6E9B5A', bg: '#1C4632', surface: '#28593F', text: '#FAF4E6', muted: '#C9D5C2' }, scene: train,
+    widgets: [{ id: 'clock', name: 'Clock', width: 480, height: 170, anchor: 'topLeft', x: 344, y: 84, clickThrough: true, layers: [text([0, 0, 480, 116], '{time:H:mm}', ['Hammersmith One', 108, 400], '#FFFFFF', { shadow: { color: '#2B527A66', blur: 10, x: 0, y: 3 } }), text([5, 116, 475, 44], '{date:dddd, d MMMM}', ['Hammersmith One', 30, 400], '#FFFFFF', { shadow: { color: '#2B527A80', blur: 8, x: 0, y: 2 } })] }],
+    taskbar: tinted('#143A28F2'), mouse: { cursors: { builtin: 'nimbus', fill: '#FAF4E6', outline: '#5A2A18' } }, windows: { accent: '#B9452E', darkApps: false, darkSystem: true, transparency: true }, sounds: pack('wood', 'wood'), lockScreen: 'fields',
+    terminal: terminal('#143526', '#F6F0E1', '#E8B45A', '#2F6249', '1C4632 F28A73 A8CE82 E8C06A 92BFDC DDA3B8 8ECBB5 DDE3CF 7F9F87 FFA590 BFDF9C F6D88C B2D5EA EFC0CF ACDECB FFFCF3') },
 ];
 
 for (const { meta: [id, name, description, tags], scene, lockScreen, ...rest } of WORLDS) {
-  const source = { type: 'scene', ...scene };
+  const source = { type: 'scene', ...Object.fromEntries(Object.entries(scene).filter(([, v]) => v !== null)) };
   save('themes', id, { format: 1, meta: { id, name, author: 'WinThemr', description, version: '1.0.0', tags: tags.split(' '), preview: `builtin:preview/theme/${id}` }, palette: rest.palette, wallpapers: [{ source }], ...rest, icons: { pack: { builtin: `builtin:iconpack/${id}` } }, lockScreen: { image: picture(id, lockScreen) }, hotkeys: [{ keys: 'Ctrl+Alt+W', action: system('studio') }] });
   save('wallpapers', id, { id, name, description, tags: tags.split(' '), wallpaper: source });
 }

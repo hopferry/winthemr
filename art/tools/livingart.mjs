@@ -4,6 +4,7 @@
 // Everything is worked out from the painted files; nothing new is drawn.
 import { existsSync, mkdirSync } from 'node:fs';
 import sharp from 'sharp';
+import { cutout, load } from './process.mjs';
 
 const OUT = 'content/images', CUT = 'art/raw/cut';
 const read = async (file) => { const { data, info } = await sharp(file).ensureAlpha().raw().toBuffer({ resolveWithObject: true }); return { d: data, w: info.width, h: info.height }; };
@@ -222,6 +223,13 @@ const jobs = {
     const lobby = sharp(`${OUT}/${w}/lobby.jpg`).resize(1920, 1080), flat = async (name, picture) => { const i = await picture.jpeg({ quality: 88, mozjpeg: true }).toFile(`${OUT}/${w}/${name}.jpg`); console.log(`${w}/${name}`.padEnd(28), `${i.width}x${i.height}`, `${Math.round(i.size / 1024)} KB`); };
     await flat('door-left', lobby.clone().extract({ left: 1541, top: 347, width: 105, height: 485 })); await flat('door-right', lobby.clone().extract({ left: 1646, top: 347, width: 100, height: 485 }));
     await flat('cabin', sharp(await sharp(`${OUT}/${w}/lift.jpg`).resize(1920, 1080).extract({ left: 60, top: 0, width: 456, height: 1080 }).toBuffer()).resize(205, 485).modulate({ brightness: 0.8 }));
+  },
+  async 'slow-train'() {
+    const w = 'slow-train';
+    // The magenta is in the middle of the picture, not at its edge, so the key is named here.
+    const cut = cutout(await load(`art/raw/${w}/inside/out.png`), [255, 0, 255]), all = sharp(cut.d, { raw: { width: cut.w, height: cut.h, channels: 4 } }).resize(1920, 1080);
+    const info = await all.webp({ quality: 88, alphaQuality: 90 }).toBuffer({ resolveWithObject: true }); console.log('as webp', Math.round(info.info.size / 1024));
+    await all.png({ palette: true, quality: 95, dither: 0.8, effort: 10 }).toFile(`${OUT}/${w}/carriage.png`);
   },
 };
 for (const name of process.argv.length > 2 ? process.argv.slice(2) : Object.keys(jobs)) await jobs[name]();

@@ -69,7 +69,7 @@ grand-hotel() {
 slow-train() {
   local r=art/raw/slow-train o=content/images/slow-train
   icons slow-train
-  $P cut $r/inside/out.png $o/carriage.png --keep-size --width 2560
+  living slow-train
   $P strip $r/sky/out.png $o/sky.jpg --opaque --width 1920
   $P strip $r/hills/out.png $o/hills.png --width 1920 --despill
   $P strip $r/fields/out.png $o/fields.png --width 1920 --despill
