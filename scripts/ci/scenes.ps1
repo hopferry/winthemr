@@ -108,9 +108,10 @@ function Test-Play {
   Check 'a click fires a rule' ([bool](Where-Is '07-lamp' 0xFFFF00))
   Check 'and the script' ([bool](Where-Is '07-said' 0xFF8000))
 
-  # The app in front keeps the keyboard while somebody plays.
+  # The app in front keeps the keyboard while somebody plays. A program started
+  # hidden hides its first window, so that one is shown twice.
   $file = Join-Path $env:WINTHEMR_DATA 'app.ps1'
-  'Add-Type -AssemblyName System.Windows.Forms; $f = New-Object Windows.Forms.Form; $f.Text = "In front"; $f.StartPosition = "Manual"; $f.SetBounds(560, 20, 300, 140); $f.Add_Shown({ $f.Activate() }); [Windows.Forms.Application]::Run($f)' | Set-Content $file
+  'Add-Type -AssemblyName System.Windows.Forms; $f = New-Object Windows.Forms.Form; $f.Text = "In front"; $f.StartPosition = "Manual"; $f.SetBounds(560, 20, 300, 140); $f.Add_Shown({ $f.Hide(); $f.Show(); $f.Activate() }); [Windows.Forms.Application]::Run($f)' | Set-Content $file
   $app = Start-Process pwsh -PassThru -WindowStyle Hidden -ArgumentList '-NoProfile', '-File', $file
   for ($i = 0; $i -lt 30 -and -not $app.MainWindowTitle; $i++) { Start-Sleep -Milliseconds 500; $app.Refresh() }
   Glide 600 80 700 100 4; [Win]::Mouse(2); [Win]::Mouse(4); Start-Sleep -Milliseconds 500
