@@ -61,6 +61,9 @@ private:
     bool flushQueued_ = false;
 };
 
+// Colours put back that no longer follow dark and light mode, since loading.
+int fixedColors();
+
 InstanceHandle handleOf(const wf::IInspectable& element);
 
 }  // namespace wt

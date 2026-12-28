@@ -40,7 +40,7 @@ function New-Picture([string]$Path, [Drawing.Color]$Color, [string]$Letter) {
   $g.FillEllipse([Drawing.SolidBrush]::new($Color), 6, 6, 244, 244)
   $g.DrawEllipse([Drawing.Pen]::new([Drawing.Color]::FromArgb(40, 30, 50), 12), 12, 12, 232, 232)
   $f = [Drawing.StringFormat]::new(); $f.Alignment = 'Center'; $f.LineAlignment = 'Center'
-  $g.DrawString($Letter, [Drawing.Font]::new('Segoe UI', 80, 'Bold'), [Drawing.Brushes]::White, [Drawing.RectangleF]::new(0, 0, 256, 256), $f)
+  $g.DrawString($Letter, [Drawing.Font]::new('Segoe UI', [float]80, [Drawing.FontStyle]::Bold), [Drawing.Brushes]::White, [Drawing.RectangleF]::new(0, 0, 256, 256), $f)
   $bmp.Save($Path); $g.Dispose(); $bmp.Dispose()
 }
 

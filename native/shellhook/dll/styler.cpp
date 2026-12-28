@@ -2,7 +2,6 @@
 
 #include <algorithm>
 
-#include "log.h"
 #include "properties.h"
 #include "themed_value.h"
 #include "xaml_node.h"
@@ -31,6 +30,8 @@ struct Original {
     wf::IInspectable otherValue{nullptr}, otherShown{nullptr};
 };
 
+int g_fixedColors = 0;
+
 // Follows the theme from then on if possible, and is right for the theme of the
 // moment otherwise. Start in particular hears of a new mode late, often only
 // after we are gone.
@@ -39,23 +40,9 @@ void putForTheme(const wux::FrameworkElement& e, const wux::DependencyProperty& 
     if (other && !sameValue(value, other)) {
         bool dark = o.theme == wux::ElementTheme::Dark;
         if (putThemedValue(e, dp, propertyName(property), dark ? value : other, dark ? other : value)) return;
+        ++g_fixedColors;
     }
     e.SetValue(dp, other && e.ActualTheme() != o.theme ? other : value);
-}
-
-// Gives this one element the other theme while `f` runs. Nothing is drawn in
-// between.
-template <class F>
-void inOtherTheme(const wux::FrameworkElement& e, F&& f) {
-    guarded([&] {
-        const auto property = wux::FrameworkElement::RequestedThemeProperty();
-        auto before = e.ReadLocalValue(property);
-        if (before && before.try_as<wux::Data::BindingExpressionBase>()) return;
-        e.RequestedTheme(e.ActualTheme() == wux::ElementTheme::Dark ? wux::ElementTheme::Light : wux::ElementTheme::Dark);
-        guarded(f);
-        if (before == wux::DependencyProperty::UnsetValue()) e.ClearValue(property);
-        else e.SetValue(property, before);
-    });
 }
 
 // Asks XAML what the value would be under the other theme.
@@ -67,30 +54,10 @@ void readOtherTheme(const wux::FrameworkElement& e, const wux::DependencyPropert
     });
 }
 
-// DBG
-std::string dbg(const wf::IInspectable& v) {
-    if (!v) return "null";
-    std::string n = winrt::to_string(winrt::get_class_name(v));
-    n = n.substr(n.rfind('.') + 1);
-    char t[90];
-    if (auto b = v.try_as<wuxm::SolidColorBrush>()) { auto c = b.Color(); sprintf_s(t, " %02X%02X%02X%02X", c.A, c.R, c.G, c.B); n += t; }
-    if (auto b = v.try_as<wuxm::AcrylicBrush>()) { auto c = b.TintColor(), f = b.FallbackColor(); sprintf_s(t, " tint %02X%02X%02X%02X %.2f fall %02X%02X%02X%02X", c.A, c.R, c.G, c.B, b.TintOpacity(), f.A, f.R, f.G, f.B); n += t; }
-    sprintf_s(t, " @%llx", reinterpret_cast<unsigned long long>(winrt::get_abi(v)) & 0xffffff);
-    return n + t;
-}
-void dbgState(const char* when, const wux::FrameworkElement& e, const wux::DependencyProperty& dp) {
-    if (!(e.Name() == L"AcrylicBorder" && dp == wuxc::Border::BackgroundProperty()) && !(e.Name() == L"RunningIndicator" && dp == wux::Shapes::Shape::FillProperty())) return;
-    guarded([&] {
-        log("DBG %s theme %d local %s | base %s | shown %s", when, static_cast<int>(e.ActualTheme()), dbg(e.ReadLocalValue(dp)).c_str(), dbg(e.GetAnimationBaseValue(dp)).c_str(), dbg(e.GetValue(dp)).c_str());
-    });
-}
-
 // Reading and restoring bound values follows the approach of the Windhawk
 // taskbar styler (see THIRD_PARTY.md): a {TemplateBinding} reads as null, has
 // no binding object and cannot be set again from code.
 Original readOriginal(const wux::FrameworkElement& e, const wux::DependencyProperty& dp) {
-    dbgState("capture", e, dp);
-    if (e.Name() == L"AcrylicBorder" || e.Name() == L"RunningIndicator") inOtherTheme(e, [&] { dbgState("capture-other", e, dp); });
     Original o{e.ReadLocalValue(dp)};
     if (o.value && !o.value.try_as<wux::Data::BindingExpressionBase>()) {
         o.shown = e.GetValue(dp);
@@ -179,6 +146,8 @@ wux::VisualStateGroup findStateGroup(const wux::FrameworkElement& e, std::string
 
 }  // namespace
 
+int fixedColors() { return g_fixedColors; }
+
 InstanceHandle handleOf(const wf::IInspectable& element) {
     return reinterpret_cast<InstanceHandle>(winrt::get_abi(element.as<wf::IInspectable>()));
 }
@@ -251,9 +220,7 @@ struct Styler::Tracked : std::enable_shared_from_this<Tracked> {
         s.current = -1;
         s.applied = nullptr;
         writing = true;
-        dbgState("before", element, s.dp);
         putBack(element, s.dp, s.property, s.original);
-        dbgState("restored", element, s.dp);
         writing = false;
     }
 
@@ -262,7 +229,6 @@ struct Styler::Tracked : std::enable_shared_from_this<Tracked> {
         if (writing || s.current < 0) return;
         auto now = element.ReadLocalValue(s.dp);
         bool kept = sameValue(now, s.applied);
-        dbgState("changed", element, s.dp);
         // A visual state leaves our value alone and lays its own on top.
         if (kept && sameValue(element.GetValue(s.dp), s.applied)) return;
         writing = true;
@@ -324,8 +290,7 @@ struct Styler::Tracked : std::enable_shared_from_this<Tracked> {
         // Some brushes follow the theme from inside. While ours was in place
         // they missed every change, and only a new change makes them look.
         if (std::any_of(slots.begin(), slots.end(), [](const Slot& s) { return s.original.value.try_as<wuxm::Brush>() || s.original.covered; }))
-            inOtherTheme(element, [&] { for (auto& s : slots) dbgState("flipped", element, s.dp); });
-        for (auto& s : slots) dbgState("settled", element, s.dp);
+            inOtherTheme(element, [] {});
         slots.clear();
     }
 };

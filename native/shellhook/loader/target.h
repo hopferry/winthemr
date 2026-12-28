@@ -31,6 +31,8 @@ std::optional<Target> findTarget(App app, std::string& why);
 bool isRunning(DWORD pid, int64_t started);
 HWND hostWindow(DWORD pid);
 bool dllLoaded(DWORD pid);
+// Ends the Start menu's program, never anything else.
+bool endStart(DWORD pid);
 
 // Gets the DLL loaded there. Empty string on success, else the reason.
 std::string load(const Target& target, const std::filesystem::path& dll);

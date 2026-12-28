@@ -81,6 +81,10 @@ json::Value detachFrom(App app, DWORD pid) {
     if (answer.ok) fs::remove(recordFile(app), ignored);
     auto out = object().set("attached", !answer.ok);
     if (!answer.ok) return out.set("error", answer.value);
+    // Should a colour of Start have lost its tie to dark and light mode, a fresh
+    // Start is the cure. Windows opens it again by itself.
+    const auto* fixed = answer.value.find("fixedColors");
+    if (app == App::Start && fixed && fixed->number() > 0) return out.set("restarted", endStart(pid));
     // The stock look is back already; this is only about letting go of the file.
     bool loaded = true;
     for (int i = 0; i < 80 && (loaded = dllLoaded(pid)); ++i) Sleep(100);

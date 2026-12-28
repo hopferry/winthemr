@@ -145,7 +145,7 @@ bool handle(Request& request) {
                 return false;
             case Command::Detach:
                 detach();
-                reply(request, true, "{}");
+                reply(request, true, json::write(json::Value::object().set("fixedColors", fixedColors())));
                 return true;
             case Command::Status: reply(request, true, json::write(status())); return false;
             case Command::Tree: reply(request, true, json::write(describeTree(g_session ? g_session->styler.roots() : std::vector<wux::UIElement>{}))); return false;

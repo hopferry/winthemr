@@ -131,6 +131,14 @@ HWND hostWindow(DWORD pid) {
     return nullptr;
 }
 
+bool endStart(DWORD pid) {
+    std::string why;
+    auto target = findTarget(App::Start, why);
+    if (!target || target->pid != pid) return false;
+    Handle process(OpenProcess(PROCESS_TERMINATE | SYNCHRONIZE, FALSE, pid));
+    return process && TerminateProcess(process.get(), 0) && WaitForSingleObject(process.get(), 5000) == WAIT_OBJECT_0;
+}
+
 bool dllLoaded(DWORD pid) {
     Handle snapshot(CreateToolhelp32Snapshot(TH32CS_SNAPMODULE, pid));
     if (snapshot.get() == INVALID_HANDLE_VALUE) return false;
