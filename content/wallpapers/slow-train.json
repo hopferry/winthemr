@@ -36,7 +36,7 @@
    {"id": "fields-2", "x": 2880, "y": 790, "width": 1920, "height": 691, "look": {"type": "picture", "asset": "builtin:image/slow-train/fields"}, "z": 20, "locked": true, "moves": [{"type": "drift", "x": -30}]},
    {"id": "near-1", "x": 960, "y": 1036, "width": 1920, "height": 691, "look": {"type": "picture", "asset": "builtin:image/slow-train/near"}, "z": 40, "locked": true, "moves": [{"type": "drift", "x": -108}]},
    {"id": "near-2", "x": 2880, "y": 1036, "width": 1920, "height": 691, "look": {"type": "picture", "asset": "builtin:image/slow-train/near"}, "z": 40, "locked": true, "moves": [{"type": "drift", "x": -108}]},
-   {"id": "pole", "x": 2200, "y": 812, "width": 340, "height": 589, "look": {"type": "picture", "asset": "builtin:image/slow-train/pole"}, "z": 35, "locked": true, "moves": [{"type": "drift", "x": -108}]},
+   {"id": "pole", "x": 2200, "y": 812, "width": 271, "height": 470, "look": {"type": "picture", "asset": "builtin:image/slow-train/pole"}, "z": 35, "locked": true, "moves": [{"type": "drift", "x": -108}]},
    {"id": "station", "x": 2496, "y": 772, "width": 872, "height": 698, "look": {"type": "picture", "asset": "builtin:image/slow-train/station"}, "z": 30, "flip": true, "locked": true},
    {"id": "signal", "x": 2210, "y": 800, "width": 300, "height": 514, "look": {"type": "picture", "asset": "builtin:image/slow-train/signal"}, "z": 34, "flip": true, "locked": true},
    {"id": "bridge", "x": 2380, "y": 905, "width": 640, "height": 452, "look": {"type": "picture", "asset": "builtin:image/slow-train/bridge"}, "z": 41, "flip": true, "locked": true},

@@ -33,7 +33,7 @@ export function isThere(a: Actor, state: Record<string, unknown>, look: Lookup):
 
 /** A stage before anything has happened: everybody at their place. `ghost` is how much is left to see of those who are hidden. */
 export function resting(m: StageModel, look: Lookup, page = m.pages[0] ?? '', ghost = 0): View[] {
-  const seen = (a: Actor) => (isThere(a, m.state, look) ? 1 : ghost);
+  const seen = (a: Actor) => (a.count !== 0 && isThere(a, m.state, look) ? 1 : ghost); // none yet: a rule makes them
   return m.actors.map((a, actor) => ({ a, actor })).filter(({ a }) => (!a.page || a.page === page) && seen(a) > 0)
     .map(({ a, actor }, i) => ({ a, i, order: a.z ?? a.y, actor })).sort((p, q) => p.order - q.order || p.i - q.i)
     .map(({ a, actor }) => ({ uid: actor, actor, copy: 0, x: a.x, y: a.y - a.height / 2, width: a.width, height: a.height, rotation: a.rotation, opacity: a.opacity * seen(a), mirrored: a.flip, animation: '', cell: restingCell(a), hover: 0, bubble: null }));

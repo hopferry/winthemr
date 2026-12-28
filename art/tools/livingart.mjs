@@ -204,7 +204,10 @@ const jobs = {
   async 'toy-shelf'() {
     await shaded('toy-shelf', 'shelf');
     const w = 'toy-shelf', soft = { dither: 0.6, quality: 92 };
-    await save(w, 'robot', await stood(await original(w, 'robot'), 4, 2, [0, 1, 2, 3, 4, 5, 7], { scale: 0.72 }), soft);
+    const robot = await stood(await original(w, 'robot'), 4, 2, [0, 1, 2, 3, 4, 5, 7], { scale: 0.72 }), wide = robot.w / 4, slim = 226, tidy = blank(slim * 4, robot.h);
+    // No wider than the robot, or a click on the rocket beside it would wind it up.
+    for (let n = 0; n < 8; n++) paste(tidy, robot, [(n % 4) * wide + 33, (n >> 2) * robot.h / 2, slim, robot.h / 2], [(n % 4) * slim, (n >> 2) * robot.h / 2]);
+    await save(w, 'robot', tidy, soft);
     await save(w, 'jack', await stood(await original(w, 'jack'), 4, 1, [0, 1, 2, 3], { scale: 0.66 }), soft);
     for (const [name, scale] of [['ball', 0.55], ['heart', 0.45], ['star', 0.45], ['mouse', 0.56], ['rocket', 0.62]]) { const one = await original(w, name); await save(w, name, await stood(row([one, 1, [0, 0]]), 2, 1, [0], { scale }), soft); }
     // The spinning top: 0 lies on its side, 1-8 spin with a small wobble, 9 and 10 fall, 11 is in the hand.

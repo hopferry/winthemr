@@ -173,7 +173,7 @@ const shelf = {
     actor('top', [1700, 922, 332, 334], sheet(TS, 'top', 12, 1, { idle: [[0], 1], held: [[11], 1], wind: [[10, 9], 7, { repeat: false, then: 'spin' }], spin: [spin, 15, { repeat: false, then: 'fall' }], fall: [[9, 1, 5, 9, 10, 10, 0], 9, once] }), { tags: ['toy'], ...lifted(0.1) }),
     actor('ball', [1470, 916, 217, 171], toy('ball'), { tags: ['toy'], ...lifted(0.68) }),
     actor('mouse', [800, 938, 275, 175], toy('mouse'), { tags: ['toy'], ...lifted(0.1) }),
-    actor('robot', [1180, 944, 301, 252], sheet(TS, 'robot', 4, 2, { idle: [[4], 1], walk: [[0, 1, 2, 3], 5], held: [[6], 1], land: [[7, 7, 7, 7, 4], 2.4, { repeat: false }], wave: [[5, 4, 5, 4, 5, 4], 4, once] }), { tags: ['toy'], ...lifted(0.12) }),
+    actor('robot', [1176, 944, 226, 252], sheet(TS, 'robot', 4, 2, { idle: [[4], 1], walk: [[0, 1, 2, 3], 5], held: [[6], 1], land: [[7, 7, 7, 7, 4], 2.4, { repeat: false }], wave: [[5, 4, 5, 4, 5, 4], 4, once] }), { tags: ['toy'], ...lifted(0.12) }),
   ],
   rules: [
     rule('The jack-in-the-box', clicked('jack'), [sound('typewriter/click-1', 0.35, 0), sound('typewriter/click-2', 0.35, 0.35), sound('typewriter/click-3', 0.35, 0.7), sound('typewriter/click-1', 0.35, 1.05), play('jack', 'crank'), sound('toy/boing', 0.45, 1.5), sound('animals/bird-1 animals/bird-2', 0.3, 1.9)], { cooldown: 5.5 }),
@@ -275,7 +275,7 @@ const train = {
   light: [['05:30', '#1C1A3A48'], ['07:30', '#FFC89018'], ['09:30', '#FFFFFF00'], ['16:30', '#FFD9A000'], ['19:00', '#FF9A4A30'], ['20:30', '#5A2E3A38'], ['22:00', '#1C1A3A48']].map(([at, color]) => ({ at, color })),
   actors: [
     ...strip('sky', 740, 0, 3), ...strip('hills', 586, 10, 9), ...strip('fields', 790, 20, 30), ...strip('near', 1036, 40, 108),
-    actor('pole', [2200, 812, 340, 589], still(ST, 'pole'), { z: 35, locked: true, moves: [{ type: 'drift', x: -108 }] }),
+    actor('pole', [2200, 812, 271, 470], still(ST, 'pole'), { z: 35, locked: true, moves: [{ type: 'drift', x: -108 }] }),
     ...PASSING.map(([a]) => a), night('evening', '#101C46'),
     actor('carriage', [960, 1080, 1920, 1080], still(ST, 'carriage'), { z: 100, locked: true }),
   ],
