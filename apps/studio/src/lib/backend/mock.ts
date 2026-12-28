@@ -1,9 +1,9 @@
 // A pretend PC, so the whole studio runs in a plain browser with `npm run dev`
 // and in the browser tests. Reads the real built-in content from disk.
-import { clone, completeTheme, complete, defaultOf, slug, type Stats, type Theme, type Event as EngineEvent, type Widget, type Wallpaper, type Dock, type StartMenu, type Taskbar } from '$lib/model';
+import { clone, completeTheme, complete, defaultOf, slug, type Stats, type Theme, type Event as EngineEvent, type Widget, type Wallpaper, type Dock, type StartMenu, type Taskbar, type Playlist, type Rule } from '$lib/model';
 import type { CursorArt } from '$lib/render/cursors';
 import { noise } from '$lib/render/rand';
-import type { AssetKind, Backend, Content, Incoming, LaunchPreset, SoundPack, WallpaperPreset, WidgetPreset } from './types';
+import type { AssetKind, Backend, Content, Incoming, LaunchPreset, RuleSet, SoundPack, WallpaperPreset, WidgetPreset } from './types';
 
 const json = <T>(files: Record<string, unknown>) => Object.values(files) as T[];
 const themes = import.meta.glob('../../../../../content/themes/*.json', { eager: true, import: 'default' });
@@ -12,8 +12,9 @@ const wallpapers = import.meta.glob('../../../../../content/wallpapers/*.json', 
 const docks = import.meta.glob('../../../../../content/docks/*.json', { eager: true, import: 'default' });
 const cursors = import.meta.glob('../../../../../content/cursors/*.json', { eager: true, import: 'default' });
 const sounds = import.meta.glob('../../../../../content/sounds/*.json', { eager: true, import: 'default' });
+const ruleSets = import.meta.glob('../../../../../content/rules/*.json', { eager: true, import: 'default' }) as Record<string, unknown>;
 const shaders = import.meta.glob('../../../../../content/shaders/*.hlsl', { eager: true, query: '?raw', import: 'default' }) as Record<string, string>;
-const files = import.meta.glob('../../../../../content/{images,icons,sounds,iconpacks}/**/*.{jpg,png,svg,wav}', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+const files = import.meta.glob('../../../../../content/{images,icons,sounds,music,iconpacks}/**/*.{jpg,png,svg,wav,ogg}', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 
 const fontFiles = import.meta.glob('../../../../../content/fonts/**/*.{ttf,otf}', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 
@@ -22,7 +23,7 @@ const names = (folder: string) => Object.keys(files).filter((p) => new RegExp(`c
 const byRef = new Map<string, string>();
 for (const [path, url] of Object.entries(files)) {
   const [folder, ...rest] = path.split('content/')[1].replace(/\.\w+$/, '').split('/');
-  const kind = { images: 'image', icons: 'icon', sounds: 'sound', iconpacks: 'iconpack' }[folder]!;
+  const kind = { images: 'image', icons: 'icon', sounds: 'sound', music: 'music', iconpacks: 'iconpack' }[folder]!;
   byRef.set(rest[0] === 'preview' ? `builtin:preview/${rest.slice(1).join('/')}` : `builtin:${kind}/${rest.join('/')}`, url);
 }
 for (const [path, url] of Object.entries(fontFiles)) byRef.set(`builtin:font/${path.split('content/fonts/')[1].replace(/\.\w+$/, '')}`, url);
@@ -66,7 +67,8 @@ export const backend: Backend = {
       launchers: json<LaunchPreset>(docks).map((d) => ({ ...d, taskbar: d.taskbar ? complete<Taskbar>('Taskbar', d.taskbar).value : null, start: d.start ? complete<StartMenu>('StartMenu', d.start).value : null, dock: d.dock ? complete<Dock>('Dock', d.dock).value : null })),
       cursors: json<CursorArt>(cursors), sounds: json<SoundPack>(sounds).map((s) => ({ ...s, silent: !!s.silent })),
       shaders: [...shaderById].map(([id, source]) => ({ id, source })), images: names('images'), icons: names('icons'),
-      soundFiles: [...byRef.keys()].filter((r) => r.startsWith('builtin:sound/')).map((r) => r.slice(14)), iconPacks: packs(),
+      soundFiles: [...byRef.keys()].filter((r) => r.startsWith('builtin:sound/')).map((r) => r.slice(14)), iconPacks: packs(), music: names('music'),
+      ruleSets: json<RuleSet>(ruleSets).map((r) => ({ ...r, description: r.description ?? '', category: r.category ?? '', rules: (r.rules ?? []).map((x) => complete<Rule>('Rule', x).value), music: (r.music ?? []).map((x) => complete<Playlist>('Playlist', x).value) })),
     };
   },
   library: async () => store.library.map((t) => completeTheme(t).value),

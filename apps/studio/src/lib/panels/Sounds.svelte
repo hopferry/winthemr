@@ -2,7 +2,7 @@
   // One place for every sound: Windows' own, one for each thing that happens,
   // and music.
   import { onMount } from 'svelte';
-  import { backend } from '$lib/backend';
+  import { backend, type RuleSet } from '$lib/backend';
   import { clone, defaultOf, uid, type Do, type Playlist, type Rule, type Trigger } from '$lib/model';
   import AssetField from '$lib/controls/AssetField.svelte';
   import Group from '$lib/controls/Group.svelte';
@@ -45,6 +45,17 @@
   async function hear(ref: string | undefined, volume = 1, vary = 0) { if (!ref) return; try { await play(ref, root, volume * a.volume * a.effects, vary); } catch (e) { app.toast((e as Error).message, 'bad'); } }
   const hearRule = (r: Rule) => { for (const s of r.run) if (s.do.type === 'sound') { const d = s.do; setTimeout(() => void hear(d.sounds[Math.floor(Math.random() * d.sounds.length)], d.volume, d.vary), s.after * 1000); } };
 
+  // A set is on when its rules or playlists are here, whatever was changed in them.
+  const ofSet = (r: RuleSet) => ({ rules: new Set(r.rules.map((x) => x.name)), music: new Set(r.music.map((x) => x.id)) });
+  const hasSet = (r: RuleSet) => { const own = ofSet(r); return t.rules.some((x) => own.rules.has(x.name)) || a.music.some((x) => own.music.has(x.id)); };
+  function useSet(r: RuleSet, on: boolean) {
+    const own = ofSet(r);
+    t.rules = t.rules.filter((x) => !own.rules.has(x.name)); a.music = a.music.filter((x) => !own.music.has(x.id));
+    if (!on) return;
+    t.rules.push(...clone(r.rules)); a.music.push(...clone(r.music));
+    if (r.rules[0]) hearRule(r.rules[0]);
+  }
+
   // ------------------------------------------------------------------ music
   let listening = $state('');
   function newList(tracks: string[] = []) { const p: Playlist = { ...defaultOf<Playlist>('Playlist'), id: uid('music'), name: a.music.length ? `Music ${a.music.length + 1}` : 'Music', tracks }; a.music.push(p); }
@@ -63,7 +74,12 @@
   const quiet = $derived(!!a.quietFrom && !!a.quietTo);
 </script>
 
+{#snippet ours()}<span class="btn small flat">Our music</span>{/snippet}
 <h2 class="top">Sounds</h2>
+
+{#if app.content.ruleSets.length}<Group title="Ready-made">
+  {#each app.content.ruleSets as r (r.id)}<Switch label={r.name} hint={r.description} bind:checked={() => hasSet(r), (on) => useSet(r, on)} />{/each}
+</Group>{/if}
 
 <Group title="Windows’ own sounds">
   <div class="packs"><button type="button" class={{ on: !t.sounds.pack }} aria-pressed={!t.sounds.pack} onclick={() => (t.sounds.pack = null)}>Leave mine</button>{#each app.content.sounds as p (p.id)}<button type="button" class={{ on: t.sounds.pack === p.id }} aria-pressed={t.sounds.pack === p.id} title={p.description} onclick={() => { t.sounds.pack = p.id; void hear(p.events.SystemNotification ?? Object.values(p.events)[0]); }}>{p.name}</button>{/each}</div>
@@ -91,6 +107,7 @@
       <ol>{#each p.tracks as ref, n (n)}<li><button type="button" class="hear" aria-label="Listen to {soundName(ref)}" onclick={() => listen(ref, p)}><Icon name={listening === ref ? 'pause' : 'play'} size={12} /></button><span class="cut grow">{soundName(ref)}</span>
         {#if n}<button type="button" class="hear" aria-label="Move up" onclick={() => p.tracks.splice(n - 1, 0, ...p.tracks.splice(n, 1))}><Icon name="up" size={13} /></button>{/if}<button type="button" class="hear" aria-label="Remove {soundName(ref)}" onclick={() => p.tracks.splice(n, 1)}><Icon name="close" size={12} /></button></li>{:else}<li class="hint">Drop music files here, or add them.</li>{/each}</ol>
       <button type="button" class="btn small" onclick={() => addTrack(p)}><Icon name="plus" size={14} />Add a track</button>
+      {#if app.content.music.length}<Popover button={ours} label="Add music from WinThemr" width={260}><ul class="tracks">{#each app.content.music as id (id)}{const ref = $derived(`builtin:music/${id}`)}<li><button type="button" class="hear" aria-label="Listen to {soundName(ref)}" onclick={() => listen(ref, p)}><Icon name={listening === ref ? 'pause' : 'play'} size={12} /></button><button type="button" class="grow pick" aria-pressed={p.tracks.includes(ref)} onclick={() => { if (p.tracks.includes(ref)) p.tracks = p.tracks.filter((x) => x !== ref); else p.tracks.push(ref); }}>{soundName(ref)}</button>{#if p.tracks.includes(ref)}<Icon name="check" size={14} />{/if}</li>{/each}</ul></Popover>{/if}
       <div class="when"><b>Plays</b> {#if !p.auto}only when a rule starts it{:else}by itself{#each p.onlyIf as c, k (c)}{k ? ' and' : ', if'} <Words part="Condition" value={(c.type === 'not' ? c.not : c) as unknown as Said} cast={cast(false)} /><button type="button" class="hear" aria-label="Remove this" onclick={() => p.onlyIf.splice(k, 1)}><Icon name="close" size={11} /></button>{/each} <AddWord part="Condition" cast={cast(false)} quiet label={p.onlyIf.length ? 'and…' : 'only if…'} onadd={(v) => p.onlyIf.push(v as never)} />{/if}</div>
       <Switch label="Starts by itself" bind:checked={p.auto} /><Switch label="Any order" bind:checked={p.shuffle} />
       <Slider label="Volume" min={0} max={1} step={0.01} scale={100} unit="%" bind:value={p.volume} /><Slider label="Fade" min={0} max={15} step={0.5} unit="s" bind:value={p.fade} /><Slider label="Silence between" min={0} max={600} unit="s" bind:value={p.gap} />
@@ -118,5 +135,6 @@
   .chip { display: block; max-width: 116px; padding: 4px 10px; border-radius: 8px; font-size: 12.5px; font-weight: 600; color: var(--ink-2); box-shadow: inset 0 0 0 1px var(--line-2); } .chip:hover { color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink-3); } .set, .set:hover { background: var(--sun); color: var(--on-sun); box-shadow: none; }
   .hear { width: 26px; height: 26px; border-radius: 8px; display: inline-grid; place-items: center; flex: none; vertical-align: middle; } .hear:hover { background: var(--press); }
   article { padding: 8px 12px 10px; margin-bottom: 10px; border-radius: var(--r-l); background: var(--raise); box-shadow: inset 0 0 0 1px var(--line); } .title { border: 0; background: none; padding: 4px 0; font: 750 16px var(--display); color: var(--ink); min-width: 0; } .title:focus { outline: none; box-shadow: 0 2px 0 var(--focus); }
+  .tracks li { display: flex; align-items: center; gap: 6px; border-radius: 8px; padding-right: 8px; } .tracks li:hover { background: var(--hover); } .pick { text-align: left; padding: 6px 0; font-weight: 600; }
   ol { margin: 4px -4px 8px; } ol li { display: flex; align-items: center; gap: 6px; padding: 1px 4px; border-radius: 8px; font-weight: 550; } .when { line-height: 2; margin: 8px 0 4px; } .hours { gap: 10px; } .gap { margin-bottom: 10px; } summary { padding: 6px 0; }
 </style>

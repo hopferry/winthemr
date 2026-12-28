@@ -1,10 +1,12 @@
-import type { Dock, Event as EngineEvent, StartMenu, Stats, Taskbar, Theme, Wallpaper, Widget, Problem } from '$lib/model';
+import type { Playlist, Rule, Dock, Event as EngineEvent, StartMenu, Stats, Taskbar, Theme, Wallpaper, Widget, Problem } from '$lib/model';
 import type { CursorArt } from '$lib/render/cursors';
 
 export interface WidgetPreset { id: string; name: string; category: string; description: string; widget: Widget }
 export interface WallpaperPreset { id: string; name: string; description: string; tags: string[]; wallpaper: Wallpaper }
 export interface LaunchPreset { id: string; name: string; description: string; taskbar: Taskbar | null; start: StartMenu | null; dock: Dock | null }
 export interface SoundPack { id: string; name: string; description: string; silent: boolean; events: Record<string, string> }
+/** Rules that are switched on together. */
+export interface RuleSet { id: string; name: string; description: string; category: string; rules: Rule[]; music: Playlist[] }
 export interface ShaderPreset { id: string; source: string }
 
 /** Everything that ships inside WinThemr. */
@@ -12,7 +14,7 @@ export interface Content {
   themes: Theme[]; widgets: WidgetPreset[]; wallpapers: WallpaperPreset[]; launchers: LaunchPreset[];
   cursors: CursorArt[]; sounds: SoundPack[]; shaders: ShaderPreset[]; images: string[]; icons: string[];
   /** Every built-in sound, such as `wood/ask`. */
-  soundFiles: string[];
+  soundFiles: string[]; music: string[]; ruleSets: RuleSet[];
   iconPacks: { id: string; roles: string[] }[];
 }
 
