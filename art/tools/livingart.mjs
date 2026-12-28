@@ -132,16 +132,28 @@ function waves(picture, [top, bottom], isWater, frames = 4) {
 
 const jobs = {
   async 'pocket-harbour'() {
-    const w = 'pocket-harbour', make = async (name, columns, rows, standing) => save(w, name, shade(await original(w, name), columns, rows, standing));
+    // The town has no black lines, so the lines round things take a dark shade of what they enclose.
+    const sprite = async (name) => {
+      const i = await original(w, name), to = { ...i, d: Buffer.from(i.d) }, light = (p) => i.d[p] * 0.3 + i.d[p + 1] * 0.59 + i.d[p + 2] * 0.11;
+      const seen = (x, y) => x >= 0 && y >= 0 && x < i.w && y < i.h && i.d[at(i, x, y) + 3] > 127;
+      for (let y = 0; y < i.h; y++) for (let x = 0; x < i.w; x++) {
+        const p = at(i, x, y); if (!seen(x, y) || light(p) > 62) continue;
+        const edge = !seen(x - 1, y) || !seen(x + 1, y) || !seen(x, y - 1) || !seen(x, y + 1), sum = [0, 0, 0]; let n = 0;
+        for (let v = -2; v <= 2; v++) for (let u = -2; u <= 2; u++) if (seen(x + u, y + v)) { const q = at(i, x + u, y + v); if (light(q) > 62) { n++; for (let c = 0; c < 3; c++) sum[c] += i.d[q + c]; } }
+        if (n) for (let c = 0; c < 3; c++) { const k = edge ? 0.85 : 0.4; to.d[p + c] = Math.round(i.d[p + c] * (1 - k) + (sum[c] / n) * [0.5, 0.5, 0.58][c] * k); }
+      }
+      return to;
+    };
+    const w = 'pocket-harbour', make = async (name, columns, rows, standing) => save(w, name, shade(await sprite(name), columns, rows, standing));
     await make('cat', 4, 3, [0, 1, 2, 3, 4, 5, 6, 7, 9, 10, 11]);
     await make('gull', 4, 3, [0, 1, 2, 3, 4, 5, 6, 7, 11]);
     for (const name of ['lemons', 'crate', 'pot', 'bucket', 'fish']) {
       // Two cells: standing, and in the hand without a shadow.
-      const one = await original(w, name), two = blank(one.w * 2, one.h);
+      const one = await sprite(name), two = blank(one.w * 2, one.h);
       paste(two, one, [0, 0, one.w, one.h], [0, 0]); paste(two, one, [0, 0, one.w, one.h], [one.w, 0]);
       await save(w, name, shade(two, 2, 1, [0]));
     }
-    for (const name of ['trawler', 'dinghy', 'rowboat']) await save(w, name, afloat(await original(w, name)));
+    for (const name of ['trawler', 'dinghy', 'rowboat']) await save(w, name, afloat(await sprite(name)));
     const day = await read(`${OUT}/${w}/day.png`), night = await original(w, 'night');
     // Far quay, bollard and lamp stay where they are.
     const quay = (x) => (x < 214 ? 152 : x < 300 ? 169 + (x - 214) * 0.115 : 180 + (x - 300) * 0.12), water = (x, y) => x >= 0 && x < 480 && y >= Math.ceil(quay(x)) + 2 && y < 221 && !(x > 381 && y > 202 && x < 413) && !(x > 450 && x < 478);

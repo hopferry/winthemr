@@ -23,6 +23,9 @@ jobs:
           key: theme-${{ matrix.os }}-${{ hashFiles('Cargo.lock', 'crates/theme/Cargo.toml') }}
           restore-keys: theme-${{ matrix.os }}-
       - run: cargo test -p winthemr-theme
+      - name: No picture shows the magenta it was painted on
+        if: runner.os == 'Linux'
+        run: npm install --prefix art/tools --no-save --no-audit --no-fund && node art/tools/keycolour.mjs
 
   shaders:
     runs-on: windows-2025
