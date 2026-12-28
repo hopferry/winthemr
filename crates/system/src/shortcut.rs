@@ -1,5 +1,9 @@
-//! `.lnk` files, by Microsoft's published format ([MS-SHLLINK]): a header, the
-//! target, up to five strings, and blocks with extras.
+//! Shortcut files (`.lnk`) as bytes: which app they start, and a copy with
+//! another icon. Going through Windows' own link objects would rewrite the
+//! whole file, and then it could not be put back exactly.
+//!
+//! Microsoft publishes the format as [MS-SHLLINK]: a header, the target, up to
+//! five strings, and blocks with extras.
 const CLASS: [u8; 16] = [1, 0x14, 2, 0, 0, 0, 0, 0, 0xc0, 0, 0, 0, 0, 0, 0, 0x46];
 const HEADER: usize = 0x4c;
 
@@ -33,6 +37,7 @@ struct Link<'a> {
     end: &'a [u8],
 }
 
+/// The same shortcut with the picture in `icon`, an `.ico` file.
 pub fn with_icon(file: &[u8], icon: &str) -> Option<Vec<u8>> {
     let mut link = Link::read(file)?;
     let text = if link.flags() & UNICODE != 0 { icon.encode_utf16().flat_map(u16::to_le_bytes).collect() } else { icon.is_ascii().then(|| icon.as_bytes().to_vec())? };
@@ -43,6 +48,7 @@ pub fn with_icon(file: &[u8], icon: &str) -> Option<Vec<u8>> {
     Some(link.write())
 }
 
+/// `now` with the icon of `before`, if it still has the one of `ours`.
 pub fn without_ours(now: &[u8], ours: &[u8], before: &[u8]) -> Option<Vec<u8>> {
     let (mut now, ours, before) = (Link::read(now)?, Link::read(ours)?, Link::read(before)?);
     let same_text = (now.flags() ^ before.flags()) & UNICODE == 0;
@@ -58,6 +64,8 @@ pub fn without_ours(now: &[u8], ours: &[u8], before: &[u8]) -> Option<Vec<u8>> {
     Some(now.write())
 }
 
+/// The names of whatever it starts, for `winthemr_theme::iconpack`. Empty when
+/// its own icon says more than any other could.
 pub fn starts(file: &[u8]) -> Vec<String> {
     let Some(link) = Link::read(file) else { return vec![] };
     let arguments = link.text(ARGUMENTS).unwrap_or_default();

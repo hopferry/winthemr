@@ -170,8 +170,8 @@ pub trait Machine {
     /// Shortcuts and folders on the user's own desktop.
     fn desktop(&self) -> Vec<Slot>;
     /// Shortcuts on the desktop everybody shares, which only administrators
-    /// may change: the path and the content.
-    fn shared_shortcuts(&self) -> Vec<(String, Vec<u8>)>;
+    /// may change. Only their content.
+    fn shared_shortcuts(&self) -> Vec<Vec<u8>>;
     fn notify(&mut self, topic: Topic);
     /// Waits until Windows has reacted to what was written.
     fn settle(&mut self);

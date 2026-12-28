@@ -9,10 +9,10 @@ use std::collections::BTreeMap;
 /// What `now` looks like without WinThemr's part. `None` when the setting has
 /// no parts, or they cannot be told apart.
 pub fn without_ours(entry: &Entry, now: &Option<Data>) -> Option<Data> {
-    if let Slot::Shortcut { path } = &entry.slot {
+    if let Slot::Shortcut { .. } = &entry.slot {
         let ours = entry.wrote.iter().rev().flatten().find_map(Data::as_bytes)?;
         let (now, before) = (now.as_ref()?.as_bytes()?, entry.before.as_ref()?.as_bytes()?);
-        return shortcut::without_ours(path, &now, &ours, &before).map(|b| Data::bytes(&b));
+        return shortcut::without_ours(&now, &ours, &before).map(|b| Data::bytes(&b));
     }
     let (Some(Data::Text(now)), Some(Data::Text(before))) = (now, &entry.before) else { return None };
     let ours = entry.wrote.iter().rev().find_map(|w| match w {

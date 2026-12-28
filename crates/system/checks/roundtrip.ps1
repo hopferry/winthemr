@@ -111,18 +111,14 @@ $icons = Join-Path $env:RUNNER_TEMP 'icons'
 $pack = New-Pack $icons
 [IO.File]::WriteAllText("$icons\theme.json", (@{ icons = @{ pack = $pack } } | ConvertTo-Json -Depth 6))
 Check 'warnings' @(Invoke-Settings apply $icons).Count 1
-Start-Sleep 3
-Save-Screenshot "$Out\6-icon-pack.png"
-Check 'pictures on the desktop' @(Get-RolesShown "$Out\6-icon-pack.png") @('files', 'folder', 'trash', 'notes', 'terminal', 'music')
+Check 'pictures on the desktop' (Wait-Roles "$Out\6-icon-pack.png" @('files', 'folder', 'trash', 'notes', 'terminal')) @('files', 'folder', 'trash', 'notes', 'terminal')
 $shell = New-Object -ComObject WScript.Shell; $desk = [Environment]::GetFolderPath('Desktop')
 Check 'Windows reads the shortcut' @($shell.CreateShortcut("$desk\Notes.lnk") | ForEach-Object { $_.TargetPath -match 'notepad.exe$'; $_.IconLocation -match '\.ico,0$' }) @($true, $true)
 Check 'a script keeps its icon' ($shell.CreateShortcut("$desk\My script.lnk").IconLocation) ',0'
 Check 'icons stay where they are' @([WinSettings]::IconPlaces() | Sort-Object) $before.Live.IconPlaces
 Rename-Item "$desk\Notes.lnk" 'Renamed.lnk'; Start-Sleep 1
 Check 'notes' (Invoke-Settings restore) @()
-Rename-Item "$desk\Renamed.lnk" 'Notes.lnk'; Start-Sleep 3
-Save-Screenshot "$Out\7-icons-back.png"
-Check 'pictures are gone' @(Get-RolesShown "$Out\7-icons-back.png") @()
+Rename-Item "$desk\Renamed.lnk" 'Notes.lnk'; Check 'pictures are gone' (Wait-Roles "$Out\7-icons-back.png" @()) @()
 Compare-Snapshot 'after the pack' $before (Get-Snapshot) 'IconPlaces'
 
 Write-Host 'Colours on the screen'
@@ -139,7 +135,9 @@ foreach ($look in '{ "windows": { "accent": "#1F8A4C" } }', '{ "windows": { "acc
     Check 'underline follows' ($now.Underline -and $now.Underline -ne $shell.Underline) $true
   }
   [void](Invoke-Settings restore); Start-Sleep 1
-  Check 'back on the screen' (Get-ShellColors) $shell
+  $now = Get-ShellColors
+  if ("$($now.Values)" -ne "$($shell.Values)") { Write-Host "  not yet: $(ConvertTo-Json $now -Compress)"; Save-Screenshot "$Out\8-late-colours.png"; Start-Sleep 5; $now = Get-ShellColors }
+  Check 'back on the screen' $now $shell
   Compare-Snapshot 'after colours' $before (Get-Snapshot)
 }
 

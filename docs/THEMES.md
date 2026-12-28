@@ -42,7 +42,7 @@ A `.winthemr` file is a zip of the folder. The rules it must follow are in [ARCH
 - A key in `files` is a role from [ART.md](ART.md#taskbar-and-icons) or a program. Pictures are square, transparent PNG files of 256 pixels.
 - A program wins over its role, and `files` win over the built-in pack. Which app has which role is listed in [`iconpack.rs`](../crates/theme/src/iconpack.rs); missing ones are welcome.
 - Apps the pack does not know keep their own icon. With `"keepUnknown": false` they get `other`.
-- On the desktop this covers shortcuts, folders, This PC and the Recycle Bin. Shortcuts that belong to everybody on the PC need an administrator, so they stay as they are. Everything goes back exactly.
+- On the desktop this covers shortcuts, folders, This PC and the Recycle Bin. Shortcuts to web addresses and those that belong to everybody on the PC stay as they are: Windows refreshes the first only at sign-in, and the second need an administrator. Everything goes back exactly.
 
 To open the browser somebody has chosen in Windows, use `{"type": "open", "target": "browser:"}`.
 
@@ -85,7 +85,7 @@ node content/tools/wallpapers.mjs   wallpapers
 node content/tools/docks.mjs        docks, taskbars and Start menus
 node content/tools/cursors.mjs      cursor sets
 node content/tools/icons.mjs        launcher icons
-node content/tools/sounds.mjs       sound packs
+content/tools/sounds                sounds, sound packs and music (see SOUNDS.md)
 node content/tools/images.mjs       pictures (needs Chrome)
 node content/tools/previews.mjs     lock screens and gallery pictures (needs Chrome)
 ```

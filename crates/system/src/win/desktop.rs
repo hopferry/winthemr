@@ -13,8 +13,10 @@ use windows::Win32::UI::Shell::{SHChangeNotify, SHGetKnownFolderPath, KF_FLAG_DE
 /// Real shortcuts take a few kilobytes.
 const LARGEST: u64 = 64 * 1024;
 
+/// Web addresses (`.url`) are left out: Explorer only looks at their icon again
+/// at the next sign-in, so it would come late and stay late.
 pub fn shortcuts(folder: &GUID) -> Vec<String> {
-    let is_shortcut = |p: &Path| p.extension().is_some_and(|e| e.eq_ignore_ascii_case("lnk") || e.eq_ignore_ascii_case("url"));
+    let is_shortcut = |p: &Path| p.extension().is_some_and(|e| e.eq_ignore_ascii_case("lnk"));
     list(folder, |path, m| m.is_file() && m.len() <= LARGEST && is_shortcut(path))
 }
 

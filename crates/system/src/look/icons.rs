@@ -73,7 +73,7 @@ impl Pack<'_> {
         for slot in self.cx.machine.desktop() {
             let Some(now) = self.cx.read(&slot) else { continue };
             let (path, changed) = match &slot {
-                Slot::Shortcut { path } => (path, self.shortcut(plan, path, &now)),
+                Slot::Shortcut { path } => (path, self.shortcut(plan, &now)),
                 Slot::Folder { path } => (path, self.folder(plan, &now)),
                 _ => continue,
             };
@@ -86,15 +86,15 @@ impl Pack<'_> {
             plan.warn("OneDrive syncs your desktop, so your other PCs may show the wrong icons there while this theme is on.");
         }
         let shared = self.cx.machine.shared_shortcuts();
-        if shared.iter().any(|(path, file)| iconpack::find(self.pack, &borrowed(&shortcut::starts(path, file))).is_some()) {
+        if shared.iter().any(|file| iconpack::find(self.pack, &borrowed(&shortcut::starts(file))).is_some()) {
             plan.warn("Some desktop shortcuts belong to everybody on this PC. Changing them takes an administrator, so they keep their icons.");
         }
     }
 
-    fn shortcut(&mut self, plan: &mut Plan, path: &str, now: &Data) -> Option<Data> {
+    fn shortcut(&mut self, plan: &mut Plan, now: &Data) -> Option<Data> {
         let file = now.as_bytes()?;
-        let icon = self.icon(plan, &borrowed(&shortcut::starts(path, &file)))?;
-        shortcut::with_icon(path, &file, &icon.to_string_lossy()).map(|f| Data::bytes(&f))
+        let icon = self.icon(plan, &borrowed(&shortcut::starts(&file)))?;
+        shortcut::with_icon(&file, &icon.to_string_lossy()).map(|f| Data::bytes(&f))
     }
 
     /// Folders that already have a look of their own keep it.

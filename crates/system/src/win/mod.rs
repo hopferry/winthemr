@@ -75,9 +75,8 @@ impl Machine for Windows {
         let shortcuts = desktop::shortcuts(&FOLDERID_Desktop).into_iter().map(|path| Slot::Shortcut { path });
         shortcuts.chain(desktop::folders(&FOLDERID_Desktop).into_iter().map(|path| Slot::Folder { path })).collect()
     }
-    fn shared_shortcuts(&self) -> Vec<(String, Vec<u8>)> {
-        let files = desktop::shortcuts(&FOLDERID_PublicDesktop).into_iter();
-        files.filter_map(|path| Some((std::fs::read(&path).ok()?, path))).map(|(file, path)| (path, file)).collect()
+    fn shared_shortcuts(&self) -> Vec<Vec<u8>> {
+        desktop::shortcuts(&FOLDERID_PublicDesktop).iter().filter_map(|path| std::fs::read(path).ok()).collect()
     }
 
     fn notify(&mut self, topic: Topic) {

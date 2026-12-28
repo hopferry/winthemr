@@ -37,7 +37,7 @@ impl Machine for Dying {
     fn desktop(&self) -> Vec<Slot> {
         self.machine.desktop()
     }
-    fn shared_shortcuts(&self) -> Vec<(String, Vec<u8>)> {
+    fn shared_shortcuts(&self) -> Vec<Vec<u8>> {
         self.machine.shared_shortcuts()
     }
     fn notify(&mut self, topic: Topic) {

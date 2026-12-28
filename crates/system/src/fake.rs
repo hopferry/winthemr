@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 pub struct Fake {
     pub values: BTreeMap<Slot, Data>,
     pub terminals: Vec<String>,
-    pub shared: Vec<(String, Vec<u8>)>,
+    pub shared: Vec<Vec<u8>>,
     /// Slots Windows refuses to change.
     pub locked: Vec<Slot>,
     /// Changes Windows makes by itself while settling.
@@ -96,7 +96,7 @@ impl Machine for Fake {
     fn desktop(&self) -> Vec<Slot> {
         self.values.keys().filter(|s| crate::leftovers::is_on_desktop(s)).cloned().collect()
     }
-    fn shared_shortcuts(&self) -> Vec<(String, Vec<u8>)> {
+    fn shared_shortcuts(&self) -> Vec<Vec<u8>> {
         self.shared.clone()
     }
     fn notify(&mut self, _: Topic) {}

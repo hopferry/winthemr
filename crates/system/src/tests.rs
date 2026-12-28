@@ -3,7 +3,7 @@ use crate::areas::*;
 use crate::fake::Fake;
 use crate::point::Store;
 use crate::slot::{Data, Live, Machine, Slot};
-use crate::shortcut::lnk::tests::link;
+use crate::shortcut::tests::link;
 use crate::{apply_on, commit, undo};
 use std::path::PathBuf;
 use std::time::Duration;
@@ -504,7 +504,7 @@ fn icon_pack(dir: &Folder, pc: &mut Fake) -> Theme {
     std::fs::write(dir.0.join("a.png"), &picture).unwrap();
     let files = ["browser", "folder", "trash", "music"].map(|role| (role.to_string(), "a.png".to_string())).into();
     pc.put(shortcut("Web.lnk"), Data::bytes(&link(r"C:\firefox.exe", "", "")));
-    pc.put(shortcut("Songs.url"), Data::bytes(b"[InternetShortcut]\r\nURL=spotify:album\r\n"));
+    pc.put(shortcut("Songs.lnk"), Data::bytes(&link(r"C:\spotify.exe", "", "")));
     pc.put(shortcut("My tool.lnk"), Data::bytes(&link(r"C:\tool.exe", "", "")));
     pc.put(folder("Stuff"), Data::folder(None, false));
     pc.put(folder("Special"), Data::folder(Some(b"mine"), true));
@@ -515,11 +515,11 @@ fn icon_pack(dir: &Folder, pc: &mut Fake) -> Theme {
 fn an_icon_pack_covers_the_desktop_and_goes_again() {
     let (dir, mut pc) = (Folder::new(), pc());
     let theme = icon_pack(&dir, &mut pc);
-    pc.shared = vec![(r"C:\Users\Public\Desktop\Chrome.lnk".into(), link(r"C:\chrome.exe", "", ""))];
+    pc.shared = vec![link(r"C:\chrome.exe", "", "")];
     let start = pc.clone();
     let warnings = dir.apply(&mut pc, &theme);
     assert!(warnings.len() == 1 && warnings[0].contains("administrator"), "{warnings:?}");
-    for name in ["Web.lnk", "Songs.url"] {
+    for name in ["Web.lnk", "Songs.lnk"] {
         assert_ne!(pc.get(&shortcut(name)), start.get(&shortcut(name)), "{name}");
     }
     assert_eq!(pc.get(&shortcut("My tool.lnk")), start.get(&shortcut("My tool.lnk")));
@@ -548,13 +548,13 @@ fn shortcuts_can_be_renamed_deleted_and_changed_meanwhile() {
     dir.apply(&mut pc, &theme);
     let web = pc.values.remove(&shortcut("Web.lnk")).unwrap();
     pc.put(shortcut("Internet.lnk"), web);
-    pc.values.remove(&shortcut("Songs.url"));
+    pc.values.remove(&shortcut("Songs.lnk"));
     let stuff = pc.values.remove(&folder("Stuff")).unwrap();
     pc.put(folder("Better name"), stuff);
     pc.put(shortcut("New.lnk"), Data::bytes(&link(r"C:\new.exe", "", "")));
     assert_eq!(dir.restore(&mut pc), Vec::<String>::new());
     assert_eq!(pc.get(&shortcut("Internet.lnk")), start.get(&shortcut("Web.lnk")));
-    assert_eq!((pc.get(&shortcut("Web.lnk")), pc.get(&shortcut("Songs.url"))), (None, None));
+    assert_eq!((pc.get(&shortcut("Web.lnk")), pc.get(&shortcut("Songs.lnk"))), (None, None));
     assert!(pc.get(&shortcut("New.lnk")).is_some());
     assert_eq!((pc.get(&folder("Better name")), pc.get(&folder("Stuff"))), (start.get(&folder("Stuff")), None));
 
@@ -562,14 +562,14 @@ fn shortcuts_can_be_renamed_deleted_and_changed_meanwhile() {
     let (dir, mut pc) = (Folder::new(), start.clone());
     let theme = icon_pack(&dir, &mut pc);
     dir.apply(&mut pc, &theme);
-    let own = Data::bytes(b"[InternetShortcut]\r\nURL=spotify:album\r\nIconFile=C:\\mine.ico\r\n");
-    pc.put(shortcut("Songs.url"), own.clone());
+    let own = Data::bytes(&crate::shortcut::with_icon(&link(r"C:\spotify.exe", "", ""), r"C:\mine.ico").unwrap());
+    pc.put(shortcut("Songs.lnk"), own.clone());
     let mut touched = pc.get(&shortcut("Web.lnk")).unwrap().as_bytes().unwrap();
     touched[28] = 42;
     pc.put(shortcut("Web.lnk"), Data::bytes(&touched));
     let notes = dir.restore(&mut pc);
     assert!(notes.len() == 1 && notes[0].contains("an icon on your desktop"), "{notes:?}");
-    assert_eq!(pc.get(&shortcut("Songs.url")), Some(&own));
+    assert_eq!(pc.get(&shortcut("Songs.lnk")), Some(&own));
     let mut expected = start.get(&shortcut("Web.lnk")).unwrap().as_bytes().unwrap();
     expected[28] = 42;
     assert_eq!(pc.get(&shortcut("Web.lnk")).unwrap().as_bytes().unwrap(), expected);

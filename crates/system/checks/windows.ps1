@@ -167,7 +167,6 @@ function New-DesktopThings {
   & $make "$desk\Prompt.lnk" "$env:SystemRoot\System32\cmd.exe" $null "$env:SystemRoot\System32\shell32.dll,44"
   & $make "$desk\My script.lnk" "$env:SystemRoot\System32\cmd.exe" '/c echo hi'
   & $make "$([Environment]::GetFolderPath('CommonDesktopDirectory'))\Shared.lnk" "$env:SystemRoot\System32\notepad.exe"
-  [IO.File]::WriteAllText("$desk\Songs.url", "[InternetShortcut]`r`nURL=spotify:album`r`n")
   New-Item -ItemType Directory -Force "$desk\Stuff" | Out-Null
   # This PC next to the Recycle Bin.
   $show = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\HideDesktopIcons\NewStartPanel'
@@ -185,7 +184,7 @@ function Get-DesktopFiles {
 }
 
 # One flat colour per role, easy to find on a screenshot.
-$packColors = [ordered]@{ files = '#E6194B'; folder = '#F58231'; trash = '#3CB44B'; trashFull = '#3CB44B'; notes = '#4363D8'; terminal = '#911EB4'; music = '#F032E6' }
+$packColors = [ordered]@{ files = '#E6194B'; folder = '#F58231'; trash = '#3CB44B'; trashFull = '#3CB44B'; notes = '#4363D8'; terminal = '#911EB4' }
 function New-Pack([string]$Folder) {
   New-Item -ItemType Directory -Force "$Folder\assets" | Out-Null
   $files = @{}
@@ -203,6 +202,17 @@ function Get-RolesShown([string]$Screenshot) {
   for ($x = 2; $x -lt 300; $x += 3) { for ($y = 2; $y -lt 720; $y += 3) { $seen[$bmp.GetPixel($x, $y).Name.Substring(2)]++ } }
   $bmp.Dispose()
   @($packColors.Keys | Where-Object { $_ -ne 'trashFull' -and $seen[$packColors[$_].Substring(1).ToLower()] -gt 20 })
+}
+
+# Explorer draws icons again when it finds the time.
+function Wait-Roles([string]$Screenshot, [string[]]$Wanted) {
+  Set-Start $false; Clear-Desktop
+  foreach ($try in 1..8) {
+    Start-Sleep 2; Save-Screenshot $Screenshot
+    $shown = @(Get-RolesShown $Screenshot)
+    if ("$shown" -eq "$Wanted") { break }
+  }
+  , $shown
 }
 
 function New-EverythingTheme([string]$Folder) {
