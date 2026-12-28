@@ -1,0 +1,25 @@
+# Tests the scene code the studio runs. If stage.wasm is out of date, it is
+# built here and attached, for PCs without room to build it: commit both files.
+name: Stage for the browser
+on:
+  push:
+    branches: [main]
+    paths: ["crates/stage-wasm/src/**", "crates/stage-wasm/Cargo.toml", "crates/stage-wasm/build.sh", ".github/workflows/stage-wasm.yml"]
+  workflow_dispatch:
+permissions: { contents: read }
+concurrency: { group: "stage-wasm-${{ github.ref }}", cancel-in-progress: true }
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with: { path: "~/.cargo/registry", key: "stage-wasm-${{ hashFiles('Cargo.lock') }}" }
+      - run: rustup target add wasm32-unknown-unknown
+      - id: age
+        run: crates/stage-wasm/build.sh --check || { crates/stage-wasm/build.sh; echo stale=yes >> "$GITHUB_OUTPUT"; }
+      - uses: actions/upload-artifact@v4
+        if: steps.age.outputs.stale
+        with: { name: stage-wasm, path: "crates/stage-wasm/stage.wasm*", retention-days: 7 }
+      - run: cargo test -p stage-wasm

@@ -3,7 +3,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value as Json};
 use std::{cell::RefCell, collections::BTreeMap};
-use winthemr_theme::{binding::{DateTime, Lookup, Value}, rules::{from_json, Happening, Order, World}, scene::{Do, Scene}, stage::{Input, Memory, Play, Spark, View}};
+use winthemr_theme::{binding::{DateTime, Lookup, Value}, rules::{from_json, Happening, Order, Rules, World}, scene::{Do, Rule, Scene, Step, Trigger}, stage::{Input, Inside, Memory, Play, Spark, View}};
 
 #[derive(Deserialize)]
 #[serde(tag = "call", rename_all = "camelCase", rename_all_fields = "camelCase")]
@@ -41,7 +41,7 @@ impl Lookup for Sample {
 impl World for Sample {}
 
 #[derive(Default)]
-struct Door { play: Option<Play>, now: f64, sample: Sample, events: Vec<Json> }
+struct Door { play: Option<Play>, now: f64, sample: Sample, events: Vec<Json>, tries: u32 }
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -58,6 +58,27 @@ struct Shown<'a> {
 }
 #[derive(Serialize)]
 struct Named<'a> { id: &'a str, #[serde(flatten)] view: View }
+
+/// Does one step the way a rule would: a rule with nothing else in it fills in
+/// texts, counts and chooses, and the scene's own rules hear what came of it.
+fn try_out(play: &mut Play, what: Do, seed: u32, now: f64, world: &Sample) -> Vec<Order> {
+    let name = "try it";
+    let rule = Rule { when: vec![Trigger::Signal { name: name.into() }], run: vec![Step { after: 0.0, what }], ..Default::default() };
+    let mut once = Rules::new(&[rule], play.rules.state().clone(), seed, now, &world.clock);
+    // Only the first: a step that sends this very signal would go round again.
+    let orders = once.happen(now, &Happening::signal(name), &Inside { world, page: Some(play.stage.page().into()), state: None });
+    let mut out = vec![];
+    for o in orders.into_iter().take(1) {
+        let after = match &o.what {
+            Do::Set { name, .. } | Do::Add { name, .. } => { let value = once.state().get(name).cloned().unwrap_or_default(); play.set_state(name, value, now, world) }
+            Do::Signal { name } => play.happen(&Happening::signal(name), now, world),
+            _ => { out.extend(play.settle(vec![o], now, world)); continue; }
+        };
+        out.push(o);
+        out.extend(after);
+    }
+    out
+}
 
 impl Door {
     fn call(&mut self, text: &[u8]) -> Result<Json, String> {
@@ -91,7 +112,7 @@ impl Door {
             Call::Release { x, y } => play.stage.release((x, y), now),
             Call::Cancel => play.stage.cancel(),
             Call::Fire { what } => { let orders = play.happen(&what, now, &self.sample); self.keep(orders); }
-            Call::Do { what } => { let orders = play.settle(vec![Order { rule: 0, by: vec![], what, pitch: 1.0, late: 0.0 }], now, &self.sample); self.keep(orders); }
+            Call::Do { what } => { self.tries += 1; let orders = try_out(play, what, self.tries, now, &self.sample); self.keep(orders); }
             Call::Create { .. } | Call::World { .. } => {}
         }
         Ok(Json::Null)
@@ -157,5 +178,28 @@ mod tests {
         assert_eq!(ask(json!({ "call": "do", "what": { "type": "burst", "actor": "bell", "style": "stars" } })), Json::Null);
         assert!(!ask(json!({ "call": "view" }))["sparks"].as_array().unwrap().is_empty());
         assert!(ask(json!({ "call": "nonsense" }))["error"].is_string());
+    }
+
+    #[test]
+    fn trying_a_step_does_what_a_rule_would() {
+        let rules = json!([
+            { "when": [{ "type": "becomes", "value": "{state.score}", "is": ">", "to": 2 }], "run": [{ "do": { "type": "set", "name": "won", "to": true } }] },
+            { "when": [{ "type": "signal", "name": "again" }], "run": [{ "do": { "type": "set", "name": "score", "to": 0 } }] },
+        ]);
+        let actors = json!([{ "id": "host" }, { "id": "cup", "visible": "{state.won}" }]);
+        let v = ask(json!({ "call": "create", "scene": { "actors": actors, "rules": rules, "state": { "score": 1, "won": false } } }));
+        assert_eq!(v["actors"].as_array().unwrap().len(), 1, "the cup starts hidden");
+        let mut act = |what: Json| { assert_eq!(ask(json!({ "call": "do", "what": what })), Json::Null); ask(json!({ "call": "advance", "seconds": 0.5 })) };
+        let v = act(json!({ "type": "add", "name": "score", "by": 1 }));
+        assert_eq!((&v["state"]["score"], &v["state"]["won"]), (&json!(2), &json!(false)));
+        let v = act(json!({ "type": "say", "actor": "host", "text": "{state.score} points" }));
+        assert_eq!(v["actors"][0]["bubble"]["text"], "2 points");
+        let v = act(json!({ "type": "set", "name": "score", "to": "{state.score}" }));
+        assert_eq!(v["state"]["score"], 2);
+        let v = act(json!({ "type": "add", "name": "score", "by": 1 }));
+        assert_eq!((&v["state"]["won"], v["actors"].as_array().unwrap().len()), (&json!(true), 2));
+        let v = act(json!({ "type": "signal", "name": "again" }));
+        assert_eq!(v["state"]["score"], 0);
+        assert_eq!(v["events"].as_array().unwrap().iter().map(|e| e["do"]["type"].as_str().unwrap()).collect::<Vec<_>>(), ["signal", "set"]);
     }
 }

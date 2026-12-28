@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { complete, type Scene } from '$lib/model';
 import { SampleData } from '$lib/render/data';
+import { resting } from '$lib/render/stage';
 import cabinet from '../../src/starters/cabinet/scene.json';
 import pond from '../../src/starters/pond/scene.json';
 import shelf from '../../src/starters/shelf/scene.json';
@@ -60,5 +61,15 @@ describe('ready-made scenes', () => {
       click(v.x, v.y); run(2);
       expect(p.take().map((e) => e.do.type), a.id).toContain('act');
     }
+  });
+  it('previews hide the same actors as the player', () => {
+    const conditions = ['{state.on}', '{state.off}', '{state.none}', '{state.zero}', '{state.word}', '{cpu.percent}', '{media.present}', 'yes', '0', ' ', null];
+    const s = complete<Scene>('Scene', { state: { on: true, off: false, zero: 0, word: 'hi' }, actors: conditions.map((visible, i) => ({ id: `a${i}`, visible })) }).value;
+    const look = new SampleData(new Date('2026-10-14T10:09:36')).at(0, {}), who = (v: { actor: number }[]) => v.map((x) => x.actor).toSorted((a, b) => a - b);
+    const { p } = start(s);
+    expect(who(p.frame.views)).toEqual(who(resting(s, look)));
+    expect(who(p.frame.views)).toEqual(expect.arrayContaining([0, 4, 7]));
+    for (const hidden of [1, 2, 3, 8]) expect(who(p.frame.views)).not.toContain(hidden);
+    expect(resting(s, look, '', 0.3)).toHaveLength(conditions.length);
   });
 });

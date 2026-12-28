@@ -2,6 +2,7 @@
 // (see lib/scene/runner.ts); here they are only painted.
 import type { Actor, Layer, Scene as StageModel, Widget } from '$lib/model';
 import { defaultOf } from '$lib/model';
+import { bool, isOn, num, text, type Lookup } from './bindings';
 import { css, mix, resolve } from './color';
 import { assets, sizeOf } from './images';
 import { paintParticles } from './particles';
@@ -23,11 +24,19 @@ export function restingCell(a: Actor): number | null {
   return (all.idle ?? Object.values(all)[0])?.frames[0] ?? 0;
 }
 
-/** A stage before anything has happened: everybody at their place. */
-export function resting(m: StageModel, page = m.pages[0] ?? ''): View[] {
-  return m.actors.map((a, actor) => ({ a, actor })).filter(({ a }) => !a.page || a.page === page)
+/** `Actor.visible`, with the scene's own values: the same answer as `Play::look` in stage/play.rs. */
+export function isThere(a: Actor, state: Record<string, unknown>, look: Lookup): boolean {
+  if (!a.visible?.trim()) return true;
+  const own = (v: unknown) => (typeof v === 'boolean' ? bool(v) : typeof v === 'number' ? num(v) : typeof v === 'string' ? text(v) : null);
+  return isOn(a.visible, { get: (n) => (n.startsWith('state.') ? own(state[n.slice(6)]) : look.get(n)), now: () => look.now() });
+}
+
+/** A stage before anything has happened: everybody at their place. `ghost` is how much is left to see of those who are hidden. */
+export function resting(m: StageModel, look: Lookup, page = m.pages[0] ?? '', ghost = 0): View[] {
+  const seen = (a: Actor) => (isThere(a, m.state, look) ? 1 : ghost);
+  return m.actors.map((a, actor) => ({ a, actor })).filter(({ a }) => (!a.page || a.page === page) && seen(a) > 0)
     .map(({ a, actor }, i) => ({ a, i, order: a.z ?? a.y, actor })).sort((p, q) => p.order - q.order || p.i - q.i)
-    .map(({ a, actor }) => ({ uid: actor, actor, copy: 0, x: a.x, y: a.y - a.height / 2, width: a.width, height: a.height, rotation: a.rotation, opacity: a.opacity, mirrored: a.flip, animation: '', cell: restingCell(a), hover: 0, bubble: null }));
+    .map(({ a, actor }) => ({ uid: actor, actor, copy: 0, x: a.x, y: a.y - a.height / 2, width: a.width, height: a.height, rotation: a.rotation, opacity: a.opacity * seen(a), mirrored: a.flip, animation: '', cell: restingCell(a), hover: 0, bubble: null }));
 }
 
 /** Where the stage lies on a desktop of this size. */
@@ -48,7 +57,7 @@ export function paintStage(ctx: Ctx, s: Scene, m: StageModel, frame: Frame | nul
   ctx.translate(at.x, at.y); ctx.scale(at.sx, at.sy);
   const back = m.background ? assets.image(m.background, s.root) : null;
   if (back) drawFitted(ctx, back, whole, 'cover');
-  const views = frame?.views ?? resting(m), state = frame?.state ?? m.state;
+  const views = frame?.views ?? resting(m, s.data.at(s.time, {})), state = frame?.state ?? m.state;
   for (const v of views) { const a = m.actors[v.actor]; if (a) paintActor(ctx, s, a, v, state); }
   for (const p of frame?.sparks ?? []) paintSpark(ctx, s, p);
   if (m.weather) paintParticles(ctx, m.weather, { w: m.width, h: m.height, time: m.animated ? s.time : 12, audio: s.data.loudness(s.time), mouse: null, palette: s.theme.palette }, true);

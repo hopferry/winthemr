@@ -51,8 +51,8 @@
   const dpr = Math.min(2, devicePixelRatio || 1);
   $effect(() => { if (!canvas) return; canvas.width = Math.round(scene.width * zoom * dpr); canvas.height = Math.round(scene.height * zoom * dpr); if (!ui.playing) paint(0); });
   $effect(() => { JSON.stringify([scene, theme.palette, ui.openPage]); if (!ui.playing) { frame = restingFrame(); paint(0); } });
-  // Everybody on the page that is open in the editor.
-  function restingFrame(): Frame | null { return ui.openPage && ui.openPage !== scene.pages[0] ? { views: resting(scene, ui.openPage), sparks: [], page: ui.openPage, state: scene.state, time: 0 } : null; }
+  // Everybody on the page that is open in the editor; who is hidden at first is faint, not gone.
+  const restingFrame = (): Frame => ({ views: resting(scene, sample.at(0, {}), ui.openPage, 0.3), sparks: [], page: ui.openPage, state: scene.state, time: 0 });
 
   // ------------------------------------------------------------------- play
   let loop = 0;
