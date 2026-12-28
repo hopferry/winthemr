@@ -144,7 +144,8 @@ function Get-Snapshot {
     Shades = @('AccentLight3', 'AccentLight2', 'AccentLight1', 'Accent', 'AccentDark1', 'AccentDark2', 'AccentDark3' | ForEach-Object { "$($ui.GetColorValue($_))" })
     UiAnimations = $ui.AnimationsEnabled; Transparency = $ui.AdvancedEffectsEnabled
     Shortcuts = Get-Shortcuts
-    IconPlaces = [WinSettings]::IconPlaces(); IconSize = $desktop.IconSize; IconsHidden = ($desktop.FolderFlags -band 0x1000) -ne 0
+    # Explorer numbers icons anew after a file was renamed.
+    IconPlaces = @([WinSettings]::IconPlaces() | Sort-Object); IconSize = $desktop.IconSize; IconsHidden = ($desktop.FolderFlags -band 0x1000) -ne 0
     LockScreen = "$([Windows.System.UserProfile.LockScreen]::OriginalImageFile)"
     TaskbarIsLight = (Get-PixelBrightness 800 766) -ge 0.5
     Terminal = [IO.File]::ReadAllText("$env:LOCALAPPDATA\Microsoft\Windows Terminal\settings.json")
@@ -172,7 +173,7 @@ function Update-Shell { [void][WinSettings]::SHChangeNotify(0x8000000, 0x1000, [
 # Name, date and exact content of every shortcut.
 function Get-Shortcuts {
   @(Get-ChildItem ([Environment]::GetFolderPath('Desktop')) -File | Where-Object { $_.Extension -in '.lnk', '.url' } | Sort-Object Name |
-    ForEach-Object { "$($_.Name) $($_.LastWriteTimeUtc.Ticks) $([Convert]::ToBase64String([IO.File]::ReadAllBytes($_.FullName)))" })
+    ForEach-Object { "$($_.Name) $($_.LastWriteTimeUtc.Ticks) $((Get-FileHash $_.FullName).Hash)" })
 }
 
 # One flat colour per role, easy to find on a screenshot.

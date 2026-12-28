@@ -113,16 +113,16 @@ $pack = New-Pack $icons
 Check 'warnings' @(Invoke-Settings apply $icons).Count 1
 Start-Sleep 3
 Save-Screenshot "$Out\6-icon-pack.png"
-Check 'pictures on the desktop' (Get-RolesShown "$Out\6-icon-pack.png") @('files', 'folder', 'trash', 'notes', 'terminal', 'music')
+Check 'pictures on the desktop' @(Get-RolesShown "$Out\6-icon-pack.png") @('files', 'folder', 'trash', 'notes', 'terminal', 'music')
 $shell = New-Object -ComObject WScript.Shell; $desk = [Environment]::GetFolderPath('Desktop')
 Check 'Windows reads the shortcut' @($shell.CreateShortcut("$desk\Notes.lnk") | ForEach-Object { $_.TargetPath -match 'notepad.exe$'; $_.IconLocation -match '\.ico,0$' }) @($true, $true)
 Check 'a script keeps its icon' ($shell.CreateShortcut("$desk\My script.lnk").IconLocation) ',0'
-Check 'icons stay where they are' ([WinSettings]::IconPlaces()) $before.Live.IconPlaces
+Check 'icons stay where they are' @([WinSettings]::IconPlaces() | Sort-Object) $before.Live.IconPlaces
 Rename-Item "$desk\Notes.lnk" 'Renamed.lnk'; Start-Sleep 1
 Check 'notes' (Invoke-Settings restore) @()
 Rename-Item "$desk\Renamed.lnk" 'Notes.lnk'; Start-Sleep 3
 Save-Screenshot "$Out\7-icons-back.png"
-Check 'pictures are gone' (Get-RolesShown "$Out\7-icons-back.png") @()
+Check 'pictures are gone' @(Get-RolesShown "$Out\7-icons-back.png") @()
 Compare-Snapshot 'after the pack' $before (Get-Snapshot) 'IconPlaces'
 
 Write-Host 'Colours on the screen'

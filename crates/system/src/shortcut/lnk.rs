@@ -51,7 +51,10 @@ pub fn without_ours(now: &[u8], ours: &[u8], before: &[u8]) -> Option<Vec<u8>> {
     now.header[56..60].copy_from_slice(&before.header[56..60]);
     now.set_flags(now.flags() & !HAS_ICON_BLOCK | before.flags() & HAS_ICON_BLOCK);
     now.blocks.retain(|b| signature(b) != Some(ICON_BLOCK));
-    now.blocks.extend(before.blocks.iter().filter(|b| signature(b) == Some(ICON_BLOCK)));
+    // At its old place, so an untouched file is byte for byte the old one.
+    if let Some(at) = before.blocks.iter().position(|b| signature(b) == Some(ICON_BLOCK)) {
+        now.blocks.insert(at.min(now.blocks.len()), before.blocks[at]);
+    }
     Some(now.write())
 }
 
@@ -258,6 +261,8 @@ pub(crate) mod tests {
         let read = Link::read(&ours).unwrap();
         assert_eq!((read.text(ICON).as_deref(), read.number(56), read.flags() & HAS_ICON_BLOCK), (Some(r"C:\Zoë\pack.ico"), 0, 0));
         assert_eq!((read.text(ARGUMENTS).as_deref(), read.app_id().as_deref(), read.blocks.len()), (Some("-x"), Some("Some.App"), 1));
+
+        assert_eq!(without_ours(&ours, &ours, &before).unwrap(), before);
 
         // Windows notes a moved target in the file; only the icon goes back.
         let mut touched = ours.clone();

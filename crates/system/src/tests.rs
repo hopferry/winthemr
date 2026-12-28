@@ -561,6 +561,5 @@ fn shortcuts_can_be_renamed_deleted_and_changed_meanwhile() {
     assert_eq!(pc.get(&shortcut("Songs.url")), Some(&own));
     let mut expected = start.get(&shortcut("Web.lnk")).unwrap().as_bytes().unwrap();
     expected[28] = 42;
-    // The order of the extra blocks does not matter to Windows.
     assert_eq!(pc.get(&shortcut("Web.lnk")).unwrap().as_bytes().unwrap(), expected);
 }
