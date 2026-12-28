@@ -93,9 +93,8 @@ function Get-PixelColor([int]$X, [int]$Y) {
 }
 function Get-PixelBrightness([int]$X, [int]$Y) { [Drawing.Color]::FromArgb([Convert]::ToInt32((Get-PixelColor $X $Y), 16)).GetBrightness() }
 
-# The colours Explorer and Start really draw: the taskbar, the line under the
-# active app, and the open Start menu.
-function Get-ShellColors {
+# The colour of the line under the active app on the taskbar.
+function Get-Underline {
   Add-Type -AssemblyName System.Windows.Forms
   $form = New-Object Windows.Forms.Form -Property @{ Text = 'Probe'; Width = 200; Height = 120; StartPosition = 'Manual'; Location = '20,300'; TopMost = $true }
   $form.Show()
@@ -111,11 +110,15 @@ function Get-ShellColors {
     # Gray is not an accent, and C42B1C with its tint means "wants attention".
     if ($c.GetSaturation() -gt 0.3 -and -not ($c.R -gt 180 -and $c.GetHue() -lt 12)) { $count[$c.Name]++ }
   } }
-  $line = ($count.GetEnumerator() | Sort-Object Value -Descending | Select-Object -First 1).Name
+  "$(($count.GetEnumerator() | Sort-Object Value -Descending | Select-Object -First 1).Name)"
+}
+# The colours Explorer and Start really draw.
+function Get-ShellColors {
+  $line = Get-Underline
   Set-Start $true; Start-Sleep 1
   $start = Get-PixelColor 700 690
   Set-Start $false; Start-Sleep 1
-  [ordered]@{ Taskbar = Get-PixelColor 800 766; Underline = "$line"; Start = $start }
+  [ordered]@{ Taskbar = Get-PixelColor 800 766; Underline = $line; Start = $start }
 }
 
 function Get-Snapshot {

@@ -45,9 +45,9 @@ jobs:
         shell: powershell
         run: ./crates/system/checks/roundtrip.ps1 -Exe target/debug/examples/settings.exe -Out out
       - name: Icon diagnosis
-        if: always() && matrix.os == 'windows-2025'
+        if: always()
         shell: powershell
-        run: ./crates/system/checks/diag.ps1 -Out (Resolve-Path out)
+        run: ./crates/system/checks/diag.ps1 -Out (Resolve-Path out) -Exe target/debug/examples/settings.exe
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "roundtrip-${{ matrix.os }}", path: out }
