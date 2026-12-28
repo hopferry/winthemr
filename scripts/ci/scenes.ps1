@@ -238,11 +238,7 @@ function Test-Cost {
   Engine apply (New-Farm @{ weather = @{ style = 'snow'; count = 90; size = 4; colors = @('#FFFFFF') } }) | Out-Null; Start-Sleep 5
   $row = Measure-Cost 'scene-snow' 15
   Check "with snow: CPU $($row.cpuOfOneCorePercent)% of one core respects the software budget" ($row.cpuOfOneCorePercent -lt 45)
-  $file = Join-Path $env:WINTHEMR_DATA 'cover.ps1'
-  'Add-Type -AssemblyName System.Windows.Forms; $f = New-Object Windows.Forms.Form; $f.WindowState = "Maximized"; $f.BackColor = "White"; [Windows.Forms.Application]::Run($f)' | Set-Content $file
-  $cover = Start-Process pwsh -PassThru -WindowStyle Hidden -ArgumentList '-NoProfile', '-File', $file
-  Start-Sleep 8
-  Check 'the test window really covers the desktop' ([Pic]::Share((Shot 'covered' -AsIs), 0xFFFFFF, 10, 60, 1000, 600) -gt 98)
+  $cover = Start-Cover
   $row = Measure-Cost 'scene-covered' 12
   Check "covered, it stops: CPU $($row.cpuOfPcPercent)%, $($row.framesPerSecond) frames per second" ($row.cpuOfPcPercent -lt 0.5 -and $row.framesPerSecond -lt 1)
   Stop-Process -Id $cover.Id -Force

@@ -61,12 +61,14 @@ public static class Win {
 
 $script:failed = 0
 function Check([string]$What, [bool]$Ok) { if ($Ok) { Write-Host "  ok    $What" } else { Write-Host "::error::$Part`: $What"; $script:failed++ } }
+# Some time after the start, ARM runners open a console that offers to install
+# Linux, in the middle of whatever is tested.
+$null = Start-ThreadJob { while ($true) { Get-Process wsl -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep -Milliseconds 250 } }
 # Runners also show system notices and an open Start menu.
 function Clear-Screen {
   # Closing one notice can open the next.
   1..4 | ForEach-Object { foreach ($h in [Win]::Notices()) { [void][Win]::PostMessage([IntPtr]$h, 0x10, 0, 0) }; Start-Sleep -Milliseconds 400 }
   Clear-Desktop
-  Get-Process wsl -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
   [Win]::Keys(0x1B)
   Hide-Others
 }
@@ -111,4 +113,15 @@ function Measure-Cost([string]$Name, [int]$Seconds) {
   $row | ConvertTo-Json | Set-Content (Join-Path $Out "cost-$Name.json")
   if ($env:GITHUB_STEP_SUMMARY) { "| $Name | $($row.cpuOfPcPercent)% | $($row.cpuOfOneCorePercent)% | $($row.privateMb) MB | $($row.wakeupsPerSecond) | $($row.framesPerSecond) |" | Add-Content $env:GITHUB_STEP_SUMMARY }
   $row
+}
+
+# A white window over the whole desktop. Returns its process once it is there.
+function Start-Cover {
+  $file = Join-Path $env:WINTHEMR_DATA 'cover.ps1'
+  'Add-Type -AssemblyName System.Windows.Forms; $f = New-Object Windows.Forms.Form; $f.WindowState = "Maximized"; $f.BackColor = "White"; [Windows.Forms.Application]::Run($f)' | Set-Content $file
+  $cover = Start-Process pwsh -PassThru -WindowStyle Hidden -ArgumentList '-NoProfile', '-File', $file
+  $share = 0; for ($i = 0; $i -lt 30 -and $share -lt 98; $i++) { Start-Sleep 1; $share = [Pic]::Share((Shot 'covered' -AsIs), 0xFFFFFF, 10, 60, 1000, 600) }
+  Check 'covered: the test window really covers the desktop' ($share -ge 98)
+  Start-Sleep 3
+  $cover
 }

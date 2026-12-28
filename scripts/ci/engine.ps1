@@ -208,11 +208,7 @@ function Test-Cost {
   Check "particles: $($lightRow.framesPerSecond) of 30 frames per second" ($lightRow.framesPerSecond -ge 24)
   Engine apply $moving | Out-Null; Start-Sleep 3
   # A window over everything pauses the animation.
-  $file = Join-Path $env:WINTHEMR_DATA 'cover.ps1'
-  'Add-Type -AssemblyName System.Windows.Forms; $f = New-Object Windows.Forms.Form; $f.WindowState = "Maximized"; $f.BackColor = "White"; [Windows.Forms.Application]::Run($f)' | Set-Content $file
-  $cover = Start-Process pwsh -PassThru -WindowStyle Hidden -ArgumentList '-NoProfile', '-File', $file
-  Start-Sleep 8
-  Check 'covered: the test window really covers the desktop' ([Pic]::Share((Shot 'covered' -AsIs), 0xFFFFFF, 10, 60, 1000, 600) -gt 98)
+  $cover = Start-Cover
   $row = Measure-Cost 'covered' 20
   Check "covered: CPU $($row.cpuOfPcPercent)% is under 0.5%" ($row.cpuOfPcPercent -lt 0.5)
   Stop-Process -Id $cover.Id -Force
