@@ -58,7 +58,7 @@ const TOO_LATE: f64 = 2.0;
 /// Sets may answer each other's signals this many times.
 const HOPS: u32 = 4;
 
-struct Set { rules: Rules, owner: Option<&'static str>, page: Option<String>, wants: BTreeSet<String>, paused: Option<f64> }
+struct Set { rules: Rules, owner: Option<&'static str>, page: Option<String>, wants: BTreeSet<String>, paused: Option<f64>, /** Runaway rules that are in the log already. */ told: BTreeSet<String> }
 
 /// What rules can ask about.
 struct Facts {
@@ -187,7 +187,7 @@ impl Service {
         let id = self.next;
         self.next += 1;
         let seed = (runtime::state::unix_now() as u32).wrapping_mul(2_654_435_761).wrapping_add(id);
-        self.sets.insert(id, Set { rules: Rules::new(rules, state, seed, self.now(), &sources::local_now()), owner, page: None, wants: BTreeSet::new(), paused: None });
+        self.sets.insert(id, Set { rules: Rules::new(rules, state, seed, self.now(), &sources::local_now()), owner, page: None, wants: BTreeSet::new(), paused: None, told: BTreeSet::new() });
         self.demand();
         self.poster.to(NAME, Wake);
         id
@@ -217,7 +217,7 @@ impl Service {
         let theme = self.theme.filter(|t| *t != id).and_then(|t| self.sets.get(&t)).map(|s| s.rules.state().clone());
         let Some(set) = self.sets.get_mut(&id) else { return vec![] };
         let orders = work(&mut set.rules, &Seen { facts: &self.facts, page: set.page.as_deref(), theme: theme.as_ref() });
-        for name in set.rules.take_runaway() { crate::log!("rules: \"{name}\" keeps setting itself off and was held back"); }
+        for name in set.rules.take_runaway().into_iter().filter(|n| set.told.insert(n.clone())) { crate::log!("rules: \"{name}\" keeps setting itself off and was held back"); }
         orders
     }
 
