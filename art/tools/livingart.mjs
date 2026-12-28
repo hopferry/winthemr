@@ -70,6 +70,24 @@ async function lit(sheet, columns, rows, how, { scale = 1, pad = 14, ink = [38, 
   const { data, info } = await sharp({ create: { width: W * columns, height: H * rows, channels: 4, background: '#0000' } }).composite(pieces).raw().toBuffer({ resolveWithObject: true });
   return { d: data, w: info.width, h: info.height };
 }
+/** Things that stand on a table: a dark line where they touch it and a soft shadow to the right. Cells not in `standing` get none. */
+async function stood(sheet, columns, rows, standing, { scale = 1, pad = 30, below = 14, ink = [52, 34, 22], strength = 0.6, reach = 0.16 } = {}) {
+  const cw = sheet.w / columns, ch = sheet.h / rows, w = Math.round(cw * scale), h = Math.round(ch * scale), W = w + pad * 2, H = h + below, png = { raw: { width: sheet.w, height: sheet.h, channels: 4 } }, pieces = [];
+  for (let n = 0; n < columns * rows; n++) {
+    const piece = await sharp(sheet.d, png).extract({ left: Math.round((n % columns) * cw), top: Math.round(Math.floor(n / columns) * ch), width: Math.floor(cw), height: Math.floor(ch) }).resize(w, h, { fit: 'fill' }).raw().toBuffer(), X = (n % columns) * W, Y = Math.floor(n / columns) * H;
+    if (standing.includes(n)) {
+      let left = w, right = 0, foot = 0;
+      for (let y = h - 1; y > 0 && !foot; y--) for (let x = 0; x < w; x++) if (piece[(y * w + x) * 4 + 3] > 120) foot = y;
+      for (let y = foot - Math.round(h * 0.05); y <= foot; y++) for (let x = 0; x < w; x++) if (piece[(y * w + x) * 4 + 3] > 120) { left = Math.min(left, x); right = Math.max(right, x); }
+      const wide = right - left, mid = pad + (left + right) / 2, y = foot - 1, far = Math.min(wide * reach, pad * 0.9);
+      const ellipse = (cx, cy, rx, ry, a, blur) => `<g filter="url(#b${blur})"><ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="rgb(${ink})" fill-opacity="${a}"/></g>`;
+      pieces.push({ input: Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}"><defs>${[2, 6].map((b) => `<filter id="b${b}" x="-50%" y="-200%" width="200%" height="500%"><feGaussianBlur stdDeviation="${b}"/></filter>`).join('')}</defs>${ellipse(mid + far, y - 1, wide / 2 + 6, 8, strength * 0.65, 6)}${ellipse(mid + 1, y, wide / 2 + 1, 3.5, strength, 2)}</svg>`), left: X, top: Y });
+    }
+    pieces.push({ input: await sharp(piece, { raw: { width: w, height: h, channels: 4 } }).png().toBuffer(), left: X + pad, top: Y });
+  }
+  const { data, info } = await sharp({ create: { width: W * columns, height: H * rows, channels: 4, background: '#0000' } }).composite(pieces).raw().toBuffer({ resolveWithObject: true });
+  return { d: data, w: info.width, h: info.height };
+}
 /** Cells of several sheets in one row; each is [sheet, columns, cells], standing on the same line. */
 function row(...parts) {
   const cells = parts.flatMap(([s, columns, list]) => list.map((n) => [s, Math.floor(s.w / columns), n])), w = Math.max(...cells.map((c) => c[1])), h = Math.max(...cells.map((c) => c[0].h)), out = blank(w * cells.length, h);
@@ -161,6 +179,38 @@ const jobs = {
       ring.d.set(v > 0 ? [240, 255, 250] : [4, 60, 76], p); ring.d[p + 3] = Math.min(255, Math.abs(v) * 300 * (1 - t) ** 0.9 * (0.7 + 0.3 * Math.sin(Math.atan2(dy, dx) * 3 + 1)));
     }
     await save(w, 'ring', ring, { colours: 160, dither: 0.6 });
+  },
+  async 'toy-shelf'() {
+    const w = 'toy-shelf', soft = { dither: 0.6, quality: 92 };
+    await save(w, 'robot', await stood(await original(w, 'robot'), 4, 2, [0, 1, 2, 3, 4, 5, 7], { scale: 0.72 }), soft);
+    await save(w, 'jack', await stood(await original(w, 'jack'), 4, 1, [0, 1, 2, 3], { scale: 0.66 }), soft);
+    for (const [name, scale] of [['ball', 0.55], ['heart', 0.45], ['star', 0.45], ['mouse', 0.56], ['rocket', 0.62]]) { const one = await original(w, name); await save(w, name, await stood(row([one, 1, [0, 0]]), 2, 1, [0], { scale }), soft); }
+    // The spinning top: 0 lies on its side, 1-8 spin with a small wobble, 9 and 10 fall, 11 is in the hand.
+    const top = await original(w, 'top'), side = 640, png = { raw: { width: top.w, height: top.h, channels: 4 } }, still = await sharp(top.d, png).png().toBuffer(), cells = [];
+    // Fast paint runs together sideways: each row takes the mean of the rows' colours, with a shine that travels.
+    const fast = (phase) => {
+      const out = Buffer.from(top.d);
+      for (let y = Math.round(top.h * 0.3); y < top.h * 0.93; y++) {
+        const at = (x) => (y * top.w + x) * 4; let from = -1, to = 0; const sum = [0, 0, 0]; let n = 0;
+        for (let x = 0; x < top.w; x++) if (top.d[at(x) + 3] > 200) { if (from < 0) from = x; to = x; for (let c = 0; c < 3; c++) sum[c] += top.d[at(x) + c]; n++; }
+        if (n < 8) continue;
+        for (let x = from; x <= to; x++) { const u = (x - from) / (to - from), round = 0.6 + 0.62 * Math.sin(Math.PI * Math.min(1, u * 1.12 + 0.02)) + 0.05 * Math.sin(u * 9 + phase); for (let c = 0; c < 3; c++) out[at(x) + c] = Math.max(0, Math.min(255, Math.round((sum[c] / n) * 0.8 * round + top.d[at(x) + c] * 0.16))); }
+      }
+      return sharp(out, png).png().toBuffer();
+    };
+    const lean = async (picture, degrees) => {
+      // Turned around its tip, which stays in the lower middle of the cell; one on its side rests on its rim.
+      const turned = await sharp({ create: { width: 1400, height: 1400, channels: 4, background: '#0000' } }).composite([{ input: picture, left: 700 - (top.w >> 1), top: 700 - top.h + 4 }]).png().toBuffer();
+      const r = await sharp(turned).rotate(degrees, { background: '#0000' }).png().toBuffer(), m = await sharp(r).metadata();
+      const whole = await sharp(r).extract({ left: (m.width >> 1) - side / 2, top: (m.height >> 1) - side + 110, width: side, height: side }).raw().toBuffer();
+      let foot = 0; for (let y = side - 1; y > 0 && !foot; y--) for (let x = 0; x < side; x++) if (whole[(y * side + x) * 4 + 3] > 120) { foot = y; break; }
+      const out = blank(side, side); paste(out, { d: whole, w: side, h: side }, [0, 0, side, side], [0, side - 1 - foot]); return out;
+    };
+    cells.push(await lean(still, 64));
+    for (let n = 0; n < 8; n++) cells.push(await lean(await fast(n * 0.8), Math.round(Math.sin((n / 8) * Math.PI * 2) * 30) / 10));
+    cells.push(await lean(await fast(2), 18), await lean(await fast(4), 42), await lean(still, 0));
+    const all = blank(side * 12, side); cells.forEach((c, n) => paste(all, c, [0, 0, side, side], [n * side, 0]));
+    await save(w, 'top', await stood(all, 12, 1, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10], { scale: 0.5, pad: 6 }), soft);
   },
 };
 for (const name of process.argv.length > 2 ? process.argv.slice(2) : Object.keys(jobs)) await jobs[name]();

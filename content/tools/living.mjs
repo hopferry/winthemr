@@ -155,6 +155,47 @@ const tide = {
   ],
 };
 
+// ---- Toy Shelf: wood, tin and felt; everything stands on the table --------
+const TS = 'toy-shelf', SPOT = 1010;
+/** Two cells: standing with its shadow, and in the hand. */
+const toy = (name) => sheet(TS, name, 2, 1, { idle: [[0], 1], held: [[1], 1] });
+const lifted = (bounce, more) => ({ grab: { zone: 'table', gravity: true, throw: true, bounce, remember: true, ...more }, hover: { scale: 1 } });
+const spin = Array.from({ length: 14 }, () => [1, 2, 3, 4, 5, 6, 7, 8]).flat();
+const shelf = {
+  background: picture(TS, 'shelf'), state: { stacked: 1, block: 1 },
+  zones: [zone('table', [320, 888], [1870, 888], [1880, 946], [300, 946]), zone('block-spot', [SPOT - 90, 800], [SPOT + 90, 800], [SPOT + 90, 950], [SPOT - 90, 950])],
+  light: [['06:00', '#1C234A80'], ['07:30', '#FFC08A18'], ['09:00', '#FFFFFF00'], ['16:30', '#FFD9A000'], ['18:30', '#FF9A5030'], ['20:00', '#3A2E5A60'], ['21:30', '#1C234A80']].map(([at, color]) => ({ at, color })),
+  actors: [
+    actor('jack', [570, 902, 280, 245], sheet(TS, 'jack', 4, 1, { idle: [[0], 1], crank: [[0, 1, 0, 1, 0, 0, 1, 0, 0], 6, { repeat: false, then: 'pop' }], pop: [[2, 3, 2, 3, 2, 3, 2, 2, 2, 3, 2, 2, 2, 2, 2, 2, 1, 0], 5, once], peek: [[1, 1, 1, 1, 0], 1.6, once], held: [[0], 1] }), { tags: ['toy'], ...lifted(0.1) }),
+    actor('heart', [SPOT, 904, 173, 136], toy('heart'), { tags: ['toy', 'block'], ...lifted(0.15) }),
+    actor('star', [SPOT + 5, 797, 172, 128], toy('star'), { z: 905, tags: ['toy', 'block'], ...lifted(0.15) }),
+    actor('rocket', [1318, 902, 185, 237], toy('rocket'), { tags: ['toy'], ...lifted(0.1) }),
+    actor('top', [1700, 922, 332, 334], sheet(TS, 'top', 12, 1, { idle: [[0], 1], held: [[11], 1], wind: [[10, 9], 7, { repeat: false, then: 'spin' }], spin: [spin, 15, { repeat: false, then: 'fall' }], fall: [[9, 1, 5, 9, 10, 10, 0], 9, once] }), { tags: ['toy'], ...lifted(0.1) }),
+    actor('ball', [1470, 916, 217, 171], toy('ball'), { tags: ['toy'], ...lifted(0.68) }),
+    actor('mouse', [800, 938, 275, 175], toy('mouse'), { tags: ['toy'], ...lifted(0.1) }),
+    actor('robot', [1180, 944, 301, 252], sheet(TS, 'robot', 4, 2, { idle: [[4], 1], walk: [[0, 1, 2, 3], 5], held: [[6], 1], land: [[7, 7, 7, 7, 4], 2.4, { repeat: false }], wave: [[5, 4, 5, 4, 5, 4], 4, once] }), { tags: ['toy'], ...lifted(0.12) }),
+  ],
+  rules: [
+    rule('The jack-in-the-box', clicked('jack'), [sound('typewriter/click-1', 0.35, 0), sound('typewriter/click-2', 0.35, 0.35), sound('typewriter/click-3', 0.35, 0.7), sound('typewriter/click-1', 0.35, 1.05), play('jack', 'crank'), sound('toy/boing', 0.45, 1.5), sound('animals/bird-1 animals/bird-2', 0.3, 1.9)], { cooldown: 5.5 }),
+    rule('Somebody peeks out', every(700, 900), [play('jack', 'peek')]),
+    rule('The top spins', clicked('top'), [play('top', 'wind'), sound('toy/pop', 0.35), sound('wood/drop', 0.25, 8.6)], { cooldown: 8 }),
+    // It only turns the key; how far it walks depends on where it stands.
+    rule('The robot is wound up', [clicked('robot'), every(420, 400)], [play('robot', 'wave'), sound('typewriter/carriage', 0.25), go('robot', 760, 944, 7.5, 1.6), go('robot', 1180, 944, 7.5, 9.8), play('robot', 'wave', 17.5)], { cooldown: 19 }),
+    rule('The mouse is wound up', clicked('mouse'), [sound('typewriter/carriage', 0.25), go('mouse', 1560, 940, 2.6, 0.4, 'smooth'), go('mouse', 800, 938, 3, 3.6, 'smooth')], { cooldown: 7 }),
+    rule('Lift-off', clicked('rocket'), [...[2, -2, 2, -2, 0].map((d, i) => tween('rocket', 'rotation', d, 0.1, i * 0.1)), burst('rocket', 'dust', 0.4, ['#F2E8D8', '#D8CBB8']), burst('rocket', 'sparks', 0.45, ['#FFC04A', '#FF7A3A']), sound('toy/pop', 0.4, 0.45), tween('rocket', 'y', -40, 1.5, 0.5), tween('rocket', 'y', 902, 2.4, 5), burst('rocket', 'dust', 7.2, ['#F2E8D8', '#D8CBB8']), sound('wood/drop', 0.35, 7.3)], { cooldown: 8 }),
+    rule('The ball hops', clicked('ball'), [tween('ball', 'height', 150, 0.12), tween('ball', 'height', 171, 0.5, 0.12, 'spring'), sound('felt/click-1 felt/click-2', 0.5)], { cooldown: 0.6 }),
+    // The star stands on the heart, until somebody lifts one of them or the ball hits it.
+    rule('The star is taken', { type: 'grabbed', actor: 'star' }, [set('stacked', 0), tween('star', 'rotation', 0, 0.2)]),
+    rule('The star falls', { type: 'grabbed', actor: 'heart' }, [set('stacked', 0), go('star', SPOT + 5, 892, 0.35, 0, 'bounce'), sound('wood/drop', 0.4, 0.25)], { onlyIf: [is('state.stacked', 1)] }),
+    rule('The heart has left its place', { type: 'grabbed', actor: 'heart' }, [set('block', 0)]),
+    rule('The heart is back', { type: 'dropped', actor: 'heart', on: 'block-spot' }, [go('heart', SPOT, 904, 0.25, 0.4, 'smooth'), set('block', 1, 0.7)]),
+    rule('Star on heart', { type: 'dropped', actor: 'star', on: 'heart' }, [go('star', SPOT + 5, 797, 0.22, 0, 'smooth'), sound('wood/knock', 0.4, 0.2), set('stacked', 1, 0.2)], { onlyIf: [is('state.block', 1)] }),
+    rule('Knocked over', meets('ball', 'star'), [set('stacked', 0), tween('star', 'rotation', 90, 0.45), go('star', SPOT + 165, 926, 0.55, 0, 'bounce'), sound('wood/knock', 0.45), sound('wood/drop', 0.4, 0.4)], { onlyIf: [is('state.stacked', 1)] }),
+    rule('Toys knock together', [meets('ball', 'toy'), meets('mouse', 'toy')], [sound('wood/knock felt/drop', 0.25)], { cooldown: 1.2 }),
+    rule('Down on the table', { type: 'landed', actor: 'toy' }, [sound('wood/drop toy/drop', 0.3)], { cooldown: 0.2 }),
+  ],
+};
+
 const JERSEY = 'Jersey 15';
 /** Pixel type with a hard shadow, as in old games. */
 const raised = (box, value, font, more) => [text(box, value, font, '#FFFFFF', { shadow: { color: '#16417F', blur: 0, x: 4, y: 4 }, ...more })];
@@ -171,6 +212,12 @@ const WORLDS = [
     widgets: [],
     taskbar: tinted('#E9E3DAF2'), mouse: { cursors: { builtin: 'bubble', fill: '#EAF8F7', outline: '#1F5C66' } }, windows: { accent: '$accent2', darkApps: false, darkSystem: false, transparency: true }, sounds: pack('water', 'soft'), lockScreen: 'beach',
     terminal: terminal('#F3EFE9', '#2E3A40', '#C8503C', '#CFE0DE', '2E3A40 A93F2E 4B7048 85651E 34688C 86547A 1F7070 5F6664 5C625F B8472F 4F764B 86661F 3B7096 8C597F 22767A 2E3A40') },
+
+  { meta: [TS, 'Toy Shelf', 'Wind up the robot, launch the rocket, knock over the blocks.', 'light craft cute interactive'],
+    palette: { accent: '#D9473A', accent2: '#E3B23C', bg: '#4B6B69', surface: '#5C7E7B', text: '#FBF4E6', muted: '#D5E0D8' }, scene: shelf,
+    widgets: [{ id: 'clock', name: 'Clock', width: 420, height: 210, anchor: 'topLeft', x: 330, y: 92, clickThrough: true, layers: [text([0, 0, 420, 140], '{time:H:mm}', ['Londrina Solid', 136, 400], '$text', { shadow: { color: '#1E343380', blur: 5, x: 3, y: 5 } }), text([4, 142, 416, 52], '{date:dddd d MMMM}', ['Londrina Solid', 38, 300], '$text', { shadow: { color: '#1E343380', blur: 3, x: 2, y: 3 } })] }],
+    taskbar: tinted('#304B4AF2'), mouse: { cursors: { builtin: 'paws', fill: '#FBF4E6', outline: '#6B3A2E' } }, windows: { accent: '#C23A2E', darkApps: false, darkSystem: true, transparency: true }, sounds: pack('toy', 'wood'), lockScreen: 'shelf',
+    terminal: terminal('#263C3B', '#F6EFE2', '#E3B23C', '#4B6B69', '35504E F08A7C A3C98A E8C15A 93BFE0 D9A3C0 8FCBC4 DDE3D8 7E9C98 FFA698 BBDBA4 F5D682 B2D3EE EABDD3 ABDDD7 FFFDF6') },
 ];
 
 for (const { meta: [id, name, description, tags], scene, lockScreen, ...rest } of WORLDS) {

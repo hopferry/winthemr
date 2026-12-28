@@ -44,6 +44,7 @@ tide-pool() {
   local i=7; for n in starfish scallop whelk urchin glass; do $P sprites $r/life/out.png $o/$n.png 4x3 --only $((i++)) --cols 1 --height 180; done
   $P sprites $r/fish/out.png $o/goby.png 4x2 --only 0,1,2,3 --cols 4 --middle --despill --height 110
   $P sprites $r/fish/out.png $o/blenny.png 4x2 --only 4,5,6,7 --cols 4 --middle --despill --height 110
+  living tide-pool
 }
 
 toy-shelf() {
@@ -52,7 +53,8 @@ toy-shelf() {
   $P photo $r/bg/out.png $o/shelf.jpg 2560x1440
   $P sprites $r/robot/out.png $o/robot.png 4x3 --only 0,1,2,3,4,5,6,7 --cols 4 --height 330
   $P sprites $r/robot/out.png $o/jack.png 4x3 --only 8,9,10,11 --cols 4 --height 350
-  local i=0; for n in mouse duck rocket elephant ball star top bear heart; do $P sprites $r/toys/out.png $o/$n.png 3x3 --only $((i++)) --cols 1; done
+  for n in mouse:0 rocket:2 ball:4 star:5 top:6 heart:8; do $P sprites $r/toys/out.png $o/${n%:*}.png 3x3 --only ${n#*:} --cols 1; done
+  living toy-shelf
 }
 
 grand-hotel() {

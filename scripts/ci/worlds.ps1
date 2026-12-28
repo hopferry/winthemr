@@ -13,6 +13,7 @@ Add-Type -AssemblyName System.Windows.Forms
 $hands = @{
   'pocket-harbour' = @(@(0.283, 0.86, 0.32, 0.55), @(0.371, 0.90, 0.371, 0.90), @(0.69, 0.87, 0.69, 0.87))
   'tide-pool' = @(@(0.68, 0.40, 0.68, 0.40), @(0.31, 0.585, 0.24, 0.50), @(0.766, 0.55, 0.766, 0.55))
+  'toy-shelf' = @(@(0.297, 0.79, 0.297, 0.79), @(0.766, 0.77, 0.62, 0.60), @(0.90, 0.79, 0.90, 0.79))
 }
 function Small([string]$Name, [int]$Wide = 1100) {
   Save-Screenshot (Join-Path $Out 'full.png')
@@ -25,6 +26,8 @@ function Resize([int]$W, [int]$H) { try { Set-DisplayResolution -Width $W -Heigh
 $desk = [Environment]::GetFolderPath('Desktop')
 foreach ($n in 'Holiday plans.txt', 'Budget.xlsx', 'Recipes.docx', 'Photo.png') { Set-Content (Join-Path $desk $n) 'x' }
 New-Item -ItemType Directory -Force (Join-Path $desk 'Work') | Out-Null
+# Otherwise the host sets the clock right again at once.
+Stop-Service vmictimesync, w32time -Force -ErrorAction SilentlyContinue
 $clock = [Diagnostics.Stopwatch]::StartNew(); $began = Get-Date
 function Set-Hour([string]$At) { Set-Date ([datetime]::Today.Add([timespan]$At)) | Out-Null }
 Clear-Screen
@@ -38,8 +41,8 @@ foreach ($id in $Worlds -split '[, ]+') {
   Check "$id is on screen" ([Pic]::Colors($a) -gt 300)
   Check "$id moves" ([Pic]::Diff($a, $b) -gt 0.01)
   $n = 0
-  foreach ($h in $hands[$id]) {
-    $n++; $x0 = $h[0] * $W; $y0 = $h[1] * $H; $x1 = $h[2] * $W; $y1 = $h[3] * $H
+  foreach ($move in $hands[$id]) {
+    $n++; $x0 = $move[0] * $W; $y0 = $move[1] * $H; $x1 = $move[2] * $W; $y1 = $move[3] * $H
     [Win]::Move([int]($x0 - 30), [int]($y0 - 10)); [Win]::Move([int]$x0, [int]$y0); Start-Sleep -Milliseconds 350; [Win]::Mouse(2)
     if ($x0 -ne $x1 -or $y0 -ne $y1) { 1..12 | ForEach-Object { [Win]::Move([int]($x0 + ($x1 - $x0) * $_ / 12), [int]($y0 + ($y1 - $y0) * $_ / 12)) }; Start-Sleep -Milliseconds 300; Small "$id-hand-$n-held" }
     [Win]::Mouse(4); Start-Sleep -Milliseconds 700; Small "$id-hand-$n"; Start-Sleep 2
