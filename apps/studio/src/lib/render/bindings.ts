@@ -48,7 +48,7 @@ export function kindOf(source: string): Kind | null {
   let m;
   if (/^prop\.[\p{L}\p{N}_-]+$/u.test(source)) return 'Any';
   if ((m = /^disk\.[a-z]\.(percent|used|free|total)$/i.exec(source))) return byName.get(`disk.${m[1]}`)!;
-  if ((m = /^weather\.day[1-5]\.(high|low|rain|icon|text|date)$/.exec(source))) return { high: 'Number', low: 'Number', rain: 'Number', icon: 'Text', text: 'Text', date: 'Time' }[m[1]] as Kind;
+  if ((m = /^weather\.day[1-5]\.(high|low|rain|icon|kind|text|date)$/.exec(source))) return { high: 'Number', low: 'Number', rain: 'Number', icon: 'Text', kind: 'Text', text: 'Text', date: 'Time' }[m[1]] as Kind;
   return null;
 }
 

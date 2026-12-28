@@ -1,0 +1,17 @@
+{
+ "id": "matches",
+ "name": "Matches",
+ "category": "system",
+ "description": "Ten matches; one burns down for every tenth of the battery.",
+ "widget": {
+  "id": "matches",
+  "name": "Matches",
+  "width": 271,
+  "height": 192,
+  "layers": [
+   {"x": 5, "y": 2, "width": 260, "height": 151, "shadow": {"color": "#0000004D", "blur": 5, "x": 1, "y": 3}, "content": {"type": "image", "asset": "builtin:image/widget/matches-burnt", "fit": "cover", "radius": 0}, "visible": "{battery.present}"},
+   {"x": 5, "y": 2, "width": 260, "height": 151, "reveal": {"value": "{battery.percent}", "side": "left", "steps": 10}, "content": {"type": "image", "asset": "builtin:image/widget/matches", "fit": "cover", "radius": 0}, "visible": "{battery.present}"},
+   {"x": 0, "y": 160, "width": 270, "height": 30, "content": {"type": "text", "text": "{battery.percent:0}%{battery.charging:, charging/}", "style": {"font": "Averia Serif Libre", "size": 20, "weight": 400, "italic": false, "fill": {"type": "solid", "color": "$text"}, "align": "center", "valign": "middle", "letterSpacing": 0, "glow": 0}}, "visible": "{battery.present}"}
+  ]
+ }
+}

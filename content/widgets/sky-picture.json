@@ -1,0 +1,20 @@
+{
+ "id": "sky-picture",
+ "name": "Sky Picture",
+ "category": "weather",
+ "description": "The same hill in every weather, painted small.",
+ "widget": {
+  "id": "sky-picture",
+  "name": "Sky Picture",
+  "props": {
+   "city": "London"
+  },
+  "width": 438,
+  "height": 197,
+  "layers": [
+   {"x": 18, "y": 10, "width": 150, "height": 161, "shadow": {"color": "#00000052", "blur": 18, "x": 0, "y": 8}, "content": {"type": "image", "asset": "builtin:image/sky/{weather.kind|partly}", "fit": "contain", "radius": 0}},
+   {"x": 194, "y": 24, "width": 244, "height": 82, "content": {"type": "text", "text": "{weather.temp:0}°", "style": {"font": "Averia Serif Libre", "size": 74, "weight": 300, "italic": false, "fill": {"type": "solid", "color": "$text"}, "align": "left", "valign": "middle", "letterSpacing": 0, "glow": 0}}},
+   {"x": 198, "y": 106, "width": 240, "height": 52, "content": {"type": "text", "text": "{weather.text|Weather}\n{weather.city|Your city}", "style": {"font": "Averia Serif Libre", "size": 19, "weight": 400, "italic": false, "fill": {"type": "solid", "color": "$text"}, "align": "left", "valign": "top", "letterSpacing": 0, "glow": 0}}}
+  ]
+ }
+}

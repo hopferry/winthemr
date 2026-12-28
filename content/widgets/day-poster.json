@@ -1,0 +1,17 @@
+{
+ "id": "day-poster",
+ "name": "Day Poster",
+ "category": "clock",
+ "description": "The weekday, painted fat and happy.",
+ "widget": {
+  "id": "day-poster",
+  "name": "Day Poster",
+  "rotation": -4,
+  "width": 600,
+  "height": 190,
+  "layers": [
+   {"x": 0, "y": 0, "width": 600, "height": 126, "content": {"type": "text", "text": "{date:dddd}", "style": {"font": "Shrikhand", "size": 100, "weight": 400, "italic": false, "fill": {"type": "solid", "color": "$accent2"}, "align": "left", "valign": "middle", "letterSpacing": 0, "glow": 0}}},
+   {"x": 6, "y": 126, "width": 594, "height": 52, "content": {"type": "text", "text": "{date:d MMMM}, {time:H:mm}", "style": {"font": "Shrikhand", "size": 34, "weight": 400, "italic": false, "fill": {"type": "solid", "color": "$text"}, "align": "left", "valign": "middle", "letterSpacing": 0, "glow": 0}}}
+  ]
+ }
+}

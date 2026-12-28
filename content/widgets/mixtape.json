@@ -1,0 +1,21 @@
+{
+ "id": "mixtape",
+ "name": "Mixtape",
+ "category": "media",
+ "description": "The song is written on the label, and the reels turn while it plays.",
+ "widget": {
+  "id": "mixtape",
+  "name": "Mixtape",
+  "width": 416,
+  "height": 274,
+  "layers": [
+   {"x": 18, "y": 10, "width": 380, "height": 238, "shadow": {"color": "#00000052", "blur": 18, "x": 0, "y": 8}, "onClick": {"type": "media", "command": "playPause"}, "content": {"type": "image", "asset": "builtin:image/widget/cassette", "fit": "cover", "radius": 0}, "visible": "{media.present}"},
+   {"x": 104.2, "y": 95, "width": 48, "height": 48, "visible": "{media.playing}", "animation": {"kind": "spin", "seconds": 5, "amount": -1, "when": "always"}, "content": {"type": "image", "asset": "builtin:image/widget/reel", "fit": "contain", "radius": 0}},
+   {"x": 104.2, "y": 95, "width": 48, "height": 48, "visible": "{!media.playing}", "content": {"type": "image", "asset": "builtin:image/widget/reel", "fit": "contain", "radius": 0}},
+   {"x": 266, "y": 95, "width": 48, "height": 48, "visible": "{media.playing}", "animation": {"kind": "spin", "seconds": 5, "amount": -1, "when": "always"}, "content": {"type": "image", "asset": "builtin:image/widget/reel", "fit": "contain", "radius": 0}},
+   {"x": 266, "y": 95, "width": 48, "height": 48, "visible": "{!media.playing}", "content": {"type": "image", "asset": "builtin:image/widget/reel", "fit": "contain", "radius": 0}},
+   {"x": 50, "y": 35, "width": 316, "height": 32, "content": {"type": "text", "text": "{media.title}", "style": {"font": "Mynerve", "size": 25, "weight": 400, "italic": false, "fill": {"type": "solid", "color": "#27303F"}, "align": "left", "valign": "middle", "letterSpacing": 0, "glow": 0}}, "visible": "{media.present}"},
+   {"x": 50, "y": 63, "width": 316, "height": 22, "content": {"type": "text", "text": "{media.artist}", "style": {"font": "Mynerve", "size": 16, "weight": 400, "italic": false, "fill": {"type": "solid", "color": "#27303F"}, "align": "left", "valign": "middle", "letterSpacing": 0, "glow": 0}}, "visible": "{media.present}"}
+  ]
+ }
+}

@@ -1,0 +1,15 @@
+{
+ "id": "quiet-status",
+ "name": "Quiet Status",
+ "category": "system",
+ "description": "What the PC is doing, in a sentence.",
+ "widget": {
+  "id": "quiet-status",
+  "name": "Quiet Status",
+  "width": 520,
+  "height": 60,
+  "layers": [
+   {"x": 0, "y": 0, "width": 520, "height": 60, "content": {"type": "text", "text": "Processor at {cpu.percent:0}%, memory at {ram.percent:0}%.\n{disk.free:size} free.", "style": {"font": "Averia Serif Libre", "size": 21, "weight": 400, "italic": false, "fill": {"type": "solid", "color": "$text"}, "align": "left", "valign": "top", "letterSpacing": 0, "glow": 0}}}
+  ]
+ }
+}

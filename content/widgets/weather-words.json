@@ -1,0 +1,18 @@
+{
+ "id": "weather-words",
+ "name": "Weather in Words",
+ "category": "weather",
+ "description": "One plain sentence about the sky.",
+ "widget": {
+  "id": "weather-words",
+  "name": "Weather in Words",
+  "props": {
+   "city": "London"
+  },
+  "width": 470,
+  "height": 128,
+  "layers": [
+   {"x": 0, "y": 0, "width": 470, "height": 128, "content": {"type": "text", "text": "{weather.temp:0}° and {weather.text:lower|calm} in {weather.city|your city}.", "style": {"font": "Averia Serif Libre", "size": 42, "weight": 300, "italic": false, "fill": {"type": "solid", "color": "$text"}, "align": "left", "valign": "top", "letterSpacing": 0, "glow": 0, "lineHeight": 1.24}}}
+  ]
+ }
+}

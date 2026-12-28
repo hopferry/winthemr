@@ -1,0 +1,18 @@
+{
+ "id": "day-block",
+ "name": "Day Block",
+ "category": "clock",
+ "description": "A tear-off calendar that turns its own page at midnight.",
+ "widget": {
+  "id": "day-block",
+  "name": "Day Block",
+  "width": 251,
+  "height": 272,
+  "layers": [
+   {"x": 18, "y": 10, "width": 215, "height": 236, "shadow": {"color": "#00000052", "blur": 18, "x": 0, "y": 8}, "content": {"type": "image", "asset": "builtin:image/widget/day-block", "fit": "cover", "radius": 0}},
+   {"x": 28, "y": 74, "width": 195, "height": 26, "content": {"type": "text", "text": "{date:dddd}", "style": {"font": "Zilla Slab", "size": 19, "weight": 500, "italic": false, "fill": {"type": "solid", "color": "#2B2C2E"}, "align": "center", "valign": "middle", "letterSpacing": 0, "glow": 0}}},
+   {"x": 28, "y": 92, "width": 195, "height": 106, "content": {"type": "text", "text": "{date:d}", "style": {"font": "Zilla Slab", "size": 100, "weight": 700, "italic": false, "fill": {"type": "solid", "color": "#B23A2A"}, "align": "center", "valign": "middle", "letterSpacing": 0, "glow": 0}}},
+   {"x": 28, "y": 192, "width": 172, "height": 28, "content": {"type": "text", "text": "{date:MMMM}", "style": {"font": "Zilla Slab", "size": 19, "weight": 500, "italic": false, "fill": {"type": "solid", "color": "#2B2C2E"}, "align": "center", "valign": "middle", "letterSpacing": 0, "glow": 0}}}
+  ]
+ }
+}

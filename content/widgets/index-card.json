@@ -1,0 +1,20 @@
+{
+ "id": "index-card",
+ "name": "Index Card",
+ "category": "productivity",
+ "description": "Typed lines on a ruled card.",
+ "widget": {
+  "id": "index-card",
+  "name": "Index Card",
+  "props": {
+   "title": "To do"
+  },
+  "width": 386,
+  "height": 246,
+  "layers": [
+   {"x": 18, "y": 10, "width": 350, "height": 210, "shadow": {"color": "#00000052", "blur": 18, "x": 0, "y": 8}, "content": {"type": "image", "asset": "builtin:image/widget/index-card", "fit": "cover", "radius": 0}},
+   {"x": 38, "y": 18, "width": 310, "height": 28, "content": {"type": "text", "text": "{prop.title}", "style": {"font": "Cutive Mono", "size": 17, "weight": 400, "italic": false, "fill": {"type": "solid", "color": "#2B2C2E"}, "align": "left", "valign": "middle", "letterSpacing": 0, "glow": 0}}},
+   {"x": 38, "y": 48, "width": 312, "height": 152, "id": "note", "content": {"type": "note", "placeholder": "Click to write", "style": {"font": "Cutive Mono", "size": 14.5, "weight": 400, "fill": {"type": "solid", "color": "#2B2C2E"}, "valign": "top", "lineHeight": 1.293}}}
+  ]
+ }
+}

@@ -1,0 +1,16 @@
+{
+ "id": "tall-time",
+ "name": "Tall Time",
+ "category": "clock",
+ "description": "Tall, narrow figures that hold their place.",
+ "widget": {
+  "id": "tall-time",
+  "name": "Tall Time",
+  "width": 470,
+  "height": 316,
+  "layers": [
+   {"x": 0, "y": 0, "width": 470, "height": 262, "content": {"type": "text", "text": "{time:HH:mm}", "style": {"font": "Antonio", "size": 214, "weight": 200, "italic": false, "fill": {"type": "solid", "color": "$text"}, "align": "left", "valign": "middle", "letterSpacing": 0, "glow": 0}}},
+   {"x": 6, "y": 268, "width": 464, "height": 40, "content": {"type": "text", "text": "{date:dddd d MMMM}", "style": {"font": "Antonio", "size": 27, "weight": 300, "italic": false, "fill": {"type": "solid", "color": "$text"}, "align": "left", "valign": "middle", "letterSpacing": 0, "glow": 0}}}
+  ]
+ }
+}

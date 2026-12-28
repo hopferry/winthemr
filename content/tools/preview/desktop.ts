@@ -18,7 +18,7 @@ export async function paint(job: Job): Promise<HTMLCanvasElement> {
   Object.assign(p, { theme: completeTheme(job.theme).value, playing: false, w: job.width, h: job.height, shaderWidth: job.width * job.scale, show: { ...SHOW_ALL, mouse: false, ...job.show }, mouse: job.mouse ?? null });
   p.resize(job.width * job.scale, job.height * job.scale);
   // Pictures arrive while painting, so paint until nothing new can turn up.
-  for (let i = 0; i < 4; i++) { p.changed(true); p.tick(performance.now() / 1000); await pause(60); }
+  for (let i = 0; i < 8; i++) { p.changed(true); p.tick(performance.now() / 1000); await pause(60); }
   p.destroy();
   return canvas;
 }

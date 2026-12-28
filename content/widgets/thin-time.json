@@ -1,0 +1,16 @@
+{
+ "id": "thin-time",
+ "name": "Thin Time",
+ "category": "clock",
+ "description": "The time in the lightest Windows type, with the day below.",
+ "widget": {
+  "id": "thin-time",
+  "name": "Thin Time",
+  "width": 560,
+  "height": 196,
+  "layers": [
+   {"x": 0, "y": 0, "width": 560, "height": 146, "content": {"type": "text", "text": "{time:HH:mm}", "style": {"font": "Segoe UI Variable Display", "size": 132, "weight": 200, "italic": false, "fill": {"type": "solid", "color": "$text"}, "align": "center", "valign": "middle", "letterSpacing": -4, "glow": 0}}},
+   {"x": 0, "y": 148, "width": 560, "height": 36, "content": {"type": "text", "text": "{date:dddd, d MMMM}", "style": {"font": "Segoe UI Variable Display", "size": 24, "weight": 400, "italic": false, "fill": {"type": "solid", "color": "$text"}, "align": "center", "valign": "middle", "letterSpacing": 0, "glow": 0}}}
+  ]
+ }
+}

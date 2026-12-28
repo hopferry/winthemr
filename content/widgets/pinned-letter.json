@@ -1,0 +1,17 @@
+{
+ "id": "pinned-letter",
+ "name": "Pinned Letter",
+ "category": "productivity",
+ "description": "A sheet of laid paper for a few lines by hand.",
+ "widget": {
+  "id": "pinned-letter",
+  "name": "Pinned Letter",
+  "rotation": -1.5,
+  "width": 266,
+  "height": 329,
+  "layers": [
+   {"x": 18, "y": 10, "width": 230, "height": 293, "shadow": {"color": "#00000052", "blur": 18, "x": 0, "y": 8}, "content": {"type": "image", "asset": "builtin:image/widget/letter", "fit": "cover", "radius": 0}},
+   {"x": 44, "y": 46, "width": 184, "height": 238, "id": "note", "content": {"type": "note", "placeholder": "Click to write", "style": {"font": "Mynerve", "size": 19, "weight": 400, "fill": {"type": "solid", "color": "#27303F"}, "valign": "top"}}}
+  ]
+ }
+}

@@ -6,7 +6,9 @@
 //       Cuts out a sheet of frames and puts every frame on one ground line.
 //       --height 160   longest frame height in pixels (default: as painted)
 //       --pixels 7     pixel art: size of one art pixel in the raw picture
+//       --middle       line frames up by their middle (seen from above), --top by their top
 //       --free         keep each frame's height in its cell (birds in flight)
+//       --despill      art without violet: take the last tint of the key off (works for every cut)
 //       --only 0,1,4   keep these frames   --cols 4   columns in the result
 //   node art/tools/process.mjs cut     <in.png> <out.png> [--height n] [--keep-size]
 //       One object, or a full-size layer with holes, on a flat colour.
@@ -14,8 +16,12 @@
 //       Painted background: crop to shape, take off a colour wash, save.
 //   node art/tools/process.mjs snap    <in.png> <out.png> <columns>x<rows> [--colors 64]
 //       Pixel art background: one art pixel becomes one real pixel.
-//   node art/tools/process.mjs strip   <in.png> <out.png> [--blend 160] [--height n]
+//   node art/tools/process.mjs strip   <in.png> <out.png> [--blend 160] [--width n] [--opaque]
 //       Makes a layer repeat sideways without a seam.
+//   node art/tools/process.mjs lift    <in> <out.png> <polygon...> [--box x,y,w,h]
+//       Takes the foreground of a finished picture as a layer of its own.
+//   node art/tools/process.mjs pitch   <files...>
+//       Measures the size of one art pixel, for --pixels.
 //   node art/tools/process.mjs contact <out.png> <size> <background> <files...>
 //       Shows icons small, side by side, for checking.
 import sharp from 'sharp';
@@ -32,12 +38,13 @@ const pair = (text) => text.split('x').map(Number);
 const png = { compressionLevel: 9, effort: 10 };
 const ensure = (file) => mkdirSync(dirname(file), { recursive: true });
 
-async function load(file) {
-  const { data, info } = await sharp(file).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+export async function load(file) {
+  // --region x,y,w,h: only this part of the raw picture
+  const { data, info } = await (flags.region ? sharp(file).extract(Object.fromEntries(String(flags.region).split(',').map((n, i) => [['left', 'top', 'width', 'height'][i], +n]))) : sharp(file)).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
   return { d: data, w: info.width, h: info.height };
 }
-const image = ({ d, w, h }) => sharp(d, { raw: { width: w, height: h, channels: 4 } });
-const blank = (w, h) => ({ d: Buffer.alloc(w * h * 4), w, h });
+export const image = ({ d, w, h }) => sharp(d, { raw: { width: w, height: h, channels: 4 } });
+export const blank = (w, h) => ({ d: Buffer.alloc(w * h * 4), w, h });
 
 /** The flat colour is whatever most of the outer edge is painted in. */
 function keyOf({ d, w, h }) {
@@ -53,7 +60,7 @@ function keyOf({ d, w, h }) {
  * Cuts the flat colour out. Edge pixels are a mix of paint and key colour: the
  * nearest clean paint tells how much of each, so no coloured fringe is left.
  */
-function cutout(img, key = keyOf(img), { near = 70, far = 170, reach = 5 } = {}) {
+export function cutout(img, key = keyOf(img), { near = 70, far = 170, reach = 5 } = {}) {
   const { d, w, h } = img, n = w * h;
   const hue = Math.max(...key) - Math.min(...key) > 90;
   // How much of the key colour a pixel carries, 0..1: works on hue, so dark paint is safe.
@@ -61,8 +68,9 @@ function cutout(img, key = keyOf(img), { near = 70, far = 170, reach = 5 } = {})
   const amount = (i) => hue && low.length && high.length
     ? Math.max(0, Math.min(...high.map((c) => d[i + c])) - Math.max(...low.map((c) => d[i + c]))) / (Math.min(...high.map((c) => key[c])) - Math.max(...low.map((c) => key[c])))
     : Math.max(0, 1 - Math.hypot(d[i] - key[0], d[i + 1] - key[1], d[i + 2] - key[2]) / far);
+  const strong = new Uint8Array(n); // clearly tinted by the key, wherever it is
   const kind = new Uint8Array(n); // 0 paint, 1 key, 2 mixed
-  for (let p = 0; p < n; p++) { const a = amount(p * 4); kind[p] = a > 0.82 ? 1 : a > near / 255 ? 2 : 0; }
+  for (let p = 0; p < n; p++) { const a = amount(p * 4); kind[p] = a > 0.72 ? 1 : a > near / 255 ? 2 : 0; if (hue && a > 0.34) strong[p] = 1; }
   // Distance from the key area, and the nearest clean paint for the edge.
   const dist = new Uint8Array(n).fill(255);
   let ring = [];
@@ -78,6 +86,7 @@ function cutout(img, key = keyOf(img), { near = 70, far = 170, reach = 5 } = {})
   let front = [];
   for (let p = 0; p < n; p++) if (kind[p] === 0 && dist[p] >= 3) source[p] = p;
   for (let p = 0; p < n; p++) if (source[p] === p && dist[p] <= reach + 4) front.push(p);
+  for (let p = 0; p < n; p++) if (strong[p] && kind[p] === 2 && source[p] < 0) for (const q of around(p)) if (kind[q] === 0 && source[q] < 0) { source[q] = q; front.push(q); }
   for (let step = 0; step < reach + 6 && front.length; step++) {
     const next = [];
     for (const p of front) for (const q of around(p)) if (source[q] < 0) { source[q] = source[p]; next.push(q); }
@@ -87,7 +96,7 @@ function cutout(img, key = keyOf(img), { near = 70, far = 170, reach = 5 } = {})
     const i = p * 4;
     if (kind[p] === 1) { out.fill(0, i, i + 4); continue; }
     if (dist[p] > reach && kind[p] === 0) continue;
-    if (dist[p] > reach + 5) continue; // a colour of its own inside the object
+    if (dist[p] > reach + 5 && !strong[p]) continue; // a colour of its own inside the object
     if (kind[p] === 0 && dist[p] >= 3) continue;
     const s = source[p] >= 0 ? source[p] * 4 : i;
     let top = 0, bottom = 0;
@@ -96,6 +105,9 @@ function cutout(img, key = keyOf(img), { near = 70, far = 170, reach = 5 } = {})
     const sharpened = Math.max(0, Math.min(1, (alpha - 0.12) / 0.8));
     for (let c = 0; c < 3; c++) out[i + c] = kind[p] === 0 && alpha > 0.96 ? d[i + c] : d[s + c];
     out[i + 3] = Math.round(sharpened * 255);
+  }
+  if (flags.despill) for (let i = 0; i < out.length; i += 4) { // green or white art: any violet left over is the key shining through
+    const m = Math.min(...high.map((c) => out[i + c])) - Math.max(...low.map((c) => out[i + c])); if (m > 0) for (const c of high) out[i + c] -= m;
   }
   return { d: out, w, h };
 }
@@ -121,7 +133,7 @@ function pieces({ d, w, h }, smallest = 60) {
 }
 
 /** Sorts the pieces of a sheet into its cells and lifts each cell out alone. */
-function cells(img, columns, rows) {
+export function cells(img, columns, rows) {
   const { label, found } = pieces(img), { w, h } = img;
   const at = (b) => Math.min(rows - 1, Math.floor((b.y0 + b.y1) / 2 / h * rows)) * columns + Math.min(columns - 1, Math.floor((b.x0 + b.x1) / 2 / w * columns));
   return Array.from({ length: columns * rows }, (_, cell) => {
@@ -162,7 +174,7 @@ function lines(energy, count) {
   for (let i = count - 1; i >= 0; i--) { x = back[i].get(x); out.push(x); }
   return out.reverse();
 }
-function snapped(img, columns, rows) {
+export function snapped(img, columns, rows) {
   const { d, w, h } = img, across = new Float64Array(w), down = new Float64Array(h);
   for (let y = 1; y < h; y++) for (let x = 1; x < w; x++) {
     const i = (y * w + x) * 4;
@@ -193,7 +205,24 @@ function neutral(img, strength) {
   return img;
 }
 
+/** Size of one art pixel: the usual length of the steps along the outlines. */
+function pitch(img) {
+  const { d, w, h } = img, count = new Float64Array(33);
+  // The outline as one position per row and per column; each step in it is one art pixel long.
+  const walk = (n, m, on) => { for (const back of [false, true]) { let last = -1, run = 0, first = true; for (let i = 0; i < n; i++) {
+    for (let from = 0; from < 1; from++) { let at = -1; for (let j = 0; j < m; j++) if (on(i, back ? m - 1 - j : j)) { at = j; break; }
+      if (last >= 0 && at >= 0 && Math.abs(at - last) <= 1) run++; else { if (run > 1 && run < 33 && !first) count[run]++; first = at < 0; run = 1; last = at; } if (at < 0) last = -1; } } } };
+  for (const cell of cells(img, flags.grid ? pair(flags.grid)[0] : 3, flags.grid ? pair(flags.grid)[1] : 3)) if (cell) {
+    walk(cell.h, cell.w, (y, x) => cell.d[(y * cell.w + x) * 4 + 3] > 128); walk(cell.w, cell.h, (x, y) => cell.d[(y * cell.w + x) * 4 + 3] > 128);
+  }
+  let top = 3; for (let i = 3; i < 16; i++) if (count[i] > count[top]) top = i;
+  let sum = 0, all = 0; for (let i = top - 1; i <= top + 1; i++) { sum += i * count[i]; all += count[i]; }
+  console.log([...count].map((c, i) => c > count[top] / 8 ? `${i}:${c}` : '').filter(Boolean).join('  '));
+  return sum / all;
+}
+
 const commands = {
+  async pitch(files) { for (const f of files) { console.log(f); console.log(pitch(cutout(await load(f))).toFixed(2)); } },
   async icons([file, folder, roles, columns = 3]) {
     const names = roles.split(','), sheet = cutout(await load(file));
     const found = cells(sheet, +columns, Math.ceil(names.length / columns)), size = 256, room = 244;
@@ -221,8 +250,8 @@ const commands = {
     const side = Math.ceil(Math.max(...frames.map((f) => Math.max(f.middle, f.w - f.middle)))) + 2, lowest = Math.max(...frames.map((f) => f.bottom));
     const lift = (f) => ground ? Math.round(lowest - f.bottom) : 0;
     let w = side * 2, h = Math.max(...frames.map((f) => f.h + lift(f))) + 2;
-    const cols = +(flags.cols ?? columns), lines = Math.ceil(frames.length / cols), sheetOut = blank(w * cols, h * lines);
-    frames.forEach((f, i) => { const X = (i % cols) * w + Math.round(side - f.middle), Y = Math.floor(i / cols) * h + h - f.h - lift(f); for (let y = 0; y < f.h; y++) f.d.copy(sheetOut.d, ((Y + y) * sheetOut.w + X) * 4, y * f.w * 4, (y + 1) * f.w * 4); });
+    const cols = +(flags.cols ?? Math.min(columns, frames.length)), lines = Math.ceil(frames.length / cols), sheetOut = blank(w * cols, h * lines);
+    frames.forEach((f, i) => { const X = (i % cols) * w + Math.round(side - f.middle), Y = Math.floor(i / cols) * h + (flags.top ? 1 : flags.middle ? Math.round((h - f.h) / 2) : h - 1 - f.h - lift(f)); for (let y = 0; y < f.h; y++) f.d.copy(sheetOut.d, ((Y + y) * sheetOut.w + X) * 4, y * f.w * 4, (y + 1) * f.w * 4); });
     let done = image(sheetOut);
     if (flags.height) { const scale = flags.height / h; w = Math.round(w * scale); h = Math.round(+flags.height); done = sharp(await done.png().toBuffer()).resize(w * cols, h * lines, { fit: 'fill' }); }
     ensure(out); await done.png({ ...png, palette: true, quality: flags.pixels ? 100 : 95, dither: flags.pixels ? 0 : 0.5 }).toFile(out);
@@ -232,8 +261,17 @@ const commands = {
     let img = cutout(await load(file));
     if (!flags['keep-size']) img = cells(img, 1, 1)[0];
     if (flags.pixels) img = snapped(img, Math.round(img.w / flags.pixels), Math.round(img.h / flags.pixels));
-    let done = image(img); if (flags.height) done = sharp(await done.png().toBuffer()).resize({ height: +flags.height });
+    let done = image(img); if (flags.height || flags.width) done = sharp(await done.png().toBuffer()).resize({ height: +flags.height || undefined, width: +flags.width || undefined });
     ensure(out); const info = await done.png({ ...png, palette: true, quality: 95, dither: flags.pixels ? 0 : 0.6 }).toFile(out); console.log(out, `${info.width}x${info.height}`);
+  },
+  /** Lifts a part out of a finished picture: polygons as x,y,x,y... in its pixels. */
+  async lift([file, out, ...shapes]) {
+    const { width, height } = await sharp(file).metadata();
+    const paths = shapes.map((p) => `<polygon points="${p}" fill="#fff"/>`).join('');
+    const mask = await sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">${paths}</svg>`)).png().toBuffer();
+    let done = sharp(await sharp(file).ensureAlpha().composite([{ input: mask, blend: 'dest-in' }]).png().toBuffer());
+    const box = flags.box ? String(flags.box).split(',').map(Number) : null; if (box) done = done.extract({ left: box[0], top: box[1], width: box[2], height: box[3] });
+    ensure(out); const info = await done.png({ ...png, palette: true, quality: 95 }).toFile(out); console.log(out, `${info.width}x${info.height}`, Math.round(info.size / 1024) + ' KB');
   },
   async photo([file, out, size]) {
     let img = await load(file); if (flags.neutral) img = neutral(img, +flags.neutral);
@@ -245,7 +283,7 @@ const commands = {
     ensure(out); await image(snapped(img, w, h)).png({ ...png, palette: true, colours: +(flags.colors ?? 64), dither: 0 }).toFile(out); console.log(out, `${w}x${h}`);
   },
   async strip([file, out]) {
-    const img = cutout(await load(file)), blend = +(flags.blend ?? 160), w = img.w - blend, strip = blank(w, img.h);
+    const img = flags.opaque ? await load(file) : cutout(await load(file)), blend = +(flags.blend ?? 160), w = img.w - blend, strip = blank(w, img.h);
     for (let y = 0; y < img.h; y++) for (let x = 0; x < w; x++) {
       const a = (y * img.w + x) * 4, o = (y * w + x) * 4;
       if (x >= blend) { img.d.copy(strip.d, o, a, a + 4); continue; }
@@ -253,8 +291,8 @@ const commands = {
       for (let c = 0; c < 3; c++) strip.d[o + c] = all ? (img.d[a + c] * A + img.d[b + c] * B) / all : 0;
       strip.d[o + 3] = all;
     }
-    let done = image(strip); if (flags.height) done = sharp(await done.png().toBuffer()).resize({ height: +flags.height });
-    ensure(out); const info = await done.png({ ...png, palette: true, quality: 95 }).toFile(out); console.log(out, `${info.width}x${info.height}`, Math.round(info.size / 1024) + ' KB');
+    let done = image(strip); if (flags.height || flags.width) done = sharp(await done.png().toBuffer()).resize({ height: +flags.height || undefined, width: +flags.width || undefined });
+    ensure(out); const info = await (flags.opaque ? done.removeAlpha().jpeg({ quality: 88, mozjpeg: true }) : done.png({ ...png, palette: true, quality: 95 })).toFile(out); console.log(out, `${info.width}x${info.height}`, Math.round(info.size / 1024) + ' KB');
   },
   async contact([out, size, background, ...files]) {
     const n = +size, gap = Math.round(n * 0.4) + 4, cols = Math.min(files.length, 14), step = n + gap;
@@ -262,5 +300,8 @@ const commands = {
     ensure(out); await sharp({ create: { width: gap + cols * step, height: gap + Math.ceil(files.length / cols) * step, channels: 4, background } }).composite(layers).png().toFile(out);
   },
 };
-if (!commands[command]) { console.error('See the top of this file for the commands.'); process.exit(1); }
-await commands[command](args);
+// Other scripts import the helpers above; the commands only run from the command line.
+if (import.meta.filename === process.argv[1]) {
+  if (!commands[command]) { console.error('See the top of this file for the commands.'); process.exit(1); }
+  await commands[command](args);
+}

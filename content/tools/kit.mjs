@@ -21,8 +21,8 @@ export const pill = (box, f, more = {}) => shape(box, f, 0, { kind: 'pill', ...m
 export const card = (w, h, radius = 24, f = glass(), more = {}) => shape([0, 0, w, h], f, radius, more);
 /** `font` is [family, size, weight]. */
 export const text = (box, value, [font, size, weight = 400], color = '$text', more = {}) => {
-  const { align = 'left', valign = 'middle', spacing = 0, glow = 0, italic = false, ...rest } = more;
-  return place(box, { type: 'text', text: value, style: { font, size, weight, italic, fill: fill(color), align, valign, letterSpacing: spacing, glow } }, rest);
+  const { align = 'left', valign = 'middle', spacing = 0, glow = 0, italic = false, lineHeight, tabular, ...rest } = more;
+  return place(box, { type: 'text', text: value, style: { font, size, weight, italic, fill: fill(color), align, valign, letterSpacing: spacing, glow, ...(lineHeight && { lineHeight }), ...(tabular && { tabular }) } }, rest);
 };
 export const center = (box, value, font, color, more = {}) => text(box, value, font, color, { align: 'center', ...more });
 export const right = (box, value, font, color, more = {}) => text(box, value, font, color, { align: 'right', ...more });
@@ -33,9 +33,15 @@ export const gauge = (box, value, style, f = '$accent', thickness = 8, track, mo
 export const graph = (box, value, style = 'area', f = '$accent', samples = 60) => place(box, { type: 'graph', value, style, fill: fill(f), samples });
 export const analog = (box, face, hands = '$text', seconds = '$accent', ticks = true) => place(box, { type: 'analogClock', face: fill(face), hands, seconds, ticks });
 export const music = (box, style, bars, f = '$accent') => place(box, { type: 'visualizer', style, bars, fill: fill(f) });
-export const month = (box, [font, size, weight = 400], color = '$text', today = '$accent') =>
-  place(box, { type: 'calendar', style: { font, size, weight, fill: fill(color), align: 'center' }, today });
-export const note = (box, placeholder, [font, size, weight = 400], color = '$text') => place(box, { type: 'note', placeholder, style: { font, size, weight, fill: fill(color), valign: 'top' } });
+export const month = (box, [font, size, weight = 400], color = '$text', today = '$accent', mark) =>
+  place(box, { type: 'calendar', style: { font, size, weight, fill: fill(color), align: 'center' }, today, ...(mark && { mark }) });
+export const note = (box, placeholder, [font, size, weight = 400], color = '$text', more = {}) => place(box, { type: 'note', placeholder, style: { font, size, weight, fill: fill(color), valign: 'top', ...more } }, { id: 'note' });
+/** A picture turned by a live value: clock hands, needles, the moon. */
+export const hand = (box, asset, value, from, to, more = {}) => image(box, asset, 0, { fit: 'contain', turn: { value, from, to }, ...more });
+/** `moves` is { walk: [[cells], fps], ... }. */
+export const sprite = (box, asset, [columns, rows], moves, speed = 1) => place(box, { type: 'sprite', asset, columns, rows, speed, animations: Object.fromEntries(Object.entries(moves).map(([k, [frames, fps]]) => [k, { frames, fps }])) });
+/** Shows layers only while a binding is true. */
+export const when = (visible) => (layers) => layers.map((l) => ({ ...l, visible: l.visible ?? visible }));
 export const pet = (box, kind, speed = 1) => place(box, { type: 'pet', kind, speed });
 export const launcher = (box, items, iconSize, columns = 0) => place(box, { type: 'launcher', items, iconSize, columns });
 

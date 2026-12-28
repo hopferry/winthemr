@@ -1,0 +1,21 @@
+{
+ "id": "station-clock",
+ "name": "Station Clock",
+ "category": "clock",
+ "description": "White enamel, black steel hands, a few honest chips.",
+ "widget": {
+  "id": "station-clock",
+  "name": "Station Clock",
+  "props": {
+   "seconds": true
+  },
+  "width": 276,
+  "height": 276,
+  "layers": [
+   {"x": 18, "y": 10, "width": 240, "height": 240, "shadow": {"color": "#00000052", "blur": 18, "x": 0, "y": 8}, "content": {"type": "image", "asset": "builtin:image/widget/dial", "fit": "cover", "radius": 0}},
+   {"x": 19, "y": 9, "width": 238, "height": 238, "turn": {"value": "{day.percent}", "from": 0, "to": 720}, "shadow": {"color": "#0000004D", "blur": 5, "x": 1, "y": 3}, "content": {"type": "image", "asset": "builtin:image/widget/hand-hour", "fit": "contain", "radius": 0}},
+   {"x": 19, "y": 9, "width": 238, "height": 238, "turn": {"value": "{hour.percent}", "from": 0, "to": 360}, "shadow": {"color": "#0000004D", "blur": 5, "x": 1, "y": 3}, "content": {"type": "image", "asset": "builtin:image/widget/hand-minute", "fit": "contain", "radius": 0}},
+   {"x": 19, "y": 9, "width": 238, "height": 238, "turn": {"value": "{minute.percent}", "from": 0, "to": 360}, "shadow": {"color": "#0000004D", "blur": 5, "x": 1, "y": 3}, "visible": "{prop.seconds}", "content": {"type": "image", "asset": "builtin:image/widget/hand-second", "fit": "contain", "radius": 0}}
+  ]
+ }
+}

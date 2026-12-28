@@ -1,119 +1,99 @@
 // The built-in widgets: node content/tools/widgets.mjs
-// They only use the standard palette names, so they suit any theme.
-import { DISPLAY, TEXT, DIN, MONO, SERIF, analog, apps, card, center, disc, gauge, glass, graph, icon, image, launcher, linear, media, month, moving, music, note, pet, pill, right, save, shape, solid, text } from './kit.mjs';
+// One idea each, made of a painted object or of good type; see docs/ART.md.
+// Ink on painted paper has its own colour; text on the wallpaper uses the palette.
+import { readdirSync, rmSync } from 'node:fs';
+import { DISPLAY, center, hand, image, media, month, note, open, right, save, sprite, text, when } from './kit.mjs';
 
-const both = linear(90, '$accent', '$accent2');
+const art = (name) => `builtin:image/widget/${name}`;
+const AVERIA = 'Averia Serif Libre', FELL = 'IM FELL Double Pica', GOTISCH = 'Grenze Gotisch', ZILLA = 'Zilla Slab', PEN = 'Mynerve';
+const INK = '#2B2C2E', RED = '#B23A2A', SOFT = { color: '#00000052', blur: 18, x: 0, y: 8 }, NEAR = { color: '#0000004D', blur: 5, x: 1, y: 3 };
+const playing = when('{media.present}');
+
 const LIST = [
-  // ---- clocks -----------------------------------------------------------
-  ['big-clock', 'Big Clock', 'clock', 'The time, large and light, with the date below.', [420, 180], [
-    text([0, 0, 420, 128], '{time:HH:mm}', [DISPLAY, 116, 250], '$text', { spacing: -3 }),
-    text([6, 132, 414, 36], '{date:dddd, d MMMM}', [TEXT, 24, 500], '$text')]],
-  ['analog', 'Analog Clock', 'clock', 'A glass dial with a sweeping second hand.', [220, 220], [
-    analog([0, 0, 220, 220], glass()), center([70, 142, 80, 22], '{date:ddd d}', [TEXT, 13, 600], '$muted')]],
-  ['stacked-clock', 'Stacked Clock', 'clock', 'Hours over minutes in tall figures.', [210, 300], [
-    text([0, 0, 210, 136], '{time:HH}', [DIN, 150, 700], '$text'), text([0, 132, 210, 136], '{time:mm}', [DIN, 150, 700], '$accent'),
-    text([4, 270, 206, 28], '{date:ddd d MMM}', [DIN, 20, 400], '$text', { spacing: 2 })]],
-  ['flip-clock', 'Flip Clock', 'clock', 'Two cards, like the old station boards.', [312, 160], [
-    ...[[0, 'HH'], [160, 'mm']].flatMap(([x, f]) => [
-      shape([x, 0, 152, 160], linear(180, '#2B2D36', '#1C1D24'), 20, { shadow: { color: '#00000066', blur: 18, y: 6 } }),
-      center([x, 0, 152, 160], `{time:${f}}`, [DIN, 112, 600], '#F5F6FA'), shape([x, 79, 152, 2], '#0B0C10')])]],
-  ['day-ring', 'Day Ring', 'clock', 'A ring that fills as the day goes by.', [220, 220], [
-    disc([0, 0, 220, 220], glass()), gauge([14, 14, 192, 192], '{day.percent}', 'ring', both, 12),
-    center([30, 74, 160, 52], '{time:HH:mm}', [DISPLAY, 44, 600]), center([30, 126, 160, 22], '{day.percent:0}% of today', [TEXT, 13, 500], '$muted')]],
-  ['world-clock', 'World Clock', 'clock', 'Three places at once. Offsets do not follow summer time.', [360, 128], [
-    card(360, 128), ...[0, 1, 2].flatMap((i) => [
-      center([16 + i * 112, 20, 104, 22], `{prop.city${i + 1}}`, [TEXT, 14, 500], '$muted'),
-      center([16 + i * 112, 44, 104, 40], `{time@prop.zone${i + 1}:HH:mm}`, [DISPLAY, 32, 600]),
-      center([16 + i * 112, 86, 104, 22], `{time@prop.zone${i + 1}:ddd}`, [TEXT, 13, 400], '$muted')]),
-    ...[128, 240].map((x) => shape([x, 28, 1, 72], '$muted', 0, { opacity: 0.35 }))],
-    { props: { city1: 'Dubai', zone1: 4, city2: 'Singapore', zone2: 8, city3: 'Tokyo', zone3: 9 } }],
-  ['word-date', 'Date Poster', 'clock', 'The weekday as a headline.', [460, 170], [
-    text([0, 0, 460, 96], '{date:dddd}', [SERIF, 76, 400], '$text', { italic: true }),
-    shape([4, 104, 64, 4], '$accent', 2), text([4, 118, 456, 40], '{date:d MMMM yyyy}', [SERIF, 26, 400])]],
+  // ---- clocks and dates -------------------------------------------------
+  ['thin-time', 'Thin Time', 'clock', 'The time in the lightest Windows type, with the day below.', [560, 196], [
+    center([0, 0, 560, 146], '{time:HH:mm}', [DISPLAY, 132, 200], '$text', { spacing: -4 }), center([0, 148, 560, 36], '{date:dddd, d MMMM}', [DISPLAY, 24, 400])]],
+  ['station-clock', 'Station Clock', 'clock', 'White enamel, black steel hands, a few honest chips.', [240, 240], [
+    image([0, 0, 240, 240], art('dial'), 0, { shadow: SOFT }),
+    hand([1, -1, 238, 238], art('hand-hour'), '{day.percent}', 0, 720, { shadow: NEAR }), hand([1, -1, 238, 238], art('hand-minute'), '{hour.percent}', 0, 360, { shadow: NEAR }),
+    hand([1, -1, 238, 238], art('hand-second'), '{minute.percent}', 0, 360, { shadow: NEAR, visible: '{prop.seconds}' })], { props: { seconds: true } }],
+  ['tall-time', 'Tall Time', 'clock', 'Tall, narrow figures that hold their place.', [470, 316], [
+    text([0, 0, 470, 262], '{time:HH:mm}', ['Antonio', 214, 200]), text([6, 268, 464, 40], '{date:dddd d MMMM}', ['Antonio', 27, 300])]],
+  ['almanac', 'Almanac', 'clock', 'The date as an old printer would have cut it.', [330, 250], [
+    text([0, 0, 330, 60], '{date:dddd}', [GOTISCH, 48, 500]), text([0, 44, 200, 178], '{date:d}', [GOTISCH, 176, 600], '$accent', { spacing: -4 }), text([0, 206, 330, 40], '{date:MMMM yyyy}', [GOTISCH, 29, 400])]],
+  ['day-poster', 'Day Poster', 'clock', 'The weekday, painted fat and happy.', [600, 190], [
+    text([0, 0, 600, 126], '{date:dddd}', ['Shrikhand', 100, 400], '$accent2'), text([6, 126, 594, 52], '{date:d MMMM}, {time:H:mm}', ['Shrikhand', 34, 400])], { rotation: -4 }],
+  ['day-block', 'Day Block', 'clock', 'A tear-off calendar that turns its own page at midnight.', [215, 236], [
+    image([0, 0, 215, 236], art('day-block'), 0, { shadow: SOFT }), center([10, 64, 195, 26], '{date:dddd}', [ZILLA, 19, 500], INK),
+    center([10, 82, 195, 106], '{date:d}', [ZILLA, 100, 700], RED), center([10, 182, 172, 28], '{date:MMMM}', [ZILLA, 19, 500], INK)]],
+  ['moon-dial', 'Moon Dial', 'clock', 'An engraved plate; behind it the moon rises and sets once a month.', [260, 302], [
+    hand([25, 21, 216, 216], art('moon-disc'), '{moon.phase}', 0, 180), image([0, 0, 260, 262], art('moon-plate'), 0, { shadow: { color: '#00000066', blur: 14, x: 0, y: 6 } }),
+    center([0, 270, 260, 32], '{moon.name}', [FELL, 23, 400], '$text', { italic: true })]],
 
-  // ---- calendar and time left ------------------------------------------
-  ['calendar', 'Calendar', 'productivity', 'This month at a glance.', [300, 320], [
-    card(300, 320), text([24, 18, 200, 36], '{date:MMMM}', [DISPLAY, 24, 700]), right([196, 18, 80, 36], '{date:yyyy}', [DISPLAY, 18, 400], '$muted'),
-    month([18, 62, 264, 240], [TEXT, 14, 500])]],
-  ['tear-off', 'Tear-off Calendar', 'productivity', 'One page for each day.', [180, 210], [
-    shape([0, 0, 180, 210], '#FFFFFF', 18, { shadow: { color: '#00000055', blur: 24, y: 8 } }), shape([0, 0, 180, 52], '$accent', 18), shape([0, 30, 180, 22], '$accent'),
-    center([0, 8, 180, 38], '{date:MMMM}', [TEXT, 18, 700], '#FFFFFF'), center([0, 56, 180, 104], '{date:d}', [DISPLAY, 92, 700], '#1B1D26'),
-    center([0, 164, 180, 28], '{date:dddd}', [TEXT, 16, 500], '#5A5F70')]],
-  ['countdown', 'Countdown', 'productivity', 'Days until something you look forward to.', [260, 150], [
-    card(260, 150), text([24, 18, 212, 24], '{prop.name}', [TEXT, 16, 600], '$muted'), text([24, 42, 140, 68], '{until@prop.date:d}', [DISPLAY, 60, 700], both),
-    right([150, 70, 86, 28], 'days to go', [TEXT, 15, 500]), text([24, 112, 212, 22], '{until@prop.date:d\'d\' h\'h\' m\'m\'}', [TEXT, 13, 400], '$muted')],
-    { props: { name: 'New Year', date: '01-01' } }],
-  ['year-progress', 'Year Progress', 'productivity', 'How much of the year is behind you.', [340, 104], [
-    card(340, 104), text([24, 16, 180, 28], '{date:yyyy}', [DISPLAY, 20, 700]), right([176, 16, 140, 28], '{year.percent:0.0}%', [DISPLAY, 20, 600], '$accent'),
-    gauge([24, 52, 292, 12], '{year.percent}', 'segments', both, 8), text([24, 72, 292, 22], '{year.daysLeft} days left', [TEXT, 13, 400], '$muted')]],
-  ['greeting', 'Greeting', 'productivity', 'Says hello, whatever the hour.', [480, 110], [
-    text([0, 0, 480, 60], '{greeting}, {user}', [DISPLAY, 42, 600]), text([2, 62, 478, 32], 'It is {date:dddd}, {time:HH:mm}.', [TEXT, 20, 400])]],
-  ['quote', 'Daily Line', 'productivity', 'A new short thought every day.', [400, 130], [
-    shape([0, 12, 4, 100], '$accent', 2), text([24, 0, 376, 124], '{quote}', [SERIF, 26, 400], '$text', { italic: true })]],
-  ['sticky-note', 'Sticky Note', 'productivity', 'Type on it. Your text stays on this PC.', [240, 240], [
-    shape([0, 0, 240, 240], linear(170, '#FFE98A', '#FFD75E'), 6, { shadow: { color: '#00000044', blur: 20, y: 8 } }),
-    shape([80, -10, 80, 26], '#FFFFFF88', 2, { rotation: -2 }), note([20, 28, 200, 192], 'Write something down…', [TEXT, 17, 500], '#4A3B10')], { rotation: -1.5 }],
-  ['shortcuts', 'Shortcuts', 'productivity', 'Your favourite places in one tray.', [268, 188], [
-    card(268, 188), launcher([14, 14, 240, 160], apps('files browser mail photos notes calculator terminal settings'), 48, 4)]],
+  // ---- weather ----------------------------------------------------------
+  ['sky-picture', 'Sky Picture', 'weather', 'The same hill in every weather, painted small.', [420, 162], [
+    image([0, 0, 150, 161], 'builtin:image/sky/{weather.kind|partly}', 0, { shadow: SOFT, fit: 'contain' }), text([176, 14, 244, 82], '{weather.temp:0}°', [AVERIA, 74, 300]),
+    text([180, 96, 240, 52], '{weather.text|Weather}\n{weather.city|Your city}', [AVERIA, 19, 400], '$text', { valign: 'top' })], { props: { city: 'London' } }],
+  ['weather-words', 'Weather in Words', 'weather', 'One plain sentence about the sky.', [470, 128], [
+    text([0, 0, 470, 128], '{weather.temp:0}° and {weather.text:lower|calm} in {weather.city|your city}.', [AVERIA, 42, 300], '$text', { lineHeight: 1.24, valign: 'top' })], { props: { city: 'London' } }],
+  ['five-days', 'Five Days', 'weather', 'The days ahead in quick brush strokes.', [470, 158], [1, 2, 3, 4, 5].flatMap((d, i) => [
+    center([i * 96, 0, 86, 26], `{weather.day${d}.date:ddd}`, [AVERIA, 18, 400]), image([i * 96 + 15, 32, 56, 56], `builtin:image/ink/{weather.day${d}.kind|partly}`, 0, { tint: '$text', fit: 'contain' }),
+    center([i * 96, 96, 86, 32], `{weather.day${d}.high:0}°`, [AVERIA, 26, 400]), center([i * 96, 128, 86, 24], `{weather.day${d}.low:0}°`, [AVERIA, 17, 300])]), { props: { city: 'London' } }],
 
-  // ---- system --------------------------------------------------------------
-  ['system-rings', 'System Rings', 'system', 'Processor, memory and graphics at a glance.', [360, 150], [
-    card(360, 150), ...[['CPU', 'cpu', '$accent'], ['RAM', 'ram', '$accent2'], ['GPU', 'gpu', both]].flatMap(([label, source, ink], i) => [
-      gauge([24 + i * 112, 18, 88, 88], `{${source}.percent}`, 'ring', ink, 9), center([24 + i * 112, 42, 88, 40], `{${source}.percent:0|--}`, [DISPLAY, 24, 600]),
-      center([24 + i * 112, 112, 88, 22], label, [TEXT, 13, 600], '$muted')])]],
-  ['cpu-graph', 'Processor Graph', 'system', 'The last minute of work.', [320, 150], [
-    card(320, 150), icon([22, 20, 20, 20], 'E950', '$accent'), text([50, 16, 150, 28], 'Processor', [TEXT, 15, 600]), right([200, 16, 98, 28], '{cpu.percent:0}%', [DISPLAY, 22, 600]),
-    graph([20, 54, 280, 78], '{cpu.percent}', 'area', both)]],
-  ['storage', 'Storage', 'system', 'How full your drive is.', [320, 112], [
-    card(320, 112), icon([22, 20, 20, 20], 'EDA2', '$accent2'), text([50, 16, 150, 28], 'Storage', [TEXT, 15, 600]), right([170, 16, 128, 28], '{disk.free:size} free', [TEXT, 14, 500], '$muted'),
-    gauge([22, 56, 276, 12], '{disk.percent}', 'bar', both), text([22, 76, 276, 22], '{disk.used:size} of {disk.total:size} used', [TEXT, 13, 400], '$muted')]],
-  ['network', 'Network', 'system', 'What is coming in and going out.', [280, 112], [
-    card(280, 112), icon([24, 20, 18, 18], 'E701', '$accent'), text([50, 16, 206, 26], '{net.name|Offline}', [TEXT, 14, 600]),
-    icon([24, 60, 18, 18], 'E896', '$accent2'), text([48, 54, 86, 30], '{net.down:rate|--}', [DISPLAY, 16, 600]), icon([146, 60, 18, 18], 'E898', '$accent'), text([170, 54, 98, 30], '{net.up:rate|--}', [DISPLAY, 16, 600])]],
-  ['battery', 'Battery', 'system', 'Charge, drawn as a battery.', [220, 104], [
-    card(220, 104), shape([24, 24, 86, 42], null, 12, { stroke: ['$text', 3] }), shape([112, 37, 6, 16], '$text', 3), gauge([30, 30, 74, 30], '{battery.percent}', 'bar', both),
-    text([134, 22, 76, 44], '{battery.percent:0|--}%', [DISPLAY, 26, 600]), text([24, 74, 172, 20], '{battery.charging:Charging/On battery|No battery}', [TEXT, 13, 400], '$muted')]],
-  ['status-line', 'Status Line', 'system', 'One quiet row of numbers.', [560, 44], [
-    pill([0, 0, 560, 44], glass()), center([20, 0, 520, 44], 'CPU {cpu.percent:0}%    RAM {ram.percent:0}%    {disk.free:size} free    up {uptime:h\'h\' mm\'m\'}', [TEXT, 15, 500])]],
-  ['terminal-stats', 'Terminal', 'system', 'For people who like a prompt.', [380, 206], [
-    card(380, 206, 10, solid('#0C0F14E6'), { stroke: ['#FFFFFF22', 1] }), ...['#FF6058', '#FFBD2E', '#28C840'].map((c, i) => disc([16 + i * 18, 14, 11, 11], c)),
-    text([18, 38, 344, 154], '{user}@{pc} ~\nuptime  {uptime:d\'d\' hh:mm:ss}\ncpu     {cpu.percent:0.0} %\nmemory  {ram.used:size} / {ram.total:size}\ndisk    {disk.free:size} free\ndown    {net.down:rate|--}', [MONO, 15, 400], '#9BE8B4', { valign: 'top' })]],
+  // ---- music: shown only while something is open ------------------------
+  ['record-sleeve', 'Record Sleeve', 'media', 'The cover as a well-loved record sleeve. Click to pause, point at it for more.', [300, 392], playing([
+    image([4, 0, 292, 292], '{media.art|builtin:image/widget/sleeve}', 1, { shadow: { color: '#00000070', blur: 26, x: 0, y: 12 }, onClick: media('playPause') }), image([4, 0, 292, 292], art('sleeve-wear'), 0),
+    ...[['E892', 'previous', 34], ['{media.playing:E769/E768}', 'playPause', 116], ['E893', 'next', 206]].map(([glyph, command, x], i) => ({ x, y: 112 + (i === 1 ? 0 : 6), width: i === 1 ? 68 : 56, height: i === 1 ? 68 : 56, hoverOnly: true, onClick: media(command),
+      shadow: { color: '#000000B3', blur: 14, x: 0, y: 1 }, content: { type: 'icon', glyph, color: '#FFFFFF' } })),
+    text([4, 308, 292, 36], '{media.title}', [AVERIA, 26, 700]), text([4, 344, 292, 30], '{media.artist}', [AVERIA, 19, 300])])],
+  ['mixtape', 'Mixtape', 'media', 'The song is written on the label, and the reels turn while it plays.', [380, 242], playing([
+    image([0, 0, 380, 238], art('cassette'), 0, { shadow: SOFT, onClick: media('playPause') }),
+    ...[110.2, 272].flatMap((x) => [['{media.playing}', { animation: { kind: 'spin', seconds: 5, amount: -1, when: 'always' } }], ['{!media.playing}', {}]].map(([visible, more]) => image([x - 24, 85, 48, 48], art('reel'), 0, { visible, fit: 'contain', ...more }))),
+    text([32, 25, 316, 32], '{media.title}', [PEN, 25, 400], '#27303F'), text([32, 53, 316, 22], '{media.artist}', [PEN, 16, 400], '#27303F')])],
+  ['song-line', 'Song Line', 'media', 'Only the title and who sings it.', [560, 88], playing([
+    text([0, 0, 560, 52], '{media.title}', [AVERIA, 38, 300], '$text', { italic: true, onClick: media('playPause') }), text([0, 54, 560, 28], '{media.artist}', [AVERIA, 19, 400])])],
 
-  // ---- music ---------------------------------------------------------------
-  ['now-playing', 'Now Playing', 'media', 'Cover, title and controls.', [380, 140], [
-    card(380, 140), image([16, 16, 108, 108], '{media.art|builtin:image/vinyl}', 14), text([142, 18, 222, 28], '{media.title|Nothing playing}', [DISPLAY, 19, 600]),
-    text([142, 44, 222, 22], '{media.artist|Play something nice}', [TEXT, 14, 400], '$muted'), gauge([142, 76, 220, 6], '{media.percent}', 'bar', both),
-    icon([176, 94, 24, 24], 'E892', '$text', { onClick: media('previous') }), icon([238, 92, 28, 28], '{media.playing:E769/E768|E768}', '$text', { onClick: media('playPause') }), icon([304, 94, 24, 24], 'E893', '$text', { onClick: media('next') })]],
-  ['turntable', 'Turntable', 'media', 'The cover spins while music plays.', [240, 290], [
-    image([0, 0, 240, 240], 'builtin:image/vinyl', 120, { shadow: { color: '#00000066', blur: 26, y: 10 } }), image([72, 72, 96, 96], '{media.art|builtin:image/vinyl}', 48, moving('spin', 8)), disc([115, 115, 10, 10], '$bg'),
-    center([0, 246, 240, 24], '{media.title|Silence}', [TEXT, 17, 600]), center([0, 268, 240, 20], '{media.artist| }', [TEXT, 13, 400])]],
-  ['mini-player', 'Mini Player', 'media', 'A small pill that stays out of the way.', [320, 56], [
-    pill([0, 0, 320, 56], glass()), image([8, 8, 40, 40], '{media.art|builtin:image/vinyl}', 20), text([60, 6, 168, 24], '{media.title|Nothing playing}', [TEXT, 14, 600]), text([60, 28, 168, 20], '{media.artist| }', [TEXT, 12, 400], '$muted'),
-    icon([242, 18, 20, 20], '{media.playing:E769/E768|E768}', '$text', { onClick: media('playPause') }), icon([278, 18, 20, 20], 'E893', '$text', { onClick: media('next') })]],
-  ['sound-bars', 'Sound Bars', 'media', 'Dances to whatever you play.', [420, 120], [music([0, 0, 420, 120], 'bars', 36, linear(0, '$accent', '$accent2'))]],
-  ['sound-ring', 'Sound Ring', 'media', 'A clock wearing its music.', [260, 260], [music([0, 0, 260, 260], 'ring', 72, both), center([60, 96, 140, 48], '{time:HH:mm}', [DISPLAY, 40, 600]), center([60, 142, 140, 22], '{media.title:cut18}', [TEXT, 12, 500])]],
-  ['volume', 'Volume', 'media', 'Loudness as a dial.', [150, 160], [
-    card(150, 160), gauge([20, 16, 110, 110], '{volume}', 'arc', both, 10), center([20, 44, 110, 48], '{volume:0|--}', [DISPLAY, 32, 600]), center([20, 122, 110, 22], '{muted:Muted/Volume}', [TEXT, 13, 500], '$muted')]],
+  // ---- paper ------------------------------------------------------------
+  ['month-sheet', 'Month Sheet', 'productivity', 'A letterpress sheet on an oak rail; today is ringed in red pencil.', [320, 438], [
+    image([0, 0, 320, 438], art('calendar'), 0, { shadow: SOFT }), right([136, 74, 164, 38], '{date:MMMM}', [ZILLA, 31, 300], '#22404F'), right([136, 108, 164, 24], '{date:yyyy}', [ZILLA, 18, 300], '#22404F'),
+    month([20, 152, 280, 262], [ZILLA, 18, 400], INK, RED, art('pencil-ring'))]],
+  ['pinned-letter', 'Pinned Letter', 'productivity', 'A sheet of laid paper for a few lines by hand.', [230, 293], [
+    image([0, 0, 230, 293], art('letter'), 0, { shadow: SOFT }), note([26, 36, 184, 238], 'Click to write', [PEN, 19, 400], '#27303F')], { rotation: -1.5 }],
+  ['index-card', 'Index Card', 'productivity', 'Typed lines on a ruled card.', [350, 210], [
+    image([0, 0, 350, 210], art('index-card'), 0, { shadow: SOFT }), text([20, 8, 310, 28], '{prop.title}', ['Cutive Mono', 17, 400], INK),
+    note([20, 38, 312, 152], 'Click to write', ['Cutive Mono', 14.5, 400], INK, { lineHeight: 1.293 })], { props: { title: 'To do' } }],
+  ['luggage-tag', 'Luggage Tag', 'productivity', 'Counts the days to something good.', [150, 357], [
+    image([0, 0, 150, 357], art('tag'), 0, { shadow: SOFT }), center([10, 164, 130, 76], '{until@prop.date:d}', [ZILLA, 68, 700], INK), center([10, 232, 130, 26], 'days until', [ZILLA, 17, 400], INK),
+    center([10, 262, 130, 70], '{prop.what}', [PEN, 25, 400], RED, { valign: 'top' })], { props: { date: '07-01', what: 'summer' }, rotation: 3 }],
+  ['framed-print', 'Framed Print', 'decor', 'Your picture behind a mount, in an old walnut frame.', [390, 302], [
+    image([60, 59, 270, 180], 'builtin:image/widget/print'), image([0, 0, 390, 301], art('frame'), 0, { shadow: { color: '#00000066', blur: 22, x: 0, y: 10 } })]],
 
-  // ---- weather and sky -------------------------------------------------------
-  ['weather', 'Weather', 'weather', 'What to wear today.', [280, 160], [
-    card(280, 160), text([24, 18, 150, 72], '{weather.temp:0|--}°', [DISPLAY, 62, 300]), right([176, 18, 80, 70], '{weather.icon|⛅}', ['Segoe UI Emoji', 46]),
-    text([24, 92, 232, 26], '{weather.text|Waiting for weather}', [TEXT, 17, 600]), text([24, 118, 232, 22], '{weather.city|Your city}  ↑{weather.high:0|--}°  ↓{weather.low:0|--}°', [TEXT, 13, 400], '$muted')]],
-  ['forecast', 'Five Days', 'weather', 'The week ahead in one strip.', [400, 130], [
-    card(400, 130), ...[1, 2, 3, 4, 5].flatMap((d, i) => [center([16 + i * 74, 14, 72, 22], `{weather.day${d}.date:ddd|--}`, [TEXT, 13, 600], '$muted'), center([16 + i * 74, 36, 72, 40], `{weather.day${d}.icon|⛅}`, ['Segoe UI Emoji', 28]),
-      center([16 + i * 74, 78, 72, 22], `{weather.day${d}.high:0|--}°`, [TEXT, 16, 600]), center([16 + i * 74, 98, 72, 20], `{weather.day${d}.low:0|--}°`, [TEXT, 13, 400], '$muted')])]],
-  ['moon', 'Moon', 'weather', 'Tonight’s moon.', [170, 170], [
-    center([0, 0, 170, 116], '{moon.icon}', ['Segoe UI Emoji', 84], '$text', moving('float', 7, 4)), center([0, 116, 170, 26], '{moon.name}', [TEXT, 16, 600]), center([0, 142, 170, 22], '{moon.percent:0}% lit', [TEXT, 13, 400])]],
+  // ---- the PC -----------------------------------------------------------
+  ['matches', 'Matches', 'system', 'Ten matches; one burns down for every tenth of the battery.', [270, 190], when('{battery.present}')([
+    image([5, 0, 260, 151], art('matches-burnt'), 0, { shadow: NEAR }), image([5, 0, 260, 151], art('matches'), 0, { reveal: { value: '{battery.percent}', side: 'left', steps: 10 } }),
+    center([0, 158, 270, 30], '{battery.percent:0}%{battery.charging:, charging/}', [AVERIA, 20, 400])])],
+  ['boiler-gauge', 'Boiler Gauge', 'system', 'How hard the processor works, under brass.', [210, 210], [
+    image([0, 0, 210, 210], art('gauge'), 0, { shadow: SOFT }), center([60, 144, 90, 20], '{cpu.percent:0}%', ['B612', 14, 400], INK), hand([11, 11, 188, 188], art('needle'), '{cpu.percent}', -132, 132, { shadow: NEAR })]],
+  ['quiet-status', 'Quiet Status', 'system', 'What the PC is doing, in a sentence.', [520, 60], [
+    text([0, 0, 520, 60], 'Processor at {cpu.percent:0}%, memory at {ram.percent:0}%.\n{disk.free:size} free.', [AVERIA, 21, 400], '$text', { valign: 'top' })]],
 
-  // ---- fun and decoration ------------------------------------------------------
-  ['desk-cat', 'Desk Cat', 'fun', 'Naps on your desktop. Does not shed.', [150, 120], [pet([0, 0, 150, 120], 'cat')]],
-  ['pond-duck', 'Pond Duck', 'fun', 'A duck with a little pond.', [200, 140], [disc([10, 92, 180, 44], linear(180, '$accent2', '$accent'), { opacity: 0.55 }), pet([45, 0, 110, 116], 'duck', 0.8)]],
-  ['slime', 'Slime', 'fun', 'Bounces when it feels like it.', [120, 100], [pet([0, 0, 120, 100], 'slime')]],
-  ['photo-frame', 'Photo Frame', 'decor', 'Swap in a picture you love.', [260, 220], [
-    shape([0, 0, 260, 220], '#FBFAF6', 4, { shadow: { color: '#00000055', blur: 24, y: 10 } }), image([14, 14, 232, 162], 'builtin:image/dunes', 2), center([14, 180, 232, 32], 'Somewhere warm', ['Segoe Print', 16], '#4A463C')], { rotation: 2 }],
+  // ---- company ----------------------------------------------------------
+  ['shelf', 'Wall Shelf', 'productivity', 'Your apps as small things on an ash board.', [470, 150], [
+    image([0, 72, 470, 79], art('shelf'), 0, { shadow: SOFT }),
+    ...[['Files', 'files', 'explorer.exe', 34, 74], ['Browser', 'browser', 'browser:', 118, 72], ['Mail', 'mail', 'mailto:', 202, 62], ['Music', 'music', 'shell:My Music', 280, 70], ['Settings', 'settings', 'ms-settings:', 366, 72]]
+      .map(([, role, target, x, size]) => image([x, 82 - size, size, size], `builtin:iconpack/linen/${role}`, 0, { fit: 'contain', shadow: NEAR, onClick: open(target) }))]],
+  ['house-cat', 'House Cat', 'fun', 'Strolls, sits, washes a paw, and sleeps at night.', [380, 92], [
+    sprite([0, 0, 380, 92], art('cat'), [4, 3], { walk: [[0, 1, 2, 3], 5], idle: [[4, 4, 4, 5], 1.5], sit: [[6, 6, 6, 7, 7, 6, 8, 6, 8, 6, 8, 6], 0.9], sleep: [[10, 11], 0.6] })], { clickThrough: true }],
 ];
 
-for (const [id, name, category, description, size, layers, more = {}] of LIST) {
-  save('widgets', id, { id, name, category, description, widget: { id, name, width: size[0], height: size[1], anchor: 'topLeft', x: 40, y: 40, ...more, layers } });
+/** Makes room for shadows, which end at the edge of a widget. */
+function roomy([width, height], layers) {
+  let l = 0, t = 0, r = 0, b = 0;
+  for (const { shadow: s, x, y, width: w, height: h } of layers) if (s) { l = Math.max(l, s.blur - s.x - x); t = Math.max(t, s.blur - s.y - y); r = Math.max(r, x + w + s.x + s.blur - width); b = Math.max(b, y + h + s.y + s.blur - height); }
+  [l, t, r, b] = [l, t, r, b].map(Math.ceil);
+  return { width: width + l + r, height: height + t + b, layers: layers.map((one) => ({ ...one, x: one.x + l, y: one.y + t })) };
 }
+
+for (const file of readdirSync(new URL('../widgets/', import.meta.url))) rmSync(new URL(`../widgets/${file}`, import.meta.url));
+for (const [id, name, category, description, size, layers, more] of LIST) save('widgets', id, { id, name, category, description, widget: { id, name, ...more, ...roomy(size, layers) } });
 console.log(`${LIST.length} widgets`);

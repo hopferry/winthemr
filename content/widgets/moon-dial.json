@@ -1,0 +1,17 @@
+{
+ "id": "moon-dial",
+ "name": "Moon Dial",
+ "category": "clock",
+ "description": "An engraved plate; behind it the moon rises and sets once a month.",
+ "widget": {
+  "id": "moon-dial",
+  "name": "Moon Dial",
+  "width": 288,
+  "height": 310,
+  "layers": [
+   {"x": 39, "y": 29, "width": 216, "height": 216, "turn": {"value": "{moon.phase}", "from": 0, "to": 180}, "content": {"type": "image", "asset": "builtin:image/widget/moon-disc", "fit": "contain", "radius": 0}},
+   {"x": 14, "y": 8, "width": 260, "height": 262, "shadow": {"color": "#00000066", "blur": 14, "x": 0, "y": 6}, "content": {"type": "image", "asset": "builtin:image/widget/moon-plate", "fit": "cover", "radius": 0}},
+   {"x": 14, "y": 278, "width": 260, "height": 32, "content": {"type": "text", "text": "{moon.name}", "style": {"font": "IM FELL Double Pica", "size": 23, "weight": 400, "italic": true, "fill": {"type": "solid", "color": "$text"}, "align": "center", "valign": "middle", "letterSpacing": 0, "glow": 0}}}
+  ]
+ }
+}

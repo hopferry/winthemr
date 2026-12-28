@@ -1,0 +1,21 @@
+{
+ "id": "record-sleeve",
+ "name": "Record Sleeve",
+ "category": "media",
+ "description": "The cover as a well-loved record sleeve. Click to pause, point at it for more.",
+ "widget": {
+  "id": "record-sleeve",
+  "name": "Record Sleeve",
+  "width": 344,
+  "height": 406,
+  "layers": [
+   {"x": 26, "y": 14, "width": 292, "height": 292, "shadow": {"color": "#00000070", "blur": 26, "x": 0, "y": 12}, "onClick": {"type": "media", "command": "playPause"}, "content": {"type": "image", "asset": "{media.art|builtin:image/widget/sleeve}", "fit": "cover", "radius": 1}, "visible": "{media.present}"},
+   {"x": 26, "y": 14, "width": 292, "height": 292, "content": {"type": "image", "asset": "builtin:image/widget/sleeve-wear", "fit": "cover", "radius": 0}, "visible": "{media.present}"},
+   {"x": 56, "y": 132, "width": 56, "height": 56, "hoverOnly": true, "onClick": {"type": "media", "command": "previous"}, "shadow": {"color": "#000000B3", "blur": 14, "x": 0, "y": 1}, "content": {"type": "icon", "glyph": "E892", "color": "#FFFFFF"}, "visible": "{media.present}"},
+   {"x": 138, "y": 126, "width": 68, "height": 68, "hoverOnly": true, "onClick": {"type": "media", "command": "playPause"}, "shadow": {"color": "#000000B3", "blur": 14, "x": 0, "y": 1}, "content": {"type": "icon", "glyph": "{media.playing:E769/E768}", "color": "#FFFFFF"}, "visible": "{media.present}"},
+   {"x": 228, "y": 132, "width": 56, "height": 56, "hoverOnly": true, "onClick": {"type": "media", "command": "next"}, "shadow": {"color": "#000000B3", "blur": 14, "x": 0, "y": 1}, "content": {"type": "icon", "glyph": "E893", "color": "#FFFFFF"}, "visible": "{media.present}"},
+   {"x": 26, "y": 322, "width": 292, "height": 36, "content": {"type": "text", "text": "{media.title}", "style": {"font": "Averia Serif Libre", "size": 26, "weight": 700, "italic": false, "fill": {"type": "solid", "color": "$text"}, "align": "left", "valign": "middle", "letterSpacing": 0, "glow": 0}}, "visible": "{media.present}"},
+   {"x": 26, "y": 358, "width": 292, "height": 30, "content": {"type": "text", "text": "{media.artist}", "style": {"font": "Averia Serif Libre", "size": 19, "weight": 300, "italic": false, "fill": {"type": "solid", "color": "$text"}, "align": "left", "valign": "middle", "letterSpacing": 0, "glow": 0}}, "visible": "{media.present}"}
+  ]
+ }
+}

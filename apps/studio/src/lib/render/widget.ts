@@ -5,7 +5,7 @@ import { isOn, number, render, type Lookup } from './bindings';
 import { contrast, css, mix, resolve, shiftHue } from './color';
 import { paintGlyph } from './glyphs';
 import { wantFont } from './fonts';
-import { assets } from './images';
+import { assets, sizeOf } from './images';
 import { paintPet, paintSprite } from './pets';
 import { drawFitted, fillPath, fillStyle, mainColor, paint, roundRect, type Box, type Ctx, type Scene } from './scene';
 import { fontOf, paintText } from './text';
@@ -147,6 +147,14 @@ function image(ctx: Ctx, s: Scene, c: Extract<Content, { type: 'image' }>, b: Bo
     ctx.save(); ctx.clip(path); ctx.drawImage(off, b.x, b.y, b.w, b.h); ctx.restore();
     return;
   }
+  if (c.radius <= 0 && c.fit !== 'tile' && c.fit !== 'center') {
+    // Without a clip, so the shadow of a cut-out shape is whole.
+    const { w: iw, h: ih } = sizeOf(img), k = Math.max(b.w / iw, b.h / ih);
+    if (c.fit === 'cover') ctx.drawImage(img, (iw - b.w / k) / 2, (ih - b.h / k) / 2, b.w / k, b.h / k, b.x, b.y, b.w, b.h);
+    else drawFitted(ctx, img, b, c.fit);
+    return;
+  }
+  if (ctx.shadowBlur || ctx.shadowOffsetX || ctx.shadowOffsetY) { ctx.fillStyle = paint(s, '$bg'); ctx.fill(path); ctx.shadowColor = 'transparent'; }
   ctx.save(); ctx.clip(path); drawFitted(ctx, img, b, c.fit); ctx.restore();
 }
 

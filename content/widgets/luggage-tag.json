@@ -1,0 +1,23 @@
+{
+ "id": "luggage-tag",
+ "name": "Luggage Tag",
+ "category": "productivity",
+ "description": "Counts the days to something good.",
+ "widget": {
+  "id": "luggage-tag",
+  "name": "Luggage Tag",
+  "props": {
+   "date": "07-01",
+   "what": "summer"
+  },
+  "rotation": 3,
+  "width": 186,
+  "height": 393,
+  "layers": [
+   {"x": 18, "y": 10, "width": 150, "height": 357, "shadow": {"color": "#00000052", "blur": 18, "x": 0, "y": 8}, "content": {"type": "image", "asset": "builtin:image/widget/tag", "fit": "cover", "radius": 0}},
+   {"x": 28, "y": 174, "width": 130, "height": 76, "content": {"type": "text", "text": "{until@prop.date:d}", "style": {"font": "Zilla Slab", "size": 68, "weight": 700, "italic": false, "fill": {"type": "solid", "color": "#2B2C2E"}, "align": "center", "valign": "middle", "letterSpacing": 0, "glow": 0}}},
+   {"x": 28, "y": 242, "width": 130, "height": 26, "content": {"type": "text", "text": "days until", "style": {"font": "Zilla Slab", "size": 17, "weight": 400, "italic": false, "fill": {"type": "solid", "color": "#2B2C2E"}, "align": "center", "valign": "middle", "letterSpacing": 0, "glow": 0}}},
+   {"x": 28, "y": 272, "width": 130, "height": 70, "content": {"type": "text", "text": "{prop.what}", "style": {"font": "Mynerve", "size": 25, "weight": 400, "italic": false, "fill": {"type": "solid", "color": "#B23A2A"}, "align": "center", "valign": "top", "letterSpacing": 0, "glow": 0}}}
+  ]
+ }
+}

@@ -1,0 +1,17 @@
+{
+ "id": "almanac",
+ "name": "Almanac",
+ "category": "clock",
+ "description": "The date as an old printer would have cut it.",
+ "widget": {
+  "id": "almanac",
+  "name": "Almanac",
+  "width": 330,
+  "height": 250,
+  "layers": [
+   {"x": 0, "y": 0, "width": 330, "height": 60, "content": {"type": "text", "text": "{date:dddd}", "style": {"font": "Grenze Gotisch", "size": 48, "weight": 500, "italic": false, "fill": {"type": "solid", "color": "$text"}, "align": "left", "valign": "middle", "letterSpacing": 0, "glow": 0}}},
+   {"x": 0, "y": 44, "width": 200, "height": 178, "content": {"type": "text", "text": "{date:d}", "style": {"font": "Grenze Gotisch", "size": 176, "weight": 600, "italic": false, "fill": {"type": "solid", "color": "$accent"}, "align": "left", "valign": "middle", "letterSpacing": -4, "glow": 0}}},
+   {"x": 0, "y": 206, "width": 330, "height": 40, "content": {"type": "text", "text": "{date:MMMM yyyy}", "style": {"font": "Grenze Gotisch", "size": 29, "weight": 400, "italic": false, "fill": {"type": "solid", "color": "$text"}, "align": "left", "valign": "middle", "letterSpacing": 0, "glow": 0}}}
+  ]
+ }
+}

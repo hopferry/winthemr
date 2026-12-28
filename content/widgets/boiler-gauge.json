@@ -1,0 +1,17 @@
+{
+ "id": "boiler-gauge",
+ "name": "Boiler Gauge",
+ "category": "system",
+ "description": "How hard the processor works, under brass.",
+ "widget": {
+  "id": "boiler-gauge",
+  "name": "Boiler Gauge",
+  "width": 246,
+  "height": 246,
+  "layers": [
+   {"x": 18, "y": 10, "width": 210, "height": 210, "shadow": {"color": "#00000052", "blur": 18, "x": 0, "y": 8}, "content": {"type": "image", "asset": "builtin:image/widget/gauge", "fit": "cover", "radius": 0}},
+   {"x": 78, "y": 154, "width": 90, "height": 20, "content": {"type": "text", "text": "{cpu.percent:0}%", "style": {"font": "B612", "size": 14, "weight": 400, "italic": false, "fill": {"type": "solid", "color": "#2B2C2E"}, "align": "center", "valign": "middle", "letterSpacing": 0, "glow": 0}}},
+   {"x": 29, "y": 21, "width": 188, "height": 188, "turn": {"value": "{cpu.percent}", "from": -132, "to": 132}, "shadow": {"color": "#0000004D", "blur": 5, "x": 1, "y": 3}, "content": {"type": "image", "asset": "builtin:image/widget/needle", "fit": "contain", "radius": 0}}
+  ]
+ }
+}

@@ -1,0 +1,18 @@
+{
+ "id": "month-sheet",
+ "name": "Month Sheet",
+ "category": "productivity",
+ "description": "A letterpress sheet on an oak rail; today is ringed in red pencil.",
+ "widget": {
+  "id": "month-sheet",
+  "name": "Month Sheet",
+  "width": 356,
+  "height": 474,
+  "layers": [
+   {"x": 18, "y": 10, "width": 320, "height": 438, "shadow": {"color": "#00000052", "blur": 18, "x": 0, "y": 8}, "content": {"type": "image", "asset": "builtin:image/widget/calendar", "fit": "cover", "radius": 0}},
+   {"x": 154, "y": 84, "width": 164, "height": 38, "content": {"type": "text", "text": "{date:MMMM}", "style": {"font": "Zilla Slab", "size": 31, "weight": 300, "italic": false, "fill": {"type": "solid", "color": "#22404F"}, "align": "right", "valign": "middle", "letterSpacing": 0, "glow": 0}}},
+   {"x": 154, "y": 118, "width": 164, "height": 24, "content": {"type": "text", "text": "{date:yyyy}", "style": {"font": "Zilla Slab", "size": 18, "weight": 300, "italic": false, "fill": {"type": "solid", "color": "#22404F"}, "align": "right", "valign": "middle", "letterSpacing": 0, "glow": 0}}},
+   {"x": 38, "y": 162, "width": 280, "height": 262, "content": {"type": "calendar", "style": {"font": "Zilla Slab", "size": 18, "weight": 400, "fill": {"type": "solid", "color": "#2B2C2E"}, "align": "center"}, "today": "#B23A2A", "mark": "builtin:image/widget/pencil-ring"}}
+  ]
+ }
+}

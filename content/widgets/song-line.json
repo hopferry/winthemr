@@ -1,0 +1,16 @@
+{
+ "id": "song-line",
+ "name": "Song Line",
+ "category": "media",
+ "description": "Only the title and who sings it.",
+ "widget": {
+  "id": "song-line",
+  "name": "Song Line",
+  "width": 560,
+  "height": 88,
+  "layers": [
+   {"x": 0, "y": 0, "width": 560, "height": 52, "onClick": {"type": "media", "command": "playPause"}, "content": {"type": "text", "text": "{media.title}", "style": {"font": "Averia Serif Libre", "size": 38, "weight": 300, "italic": true, "fill": {"type": "solid", "color": "$text"}, "align": "left", "valign": "middle", "letterSpacing": 0, "glow": 0}}, "visible": "{media.present}"},
+   {"x": 0, "y": 54, "width": 560, "height": 28, "content": {"type": "text", "text": "{media.artist}", "style": {"font": "Averia Serif Libre", "size": 19, "weight": 400, "italic": false, "fill": {"type": "solid", "color": "$text"}, "align": "left", "valign": "middle", "letterSpacing": 0, "glow": 0}}, "visible": "{media.present}"}
+  ]
+ }
+}
