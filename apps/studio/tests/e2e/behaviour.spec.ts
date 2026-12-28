@@ -253,7 +253,15 @@ test('from an empty stage to a walking, clickable animal', async ({ page, open }
   expect(duck.moves).toMatchObject([{ type: 'wander', zone: s.zones[0].id }]);
   expect(s.rules[0]).toMatchObject({ when: [{ type: 'click', actor: duck.id }], run: [{ do: { type: 'burst', style: 'hearts', actor: duck.id } }] });
   // Everything goes back, one step at a time.
-  for (let i = 0; i < 40; i++) { const undo = page.getByRole('button', { name: 'Undo', exact: true }); if (await undo.isDisabled()) break; await undo.click(); await page.waitForTimeout(80); }
+  const undo = page.getByRole('button', { name: 'Undo', exact: true }), trail: string[] = [];
+  for (let i = 0; i < 25 && await scene(page); i++) {
+    const before = Date.now();
+    await undo.click({ timeout: 5000 }).catch((e: Error) => trail.push(`no click: ${e.message.split('\n')[0]}`));
+    await page.waitForTimeout(120);
+    const now = await scene(page);
+    trail.push(`${Date.now() - before} ms: ${now ? `${now.actors.length} actors, ${now.actors[0]?.moves.length} moves, ${now.zones.length} areas, ${now.rules.length} rules (${now.rules[0]?.run.length}), sheet ${JSON.stringify(now.actors[0]?.look)?.length}, at ${now.actors[0]?.x}` : 'no scene'}`);
+  }
+  console.log(trail.join('\n'));
   await expect.poll(async () => await scene(page)).toBeUndefined();
 });
 
