@@ -10,8 +10,8 @@ pub const MAX_FILES: usize = 2_000;
 pub const MAX_BYTES: u64 = 512 * 1024 * 1024;
 /// theme.json is read whole into memory, so it gets its own limit.
 pub const MAX_THEME_JSON: u64 = 8 * 1024 * 1024;
-pub const ASSET_EXTENSIONS: [&str; 17] = ["png", "jpg", "jpeg", "webp", "gif", "bmp", "mp4", "webm", "mkv",
-    "hlsl", "ttf", "otf", "wav", "cur", "ani", "ico", "svg"];
+pub const ASSET_EXTENSIONS: [&str; 22] = ["png", "jpg", "jpeg", "webp", "gif", "bmp", "mp4", "webm", "mkv",
+    "hlsl", "ttf", "otf", "wav", "cur", "ani", "ico", "svg", "ogg", "mp3", "m4a", "flac", "woff2"];
 
 /// Checks a `/`-separated relative path. Rejects everything that could leave
 /// the theme folder or mean something special to Windows.
@@ -59,6 +59,11 @@ fn check_content(name: &str, start: &[u8]) -> Result<()> {
         "webm" | "mkv" => at(0, b"\x1a\x45\xdf\xa3"),
         "ttf" => at(0, &[0, 1, 0, 0]) || at(0, b"true"),
         "otf" => at(0, b"OTTO"),
+        "woff2" => at(0, b"wOF2"),
+        "ogg" => at(0, b"OggS"),
+        "flac" => at(0, b"fLaC"),
+        "m4a" => at(4, b"ftyp"),
+        "mp3" => at(0, b"ID3") || (start.first() == Some(&0xFF) && start.get(1).is_some_and(|b| b & 0xE0 == 0xE0)),
         _ => !start.contains(&0),
     };
     if program || !matches_type { Err(Error::ForbiddenFile(format!("{name} (its content does not match its name)"))) } else { Ok(()) }

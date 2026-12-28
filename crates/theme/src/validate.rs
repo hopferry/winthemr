@@ -164,10 +164,33 @@ impl Checker<'_> {
                 self.colors(at, &p.colors, 1);
                 self.colors(at, &p.background, 1);
             }
+            Wallpaper::Scene(scene) => self.scene(at, scene),
             Wallpaper::Slideshow { assets, seconds, .. } => {
                 if assets.is_empty() { self.report(at, "Add at least one picture."); }
                 for a in assets { self.asset(at, a, IMAGES); }
                 self.range(at, *seconds, 3.0, 86_400.0);
+            }
+        }
+    }
+
+    fn scene(&mut self, at: &str, scene: &crate::scene::Scene) {
+        self.range(&format!("{at}.width"), scene.width, 16.0, 16_384.0);
+        self.range(&format!("{at}.height"), scene.height, 16.0, 16_384.0);
+        self.count(&format!("{at}.actors"), scene.actors.len(), 500);
+        if let Some(picture) = &scene.background { self.asset(at, picture, IMAGES); }
+        let mut ids = std::collections::HashSet::new();
+        for actor in &scene.actors {
+            let at = format!("{at}.actors.{}", actor.id);
+            if actor.id.is_empty() || !ids.insert(actor.id.as_str()) { self.report(&at, "Every actor needs its own name."); }
+            if actor.zone.as_ref().is_some_and(|zone| !scene.zones.iter().any(|z| z.id == *zone)) { self.report(&at, "This actor uses an area that does not exist."); }
+            match &actor.look {
+                crate::scene::Look::Picture { asset } => self.asset(&at, asset, IMAGES),
+                crate::scene::Look::Sprite { asset, columns, rows, animations } => {
+                    self.asset(&at, asset, IMAGES);
+                    let cells = columns.saturating_mul(*rows);
+                    if cells == 0 || animations.values().flat_map(|a| &a.frames).any(|f| *f >= cells) { self.report(&at, "An animation uses a cell the picture does not have."); }
+                }
+                _ => {}
             }
         }
     }

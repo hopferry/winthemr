@@ -7,3 +7,6 @@ build/
 *.pem
 *.key
 .DS_Store
+
+# Raw generated art; finished files live in content/
+art/raw/

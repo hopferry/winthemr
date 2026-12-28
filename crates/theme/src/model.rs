@@ -32,6 +32,9 @@ pub struct Theme {
     pub terminal: Option<TerminalScheme>,
     pub hotkeys: Vec<Hotkey>,
     pub performance: Performance,
+    /// Sounds and other reactions to things that happen on the PC.
+    pub rules: Vec<crate::scene::Rule>,
+    pub audio: crate::audio::Audio,
 }
 impl Default for Theme {
     fn default() -> Self {
@@ -42,7 +45,7 @@ impl Default for Theme {
             taskbar: Default::default(), start: Default::default(), dock: Default::default(),
             mouse: Default::default(), windows: Default::default(), icons: Default::default(),
             sounds: Default::default(), lock_screen: Default::default(), terminal: None,
-            hotkeys: vec![], performance: Default::default() }
+            hotkeys: vec![], performance: Default::default(), rules: vec![], audio: Default::default() }
     }
 }
 
@@ -80,6 +83,8 @@ pub enum Wallpaper {
     /// `params` feed the shader's `P0..P7` in the order the shader declares.
     Shader { asset: AssetRef, #[serde(default)] params: BTreeMap<String, f32>, #[serde(default)] colors: Vec<Color> },
     Particles(Particles),
+    /// A living, optionally interactive stage; see docs/SCENES.md.
+    Scene(Box<crate::scene::Scene>),
     Slideshow { assets: Vec<AssetRef>, #[serde(default = "sixty")] seconds: f32, #[serde(default)] fit: Fit },
 }
 impl Default for Wallpaper { fn default() -> Self { Self::Color { color: "$bg".into() } } }
@@ -460,6 +465,30 @@ pub struct Icons {
     pub hide_shortcut_arrow: Option<bool>,
     /// thisPc | recycleEmpty | recycleFull | user | network -> .ico asset
     pub system: BTreeMap<String, AssetRef>,
+    pub pack: Option<IconPack>,
+}
+
+/// Pictures for apps. Keys of `files` are a role (files, browser, mail, music,
+/// photos, video, notes, terminal, settings, store, games, chat, code, calendar,
+/// calculator, camera, documents, downloads, folder, trash, map, clock, paint,
+/// weather, start, other) or a program such as "spotify.exe", which wins.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct IconPack {
+    /// `builtin:iconpack/<id>`; `files` replaces single pictures of it.
+    pub builtin: Option<String>,
+    pub files: BTreeMap<String, AssetRef>,
+    /// On the real Windows taskbar, through the shell hook.
+    pub taskbar: bool,
+    /// On desktop shortcuts and system icons, put back afterwards.
+    pub desktop: bool,
+    /// In WinThemr's own dock and Start.
+    pub dock: bool,
+    /// Apps without a picture keep their own icon instead of `other`.
+    pub keep_unknown: bool,
+}
+impl Default for IconPack {
+    fn default() -> Self { Self { builtin: None, files: BTreeMap::new(), taskbar: true, desktop: true, dock: true, keep_unknown: true } }
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
