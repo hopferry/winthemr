@@ -19,6 +19,8 @@ pub enum Slot {
     File { path: String },
     /// A shortcut file on the user's desktop.
     Shortcut { path: String },
+    /// The look of a folder on the user's desktop.
+    Folder { path: String },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -52,6 +54,9 @@ pub enum Data {
     Text(String),
     /// A whole file, as hex.
     Bytes(String),
+    /// The `desktop.ini` inside a folder, as hex, and whether the folder is
+    /// read-only, which only tells Explorer to look at that file.
+    Folder { ini: Option<String>, read_only: bool },
     Exists,
 }
 
@@ -88,9 +93,12 @@ impl Data {
     pub fn bytes(bytes: &[u8]) -> Self {
         Self::Bytes(hex(bytes))
     }
+    pub fn folder(ini: Option<&[u8]>, read_only: bool) -> Self {
+        Self::Folder { ini: ini.map(hex), read_only }
+    }
     pub fn as_bytes(&self) -> Option<Vec<u8>> {
         match self {
-            Self::Bytes(h) => unhex(h),
+            Self::Bytes(h) | Self::Folder { ini: Some(h), .. } => unhex(h),
             _ => None,
         }
     }
@@ -159,8 +167,8 @@ pub trait Machine {
     fn subkeys(&self, key: &str) -> Vec<String>;
     /// `settings.json` of every installed Windows Terminal.
     fn terminal_files(&self) -> Vec<String>;
-    /// Shortcuts on the user's own desktop.
-    fn shortcuts(&self) -> Vec<String>;
+    /// Shortcuts and folders on the user's own desktop.
+    fn desktop(&self) -> Vec<Slot>;
     /// Shortcuts on the desktop everybody shares, which only administrators
     /// may change: the path and the content.
     fn shared_shortcuts(&self) -> Vec<(String, Vec<u8>)>;
@@ -226,7 +234,7 @@ fn topic(slot: &Slot) -> Option<Topic> {
     let key = key.to_ascii_lowercase();
     if key.starts_with("control panel\\cursors") || key.ends_with("\\accessibility") {
         Some(Topic::Cursors)
-    } else if key.contains("\\explorer\\clsid\\") || key.starts_with("software\\classes\\") {
+    } else if key.contains("\\explorer\\clsid\\") {
         Some(Topic::Icons)
     } else if key.ends_with("\\explorer\\advanced") || key.ends_with("\\search") {
         Some(Topic::Taskbar)

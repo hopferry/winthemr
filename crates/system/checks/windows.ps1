@@ -81,7 +81,7 @@ $areas = [ordered]@{
   Icons = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\CLSID'
   Personalize = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'
   Dwm = 'HKCU\Software\Microsoft\Windows\DWM'; Accessibility = 'HKCU\Software\Microsoft\Accessibility'
-  Sounds = 'HKCU\AppEvents'; Folders = 'HKCU\Software\Classes\Directory'
+  Sounds = 'HKCU\AppEvents'
   LockScreen = 'HKCU\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
 }
 
@@ -146,7 +146,7 @@ function Get-Snapshot {
     Colorization = [WinSettings]::Colorization(); Accent = "$($ui.GetColorValue('Accent'))"
     Shades = @('AccentLight3', 'AccentLight2', 'AccentLight1', 'Accent', 'AccentDark1', 'AccentDark2', 'AccentDark3' | ForEach-Object { "$($ui.GetColorValue($_))" })
     UiAnimations = $ui.AnimationsEnabled; Transparency = $ui.AdvancedEffectsEnabled
-    Shortcuts = Get-Shortcuts
+    DesktopFiles = Get-DesktopFiles
     # Explorer numbers icons anew after a file was renamed.
     IconPlaces = @([WinSettings]::IconPlaces() | Sort-Object); IconSize = $desktop.IconSize; IconsHidden = ($desktop.FolderFlags -band 0x1000) -ne 0
     LockScreen = "$([Windows.System.UserProfile.LockScreen]::OriginalImageFile)"
@@ -173,10 +173,12 @@ function New-DesktopThings {
 }
 function Update-Shell { [void][WinSettings]::SHChangeNotify(0x8000000, 0x1000, [IntPtr]::Zero, [IntPtr]::Zero) }
 
-# Name, date and exact content of every shortcut.
-function Get-Shortcuts {
-  @(Get-ChildItem ([Environment]::GetFolderPath('Desktop')) -File | Where-Object { $_.Extension -in '.lnk', '.url' } | Sort-Object Name |
-    ForEach-Object { "$($_.Name) $($_.LastWriteTimeUtc.Ticks) $((Get-FileHash $_.FullName).Hash)" })
+# Name, date and exact content of every shortcut, and the look of every folder.
+function Get-DesktopFiles {
+  @(Get-ChildItem ([Environment]::GetFolderPath('Desktop')) | Sort-Object Name | ForEach-Object {
+    $file = if ($_.PSIsContainer) { "$($_.FullName)\desktop.ini" } else { $_.FullName }
+    "$($_.Name) $($_.LastWriteTimeUtc.Ticks) $($_.Attributes) $(if (Test-Path $file) { (Get-FileHash $file).Hash })"
+  })
 }
 
 # One flat colour per role, easy to find on a screenshot.

@@ -36,6 +36,7 @@ impl Machine for Windows {
                 Err(e) => Err(e.into()),
             },
             Slot::Shortcut { path } => desktop::read(path),
+            Slot::Folder { path } => desktop::read_folder(path),
         }
     }
 
@@ -51,6 +52,9 @@ impl Machine for Windows {
                 Ok(write_atomic(&path, text.as_bytes())?)
             }
             (Slot::Shortcut { path }, Some(value)) => desktop::write(path, value),
+            (Slot::Folder { path }, Some(Data::Folder { read_only, .. })) => {
+                desktop::write_folder(path, value.and_then(Data::as_bytes).as_deref(), *read_only)
+            }
             _ => bail!("this can only be changed, not removed"),
         }
     }
@@ -67,8 +71,9 @@ impl Machine for Windows {
         packaged.into_iter().chain([unpackaged]).filter(|p| p.is_file()).map(|p| p.to_string_lossy().into_owned()).collect()
     }
 
-    fn shortcuts(&self) -> Vec<String> {
-        desktop::shortcuts(&FOLDERID_Desktop)
+    fn desktop(&self) -> Vec<Slot> {
+        let shortcuts = desktop::shortcuts(&FOLDERID_Desktop).into_iter().map(|path| Slot::Shortcut { path });
+        shortcuts.chain(desktop::folders(&FOLDERID_Desktop).into_iter().map(|path| Slot::Folder { path })).collect()
     }
     fn shared_shortcuts(&self) -> Vec<(String, Vec<u8>)> {
         let files = desktop::shortcuts(&FOLDERID_PublicDesktop).into_iter();

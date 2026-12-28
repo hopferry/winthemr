@@ -38,9 +38,6 @@ pub const POINTERS: [(&str, &str); 17] = [
     ("Person", "aero_person.cur"),
 ];
 
-/// The user's own part of the file types Windows knows.
-pub const FOLDER_ICON: &str = r"Software\Classes\Directory\DefaultIcon";
-
 const RECYCLE_BIN: &str = "{645FF040-5081-101B-9F08-00AA002F954E}";
 
 /// Theme name, class id and registry value of the system icons.
@@ -101,8 +98,7 @@ pub fn all(machine: &dyn Machine) -> Vec<Slot> {
         ]
         .map(Slot::live),
     );
-    slots.push(Slot::reg(FOLDER_ICON, ""));
-    slots.extend(machine.shortcuts().into_iter().map(|path| Slot::Shortcut { path }));
+    slots.extend(machine.desktop());
     slots.extend(machine.terminal_files().into_iter().map(|path| Slot::File { path }));
     slots
 }
@@ -113,7 +109,7 @@ pub fn label(slot: &Slot) -> &'static str {
         Slot::Key { key } => label_reg(key, ""),
         Slot::Reg { key, name } => label_reg(key, name),
         Slot::File { .. } => "the Windows Terminal colours",
-        Slot::Shortcut { .. } => "the icon of a shortcut",
+        Slot::Shortcut { .. } | Slot::Folder { .. } => "an icon on your desktop",
         Slot::Live { what } => match what {
             Live::PointerSpeed => "the pointer speed",
             Live::PointerCurve => "pointer acceleration",
@@ -153,7 +149,6 @@ fn label_reg(key: &str, name: &str) -> &'static str {
         _ if key.starts_with(CURSORS) => "the mouse pointers",
         _ if key.starts_with("AppEvents") => "the sounds",
         _ if key.starts_with(CLSID) => "the system icons",
-        _ if key == FOLDER_ICON || FOLDER_ICON.starts_with(key) => "the folder icon",
         _ => "a setting",
     }
 }

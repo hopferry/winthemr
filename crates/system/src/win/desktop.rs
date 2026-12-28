@@ -1,9 +1,12 @@
-//! Shortcut files on the desktop.
+//! Shortcuts and folders on the desktop.
 use crate::slot::Data;
 use anyhow::Context;
-use std::io::ErrorKind;
-use std::path::PathBuf;
+use std::fs::Metadata;
+use std::io::{ErrorKind, Write};
+use std::os::windows::fs::{MetadataExt, OpenOptionsExt};
+use std::path::{Path, PathBuf};
 use windows::core::{GUID, HSTRING};
+use windows::Win32::Storage::FileSystem::*;
 use windows::Win32::System::Com::CoTaskMemFree;
 use windows::Win32::UI::Shell::{SHChangeNotify, SHGetKnownFolderPath, KF_FLAG_DEFAULT, SHCNE_UPDATEITEM, SHCNF_FLUSH, SHCNF_PATHW};
 
@@ -11,11 +14,19 @@ use windows::Win32::UI::Shell::{SHChangeNotify, SHGetKnownFolderPath, KF_FLAG_DE
 const LARGEST: u64 = 64 * 1024;
 
 pub fn shortcuts(folder: &GUID) -> Vec<String> {
-    let files = known_folder(folder).and_then(|f| std::fs::read_dir(f).ok()).into_iter().flatten().flatten();
-    let is_shortcut = |p: &PathBuf| p.extension().is_some_and(|e| e.eq_ignore_ascii_case("lnk") || e.eq_ignore_ascii_case("url"));
-    let mut paths: Vec<String> = files
-        .filter(|f| f.metadata().is_ok_and(|m| m.is_file() && m.len() <= LARGEST))
-        .filter_map(|f| Some(f.path()).filter(is_shortcut)?.to_str().map(String::from))
+    let is_shortcut = |p: &Path| p.extension().is_some_and(|e| e.eq_ignore_ascii_case("lnk") || e.eq_ignore_ascii_case("url"));
+    list(folder, |path, m| m.is_file() && m.len() <= LARGEST && is_shortcut(path))
+}
+
+pub fn folders(folder: &GUID) -> Vec<String> {
+    list(folder, |_, m| m.is_dir() && m.file_attributes() & (FILE_ATTRIBUTE_HIDDEN.0 | FILE_ATTRIBUTE_REPARSE_POINT.0) == 0)
+}
+
+fn list(folder: &GUID, wanted: impl Fn(&Path, &Metadata) -> bool) -> Vec<String> {
+    let entries = known_folder(folder).and_then(|f| std::fs::read_dir(f).ok()).into_iter().flatten().flatten();
+    let mut paths: Vec<String> = entries
+        .filter(|e| e.metadata().is_ok_and(|m| wanted(&e.path(), &m)))
+        .filter_map(|e| e.path().to_str().map(String::from))
         .collect();
     paths.sort();
     paths
@@ -48,8 +59,50 @@ pub fn write(path: &str, value: &Data) -> anyhow::Result<()> {
     std::fs::write(path, bytes)?;
     // The date is the user's, not ours; a desktop can be sorted by it.
     let _ = std::fs::File::options().write(true).open(path).and_then(|f| f.set_modified(changed));
-    let name = HSTRING::from(path);
-    // SAFETY: the path lives through the call, which waits because of FLUSH.
-    unsafe { SHChangeNotify(SHCNE_UPDATEITEM, SHCNF_PATHW | SHCNF_FLUSH, Some(name.as_ptr().cast()), None) };
+    refresh(path);
     Ok(())
+}
+
+pub fn read_folder(path: &str) -> anyhow::Result<Option<Data>> {
+    let folder = match std::fs::metadata(path) {
+        Ok(m) => m,
+        Err(e) if e.kind() == ErrorKind::NotFound => return Ok(None),
+        Err(e) => return Err(e.into()),
+    };
+    let ini = match std::fs::read(Path::new(path).join("desktop.ini")) {
+        Ok(bytes) => Some(bytes),
+        Err(e) if e.kind() == ErrorKind::NotFound => None,
+        Err(e) => return Err(e.into()),
+    };
+    Ok(Some(Data::folder(ini.as_deref(), folder.file_attributes() & FILE_ATTRIBUTE_READONLY.0 != 0)))
+}
+
+pub fn write_folder(path: &str, ini: Option<&[u8]>, read_only: bool) -> anyhow::Result<()> {
+    let file = Path::new(path).join("desktop.ini");
+    let folder = std::fs::metadata(path)?;
+    let changed = folder.modified()?;
+    if file.exists() {
+        std::fs::remove_file(&file)?;
+    }
+    if let Some(ini) = ini {
+        // Hidden from the start, like the ones Windows makes.
+        let mut new = std::fs::File::options();
+        new.write(true).create_new(true).attributes((FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_SYSTEM).0);
+        new.open(&file)?.write_all(ini)?;
+    }
+    let flag = FILE_ATTRIBUTE_READONLY.0;
+    let attributes = folder.file_attributes() & !flag | if read_only { flag } else { 0 };
+    // SAFETY: the path lives through the call.
+    unsafe { SetFileAttributesW(&HSTRING::from(path), FILE_FLAGS_AND_ATTRIBUTES(attributes))? };
+    // The date of the folder is the user's as well.
+    let _ = std::fs::File::options().write(true).custom_flags(FILE_FLAG_BACKUP_SEMANTICS.0).open(path).and_then(|f| f.set_modified(changed));
+    refresh(path);
+    Ok(())
+}
+
+/// Explorer looks at it again. FLUSH waits until it has.
+fn refresh(path: &str) {
+    let name = HSTRING::from(path);
+    // SAFETY: the path lives through the call.
+    unsafe { SHChangeNotify(SHCNE_UPDATEITEM, SHCNF_PATHW | SHCNF_FLUSH, Some(name.as_ptr().cast()), None) };
 }

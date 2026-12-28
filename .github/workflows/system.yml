@@ -5,7 +5,10 @@ on:
     paths: [crates/system/**, crates/theme/src/cursor.rs, crates/theme/src/model.rs, content/cursors/**, content/sounds/**, .github/workflows/system.yml]
   workflow_dispatch:
 permissions: { contents: read }
-concurrency: { group: "system-${{ github.ref }}", cancel-in-progress: true }
+concurrency:
+  group: system-${{ github.ref }}
+  # Several people push here; a run that has started gets to finish.
+  cancel-in-progress: false
 
 jobs:
   unit:
@@ -44,10 +47,6 @@ jobs:
       - name: Apply, check, restore, compare
         shell: powershell
         run: ./crates/system/checks/roundtrip.ps1 -Exe target/debug/examples/settings.exe -Out out
-      - name: Icon diagnosis
-        if: always()
-        shell: powershell
-        run: ./crates/system/checks/diag.ps1 -Out (Resolve-Path out) -Exe target/debug/examples/settings.exe
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "roundtrip-${{ matrix.os }}", path: out }

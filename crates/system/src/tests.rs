@@ -494,6 +494,10 @@ fn shortcut(name: &str) -> Slot {
     Slot::Shortcut { path: format!(r"C:\Users\me\Desktop\{name}") }
 }
 
+fn folder(name: &str) -> Slot {
+    Slot::Folder { path: format!(r"C:\Users\me\Desktop\{name}") }
+}
+
 /// A theme with an icon pack, and a desktop to use it on.
 fn icon_pack(dir: &Folder, pc: &mut Fake) -> Theme {
     let picture = tiny_skia::Pixmap::new(64, 64).unwrap().encode_png().unwrap();
@@ -502,6 +506,8 @@ fn icon_pack(dir: &Folder, pc: &mut Fake) -> Theme {
     pc.put(shortcut("Web.lnk"), Data::bytes(&link(r"C:\firefox.exe", "", "")));
     pc.put(shortcut("Songs.url"), Data::bytes(b"[InternetShortcut]\r\nURL=spotify:album\r\n"));
     pc.put(shortcut("My tool.lnk"), Data::bytes(&link(r"C:\tool.exe", "", "")));
+    pc.put(folder("Stuff"), Data::folder(None, false));
+    pc.put(folder("Special"), Data::folder(Some(b"mine"), true));
     Theme { icons: Icons { pack: Some(IconPack { files, ..Default::default() }), ..Default::default() }, ..Default::default() }
 }
 
@@ -517,8 +523,10 @@ fn an_icon_pack_covers_the_desktop_and_goes_again() {
         assert_ne!(pc.get(&shortcut(name)), start.get(&shortcut(name)), "{name}");
     }
     assert_eq!(pc.get(&shortcut("My tool.lnk")), start.get(&shortcut("My tool.lnk")));
-    let icon = pc.get(&Slot::reg(FOLDER_ICON, "")).unwrap().as_string().unwrap();
-    assert!(std::path::Path::new(icon.trim_end_matches(",0")).exists(), "the icon is there and was not tidied away");
+    assert_eq!(pc.get(&folder("Special")), start.get(&folder("Special")));
+    let ini: Vec<u16> = pc.get(&folder("Stuff")).unwrap().as_bytes().unwrap().chunks(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect();
+    let icon = String::from_utf16(&ini).unwrap().split_once("IconResource=").unwrap().1.trim_end_matches(",0\r\n").to_string();
+    assert!(std::path::Path::new(&icon).exists(), "{icon} is there and was not tidied away");
     assert_eq!(pc.get(&recycle_bin("")), pc.get(&recycle_bin("empty")));
 
     // Twice changes nothing more, and a theme without a pack puts all back.
@@ -541,11 +549,14 @@ fn shortcuts_can_be_renamed_deleted_and_changed_meanwhile() {
     let web = pc.values.remove(&shortcut("Web.lnk")).unwrap();
     pc.put(shortcut("Internet.lnk"), web);
     pc.values.remove(&shortcut("Songs.url"));
+    let stuff = pc.values.remove(&folder("Stuff")).unwrap();
+    pc.put(folder("Better name"), stuff);
     pc.put(shortcut("New.lnk"), Data::bytes(&link(r"C:\new.exe", "", "")));
     assert_eq!(dir.restore(&mut pc), Vec::<String>::new());
     assert_eq!(pc.get(&shortcut("Internet.lnk")), start.get(&shortcut("Web.lnk")));
     assert_eq!((pc.get(&shortcut("Web.lnk")), pc.get(&shortcut("Songs.url"))), (None, None));
     assert!(pc.get(&shortcut("New.lnk")).is_some());
+    assert_eq!((pc.get(&folder("Better name")), pc.get(&folder("Stuff"))), (start.get(&folder("Stuff")), None));
 
     // The user picks another icon: theirs. Windows notes something: ours goes.
     let (dir, mut pc) = (Folder::new(), start.clone());
@@ -557,7 +568,7 @@ fn shortcuts_can_be_renamed_deleted_and_changed_meanwhile() {
     touched[28] = 42;
     pc.put(shortcut("Web.lnk"), Data::bytes(&touched));
     let notes = dir.restore(&mut pc);
-    assert!(notes.len() == 1 && notes[0].contains("the icon of a shortcut"), "{notes:?}");
+    assert!(notes.len() == 1 && notes[0].contains("an icon on your desktop"), "{notes:?}");
     assert_eq!(pc.get(&shortcut("Songs.url")), Some(&own));
     let mut expected = start.get(&shortcut("Web.lnk")).unwrap().as_bytes().unwrap();
     expected[28] = 42;

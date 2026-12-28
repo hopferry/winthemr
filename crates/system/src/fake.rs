@@ -93,8 +93,8 @@ impl Machine for Fake {
     fn terminal_files(&self) -> Vec<String> {
         self.terminals.clone()
     }
-    fn shortcuts(&self) -> Vec<String> {
-        self.values.keys().filter_map(|s| if let Slot::Shortcut { path } = s { Some(path.clone()) } else { None }).collect()
+    fn desktop(&self) -> Vec<Slot> {
+        self.values.keys().filter(|s| crate::leftovers::is_on_desktop(s)).cloned().collect()
     }
     fn shared_shortcuts(&self) -> Vec<(String, Vec<u8>)> {
         self.shared.clone()

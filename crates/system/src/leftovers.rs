@@ -35,15 +35,18 @@ pub fn changed_by_user(machine: &dyn Machine, journal: &Journal) -> BTreeSet<Slo
     journal.entries.iter().filter(changed).map(|e| e.slot.clone()).collect()
 }
 
-/// The user may rename and delete shortcuts while they have WinThemr's icon.
+pub fn is_on_desktop(slot: &Slot) -> bool {
+    matches!(slot, Slot::Shortcut { .. } | Slot::Folder { .. })
+}
+
+/// The user may rename and delete things on the desktop while they have WinThemr's icon.
 /// Returns whether that changed the journal.
-pub fn follow_shortcuts(machine: &dyn Machine, journal: &mut Journal) -> bool {
-    let is_gone = |e: &Entry| matches!(e.slot, Slot::Shortcut { .. }) && matches!(machine.read(&e.slot), Ok(None));
+pub fn follow_desktop(machine: &dyn Machine, journal: &mut Journal) -> bool {
+    let is_gone = |e: &Entry| is_on_desktop(&e.slot) && matches!(machine.read(&e.slot), Ok(None));
     if !journal.entries.iter().any(is_gone) {
         return false;
     }
-    for path in machine.shortcuts() {
-        let slot = Slot::Shortcut { path };
+    for slot in machine.desktop() {
         let Ok(now @ Some(_)) = machine.read(&slot) else { continue };
         if journal.get(&slot).is_none() {
             if let Some(renamed) = journal.entries.iter_mut().find(|e| is_gone(e) && e.is_ours(&now)) {

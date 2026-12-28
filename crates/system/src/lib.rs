@@ -100,7 +100,7 @@ fn apply_on(machine: &mut dyn Machine, store: &Store, theme: &Theme, root: &Path
         .map_err(|e| anyhow::anyhow!("WinThemr could not save a restore point, so it left Windows settings alone. ({e})"))?;
     let original = store.original().unwrap_or(point);
     if let Some(mut journal) = store.journal() {
-        if leftovers::follow_shortcuts(machine, &mut journal) {
+        if leftovers::follow_desktop(machine, &mut journal) {
             store.save_journal(&journal)?;
         }
     }

@@ -1,6 +1,6 @@
 //! Desktop and system icons, one by one or from an icon pack.
 use super::Context;
-use crate::areas::{icon_key, recycle_bin, ADVANCED, FOLDER_ICON, SYSTEM_ICONS};
+use crate::areas::{icon_key, recycle_bin, ADVANCED, SYSTEM_ICONS};
 use crate::commit::Plan;
 use crate::data::{fingerprint, write_atomic};
 use crate::slot::{Data, Live, Slot};
@@ -68,29 +68,44 @@ impl Pack<'_> {
                 system_icon(self.cx, plan, name, &icon);
             }
         }
-        if let Some(icon) = self.icon(plan, &["folder"]) {
-            plan.reg(FOLDER_ICON, "", Data::expand_string(&format!("{},0", icon.display())));
-        }
 
         let mut synced = false;
-        for path in self.cx.machine.shortcuts() {
-            let slot = Slot::Shortcut { path };
-            let Slot::Shortcut { path } = &slot else { continue };
-            let Some(file) = self.cx.read(&slot).and_then(|d| d.as_bytes()) else { continue };
-            let names = shortcut::starts(path, &file);
-            let Some(icon) = self.icon(plan, &borrowed(&names)) else { continue };
-            if let Some(changed) = shortcut::with_icon(path, &file, &icon.to_string_lossy()) {
+        for slot in self.cx.machine.desktop() {
+            let Some(now) = self.cx.read(&slot) else { continue };
+            let (path, changed) = match &slot {
+                Slot::Shortcut { path } => (path, self.shortcut(plan, path, &now)),
+                Slot::Folder { path } => (path, self.folder(plan, &now)),
+                _ => continue,
+            };
+            if let Some(changed) = changed {
                 synced |= path.to_lowercase().contains("\\onedrive");
-                plan.set(slot, Data::bytes(&changed));
+                plan.set(slot, changed);
             }
         }
         if synced {
-            plan.warn("OneDrive syncs your desktop, so your other PCs may show these shortcuts without an icon while this theme is on.");
+            plan.warn("OneDrive syncs your desktop, so your other PCs may show the wrong icons there while this theme is on.");
         }
         let shared = self.cx.machine.shared_shortcuts();
         if shared.iter().any(|(path, file)| iconpack::find(self.pack, &borrowed(&shortcut::starts(path, file))).is_some()) {
             plan.warn("Some desktop shortcuts belong to everybody on this PC. Changing them takes an administrator, so they keep their icons.");
         }
+    }
+
+    fn shortcut(&mut self, plan: &mut Plan, path: &str, now: &Data) -> Option<Data> {
+        let file = now.as_bytes()?;
+        let icon = self.icon(plan, &borrowed(&shortcut::starts(path, &file)))?;
+        shortcut::with_icon(path, &file, &icon.to_string_lossy()).map(|f| Data::bytes(&f))
+    }
+
+    /// Folders that already have a look of their own keep it.
+    fn folder(&mut self, plan: &mut Plan, now: &Data) -> Option<Data> {
+        let Data::Folder { ini: None, .. } = now else { return None };
+        let icon = self.icon(plan, &["folder"])?;
+        let text = format!("[.ShellClassInfo]\r\nIconResource={},0\r\n", icon.display());
+        // With this mark in front Windows reads it as UTF-16, whatever the PC's
+        // own code page.
+        let ini: Vec<u8> = [0xfeff].into_iter().chain(text.encode_utf16()).flat_map(u16::to_le_bytes).collect();
+        Some(Data::folder(Some(&ini), true))
     }
 
     fn icon(&mut self, plan: &mut Plan, names: &[&str]) -> Option<PathBuf> {

@@ -34,8 +34,8 @@ impl Machine for Dying {
     fn terminal_files(&self) -> Vec<String> {
         self.machine.terminal_files()
     }
-    fn shortcuts(&self) -> Vec<String> {
-        self.machine.shortcuts()
+    fn desktop(&self) -> Vec<Slot> {
+        self.machine.desktop()
     }
     fn shared_shortcuts(&self) -> Vec<(String, Vec<u8>)> {
         self.machine.shared_shortcuts()
