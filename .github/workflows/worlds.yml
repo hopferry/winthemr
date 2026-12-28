@@ -1,0 +1,54 @@
+# Built-in worlds on a real Windows desktop, for looking at: day, night, two
+# sizes, a hand that picks things up. Start it by hand with the ids to show.
+name: worlds
+on:
+  workflow_dispatch:
+    inputs: { worlds: { description: "Theme ids, with commas", required: true, default: pocket-harbour } }
+permissions: { contents: read }
+jobs:
+  engine:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: worlds-x64-${{ hashFiles('Cargo.lock') }}
+          restore-keys: |
+            worlds-x64-
+            scenes-x64-
+      - run: cargo build --release -p winthemr-engine --bin winthemr-engine
+      - uses: actions/upload-artifact@v4
+        with: { name: worlds-engine, path: target/release/winthemr-engine.exe, retention-days: 3 }
+  hook:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: cmake -S native/shellhook -B build -A x64
+      - run: cmake --build build --config Release --parallel
+      - uses: actions/upload-artifact@v4
+        with:
+          name: worlds-hook
+          path: |
+            build/Release/winthemr-hook.exe
+            build/Release/winthemr_shell.dll
+          if-no-files-found: error
+          retention-days: 3
+  look:
+    needs: [engine, hook]
+    runs-on: windows-2025
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { pattern: "worlds-*", path: app, merge-multiple: true }
+      - run: ./scripts/ci/worlds.ps1 -Worlds $env:WORLDS -Exe app/winthemr-engine.exe
+        shell: pwsh
+        env: { WORLDS: "${{ inputs.worlds }}" }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: worlds-shots, path: shots, retention-days: 7 }
