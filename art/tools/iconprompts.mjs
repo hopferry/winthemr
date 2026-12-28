@@ -1,7 +1,10 @@
 // Writes the prompts for a world's three icon sheets (nine objects each):
 //   node art/tools/iconprompts.mjs <theme>        then generate.sh art/raw/<theme>/icons-{1,2,3}
 // A world is described once below; `objects` replaces the usual thing for a role.
-import { copyFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import sharp from 'sharp';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+
+const small = (from, to) => sharp(from).resize({ width: 1024 }).jpeg({ quality: 86 }).toFile(to);
 
 export const SHEETS = [
   ['files', 'browser', 'mail', 'music', 'photos', 'video', 'notes', 'terminal', 'settings'],
@@ -40,11 +43,12 @@ const WORLDS = {
 
 const [theme] = process.argv.slice(2), world = WORLDS[theme];
 if (!world) { console.error(`Choose one of: ${Object.keys(WORLDS).join(', ')}`); process.exit(1); }
-SHEETS.forEach((roles, i) => {
+for (const [i, roles] of SHEETS.entries()) {
   const dir = `art/raw/${theme}/icons-${i + 1}`, key = `art/raw/${theme}/key/out.png`;
   mkdirSync(dir, { recursive: true });
-  if (existsSync(key)) copyFileSync(key, `${dir}/ref-key.png`);
-  if (i && existsSync(`art/raw/${theme}/icons-1/out.png`)) copyFileSync(`art/raw/${theme}/icons-1/out.png`, `${dir}/ref-icons.png`);
+  // Small references: large ones make a slow connection give up.
+  if (existsSync(key)) await small(key, `${dir}/ref-key.jpg`);
+  if (i && existsSync(`art/raw/${theme}/icons-1/out.png`)) await small(`art/raw/${theme}/icons-1/out.png`, `${dir}/ref-icons.jpg`);
   writeFileSync(`${dir}/prompt.txt`, `A sheet of nine separate computer icons, square picture, arranged in an exact 3 x 3 grid, each centred in its own cell with wide empty margins; nothing touches or crosses into another cell.
 ${world.look}
 All nine: the same slight three-quarter view from the front, the same light, the same visual weight and size (each fills about 75 percent of its cell). Few, large, simple parts and a distinct chunky silhouette, so that it can still be recognised at 24 pixels.
@@ -53,4 +57,4 @@ Row by row, left to right:
 ${roles.map((r, n) => `${n + 1}. ${world.objects[r] ?? USUAL[r]}`).join('\n')}
 Must not have: letters, numbers, writing, logos, badges, rounded square tiles behind the objects, frames, grid lines, plastic gloss, extra objects.
 `);
-});
+}

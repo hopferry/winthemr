@@ -1,0 +1,15 @@
+{
+ "id": "linen",
+ "name": "Linen",
+ "description": "A stoneware jug, one branch and daylight on linen.",
+ "tags": [
+  "light",
+  "calm",
+  "clean",
+  "still"
+ ],
+ "wallpaper": {
+  "type": "image",
+  "asset": "builtin:image/linen/wallpaper"
+ }
+}

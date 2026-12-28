@@ -12,7 +12,7 @@ const themes = readAll('themes').filter((t) => !only || only.split(',').includes
 const jobs = {
   // The wallpaper of each theme as a picture, for the lock screen.
   stills: () => themes.filter((t) => t.lockScreen.image?.endsWith('-still')).map((t) => [`${t.meta.id}-still.jpg`, { theme: t, width: 1920, height: 1080, scale: 1, show: bare }, 0.78]),
-  wallpapers: () => readAll('wallpapers').map((w) => [`preview/wallpaper/${w.id}.jpg`, { theme: { wallpapers: [{ source: w.wallpaper }] }, width: 1920, height: 1080, scale: 0.25, show: bare }, 0.8]),
+  wallpapers: () => readAll('wallpapers').filter((w) => !only || only.split(',').includes(w.id)).map((w) => [`preview/wallpaper/${w.id}.jpg`, { theme: { wallpapers: [{ source: w.wallpaper }] }, width: 1920, height: 1080, scale: 0.25, show: bare }, 0.8]),
   themes: () => themes.map((t) => [`preview/theme/${t.meta.id}.jpg`, { theme: t, width: 1920, height: 1080, scale: 0.5 }, 0.84]),
 }[what]();
 

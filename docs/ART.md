@@ -14,6 +14,15 @@ Would somebody pay for this wallpaper, or set this icon set without a joke? If n
 ## Prompts that work
 Name a real medium and how it is made (gouache on rough paper, two-colour risograph, linocut, felt and wire stop-motion, 16-bit pixel art with a fixed grid), the light, a short palette, the composition with a calm area for icons, and lived-in details. Then list what must not be there. Never name living artists, brands, games or characters.
 
+### What we learned
+- Paint a key picture first and approve it. Everything else gets it as reference, small (1024 px): `generate.sh` shrinks it, because large uploads time out.
+- Ask for parts on one perfectly flat #FF00FF, or #00FF00 when the art is pink. Green and cream art keeps a violet rim: use `--despill`.
+- Icons: nine per sheet, first sheet as second reference for the others. `art/tools/iconprompts.mjs` writes the prompts. Ask for large simple parts and one object with a character of its own (a singing bird for music), or the set gets generic.
+- A calm key picture plus a few cut-out pieces that move in front of it looks alive and stays one picture. Give paper pieces a soft shadow (`art/tools/worldart.mjs`).
+- Name wear and imperfection: chips, folds, misregistered ink. It is what makes a dial look real.
+- Moving parts of a widget (hands, needles, reels) are separate pictures with the pivot in the middle: `art/tools/widgetart.mjs`.
+- Pencil strokes, clouds or branches under text are patched away in the picture, not hidden with a card.
+
 ## Slop, and what to do instead
 | Avoid | Instead |
 | --- | --- |

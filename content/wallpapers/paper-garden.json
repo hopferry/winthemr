@@ -1,0 +1,31 @@
+{
+ "id": "paper-garden",
+ "name": "Paper Garden",
+ "description": "Foxglove, fern and a moth, all cut from paper.",
+ "tags": [
+  "dark",
+  "craft",
+  "nature",
+  "moving"
+ ],
+ "wallpaper": {
+  "type": "scene",
+  "background": "builtin:image/paper-garden/wallpaper",
+  "parallax": 7,
+  "zones": [
+   {"id": "air", "points": [[720, 240], [1500, 160], [1820, 420], [1700, 760], [900, 700]]}
+  ],
+  "actors": [
+   {"id": "fern-1", "x": 1108, "y": 1150, "width": 351, "height": 484, "look": {"type": "picture", "asset": "builtin:image/paper-garden/fern"}, "z": 10, "depth": 0.4, "tags": ["leaf"], "moves": [{"type": "loop", "kind": "sway", "amount": 2.2, "seconds": 7.5}], "hover": {"scale": 1}},
+   {"id": "broad-2", "x": 905, "y": 1150, "width": 316, "height": 422, "look": {"type": "picture", "asset": "builtin:image/paper-garden/broad"}, "z": 11, "depth": 0.7, "tags": ["leaf"], "moves": [{"type": "loop", "kind": "sway", "amount": 1.4, "seconds": 9}], "hover": {"scale": 1}},
+   {"id": "curl-3", "x": 742, "y": 1130, "width": 203, "height": 392, "look": {"type": "picture", "asset": "builtin:image/paper-garden/curl"}, "z": 12, "depth": 1, "tags": ["leaf"], "moves": [{"type": "loop", "kind": "sway", "amount": 2.4, "seconds": 6.2}], "hover": {"scale": 1}},
+   {"id": "sprig-4", "x": 1330, "y": 1130, "width": 278, "height": 372, "look": {"type": "picture", "asset": "builtin:image/paper-garden/sprig"}, "z": 13, "depth": 0.4, "tags": ["leaf"], "moves": [{"type": "loop", "kind": "sway", "amount": 2, "seconds": 8.3}], "hover": {"scale": 1}},
+   {"id": "blades-5", "x": 560, "y": 1190, "width": 334, "height": 345, "look": {"type": "picture", "asset": "builtin:image/paper-garden/blades"}, "z": 14, "depth": 0.7, "tags": ["leaf"], "moves": [{"type": "loop", "kind": "sway", "amount": 1.8, "seconds": 6.8}], "hover": {"scale": 1}},
+   {"id": "poppy-6", "x": 668, "y": 1165, "width": 264, "height": 486, "look": {"type": "picture", "asset": "builtin:image/paper-garden/poppy"}, "z": 5, "depth": 1, "tags": ["leaf"], "moves": [{"type": "loop", "kind": "sway", "amount": 1.6, "seconds": 10}], "hover": {"scale": 1}},
+   {"id": "moth", "x": 1180, "y": 420, "width": 110, "height": 110, "look": {"type": "sprite", "asset": "builtin:image/paper-garden/moth", "columns": 3, "rows": 2, "animations": {"idle": {"frames": [4, 4, 4, 4, 5], "fps": 1.2}, "walk": {"frames": [0, 1, 2, 1], "fps": 11}, "sleep": {"frames": [4], "fps": 1}}}, "z": 40, "zone": "air", "moves": [{"type": "flee", "target": "pointer", "speed": 260, "distance": 120}, {"type": "wander", "zone": "air", "speed": 95, "rest": 9}]}
+  ],
+  "rules": [
+   {"name": "Leaves give way", "when": [{"type": "hoverStart", "actor": "leaf"}], "run": [{"after": 0, "do": {"type": "tween", "actor": "leaf", "property": "rotation", "to": 5, "seconds": 0.35, "ease": "smooth"}}, {"after": 0.4, "do": {"type": "tween", "actor": "leaf", "property": "rotation", "to": 0, "seconds": 1.6, "ease": "spring"}}]}
+  ]
+ }
+}

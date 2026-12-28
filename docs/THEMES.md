@@ -79,6 +79,7 @@ Everything in `content/` is written by small scripts, so shared parts stay the s
 
 ```
 node content/tools/themes.mjs       themes
+node content/tools/worlds.mjs       themes made of one painted world, and their wallpapers
 node content/tools/widgets.mjs      widgets
 node content/tools/wallpapers.mjs   wallpapers
 node content/tools/docks.mjs        docks, taskbars and Start menus

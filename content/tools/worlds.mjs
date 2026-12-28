@@ -137,5 +137,7 @@ const WORLDS = [
 for (const { meta: [id, name, description, tags], ...theme } of WORLDS) {
   const { lockScreen = { image: picture(id) }, icons, ...rest } = theme;
   save('themes', id, { format: 1, meta: { id, name, author: 'WinThemr', description, version: '1.0.0', tags: tags.split(' '), preview: `builtin:preview/theme/${id}` }, ...rest, icons: { pack: { builtin: `builtin:iconpack/${id}` }, ...icons }, lockScreen, hotkeys: [{ keys: 'Ctrl+Alt+W', action: system('studio') }] });
+  // The painted ones can also be picked as a wallpaper alone.
+  if (theme.wallpapers[0].source.type !== 'shader') save('wallpapers', id, { id, name, description, tags: tags.split(' '), wallpaper: theme.wallpapers[0].source });
 }
 console.log(`${WORLDS.length} worlds`);
