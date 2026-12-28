@@ -118,7 +118,8 @@ Check 'a script keeps its icon' ($shell.CreateShortcut("$desk\My script.lnk").Ic
 Check 'icons stay where they are' @([WinSettings]::IconPlaces() | Sort-Object) $before.Live.IconPlaces
 Rename-Item "$desk\Notes.lnk" 'Renamed.lnk'; Start-Sleep 1
 Check 'notes' (Invoke-Settings restore) @()
-Rename-Item "$desk\Renamed.lnk" 'Notes.lnk'; Check 'pictures are gone' (Wait-Roles "$Out\7-icons-back.png" @()) @()
+Rename-Item "$desk\Renamed.lnk" 'Notes.lnk'; Check 'no scratch folder stays' @(Get-ChildItem $env:TEMP -Filter 'winthemr-look-*').Count 0
+Check 'pictures are gone' (Wait-Roles "$Out\7-icons-back.png" @()) @()
 Compare-Snapshot 'after the pack' $before (Get-Snapshot) 'IconPlaces'
 
 Write-Host 'Colours on the screen'

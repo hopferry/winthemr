@@ -208,9 +208,10 @@ function Get-RolesShown([string]$Screenshot) {
 
 # Explorer draws icons again when it finds the time.
 function Wait-Roles([string]$Screenshot, [string[]]$Wanted) {
-  Set-Start $false; Clear-Desktop
   foreach ($try in 1..8) {
-    Start-Sleep 2; Save-Screenshot $Screenshot
+    # Runners open consoles on top of the icons at any time.
+    Set-Start $false; Clear-Desktop
+    Start-Sleep 1; Save-Screenshot $Screenshot
     $shown = @(Get-RolesShown $Screenshot)
     if ("$shown" -eq "$Wanted") { break }
   }

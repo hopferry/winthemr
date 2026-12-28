@@ -5,10 +5,13 @@ use std::fs::Metadata;
 use std::io::{ErrorKind, Write};
 use std::os::windows::fs::{MetadataExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
-use windows::core::{GUID, HSTRING};
+use windows::core::{w, GUID, HSTRING, PWSTR};
 use windows::Win32::Storage::FileSystem::*;
 use windows::Win32::System::Com::CoTaskMemFree;
-use windows::Win32::UI::Shell::{SHChangeNotify, SHGetKnownFolderPath, KF_FLAG_DEFAULT, SHCNE_UPDATEITEM, SHCNF_FLUSH, SHCNF_PATHW};
+use windows::Win32::UI::Shell::{
+    SHChangeNotify, SHGetKnownFolderPath, SHGetSetFolderCustomSettings, FCSM_ICONFILE, FCS_FORCEWRITE, KF_FLAG_DEFAULT, SHCNE_UPDATEITEM, SHCNF_FLUSH,
+    SHCNF_PATHW, SHFOLDERCUSTOMSETTINGS,
+};
 
 /// Real shortcuts take a few kilobytes.
 const LARGEST: u64 = 64 * 1024;
@@ -98,8 +101,31 @@ pub fn write_folder(path: &str, ini: Option<&[u8]>, read_only: bool) -> anyhow::
     unsafe { SetFileAttributesW(&HSTRING::from(path), FILE_FLAGS_AND_ATTRIBUTES(attributes))? };
     // The date of the folder is the user's as well.
     let _ = std::fs::File::options().write(true).custom_flags(FILE_FLAG_BACKUP_SEMANTICS.0).open(path).and_then(|f| f.set_modified(changed));
+    forget_folder_looks();
     refresh(path);
     Ok(())
+}
+
+/// Explorer remembers which folders have no picture of their own, and a notice
+/// about one does not change its mind. It forgets all of that when Windows' own
+/// function gives any folder a picture, so one of ours gets it for a moment.
+/// The function is not used on the user's folders: it writes files its own way,
+/// and those could not be put back exactly.
+fn forget_folder_looks() {
+    let ours = std::env::temp_dir().join(format!("winthemr-look-{}", std::process::id()));
+    if std::fs::create_dir_all(&ours).is_err() {
+        return;
+    }
+    let mut look = SHFOLDERCUSTOMSETTINGS {
+        dwSize: size_of::<SHFOLDERCUSTOMSETTINGS>() as u32,
+        dwMask: FCSM_ICONFILE,
+        // Only read, in spite of its type.
+        pszIconFile: PWSTR(w!("shell32.dll").0.cast_mut()),
+        ..Default::default()
+    };
+    // SAFETY: `look` and the path live through the call.
+    let _ = unsafe { SHGetSetFolderCustomSettings(&mut look, &HSTRING::from(ours.as_path()), FCS_FORCEWRITE) };
+    let _ = std::fs::remove_dir_all(&ours);
 }
 
 /// Explorer looks at it again. FLUSH waits until it has.
