@@ -29,10 +29,16 @@ public static class Desk {
       R r; int cloaked; uint p; if (!IsWindowVisible(h) || IsIconic(h)) return true;
       GetWindowRect(h, out r); DwmGetWindowAttribute(h, 14, out cloaked, 4); if (cloaked != 0 || r.Rt - r.L < 120 || r.B - r.T < 80) return true;
       var c = new StringBuilder(200); var t = new StringBuilder(200); GetClassName(h, c, 200); GetWindowText(h, t, 200); GetWindowThreadProcessId(h, out p);
-      if (t.Length > 0) all.Add(new Seen { Handle = (long)h, Pid = p, Class = c.ToString(), Title = t.ToString() }); return true;
+      var k = c.ToString(); if (k == "Progman" || k == "WorkerW" || k == "Shell_TrayWnd" || k.StartsWith("Xaml") || k.StartsWith("tooltips")) return true;
+      all.Add(new Seen { Handle = (long)h, Pid = p, Class = c.ToString(), Title = t.ToString() }); return true;
     }, IntPtr.Zero);
     return all.ToArray();
   }
+  [StructLayout(LayoutKind.Sequential)] struct P { public int X, Y; }
+  [DllImport("user32")] static extern IntPtr WindowFromPoint(P p);
+  [DllImport("user32")] static extern IntPtr GetAncestor(IntPtr h, uint f);
+  // The window a click at this place would reach.
+  public static Seen At(int x, int y) { var h = GetAncestor(WindowFromPoint(new P { X = x, Y = y }), 2); uint p; GetWindowThreadProcessId(h, out p); var c = new StringBuilder(200); GetClassName(h, c, 200); return new Seen { Handle = (long)h, Pid = p, Class = c.ToString(), Title = "" }; }
   // Counts presses of the play/pause key, wherever they go.
   delegate IntPtr HP(int code, IntPtr w, IntPtr l);
   [DllImport("user32")] static extern IntPtr SetWindowsHookEx(int id, HP f, IntPtr m, uint t);
@@ -52,13 +58,23 @@ public static class Desk {
   public static bool Locked() { var d = OpenInputDesktop(0, false, 1); if (d == IntPtr.Zero) return true; CloseDesktop(d); return false; }
 }
 '@
+# The runner's Edge has never been used and would greet with a page over everything.
+foreach ($key in 'HKLM:\SOFTWARE\Policies\Microsoft\Edge') { New-Item -Force $key | Out-Null; Set-ItemProperty $key HideFirstRunExperience 1 -Type DWord }
+try { Set-DisplayResolution -Width 1920 -Height 1080 -Force | Out-Null; Start-Sleep 3 } catch { Write-Host '  the desktop keeps its size' }
 $client = (Get-CimInstance Win32_OperatingSystem).ProductType -eq 1
 $size = [Windows.Forms.SystemInformation]::PrimaryMonitorSize
 Write-Host "  $((Get-CimInstance Win32_OperatingSystem).Caption), $($size.Width) x $($size.Height)"
 # From places in the picture (1920 x 1080, fills the screen) to the screen.
 $k = [Math]::Max($size.Width / 1920, $size.Height / 1080)
+function Close-Window($w) {
+  [void][Win]::PostMessage([IntPtr]$w.Handle, 0x10, 0, 0); Start-Sleep -Milliseconds 700
+  $p = Get-Process -Id $w.Pid -ErrorAction SilentlyContinue
+  if ($p -and $p.ProcessName -notin 'explorer', 'winthemr-engine', 'ApplicationFrameHost', 'pwsh', 'dwm' -and @([Desk]::Windows().Handle) -contains $w.Handle) { $p | Stop-Process -Force -ErrorAction SilentlyContinue }
+}
 function Click([double]$X, [double]$Y) {
   $sx = [int](($size.Width - 1920 * $k) / 2 + $X * $k); $sy = [int](($size.Height - 1080 * $k) / 2 + $Y * $k)
+  # Something slow from an earlier click may have come up late.
+  for ($i = 0; $i -lt 6; $i++) { $top = [Desk]::At($sx, $sy); if ($top.Class -in 'Progman', 'WorkerW' -or ($top.Pid -eq (Get-Engine).Id -and $top.Class -ne '#32770')) { break }; Write-Host "  in the way: $(Describe $top) $($top.Class)"; Close-Window $top; Start-Sleep -Milliseconds 500 }
   [Win]::Move($sx - 12, $sy - 6); [Win]::Move($sx, $sy); Start-Sleep -Milliseconds 350; [Win]::Mouse(2); [Win]::Mouse(4)
 }
 function Get-New([long[]]$Known) { @([Desk]::Windows() | Where-Object { $_.Handle -notin $Known }) }
@@ -69,7 +85,7 @@ function Test-Opens([string]$What, [double]$X, [double]$Y, [string]$Wanted, [swi
   Hide-Others
   $known = @([Desk]::Windows().Handle); $engine = (Get-Engine).Id; $new = @(); $found = $null; $asked = $false
   $watch = [Diagnostics.Stopwatch]::StartNew(); Click $X $Y
-  while ($watch.Elapsed.TotalSeconds -lt 15 -and -not $found -and -not $asked) {
+  while ($watch.Elapsed.TotalSeconds -lt 25 -and -not $found -and -not $asked) {
     Start-Sleep -Milliseconds 300; $new = Get-New $known
     $asked = @($new | Where-Object { $_.Pid -eq $engine -and $_.Class -eq '#32770' }).Count -gt 0
     $found = $new | Where-Object { (Describe $_) -match $Wanted } | Select-Object -First 1
@@ -84,9 +100,7 @@ function Test-Opens([string]$What, [double]$X, [double]$Y, [string]$Wanted, [swi
   $script:rows += "| $What | $(if ($found) { "$time s" } else { 'no' }) | $said |"
   # Only what this click brought up is closed again.
   $new = Get-New $known
-  foreach ($w in $new) { [void][Win]::PostMessage([IntPtr]$w.Handle, 0x10, 0, 0) }
-  Start-Sleep 1
-  foreach ($w in (Get-New $known)) { $p = Get-Process -Id $w.Pid -ErrorAction SilentlyContinue; if ($p -and $p.ProcessName -notin 'explorer', 'winthemr-engine', 'ApplicationFrameHost', 'pwsh') { $p | Stop-Process -Force -ErrorAction SilentlyContinue } }
+  foreach ($w in $new) { Close-Window $w }
 }
 
 Clear-Screen
