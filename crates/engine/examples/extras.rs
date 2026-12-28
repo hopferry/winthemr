@@ -51,7 +51,8 @@ impl render::Controller for Runner {
         match line.trim().split_once(' ').unwrap_or((line.trim(), "")) {
             ("theme", file) => {
                 let theme = std::fs::read(file).ok().and_then(|b| serde_json::from_slice(&b).ok()).expect("a theme file");
-                host.set_theme(render::ThemeCtx { theme, trusted: true, ..Default::default() });
+                let root = std::path::Path::new(file).parent().map(Into::into).unwrap_or_default();
+                host.set_theme(render::ThemeCtx { theme, root, trusted: true });
                 println!("theme {file}");
             }
             ("stats", _) => println!("  since the last look: {} frames, {} wake-ups, ms {:?}", std::mem::take(&mut host.frames), std::mem::take(&mut host.wakeups), host.take_costs()),
