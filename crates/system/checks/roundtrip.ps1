@@ -105,7 +105,8 @@ Start-Sleep 1
 Compare-Snapshot 'after that crash' $before (Get-Snapshot)
 
 Write-Host 'Colours on the screen'
-$shell = Get-ShellColors
+# The first Start menu after signing in can take seconds to open.
+[void](Get-ShellColors); $shell = Get-ShellColors
 foreach ($look in '{ "windows": { "accent": "#1F8A4C" } }', '{ "windows": { "accent": "#1F8A4C", "darkSystem": true, "accentOnTaskbar": true } }') {
   [IO.File]::WriteAllText("$little\theme.json", $look)
   [void](Invoke-Settings apply $little); Start-Sleep 1

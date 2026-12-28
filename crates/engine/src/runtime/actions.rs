@@ -10,7 +10,7 @@ pub fn run(host: &mut Host, action: Action, trusted: bool) {
             let key = format!("open:{target}");
             if trusted || trust::is_allowed(&key) { launch::open(&target); } else {
                 let theme = &host.cx.theme.theme.meta.name;
-                trust::ask(&host.cx.poster, None, key, format!("The theme \"{theme}\" wants to open:\n\n{target}\n\nAllow this? You will not be asked again."));
+                trust::ask(&host.cx.poster, None, key, format!("The theme \"{theme}\" wants to open:\n\n{}\n\nAllow this? You will not be asked again.", if target == launch::BROWSER { "your browser" } else { &target }));
             }
         }
         Action::Media { command } => match command.as_str() {

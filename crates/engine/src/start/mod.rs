@@ -203,10 +203,10 @@ impl Component for Start {
         let menu = &p.theme.theme.start;
         if menu.mode != "replacement" { return; }
         let layout = Layout::parse(&menu.layout);
-        let names = ["Browser", "Files", "Music", "Photos", "Mail", "Notes", "Camera", "Maps", "Games", "Settings", "Clock", "Paint"];
-        let samples: Vec<LaunchItem> = names.iter().map(|n| LaunchItem { name: (*n).into(), icon: Some(String::new()), action: Action::None }).collect();
+        let names = ["Browser", "Files", "Music", "Photos", "Mail", "Notes", "Camera", "Map", "Games", "Settings", "Clock", "Paint"];
+        let samples: Vec<LaunchItem> = names.iter().map(|n| LaunchItem { name: (*n).into(), icon: Some(format!("builtin:icon/{}", n.to_lowercase())), action: Action::None }).collect();
         let pins = if menu.pinned.is_empty() { &samples } else { &menu.pinned };
-        let entries = Entries::new(pins, pins, &[], &[]);
+        let entries = Entries::new(pins, pins, &[], &[], items::pack_of(&p.theme.theme));
         let (w, h) = window_size(layout, menu, (size.w, size.h - 48.0));
         let scene = scene::build(&Input { layout, menu, entries: &entries, results: None, show_all: false, scroll: 0.0, power_open: false, confirm: None }, w, h);
         let look = Look { menu, entries: &entries, query: "", show_all: false, selected: None, keyboard: false, page: 0, user: "You", picture: None };
@@ -246,7 +246,7 @@ impl Start {
         let theme = &self.theme.theme;
         self.pins = pins::load(NAME, &theme.meta.id, &theme.start.pinned)
             .unwrap_or_else(|| if theme.start.pinned.is_empty() { entries::default_pins(&self.apps) } else { theme.start.pinned.clone() });
-        self.entries = Entries::new(&self.pins, &theme.start.pinned, &self.apps, &self.recent);
+        self.entries = Entries::new(&self.pins, &theme.start.pinned, &self.apps, &self.recent, items::pack_of(theme));
     }
 
     /// Loads the pinned icons early, so the first opening is complete at once.

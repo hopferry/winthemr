@@ -75,7 +75,7 @@ pub struct InstalledApps(pub Vec<App>);
 /// Finds the app a theme or shortcut means: an id, a path, a file name such as
 /// `notepad.exe`, or simply the app's name.
 pub fn find<'a>(apps: &'a [App], target: &str) -> Option<&'a App> {
-    let wanted = target.to_lowercase();
+    let wanted = if target.eq_ignore_ascii_case(super::launch::BROWSER) { super::launch::browser()?.to_lowercase() } else { target.to_lowercase() };
     let wanted = wanted.strip_prefix("shell:appsfolder\\").unwrap_or(&wanted);
     // Many shortcuts lead through Explorer; only one of them is Explorer.
     let wanted = if wanted == "explorer.exe" { "microsoft.windows.explorer" } else { wanted };

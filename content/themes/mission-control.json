@@ -101,7 +101,7 @@
   "animation": "zoom",
   "pinned": [
    {"name": "Files", "icon": "builtin:icon/files-light", "action": {"type": "open", "target": "explorer.exe"}},
-   {"name": "Browser", "icon": "builtin:icon/browser-light", "action": {"type": "open", "target": "https://www.wikipedia.org"}},
+   {"name": "Browser", "icon": "builtin:icon/browser-light", "action": {"type": "open", "target": "browser:"}},
    {"name": "Mail", "icon": "builtin:icon/mail-light", "action": {"type": "open", "target": "mailto:"}},
    {"name": "Music", "icon": "builtin:icon/music-light", "action": {"type": "open", "target": "shell:My Music"}},
    {"name": "Photos", "icon": "builtin:icon/photos-light", "action": {"type": "open", "target": "ms-photos:"}},
@@ -115,7 +115,7 @@
   "edge": "right",
   "items": [
    {"name": "Files", "icon": "builtin:icon/files-light", "action": {"type": "open", "target": "explorer.exe"}},
-   {"name": "Browser", "icon": "builtin:icon/browser-light", "action": {"type": "open", "target": "https://www.wikipedia.org"}},
+   {"name": "Browser", "icon": "builtin:icon/browser-light", "action": {"type": "open", "target": "browser:"}},
    {"name": "Mail", "icon": "builtin:icon/mail-light", "action": {"type": "open", "target": "mailto:"}},
    {"name": "Music", "icon": "builtin:icon/music-light", "action": {"type": "open", "target": "shell:My Music"}},
    {"name": "Photos", "icon": "builtin:icon/photos-light", "action": {"type": "open", "target": "ms-photos:"}},

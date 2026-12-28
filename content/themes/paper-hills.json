@@ -96,7 +96,7 @@
   "edge": "left",
   "items": [
    {"name": "Files", "icon": "builtin:icon/files-dark", "action": {"type": "open", "target": "explorer.exe"}},
-   {"name": "Browser", "icon": "builtin:icon/browser-dark", "action": {"type": "open", "target": "https://www.wikipedia.org"}},
+   {"name": "Browser", "icon": "builtin:icon/browser-dark", "action": {"type": "open", "target": "browser:"}},
    {"name": "Mail", "icon": "builtin:icon/mail-dark", "action": {"type": "open", "target": "mailto:"}},
    {"name": "Notepad", "icon": "builtin:icon/notes-dark", "action": {"type": "open", "target": "notepad.exe"}},
    {"name": "Photos", "icon": "builtin:icon/photos-dark", "action": {"type": "open", "target": "ms-photos:"}},

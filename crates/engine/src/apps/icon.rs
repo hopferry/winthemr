@@ -22,6 +22,9 @@ pub struct IconImage {
 
 /// Turns an app id, a path or a `shell:` name into something the shell opens.
 pub fn shell_name(target: &str) -> String {
+    if target.eq_ignore_ascii_case(super::launch::BROWSER) {
+        if let Some(program) = super::launch::browser() { return program; }
+    }
     let is_path = target.get(1..3) == Some(":\\") || target.starts_with("\\\\");
     if !target.contains(['\\', '/', ':', '!']) && target.to_ascii_lowercase().ends_with(".exe") {
         return on_path(target).unwrap_or_else(|| target.to_string());

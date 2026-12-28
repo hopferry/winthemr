@@ -6,7 +6,7 @@
   "enabled": true,
   "items": [
    {"name": "Files", "icon": "builtin:icon/files-light", "action": {"type": "open", "target": "explorer.exe"}},
-   {"name": "Browser", "icon": "builtin:icon/browser-light", "action": {"type": "open", "target": "https://www.wikipedia.org"}},
+   {"name": "Browser", "icon": "builtin:icon/browser-light", "action": {"type": "open", "target": "browser:"}},
    {"name": "Mail", "icon": "builtin:icon/mail-light", "action": {"type": "open", "target": "mailto:"}},
    {"name": "Notepad", "icon": "builtin:icon/notes-light", "action": {"type": "open", "target": "notepad.exe"}},
    {"name": "Settings", "icon": "builtin:icon/settings-light", "action": {"type": "open", "target": "ms-settings:"}}

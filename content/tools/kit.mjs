@@ -46,7 +46,7 @@ export const moving = (kind, seconds, amount = 0, when = 'always') => ({ animati
 
 /** Apps every Windows 11 PC has. The icon is one of content/icons. */
 const APPS = {
-  files: ['Files', 'explorer.exe', 'files'], browser: ['Browser', 'https://www.wikipedia.org', 'browser'], mail: ['Mail', 'mailto:', 'mail'], calendar: ['Calendar', 'outlookcal:', 'calendar'],
+  files: ['Files', 'explorer.exe', 'files'], browser: ['Browser', 'browser:', 'browser'], mail: ['Mail', 'mailto:', 'mail'], calendar: ['Calendar', 'outlookcal:', 'calendar'],
   notes: ['Notepad', 'notepad.exe', 'notes'], photos: ['Photos', 'ms-photos:', 'photos'], music: ['Music', 'shell:My Music', 'music'], video: ['Videos', 'shell:My Video', 'video'],
   terminal: ['Terminal', 'wt.exe', 'terminal'], settings: ['Settings', 'ms-settings:', 'settings'], calculator: ['Calculator', 'calculator:', 'calculator'], clock: ['Clock', 'ms-clock:', 'clock'],
   weather: ['Weather', 'bingweather:', 'weather'], downloads: ['Downloads', 'shell:Downloads', 'downloads'], documents: ['Documents', 'shell:Personal', 'documents'], paint: ['Paint', 'mspaint.exe', 'paint'],

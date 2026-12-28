@@ -28,7 +28,7 @@
   "animation": "slide",
   "pinned": [
    {"name": "Files", "icon": "builtin:icon/files", "action": {"type": "open", "target": "explorer.exe"}},
-   {"name": "Browser", "icon": "builtin:icon/browser", "action": {"type": "open", "target": "https://www.wikipedia.org"}},
+   {"name": "Browser", "icon": "builtin:icon/browser", "action": {"type": "open", "target": "browser:"}},
    {"name": "Mail", "icon": "builtin:icon/mail", "action": {"type": "open", "target": "mailto:"}},
    {"name": "Photos", "icon": "builtin:icon/photos", "action": {"type": "open", "target": "ms-photos:"}},
    {"name": "Music", "icon": "builtin:icon/music", "action": {"type": "open", "target": "shell:My Music"}},

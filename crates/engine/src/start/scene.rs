@@ -421,7 +421,7 @@ mod tests {
         apps.sort_by_key(|a| a.name.clone());
         let pins: Vec<_> = apps[..14].iter().map(pin_for).collect();
         let recent: Vec<_> = (0..5).map(|i| Recent { name: format!("file{i}.txt"), target: format!("C:\\{i}") }).collect();
-        Entries::new(&pins, &[], &apps, &recent)
+        Entries::new(&pins, &[], &apps, &recent, None)
     }
 
     fn scene(layout: Layout, change: impl FnOnce(&mut Input)) -> Scene {

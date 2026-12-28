@@ -1,6 +1,6 @@
 //! What is on the dock: pinned things first, then running apps.
 use crate::apps::{installed, launch, App, Window};
-use winthemr_theme::{Action, AssetRef, LaunchItem};
+use winthemr_theme::{iconpack, Action, AssetRef, IconPack, LaunchItem};
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Art {
@@ -25,11 +25,12 @@ pub struct Item {
 }
 
 /// `windows` are oldest first, so running apps keep their order.
-pub fn build(pins: &[LaunchItem], windows: &[Window], apps: &[App], show_running: bool) -> Vec<Item> {
+/// `pack` replaces the pictures of the apps it knows.
+pub fn build(pins: &[LaunchItem], windows: &[Window], apps: &[App], show_running: bool, pack: Option<&IconPack>) -> Vec<Item> {
     let mut items: Vec<(Item, Option<&App>)> = pins.iter().enumerate().map(|(i, pin)| {
         let app = target(&pin.action).and_then(|t| installed::find(apps, t));
         let name = name_of(pin, app);
-        let item = Item { key: format!("{}#{i}", target(&pin.action).unwrap_or(&name)), art: art(pin, app), action: pin.action.clone(), pin: Some(pin.clone()), windows: vec![], name };
+        let item = Item { key: format!("{}#{i}", target(&pin.action).unwrap_or(&name)), art: art(pin, app, pack), action: pin.action.clone(), pin: Some(pin.clone()), windows: vec![], name };
         (item, app)
     }).collect();
     // Two pins for one app must not share a key; the same pin must keep it.
@@ -50,7 +51,7 @@ pub fn build(pins: &[LaunchItem], windows: &[Window], apps: &[App], show_running
             let app = window.app_of(apps);
             let id = app.map_or(&window.app, |a| &a.id);
             let action = if id.is_empty() { Action::None } else { Action::Open { target: app.map_or_else(|| window.exe.clone(), |a| launch::app_target(&a.id)) } };
-            let item = Item { key: id.clone(), name: app.map_or_else(|| window.title.clone(), |a| a.name.clone()), art: Art::Shell(app.map_or(&window.exe, |a| &a.id).clone()),
+            let item = Item { key: id.clone(), name: app.map_or_else(|| window.title.clone(), |a| a.name.clone()), art: from_pack(pack, &[id, &window.exe]).unwrap_or_else(|| Art::Shell(app.map_or(&window.exe, |a| &a.id).clone())),
                 action, pin: None, windows: vec![window.hwnd] };
             items.push((item, app));
         }
@@ -91,7 +92,15 @@ fn plain_name(action: &Action) -> String {
     }
 }
 
-pub fn art(pin: &LaunchItem, app: Option<&App>) -> Art {
+/// The theme's own choice, then the icon pack, then the picture Windows has.
+/// Built-in launcher icons give way to a pack, so one set covers everything.
+pub fn art(pin: &LaunchItem, app: Option<&App>, pack: Option<&IconPack>) -> Art {
+    let stock = pin.icon.as_deref().and_then(|i| i.strip_prefix("builtin:icon/"));
+    if let (Some(icon), None) = (&pin.icon, stock) { return Art::Asset(icon.clone()); }
+    let role = stock.map_or("", |s| s.trim_end_matches("-light").trim_end_matches("-dark"));
+    let command = match &pin.action { Action::System { command } if command == "startMenu" => "start", Action::System { command } if command == "settings" => "settings", _ => "" };
+    let names = [target(&pin.action).unwrap_or(command), app.map_or("", |a| &a.id), app.and_then(|a| a.exe.as_deref()).unwrap_or(""), role];
+    if let Some(art) = from_pack(pack, &names) { return art; }
     if let Some(icon) = &pin.icon { return Art::Asset(icon.clone()); }
     match &pin.action {
         Action::Open { target } => match (app, target.to_lowercase()) {
@@ -110,6 +119,16 @@ pub fn art(pin: &LaunchItem, app: Option<&App>) -> Art {
         Action::ToggleWidget { .. } => Art::Glyph("E71D"),
         Action::None => Art::Glyph("E734"),
     }
+}
+
+/// The pack's picture for an app under any of its names.
+pub fn from_pack(pack: Option<&IconPack>, names: &[&str]) -> Option<Art> {
+    iconpack::find(pack?, names).map(Art::Asset)
+}
+
+/// The theme's icon pack, when our own dock and Start should use it.
+pub fn pack_of(theme: &winthemr_theme::Theme) -> Option<&IconPack> {
+    theme.icons.pack.as_ref().filter(|p| p.dock)
 }
 
 /// A dock is never empty: these are pinned until the theme or user says more.
@@ -148,17 +167,33 @@ mod tests {
         let apps = [App { id: "Notes!App".into(), name: "Notes".into(), exe: None }, App { id: "Ed".into(), name: "Ed".into(), exe: Some("c:\\ed.exe".into()) }];
         let pins = [open("", "shell:AppsFolder\\Notes!App"), open("Web", "https://example.com"), open("", "tool.exe")];
         let windows = [window(1, "Notes!App", "c:\\host.exe"), window(2, "c:\\ed.exe", "c:\\ed.exe"), window(3, "Notes!App", ""), window(4, "c:\\x\\tool.exe", "c:\\x\\tool.exe"), window(5, "c:\\ed.exe", "c:\\ed.exe")];
-        let items = build(&pins, &windows, &apps, true);
+        let items = build(&pins, &windows, &apps, true, None);
         let got: Vec<_> = items.iter().map(|i| (i.name.as_str(), i.windows.clone())).collect();
         assert_eq!(got, [("Notes", vec![1, 3]), ("Web", vec![]), ("tool", vec![4]), ("Ed", vec![2, 5])]);
         assert_eq!(items[1].art, Art::Glyph("E774"));
-        assert_eq!(build(&pins, &windows, &apps, false).len(), 3);
+        assert_eq!(build(&pins, &windows, &apps, false, None).len(), 3);
+    }
+
+    #[test]
+    fn a_pack_replaces_everything_but_the_themes_own_pictures() {
+        let files = ["browser", "music", "start"].map(|r| (r.to_string(), format!("{r}.png"))).into();
+        let pack = IconPack { files, ..Default::default() };
+        let picture = |icon: Option<&str>, action: Action| art(&LaunchItem { name: "x".into(), icon: icon.map(Into::into), action }, None, Some(&pack));
+        let open = |target: &str| Action::Open { target: target.into() };
+        assert_eq!(picture(Some("builtin:icon/browser-dark"), open("https://example.org")), Art::Asset("browser.png".into()));
+        assert_eq!(picture(Some("builtin:icon/music"), open("jukebox.exe")), Art::Asset("music.png".into()));
+        assert_eq!(picture(Some("mine.png"), open("chrome.exe")), Art::Asset("mine.png".into()));
+        assert_eq!(picture(Some("builtin:icon/book"), open("books.exe")), Art::Asset("builtin:icon/book".into()));
+        assert_eq!(picture(None, Action::System { command: "startMenu".into() }), Art::Asset("start.png".into()));
+        assert_eq!(picture(None, Action::System { command: "lock".into() }), Art::Glyph("E72E"));
+        let running = build(&[], &[window(1, "Spotify", "c:\\spotify.exe")], &[], true, Some(&pack));
+        assert_eq!(running[0].art, Art::Asset("music.png".into()));
     }
 
     #[test]
     fn keys_are_unique_and_stable() {
         let pins = [open("A", "a.exe"), open("A", "a.exe"), open("B", "b.exe")];
-        let keys = |pins: &[LaunchItem]| build(pins, &[], &[], true).into_iter().map(|i| i.key).collect::<Vec<_>>();
+        let keys = |pins: &[LaunchItem]| build(pins, &[], &[], true, None).into_iter().map(|i| i.key).collect::<Vec<_>>();
         assert_eq!(keys(&pins), ["a.exe", "a.exe#1", "b.exe"]);
         assert_eq!(keys(&pins[1..]), ["a.exe", "b.exe"]);
     }

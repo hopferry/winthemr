@@ -3,7 +3,7 @@ use super::session::Power;
 use crate::apps::{installed, launch, recent::Recent, search, App};
 use crate::dock::items::{self, Art};
 use std::ops::Range;
-use winthemr_theme::{Action, LaunchItem};
+use winthemr_theme::{Action, IconPack, LaunchItem};
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Run {
@@ -19,6 +19,8 @@ pub struct Entry {
     pub kind: &'static str,
     pub art: Art,
     pub run: Run,
+    /// The installed app behind it, so nothing is listed twice.
+    pub app: Option<String>,
 }
 
 /// All entries in one list, so a plain number can name any of them.
@@ -31,18 +33,21 @@ pub struct Entries {
 }
 
 impl Entries {
-    pub fn new(pins: &[LaunchItem], theme_pins: &[LaunchItem], apps: &[App], recent: &[Recent]) -> Self {
+    pub fn new(pins: &[LaunchItem], theme_pins: &[LaunchItem], apps: &[App], recent: &[Recent], pack: Option<&IconPack>) -> Self {
         let mut list: Vec<Entry> = pins.iter().map(|pin| {
             let app = match &pin.action { Action::Open { target } => installed::find(apps, target), _ => None };
-            Entry { name: items::name_of(pin, app), kind: "App", art: items::art(pin, app), run: Run::Action { action: pin.action.clone(), from_theme: theme_pins.contains(pin) } }
+            Entry { name: items::name_of(pin, app), kind: "App", art: items::art(pin, app, pack), run: Run::Action { action: pin.action.clone(), from_theme: theme_pins.contains(pin) }, app: app.map(|a| a.id.clone()) }
         }).collect();
         let pinned = 0..list.len();
-        list.extend(apps.iter().map(|app| Entry { name: app.name.clone(), kind: "App", art: Art::Shell(app.id.clone()), run: open(&launch::app_target(&app.id)) }));
+        list.extend(apps.iter().map(|app| {
+            let art = items::from_pack(pack, &[&app.id, app.exe.as_deref().unwrap_or("")]).unwrap_or_else(|| Art::Shell(app.id.clone()));
+            Entry { name: app.name.clone(), kind: "App", art, run: open(&launch::app_target(&app.id)), app: Some(app.id.clone()) }
+        }));
         let apps = pinned.end..list.len();
-        list.extend(recent.iter().map(|r| Entry { name: r.name.clone(), kind: "File", art: Art::Shell(r.target.clone()), run: open(&r.target) }));
+        list.extend(recent.iter().map(|r| Entry { name: r.name.clone(), kind: "File", art: Art::Shell(r.target.clone()), run: open(&r.target), app: None }));
         let recent = apps.end..list.len();
-        list.extend(Power::ALL.into_iter().filter(|p| p.is_available()).map(|p| Entry { name: p.label().into(), kind: "Power", art: Art::Glyph(p.glyph()), run: Run::Power(p) }));
-        list.extend(SETTINGS.iter().map(|(name, page)| Entry { name: (*name).into(), kind: "Setting", art: Art::Glyph("E713"), run: open(&format!("ms-settings:{page}")) }));
+        list.extend(Power::ALL.into_iter().filter(|p| p.is_available()).map(|p| Entry { name: p.label().into(), kind: "Power", art: Art::Glyph(p.glyph()), run: Run::Power(p), app: None }));
+        list.extend(SETTINGS.iter().map(|(name, page)| Entry { name: (*name).into(), kind: "Setting", art: Art::Glyph("E713"), run: open(&format!("ms-settings:{page}")), app: None }));
         Self { list, pinned, apps, recent }
     }
 
@@ -59,7 +64,7 @@ impl Entries {
 
     /// Pinned things, then every other app.
     pub fn pinned_first(&self) -> Vec<usize> {
-        let rest = self.apps.clone().filter(|i| !self.pinned.clone().any(|p| self.list[p].art == self.list[*i].art));
+        let rest = self.apps.clone().filter(|i| !self.pinned.clone().any(|p| self.list[p].app == self.list[*i].app));
         self.pinned.clone().chain(rest).collect()
     }
 }
@@ -100,7 +105,7 @@ mod tests {
         let apps = [app("a", "Calculator"), app("b", "Notepad"), app("c", "Sound Recorder")];
         let pins = [items::pin_for(&apps[1])];
         let recent = [Recent { name: "notes.txt".into(), target: "C:\\notes.lnk".into() }];
-        Entries::new(&pins, &[], &apps, &recent)
+        Entries::new(&pins, &[], &apps, &recent, None)
     }
 
     #[test]

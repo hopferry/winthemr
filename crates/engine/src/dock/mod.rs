@@ -239,8 +239,8 @@ impl Component for Dock {
         let theme = p.theme;
         let dock = &theme.theme.dock;
         if !dock.enabled { return; }
-        let items: Vec<Item> = items::build(&dock.items, &[], &[], false).into_iter().take(8).collect();
-        let items = if items.is_empty() { items::build(&preview_pins(), &[], &[], false) } else { items };
+        let items: Vec<Item> = items::build(&dock.items, &[], &[], false, items::pack_of(&theme.theme)).into_iter().take(8).collect();
+        let items = if items.is_empty() { items::build(&preview_pins(), &[], &[], false, items::pack_of(&theme.theme)) } else { items };
         let sizes = |icon: f32| vec![icon; items.len()];
         let vertical = view::Edge::parse(&dock.edge).is_vertical();
         let g = Geometry::new(dock, if vertical { size.h } else { size.w }, true, |icon, spacing, _| {
@@ -293,7 +293,7 @@ impl Dock {
         let old_length = layout::length(&old);
         let before: HashMap<String, f32> = self.items.iter().enumerate().map(|(i, item)| (item.key.clone(), center(&old, self.cell_of(i), old_length))).collect();
 
-        self.items = items::build(&self.pins, &self.windows, &self.apps, self.theme.theme.dock.show_running);
+        self.items = items::build(&self.pins, &self.windows, &self.apps, self.theme.theme.dock.show_running, items::pack_of(&self.theme.theme));
 
         let new_row = self.row_sizes(&self.items);
         let new = self.row(&new_row).rest();
