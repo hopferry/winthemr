@@ -26,6 +26,8 @@ public:
     void use(Plan plan);
     // Puts every element back and forgets the plan.
     void clear();
+    // Windows went dark or light.
+    void modeChanged();
 
     // From the tree watcher.
     void added(InstanceHandle handle, const wf::IInspectable& element);

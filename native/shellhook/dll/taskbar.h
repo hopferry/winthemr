@@ -9,10 +9,9 @@
 #include "common.h"
 #include "plan.h"
 #include "style.h"
+#include "styler.h"
 
 namespace wt {
-
-class Styler;
 
 class Taskbar {
 public:
@@ -24,6 +23,8 @@ public:
 
     // After elements came or went.
     void refresh();
+    void modeChanged() { styler_.modeChanged(); }
+    bool hidden() const { return mode_ == BarMode::Hidden; }
     json::Value apps() const { return icons_ ? icons_->status() : json::Value::object(); }
 
 private:

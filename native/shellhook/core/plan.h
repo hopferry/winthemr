@@ -12,14 +12,10 @@ namespace wt {
 struct Setter {
     enum class When { Always, Dark, Light };  // the mode Windows is in
     Property property{};
-    // Visual state this value is for, empty = always. "*text" is for every
-    // state with that text in its name. Later setters win over earlier ones.
-    std::string state;
+    std::string state;  // visual state this value is for, empty = always
     Value value;
     When when = When::Always;
 };
-
-bool stateApplies(const std::string& wanted, const std::string& state);
 
 struct Rule {
     std::string label;  // shown in `status` next to the number of matches

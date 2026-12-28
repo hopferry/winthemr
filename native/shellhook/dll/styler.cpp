@@ -32,6 +32,14 @@ struct Original {
 
 int g_fixedColors = 0;
 
+// The mode of the taskbar and Start. The search field's elements can still
+// name the old theme long after a change.
+bool windowsIsDark() {
+    DWORD light = 1, size = sizeof light;
+    RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", L"SystemUsesLightTheme", RRF_RT_REG_DWORD, nullptr, &light, &size);
+    return !light;
+}
+
 // Follows the theme from then on if possible, and is right for the theme of the
 // moment otherwise. Start in particular hears of a new mode late, often only
 // after we are gone.
@@ -172,8 +180,7 @@ struct Styler::Tracked : std::enable_shared_from_this<Tracked> {
     std::vector<size_t> rules;
     std::vector<Slot> slots;
     std::vector<Group> groups;
-    winrt::event_token themeToken;
-    bool writing = false, stopped = false;
+    bool writing = false;
 
     int groupIndex(const wux::VisualStateGroup& group) {
         for (size_t i = 0; i < groups.size(); ++i)
@@ -197,12 +204,11 @@ struct Styler::Tracked : std::enable_shared_from_this<Tracked> {
     }
 
     void refresh(Slot& s) {
-        if (stopped) return;
         int want = -1;
         for (size_t i = 0; i < s.options.size(); ++i) {
             const auto& o = s.options[i];
-            if (o.when != Setter::When::Always && (o.when == Setter::When::Dark) != (element.ActualTheme() == wux::ElementTheme::Dark)) continue;
-            if (o.group < 0 || stateApplies(o.state, groups[o.group].state)) want = static_cast<int>(i);
+            if (o.when != Setter::When::Always && (o.when == Setter::When::Dark) != windowsIsDark()) continue;
+            if (o.group < 0 || groups[o.group].state == o.state) want = static_cast<int>(i);
         }
         if (want == s.current) return;
         if (want < 0) {
@@ -257,18 +263,6 @@ struct Styler::Tracked : std::enable_shared_from_this<Tracked> {
                 });
             });
         }
-        bool byMode = std::any_of(slots.begin(), slots.end(), [](const Slot& s) {
-            return std::any_of(s.options.begin(), s.options.end(), [](const Slot::Option& o) { return o.when != Setter::When::Always; });
-        });
-        if (byMode) guarded([&] {
-            themeToken = element.ActualThemeChanged([weak](auto&&, auto&&) {
-                // Later, because reading a value under the other theme gets here too.
-                if (auto queue = winrt::Windows::System::DispatcherQueue::GetForCurrentThread())
-                    queue.TryEnqueue([weak] {
-                        guarded([&] { if (auto self = weak.lock()) for (auto& s : self->slots) guarded([&] { self->refresh(s); }); });
-                    });
-            });
-        });
         for (size_t i = 0; i < groups.size(); ++i) {
             guarded([&] {
                 groups[i].token = groups[i].group.CurrentStateChanged([weak, i](auto&&, const wux::VisualStateChangedEventArgs& e) {
@@ -285,8 +279,6 @@ struct Styler::Tracked : std::enable_shared_from_this<Tracked> {
     }
 
     void stop() {
-        stopped = true;
-        if (themeToken) guarded([&] { element.ActualThemeChanged(themeToken); });
         for (auto& g : groups)
             if (g.token) guarded([&] { g.group.CurrentStateChanged(g.token); });
         for (auto& s : slots) {
@@ -333,6 +325,17 @@ void Styler::clear() {
     hits_.clear();
     for (auto& [handle, t] : tracked) t->stop();
     for (auto& [handle, t] : tracked) t->settle();
+}
+
+void Styler::modeChanged() {
+    auto queue = winrt::Windows::System::DispatcherQueue::GetForCurrentThread();
+    if (queue) queue.TryEnqueue([this, alive = alive_] {
+        if (!*alive) return;
+        std::vector<std::shared_ptr<Tracked>> all;
+        for (auto& [handle, t] : tracked_) all.push_back(t);
+        for (auto& t : all)
+            for (auto& s : t->slots) guarded([&] { t->refresh(s); });
+    });
 }
 
 void Styler::walk(NodeCache& cache, const wux::DependencyObject& from, int depth) {

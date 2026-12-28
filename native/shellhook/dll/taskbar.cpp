@@ -6,8 +6,6 @@
 #include <cmath>
 #include <limits>
 
-#include "styler.h"
-
 namespace wt {
 namespace {
 
@@ -36,12 +34,17 @@ void hideWindow(HWND window) {
     if (!hidden) SetWindowRgn(window, CreateRectRgn(0, 0, 0, 0), TRUE);
 }
 
-LRESULT CALLBACK barProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam, UINT_PTR, DWORD_PTR hidden) {
+LRESULT CALLBACK barProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam, UINT_PTR, DWORD_PTR bar) {
     if (message == WM_PAINT) clearSurface(window);
     LRESULT result = DefSubclassProc(window, message, wParam, lParam);
     // Explorer resets the region when the bar moves or slides in.
-    if (hidden && (message == WM_WINDOWPOSCHANGED || message == WM_SHOWWINDOW)) hideWindow(window);
+    // Explorer may have let a detach through in the meantime.
+    DWORD_PTR now = 0;
     if (message == WM_NCDESTROY) RemoveWindowSubclass(window, barProc, kSubclassId);
+    if (!GetWindowSubclass(window, barProc, kSubclassId, &now) || now != bar) return result;
+    auto* self = reinterpret_cast<Taskbar*>(bar);
+    if (self->hidden() && (message == WM_WINDOWPOSCHANGED || message == WM_SHOWWINDOW)) hideWindow(window);
+    if (message == WM_SETTINGCHANGE && lParam && wcscmp(reinterpret_cast<const wchar_t*>(lParam), L"ImmersiveColorSet") == 0) guarded([&] { self->modeChanged(); });
     return result;
 }
 
@@ -87,10 +90,9 @@ Taskbar::~Taskbar() {
 void Taskbar::watchWindows() {
     if (!styled_) return;
     eachBarWindow([&](HWND window) {
-        bool hidden = mode_ == BarMode::Hidden;
-        SetWindowSubclass(window, barProc, kSubclassId, hidden);
+        SetWindowSubclass(window, barProc, kSubclassId, reinterpret_cast<DWORD_PTR>(this));
         clearSurface(window);
-        if (hidden) hideWindow(window);
+        if (hidden()) hideWindow(window);
     });
 }
 

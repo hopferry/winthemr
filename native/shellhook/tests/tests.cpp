@@ -196,9 +196,7 @@ static void testPlan() {
     auto first = [](const Plan& plan, const char* label) { return std::find_if(plan.rules.begin(), plan.rules.end(), [&](const Rule& r) { return r.label == label; })->setters.at(0); };
     auto light = planTaskbar(bar(R"("text":"#2B2622")"), 26100), dark = planTaskbar(bar(R"("text":"#F2EFE6")"), 26100);
     CHECK(std::get<Brush>(first(light, "task.tile").value).color.r == 255 && std::get<Brush>(first(dark, "task.tile").value).color.r == 0xF2);
-    CHECK(first(light, "search.icon").when == Setter::When::Dark && first(dark, "search.icon").when == Setter::When::Light);
-    CHECK(stateApplies("", "A") && stateApplies("A", "A") && !stateApplies("A", "AB"));
-    CHECK(!stateApplies("*CustomTheme", "InactiveNormal") && !stateApplies("*CustomTheme", "") && stateApplies("*CustomTheme", "InactiveNormal_SearchBoxCustomTheme"));
+    CHECK(first(light, "search.surface").when == Setter::When::Dark && first(dark, "search.surface").when == Setter::When::Light);
 }
 
 static void testIcons() {

@@ -104,14 +104,23 @@ function Show-CrashDumps([string]$Folder, [string]$Symbols) {
 }
 
 # Share of pixels (0-100) that differ clearly between two screenshots, within
-# an area. A negative Y counts from the bottom.
-function Compare-Area([string]$A, [string]$B, [int]$X, [int]$Y, [int]$W, [int]$H) {
+# an area. A negative Y counts from the bottom. With -Moved, everything may have
+# moved by one pixel.
+function Compare-Area([string]$A, [string]$B, [int]$X, [int]$Y, [int]$W, [int]$H, [switch]$Moved) {
+  if ($Moved) {
+    $all = foreach ($dx in -1..1) { foreach ($dy in -1..1) { Compare-Shifted $A $B $X $Y $W $H $dx $dy } }
+    return ($all | Measure-Object -Minimum).Minimum
+  }
+  Compare-Shifted $A $B $X $Y $W $H 0 0
+}
+function Compare-Shifted([string]$A, [string]$B, [int]$X, [int]$Y, [int]$W, [int]$H, [int]$Dx, [int]$Dy) {
   $one = [Drawing.Bitmap]::new((Resolve-Path $A).Path); $two = [Drawing.Bitmap]::new((Resolve-Path $B).Path)
   if ($Y -lt 0) { $Y += $one.Height }
   $different = 0; $total = 0
-  for ($py = $Y; $py -lt $Y + $H; $py += 2) {
-    for ($px = $X; $px -lt $X + $W; $px += 3) {
-      $p = $one.GetPixel($px, $py); $q = $two.GetPixel($px, $py); $total++
+  # Stays inside the picture when shifted.
+  for ($py = $Y + [Math]::Abs($Dy); $py -lt $Y + $H - [Math]::Abs($Dy); $py += 2) {
+    for ($px = $X + [Math]::Abs($Dx); $px -lt $X + $W - [Math]::Abs($Dx); $px += 3) {
+      $p = $one.GetPixel($px, $py); $q = $two.GetPixel($px + $Dx, $py + $Dy); $total++
       if ([Math]::Abs($p.R - $q.R) + [Math]::Abs($p.G - $q.G) + [Math]::Abs($p.B - $q.B) -gt 40) { $different++ }
     }
   }
@@ -147,16 +156,16 @@ function Save-StockLook([switch]$SearchIcon) {
   Remove-Item "$Out/earlier.png"
   Open-Start; Save-Screenshot "$Out/stock-start.png"; Close-Start
 }
-function Assert-Stock([string]$Name, [string]$Stock = 'stock') {
+function Assert-Stock([string]$Name, [string]$Stock = 'stock', [switch]$Moved) {
   Close-Messages; Select-Notepad; Start-Sleep 2
   [void][WtShell]::SetCursorPos(5, 300)
   Save-Screenshot "$Out/$Name.png"
   Open-Start; Save-Screenshot "$Out/$Name-start.png"; Close-Start
   # The clock moves on, so the tray gets some slack.
-  $left = Compare-Area "$Out/$Stock.png" "$Out/$Name.png" 0 -48 ($width - 240) 48
-  $tray = Compare-Area "$Out/$Stock.png" "$Out/$Name.png" ($width - 240) -48 240 48
+  $left = Compare-Area "$Out/$Stock.png" "$Out/$Name.png" 0 -48 ($width - 240) 48 -Moved:$Moved
+  $tray = Compare-Area "$Out/$Stock.png" "$Out/$Name.png" ($width - 240) -48 240 48 -Moved:$Moved
   $menu = Compare-Area "$Out/$Stock-start.png" "$Out/$Name-start.png" ([int]($width / 2) - 300) 120 600 480
-  Assert-That ($left -lt 0.2) "${Name}: stock taskbar is back ($left%)"
+  Assert-That ($left -lt $(if ($Moved) { 1 } else { 0.2 })) "${Name}: stock taskbar is back ($left%)"
   Assert-That ($tray -lt 6) "${Name}: stock tray is back ($tray%)"
   Assert-That ($menu -lt 1) "${Name}: stock Start is back ($menu%)"
 }

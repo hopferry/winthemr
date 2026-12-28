@@ -34,7 +34,7 @@ Set-WindowsMode; [void][WtShell]::SetCursorPos(5, 300)
 Save-Screenshot "$Out/switched.png"
 Open-Start; Save-Screenshot "$Out/switched-start.png"; Close-Start
 # Some icons have a light and a dark version, so not everything can match.
-# The search box gets solid there, for its dark magnifier.
+# The search field gets something solid behind its dark magnifier there.
 $bar = Compare-Area "$Out/phosphor.png" "$Out/switched.png" 480 -48 ($width - 720) 48
 $menu = Compare-Area "$Out/phosphor-start.png" "$Out/switched-start.png" ([int]($width / 2) - 300) 120 600 480
 Assert-That ($bar -lt 5) "the taskbar keeps its look ($bar%)"
