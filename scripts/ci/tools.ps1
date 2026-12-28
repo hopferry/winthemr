@@ -106,7 +106,8 @@ function Measure-Cost([string]$Name, [int]$Seconds) {
   $s0 = & $switches; $p.Refresh(); $c0 = $p.TotalProcessorTime.TotalMilliseconds; $clock = [Diagnostics.Stopwatch]::StartNew()
   Start-Sleep $Seconds
   $p.Refresh(); $ms = $p.TotalProcessorTime.TotalMilliseconds - $c0; $time = $clock.Elapsed.TotalMilliseconds; $s1 = & $switches
-  $fps = (Engine stats | ConvertFrom-Json).fps
+  $stats = Engine stats | ConvertFrom-Json; $fps = $stats.fps
+  if ($stats.widgets) { Write-Host "  $Name, drawing in ms per second: $(($stats.widgets | ForEach-Object { "$($_.id) $([Math]::Round($_.ms_per_second ?? $_.msPerSecond, 2))" }) -join ', ')" }
   $row = [ordered]@{ what = $Name; cpuOfPcPercent = [Math]::Round(100 * $ms / $time / $cores, 2); cpuOfOneCorePercent = [Math]::Round(100 * $ms / $time, 2)
     privateMb = [Math]::Round($p.PrivateMemorySize64 / 1MB, 1); workingSetMb = [Math]::Round($p.WorkingSet64 / 1MB, 1); wakeupsPerSecond = [Math]::Round(($s1 - $s0) / $time * 1000, 1); framesPerSecond = [Math]::Round($fps, 1); cores = $cores }
   Write-Host ($row | ConvertTo-Json -Compress)

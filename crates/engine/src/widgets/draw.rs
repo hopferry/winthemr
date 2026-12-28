@@ -1,7 +1,7 @@
 //! Draws one widget: a stack of layers, bottom first.
-use super::{charts, pets, values::{LayerValues, Shown}};
+use super::{charts, kept::{self, Kept}, pets, values::{LayerValues, Shown}};
 use crate::dock::items::{self, Art};
-use crate::render::{mix, ColorF, Painter, RectF, Shape};
+use crate::render::{mix, ColorF, Painter, RectF, RectI, Shape};
 use std::f32::consts::TAU;
 use windows::Win32::Graphics::Direct2D::ID2D1Bitmap1;
 use windows_numerics::Matrix3x2;
@@ -20,13 +20,37 @@ pub struct Scene<'a> {
     pub icon: &'a dyn Fn(&str, f32) -> Option<ID2D1Bitmap1>,
 }
 
-/// The whole widget around `center`. `only` skips layers that are not dirty.
-pub fn widget(p: &Painter, w: &Widget, values: &[LayerValues], scene: &Scene, center: (f32, f32)) {
-    let place = Matrix3x2::translation(-w.width / 2.0, -w.height / 2.0) * Matrix3x2::scale(w.scale, w.scale) * Matrix3x2::rotation(w.rotation) * Matrix3x2::translation(center.0, center.1);
-    p.with_transform(place, |p| for (l, v) in w.layers.iter().zip(values) { if v.shown != Shown::Hidden && (scene.hover || !l.hover_only) { layer(p, l, v, scene); } });
+/// Puts the widget's coordinates around `center`.
+pub fn placed(w: &Widget, center: (f32, f32)) -> Matrix3x2 {
+    Matrix3x2::translation(-w.width / 2.0, -w.height / 2.0) * Matrix3x2::scale(w.scale, w.scale) * Matrix3x2::rotation(w.rotation) * Matrix3x2::translation(center.0, center.1)
 }
 
-fn layer(p: &Painter, l: &Layer, v: &LayerValues, scene: &Scene) {
+/// The whole widget around `center`.
+pub fn widget(p: &Painter, w: &Widget, values: &[LayerValues], scene: &Scene, center: (f32, f32)) {
+    p.with_transform(placed(w, center), |p| for i in 0..w.layers.len() { shown_layer(p, w, values, scene, i, None); });
+}
+
+/// The same in a window of its own, `size` pixels large, with the help of
+/// pictures from the last frame.
+pub fn widget_kept(p: &Painter, w: &Widget, values: &[LayerValues], scene: &Scene, center: (f32, f32), size: RectI, kept: &Kept) {
+    let place = placed(w, center);
+    let runs = kept::runs(w, values);
+    let mut i = 0;
+    while i < w.layers.len() {
+        if let Some(run) = runs.iter().find(|r| r.start == i) {
+            if kept.run(p, w, values, scene, run.clone(), place, size) { i = run.end; continue; }
+        }
+        p.with_transform(place, |p| shown_layer(p, w, values, scene, i, Some(kept)));
+        i += 1;
+    }
+}
+
+pub fn shown_layer(p: &Painter, w: &Widget, values: &[LayerValues], scene: &Scene, index: usize, kept: Option<&Kept>) {
+    let (l, v) = (&w.layers[index], &values[index]);
+    if v.shown != Shown::Hidden && (scene.hover || !l.hover_only) { layer(p, l, v, scene, kept.map(|k| (k, index, w.scale))); }
+}
+
+fn layer(p: &Painter, l: &Layer, v: &LayerValues, scene: &Scene, kept: Option<(&Kept, usize, f32)>) {
     let area = RectF::new(l.x, l.y, l.width, l.height);
     let motion = l.animation.as_ref().filter(|a| a.when != "hover" || scene.hover).map(|a| Motion::at(a, scene.time)).unwrap_or_default();
     p.with_offset(0.0, motion.lift, |p| p.with_spin(area.center(), l.rotation + v.turned + motion.turn, motion.size, |p| {
@@ -34,10 +58,18 @@ fn layer(p: &Painter, l: &Layer, v: &LayerValues, scene: &Scene) {
             // Shadows fall the same way however the layer itself is turned.
             let (sin, cos) = (l.rotation + v.turned + motion.turn).to_radians().sin_cos();
             let shadow = l.shadow.as_ref().map(|s| winthemr_theme::Shadow { x: s.x * cos + s.y * sin, y: s.y * cos - s.x * sin, ..s.clone() });
-            let draw = |p: &Painter| p.with_shadow(shadow.as_ref(), |p| match l.reveal.as_ref().filter(|_| v.revealed < 1.0) {
+            let inside = |p: &Painter| match l.reveal.as_ref().filter(|_| v.revealed < 1.0) {
                 Some(r) => p.with_clip(&Shape::Rect(shown_part(area, &r.side, v.revealed)), |p| content(p, l, v, scene, area)),
                 None => content(p, l, v, scene, area),
-            });
+            };
+            let draw = |p: &Painter| {
+                if let (Some((kept, index, zoom)), Some(s)) = (kept, &shadow) {
+                    if kept.shadow(p, index, l, v, s, zoom, &inside) {
+                        return match kept.filled(index) { Some(part) => p.with_clip(&Shape::Rect(part), inside), None => inside(p) };
+                    }
+                }
+                p.with_shadow(shadow.as_ref(), inside);
+            };
             if motion.hue != 0.0 { p.with_hue(motion.hue, |p| draw(p)); } else { draw(p); }
         });
     }));

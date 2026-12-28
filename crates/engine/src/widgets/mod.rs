@@ -4,6 +4,7 @@ mod charts;
 pub mod draw;
 mod edit;
 pub mod icons;
+mod kept;
 mod note;
 mod nudge;
 mod path;
@@ -36,6 +37,7 @@ pub struct Item {
     gone: bool,
     glass: bool,
     fresh: bool,
+    kept: kept::Kept,
 }
 
 #[derive(Default)]
@@ -172,6 +174,7 @@ impl WidgetsPart {
 
     fn paint(&self, cx: &Cx, index: usize, dirty: Option<RectF>, time: f32) {
         let item = &self.items[index];
+        if dirty.is_none() { item.kept.clear(); }
         let bands = self.ear.as_ref().map(|e| e.bands());
         let theme = cx.theme.clone();
         let note = |layer: &str| {
@@ -181,7 +184,9 @@ impl WidgetsPart {
         let icon = |target: &str, px: f32| match self.icons.as_ref()?.borrow_mut().get(target, px) { crate::apps::Icon::Ready(b) => Some(b.clone()), _ => None };
         let scene = draw::Scene { time, hover: item.hover, hour: sources::local_now().hour, bands, note: &note, icon: &icon };
         let result = item.window.paint(&cx.theme, dirty, |p| {
-            draw::widget(p, &item.widget, &item.values, &scene, item.frame.center);
+            // Glass shows what is behind it, which may move all the time.
+            if item.glass || self.edit.is_some() { draw::widget(p, &item.widget, &item.values, &scene, item.frame.center); }
+            else { draw::widget_kept(p, &item.widget, &item.values, &scene, item.frame.center, item.window.rect(), &item.kept); }
             if let Some(edit) = &self.edit { around(p, item, |p| edit.outline(p, &item.widget, index)); }
         });
         if let Err(e) = result { crate::log!("widget {}: {e:#}", item.widget.name); }
@@ -271,7 +276,7 @@ impl Component for WidgetsPart {
             if let Some(s) = &script { widget.props = s.shared.borrow().props.clone(); }
             let refresh = values.iter().zip(&w.layers).map(|(v, l)| v.refresh(l)).fold(if script.as_ref().is_some_and(|s| s.has("tick")) { Refresh::Second } else { Refresh::Never }, Refresh::max);
             window.set_opacity(w.opacity);
-            let item = Item { monitor: w.monitor as usize, frame, values, refresh, place, script, fetched, hover, gone, glass: draw::uses_glass(w), fresh: true, widget, window };
+            let item = Item { monitor: w.monitor as usize, frame, values, refresh, place, script, fetched, hover, gone, glass: draw::uses_glass(w), fresh: true, kept: kept::Kept::default(), widget, window };
             self.update_input(&item);
             self.items.push(item);
         }
@@ -428,13 +433,13 @@ impl Component for WidgetsPart {
             {
                 let sources = sources.borrow();
                 let live = Live { sources: &sources, props: &item.widget.props, place: item.place.as_ref(), names: &self.names, now };
-                for (l, v) in item.widget.layers.iter().zip(&mut item.values) {
-                    let was = v.shown == Shown::Hidden;
+                for (n, (l, v)) in item.widget.layers.iter().zip(&mut item.values).enumerate() {
+                    let (was, turned) = (v.shown == Shown::Hidden, v.turned);
                     let mut changed = look && v.update(l, &live, tick);
                     if v.shown == Shown::Hidden && was { continue; }
                     if draw::moves(l, item.hover) { changed = true; wake = wake.or(if matches!(l.content, Content::Pet { .. } | Content::Sprite { .. }) && l.animation.is_none() { Wake::At(cx.now + pets::pause(l, time, now.hour).unwrap_or(PET_FRAME)) } else { Wake::Frame }); }
                     if matches!(l.content, Content::Visualizer { .. }) && !quiet { changed = true; wake = wake.or(Wake::Frame); }
-                    if changed { let r = place::reach(l); dirty = Some(dirty.map_or(r, |d| d.union(&r))); }
+                    if changed { let r = item.kept.swept(n, l, v, turned).unwrap_or_else(|| place::reach(l)); dirty = Some(dirty.map_or(r, |d| d.union(&r))); }
                 }
             }
             if item.refresh >= Refresh::Second { wake = wake.or(Wake::At(Instant::now() + until(1000))); }

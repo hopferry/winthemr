@@ -118,6 +118,10 @@ impl<'a> Painter<'a> {
         if color.a > 0.0 { let _ = self.shadow_of(color, s.blur, (s.x, s.y), &draw); }
         draw(self);
     }
+    /// Only the shadow, without what throws it.
+    pub fn shadow_only(&self, s: &Shadow, draw: impl Fn(&Painter)) {
+        let _ = self.shadow_of(self.theme.color(&s.color), s.blur, (s.x, s.y), draw);
+    }
     fn shadow_of(&self, color: ColorF, blur: f32, offset: (f32, f32), draw: impl Fn(&Painter)) -> Result<()> {
         let list = self.record(|p| draw(p))?;
         unsafe {

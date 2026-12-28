@@ -51,6 +51,13 @@ pub fn reach(l: &Layer) -> RectF {
     let turned = if l.rotation == 0.0 { r } else { turn(r, l.rotation) };
     turned.inflate(overflow(l))
 }
+/// The upright box around `r` after turning it around `center`.
+pub fn turned(r: RectF, center: (f32, f32), degrees: f32) -> RectF {
+    let (s, c) = degrees.to_radians().sin_cos();
+    let (x, y) = (r.center().0 - center.0, r.center().1 - center.1);
+    let t = turn(r, degrees);
+    RectF::new(center.0 + x * c - y * s - t.w / 2.0, center.1 + x * s + y * c - t.h / 2.0, t.w, t.h)
+}
 /// The upright box around a turned box.
 fn turn(r: RectF, degrees: f32) -> RectF {
     let (s, c) = degrees.to_radians().sin_cos();
