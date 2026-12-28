@@ -11,18 +11,20 @@ use windows::{
     },
 };
 
-/// Sent to the widgets: the space every icon takes, in screen pixels.
+/// Sent to whoever looked: the space every icon takes, in screen pixels.
 pub struct DesktopIcons(pub Vec<RectI>);
 
 /// Looks now, and again when Explorer has settled after a theme change.
 /// Explorer may be slow to answer, so this has its own short-lived thread.
-pub fn look(poster: &Poster) {
+pub fn look(poster: &Poster) { look_for("widgets", poster, &[0, 3000]); }
+/// Looks after each of these pauses, in milliseconds.
+pub fn look_for(component: &'static str, poster: &Poster, pauses: &'static [u64]) {
     let poster = poster.clone();
     let _ = std::thread::Builder::new().stack_size(256 << 10).spawn(move || {
         unsafe { let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED); }
-        for pause in [0, 3000] {
-            std::thread::sleep(Duration::from_millis(pause));
-            match read() { Ok(icons) => poster.to("widgets", DesktopIcons(icons)), Err(e) => crate::log!("desktop icons: {}", e.message()) }
+        for pause in pauses {
+            std::thread::sleep(Duration::from_millis(*pause));
+            match read() { Ok(icons) => poster.to(component, DesktopIcons(icons)), Err(e) => crate::log!("desktop icons: {}", e.message()) }
         }
         unsafe { CoUninitialize(); }
     });

@@ -6,6 +6,7 @@ on:
       - crates/engine/**
       - crates/theme/src/**
       - scripts/ci/desktop.ps1
+      - scripts/ci/tools.ps1
       - scripts/ci/engine.ps1
       - .github/workflows/engine.yml
   workflow_dispatch:

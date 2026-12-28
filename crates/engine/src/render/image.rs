@@ -91,7 +91,7 @@ unsafe fn size_of(source: &IWICBitmapFrameDecode) -> Result<(u32, u32)> {
     Ok((w, h))
 }
 
-fn memory_stream(bytes: &[u8]) -> Result<IStream> { unsafe { SHCreateMemStream(Some(bytes)) }.context("out of memory") }
+pub fn memory_stream(bytes: &[u8]) -> Result<IStream> { unsafe { SHCreateMemStream(Some(bytes)) }.context("out of memory") }
 
 /// Writes premultiplied BGRA pixels as an opaque PNG.
 pub fn save_png(gfx: &Gfx, path: &std::path::Path, width: u32, height: u32, pixels: &[u8]) -> Result<()> {

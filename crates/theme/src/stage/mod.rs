@@ -28,7 +28,7 @@ mod view;
 pub use area::Area;
 pub use body::Body;
 pub use light::light_at;
-pub use play::{changes_values, Inside, Memory, Play};
+pub use play::{changes_values, settle, Inside, Keeper, Memory, Play};
 pub use sparks::Spark;
 pub use view::{Bubble, View};
 
@@ -195,6 +195,23 @@ impl Stage {
             }
         }
         stage
+    }
+
+    /// Goes on where an earlier version of the same scene was, so changing a
+    /// colour in the studio does not send every animal back to its start.
+    pub fn go_on_from(&mut self, old: &Stage) {
+        if old.scene.pages == self.scene.pages { self.page = old.page.clone(); }
+        for i in 0..self.bodies.len() {
+            let b = &self.bodies[i];
+            let a = &self.scene.actors[b.actor];
+            let Some(before) = old.bodies.iter().find(|o| o.copy == b.copy && o.copy != body::SPAWNED && old.scene.actors[o.actor].id == a.id && !a.id.is_empty()) else { continue };
+            let was = &old.scene.actors[before.actor];
+            // Whoever was moved in the studio stands at the new place.
+            if (was.x, was.y, &was.zone, &was.moves) != (a.x, a.y, &a.zone, &a.moves) { continue; }
+            let at = before.resting_place().unwrap_or((before.x, before.y));
+            let b = &mut self.bodies[i];
+            (b.x, b.y, b.left) = (at.0, at.1, before.left);
+        }
     }
 
     /// Actors the scene's script wants clicks for, by id or tag.

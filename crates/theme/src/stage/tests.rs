@@ -370,3 +370,15 @@ fn a_scene_from_the_docs_plays() {
     assert_eq!(problems(&|_| {}), Vec::<String>::new());
     assert_eq!(problems(&|s| s.actors[0].id = "cock".into()).len(), 3);
 }
+
+#[test]
+fn an_edited_scene_goes_on() {
+    let mut scene = Scene { actors: vec![Actor { id: "a".into(), moves: vec![Move::Drift { x: 50.0, y: 0.0 }], ..Default::default() }, Actor { id: "b".into(), x: 10.0, ..Default::default() }], ..Default::default() };
+    let mut old = Stage::new(&scene, 1);
+    old.advance(2.0, &Input::default());
+    scene.actors[0].opacity = 0.5;
+    scene.actors[1].x = 20.0;
+    let mut new = Stage::new(&scene, 1);
+    new.go_on_from(&old);
+    assert_eq!((new.bodies()[0].x, new.bodies()[1].x), (old.bodies()[0].x, 20.0));
+}

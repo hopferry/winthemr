@@ -105,7 +105,8 @@ impl Happening {
     pub fn app(event: &str, app: &str) -> Self { Self::System { event: event.into(), app: Some(app.into()) } }
     pub fn signal(name: &str) -> Self { Self::Signal { name: name.into() } }
 
-    fn who(&self) -> &[String] {
+    /// Who did it: id, then tags.
+    pub fn who(&self) -> &[String] {
         match self {
             Self::Click { who } | Self::DoubleClick { who } | Self::HoverStart { who } | Self::HoverEnd { who } | Self::Grabbed { who }
             | Self::Dropped { who, .. } | Self::Landed { who } | Self::Meets { who, .. } | Self::Enters { who, .. } => who,

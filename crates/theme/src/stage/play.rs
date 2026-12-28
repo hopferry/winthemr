@@ -10,7 +10,39 @@ use std::{borrow::Cow, collections::BTreeMap};
 #[serde(default)]
 pub struct Memory { pub state: BTreeMap<String, serde_json::Value>, pub places: Places }
 
-pub struct Play { pub stage: Stage, pub rules: Rules, remember: Vec<String>, saved: Memory }
+/// Knows what a scene wants to have remembered and what is written down already.
+pub struct Keeper { remember: Vec<String>, saved: Memory }
+impl Keeper {
+    /// Puts things where they were left. Returns the values to start with too.
+    pub fn new(scene: &Scene, stage: &mut Stage, memory: &Memory) -> (Self, BTreeMap<String, serde_json::Value>) {
+        stage.set_places(&memory.places);
+        let mut state = scene.state.clone();
+        for name in &scene.remember { if let Some(v) = memory.state.get(name) { state.insert(name.clone(), v.clone()); } }
+        (Self { remember: scene.remember.clone(), saved: memory.clone() }, state)
+    }
+    /// What to write down, if that changed since the last call.
+    pub fn news(&mut self, stage: &mut Stage, state: &BTreeMap<String, serde_json::Value>) -> Option<Memory> {
+        let state: BTreeMap<_, _> = self.remember.iter().filter_map(|n| Some((n.clone(), state.get(n)?.clone()))).collect();
+        let places = if stage.take_places_changed() { stage.places() } else { self.saved.places.clone() };
+        let now = Memory { state, places };
+        (now != self.saved).then(|| { self.saved = now.clone(); now })
+    }
+}
+
+/// Carries out orders on the stage and tells the rules what came of it, with
+/// the open page. Returns what is left for others.
+pub fn settle(stage: &mut Stage, mut orders: Vec<Order>, tell: &mut dyn FnMut(&Happening, &str) -> Vec<Order>) -> Vec<Order> {
+    let mut outside = vec![];
+    for _ in 0..ROUNDS {
+        outside.extend(orders.drain(..).filter(|o| !stage.carry_out(&o.what, &o.by)));
+        let news = stage.take_happenings();
+        if news.is_empty() { break; }
+        for what in news { orders.extend(tell(&what, stage.page())); }
+    }
+    outside
+}
+
+pub struct Play { pub stage: Stage, pub rules: Rules, keeper: Keeper }
 
 /// The world as the scene sees it: with its own page and `state.` values.
 pub struct Inside<'a> { pub world: &'a dyn World, pub page: Option<String>, pub state: Option<&'a BTreeMap<String, serde_json::Value>> }
@@ -37,11 +69,9 @@ impl Play {
     /// `now` is any clock in seconds that only goes forward.
     pub fn new(scene: &Scene, memory: &Memory, seed: u32, now: f64, clock: &DateTime) -> Self {
         let mut stage = Stage::new(scene, seed);
-        stage.set_places(&memory.places);
-        let mut state = scene.state.clone();
-        for name in &scene.remember { if let Some(v) = memory.state.get(name) { state.insert(name.clone(), v.clone()); } }
+        let (keeper, state) = Keeper::new(scene, &mut stage, memory);
         let rules = Rules::new(&scene.rules, state, seed ^ 0x5bd1, now, clock);
-        Self { stage, rules, remember: scene.remember.clone(), saved: memory.clone() }
+        Self { stage, rules, keeper }
     }
 
     /// Moves the scene forward, does what is due, and returns what is left for
@@ -66,15 +96,9 @@ impl Play {
     }
 
     /// Carries out orders on the stage and tells the rules what came of it.
-    pub fn settle(&mut self, mut orders: Vec<Order>, now: f64, world: &dyn World) -> Vec<Order> {
-        let mut outside = vec![];
-        for _ in 0..ROUNDS {
-            outside.extend(orders.drain(..).filter(|o| !self.stage.carry_out(&o.what, &o.by)));
-            let news = self.stage.take_happenings();
-            if news.is_empty() { break; }
-            for what in news { orders.extend(self.rules.happen(now, &what, &Inside { world, page: Some(self.stage.page().into()), state: None })); }
-        }
-        outside
+    pub fn settle(&mut self, orders: Vec<Order>, now: f64, world: &dyn World) -> Vec<Order> {
+        let rules = &mut self.rules;
+        settle(&mut self.stage, orders, &mut |what, page| rules.happen(now, what, &Inside { world, page: Some(page.into()), state: None }))
     }
 
     /// Seconds until something looks different or a rule is due.
@@ -84,12 +108,7 @@ impl Play {
     }
 
     /// What to write down, if that changed since the last call.
-    pub fn take_memory(&mut self) -> Option<Memory> {
-        let state: BTreeMap<_, _> = self.remember.iter().filter_map(|n| Some((n.clone(), self.rules.state().get(n)?.clone()))).collect();
-        let places = if self.stage.take_places_changed() { self.stage.places() } else { self.saved.places.clone() };
-        let now = Memory { state, places };
-        (now != self.saved).then(|| { self.saved = now.clone(); now })
-    }
+    pub fn take_memory(&mut self) -> Option<Memory> { self.keeper.news(&mut self.stage, self.rules.state()) }
 }
 
 /// Changed values only concern texts that show them.

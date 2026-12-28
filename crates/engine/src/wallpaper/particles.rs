@@ -28,6 +28,9 @@ impl ParticleField {
         Self { colors: list(&p.colors, "$accent"), background: list(&p.background, "$bg"), p, glyphs: vec![], glows: HashMap::new() }
     }
 
+    /// Only the particles, to lie over a scene.
+    pub fn over(p: Particles, theme: &ThemeCtx) -> Self { Self { background: vec![], ..Self::new(p, theme) } }
+
     fn color(&self, i: i32) -> ColorF {
         let at = hash(i, 91) * (self.colors.len() - 1) as f32;
         let n = at as usize;
@@ -79,7 +82,8 @@ impl Pen<'_> {
 impl Source for ParticleField {
     fn paint(&mut self, f: &Frame, p: &Painter) {
         let (w, h) = (f.area.w, f.area.h);
-        if self.background.len() == 1 { p.fill_color(&Shape::Rect(f.area), ColorF { a: 1.0, ..self.background[0] }); }
+        if self.background.is_empty() { /* Lies over something else. */ }
+        else if self.background.len() == 1 { p.fill_color(&Shape::Rect(f.area), ColorF { a: 1.0, ..self.background[0] }); }
         else if let Some(b) = p.linear(&self.background, 163.0, f.area) { p.fill_brush(&Shape::Rect(f.area), &b); }
         let Some((brush, any)) = p.pen().and_then(|b| Some((b.clone(), b.cast().ok()?))) else { return };
         let pen = Pen { p, brush, any };

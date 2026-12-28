@@ -2,8 +2,7 @@
 //! until the first movement: from then on the effect looks at the pointer once
 //! per frame, so a 8000 Hz gaming mouse costs the same as an old one.
 use crate::apps::message_window::MessageWindow;
-use std::cell::Cell;
-use std::rc::Rc;
+use std::{cell::RefCell, collections::BTreeMap, rc::Rc};
 use windows::Win32::Foundation::HWND;
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON, VK_MBUTTON, VK_RBUTTON};
 use windows::Win32::UI::Input::{
@@ -14,44 +13,66 @@ use windows::Win32::UI::WindowsAndMessaging::{GetCursorInfo, CURSORINFO, CURSOR_
 /// Left, right and middle button down, from the raw input flags.
 const ANY_BUTTON_DOWN: u16 = 0x0001 | 0x0004 | 0x0010;
 
-pub struct RawMouse {
-    window: MessageWindow,
-    listening: Rc<Cell<bool>>,
+/// Windows keeps one registration per program, so everybody here shares it.
+#[derive(Default)]
+struct Hub { window: Option<MessageWindow>, listeners: BTreeMap<u32, Listener>, next: u32, on: bool }
+struct Listener { listening: bool, woke: Rc<dyn Fn(bool)> }
+thread_local!(static HUB: RefCell<Hub> = RefCell::default());
+
+impl Hub {
+    fn sync(&mut self) {
+        let wanted = self.listeners.values().any(|l| l.listening);
+        if std::mem::replace(&mut self.on, wanted) != wanted { register(self.window.as_ref().filter(|_| wanted).map(|w| w.0)); }
+    }
 }
+
+pub struct RawMouse(u32);
 
 impl RawMouse {
     /// `woke` runs once per `listen`, with whether it was a click.
     pub fn new(woke: impl Fn(bool) + 'static) -> windows::core::Result<Self> {
-        let listening = Rc::new(Cell::new(false));
-        let state = listening.clone();
-        let window = MessageWindow::new(move |_, msg, _, l| {
-            if msg == WM_INPUT && state.replace(false) {
-                let clicked = is_click(HRAWINPUT(l.0 as *mut _));
-                register(None);
-                woke(clicked);
+        HUB.with_borrow_mut(|hub| {
+            if hub.window.is_none() {
+                hub.window = Some(MessageWindow::new(|_, msg, _, l| {
+                    if msg == WM_INPUT { heard(is_click(HRAWINPUT(l.0 as *mut _))); }
+                    None // Windows wants WM_INPUT to reach the default handler.
+                })?);
             }
-            None // Windows wants WM_INPUT to reach the default handler.
-        })?;
-        Ok(Self { window, listening })
+            hub.next += 1;
+            hub.listeners.insert(hub.next, Listener { listening: false, woke: Rc::new(woke) });
+            Ok(Self(hub.next))
+        })
     }
 
-    pub fn listen(&self) {
-        if !self.listening.replace(true) {
-            register(Some(self.window.0));
-        }
-    }
-
-    pub fn ignore(&self) {
-        if self.listening.replace(false) {
-            register(None);
-        }
+    pub fn listen(&self) { self.set(true); }
+    pub fn ignore(&self) { self.set(false); }
+    fn set(&self, on: bool) {
+        HUB.with_borrow_mut(|hub| {
+            if let Some(l) = hub.listeners.get_mut(&self.0) { l.listening = on; }
+            hub.sync();
+        });
     }
 }
 
 impl Drop for RawMouse {
     fn drop(&mut self) {
-        self.ignore();
+        let window = HUB.with_borrow_mut(|hub| {
+            hub.listeners.remove(&self.0);
+            hub.sync();
+            if hub.listeners.is_empty() { hub.window.take() } else { None }
+        });
+        // Outside the borrow: closing a window sends messages.
+        drop(window);
     }
+}
+
+fn heard(clicked: bool) {
+    let woken: Vec<_> = HUB.with_borrow_mut(|hub| {
+        let woken = hub.listeners.values_mut().filter_map(|l| std::mem::take(&mut l.listening).then(|| l.woke.clone())).collect();
+        hub.sync();
+        woken
+    });
+    for woke in woken { woke(clicked); }
 }
 
 fn register(target: Option<HWND>) {

@@ -1,0 +1,81 @@
+name: scenes
+on:
+  push:
+    branches: [main]
+    paths:
+      - crates/engine/src/scene/**
+      - crates/engine/src/wallpaper/**
+      - crates/engine/src/rules/**
+      - crates/engine/tests/scene/**
+      - crates/stage-wasm/**
+      - crates/theme/src/stage/**
+      - crates/theme/src/scene.rs
+      - crates/theme/src/rules.rs
+      - scripts/ci/desktop.ps1
+      - scripts/ci/tools.ps1
+      - scripts/ci/scenes.ps1
+      - .github/workflows/scenes.yml
+  workflow_dispatch:
+permissions: { contents: read }
+concurrency:
+  group: scenes-${{ github.ref }}
+  # Several people push here; a run that has started gets to finish.
+  cancel-in-progress: false
+
+jobs:
+  stage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: The browser's copy is current
+        run: crates/stage-wasm/build.sh --check
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: stage-${{ hashFiles('Cargo.lock') }}
+          restore-keys: stage-
+      - run: cargo test -p winthemr-theme -p stage-wasm
+
+  build:
+    strategy:
+      fail-fast: false
+      matrix: { include: [{ os: windows-2025, arch: x64 }, { os: windows-11-arm, arch: arm64 }] }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: scenes-${{ matrix.arch }}-${{ hashFiles('Cargo.lock', 'crates/engine/Cargo.toml') }}
+          restore-keys: |
+            scenes-${{ matrix.arch }}-
+            engine-${{ matrix.arch }}-
+      - run: cargo build --release -p winthemr-engine --bin winthemr-engine
+      - uses: actions/upload-artifact@v4
+        with: { name: "scenes-engine-${{ matrix.arch }}", path: target/release/winthemr-engine.exe, retention-days: 7 }
+
+  run:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, windows-11-arm]
+        part: [play, farm, cost]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    env: { ARCH: "${{ matrix.os == 'windows-2025' && 'x64' || 'arm64' }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: "scenes-engine-${{ env.ARCH }}" }
+      - run: ./scripts/ci/scenes.ps1 -Part ${{ matrix.part }}
+        shell: pwsh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "scenes-${{ matrix.part }}-${{ env.ARCH }}", path: shots, retention-days: 7 }

@@ -1,16 +1,17 @@
 //! Wallpapers behind the desktop icons, one window per monitor.
 mod desktop;
 mod particles;
+pub use particles::ParticleField;
 mod random;
 pub use random::noise;
 mod shader;
 mod still;
 mod video;
 
-use crate::{render::*, sources::audio};
+use crate::{render::*, scene::{self, Theatre}, sources::audio};
 use anyhow::Result;
 use desktop::Desktop;
-use std::{collections::BTreeMap, path::PathBuf, rc::Rc, time::{Duration, Instant}};
+use std::{any::Any, collections::BTreeMap, path::PathBuf, rc::Rc, time::{Duration, Instant}};
 use windows::Win32::{Foundation::POINT, UI::WindowsAndMessaging::GetCursorPos};
 use winthemr_theme::{Theme, Wallpaper, WallpaperSlot};
 
@@ -39,13 +40,17 @@ pub trait Source {
     /// Shows a new frame in the desktop window.
     fn present(&mut self, f: &Frame, window: &SurfaceWindow) -> Result<()> { window.paint(f.theme, None, |p| self.paint(f, p)) }
     fn next(&self, f: &Frame) -> Next;
+    /// Something happened that it has not shown yet.
+    fn is_stale(&self) -> bool { false }
+    /// Whether the last `present` changed the picture.
+    fn changed(&self) -> bool { true }
     fn wants_audio(&self) -> bool { false }
     fn set_visible(&mut self, _visible: bool) {}
 }
 
 pub fn create(gfx: &Rc<Gfx>, theme: &ThemeCtx, wallpaper: &Wallpaper) -> Box<dyn Source> {
     match wallpaper {
-        Wallpaper::Particles(p) => Box::new(particles::ParticleField::new(p.clone(), theme)),
+        Wallpaper::Particles(p) => Box::new(ParticleField::new(p.clone(), theme)),
         Wallpaper::Shader { asset, params, colors } => match shader::ShaderWall::new(gfx, theme, asset, params, colors) {
             Ok(shader) => Box::new(shader),
             Err(e) => { crate::log!("shader {asset}: {e:#}"); Box::new(still::Still::broken(theme, "This animated wallpaper has a mistake in it", &format!("{e:#}"))) }
@@ -54,21 +59,24 @@ pub fn create(gfx: &Rc<Gfx>, theme: &ThemeCtx, wallpaper: &Wallpaper) -> Box<dyn
             Ok(video) => Box::new(video),
             Err(e) => { crate::log!("video {asset}: {e:#}"); Box::new(still::Still::broken(theme, "This video cannot be played on this PC", &format!("{e:#}"))) }
         },
+        // On the desktop, scenes come from the theatre.
+        Wallpaper::Scene(s) => scene::picture(s, theme),
         Wallpaper::Slideshow { assets, seconds, fit } => Box::new(still::Slideshow::new(assets.clone(), *seconds, *fit)),
         still => Box::new(still::Still::new(still.clone())),
     }
 }
 
 /// The wallpaper for a monitor: its own slot, or the one for all monitors.
-pub fn for_monitor(theme: &Theme, index: usize) -> Option<&Wallpaper> {
-    let own = theme.wallpapers.iter().find(|s| s.monitor == Some(index as u32));
-    own.or_else(|| theme.wallpapers.iter().find(|s| s.monitor.is_none())).map(|s| &s.source)
+pub fn for_monitor(theme: &Theme, index: usize) -> Option<&Wallpaper> { slot_for(theme, index).map(|(_, w)| w) }
+fn slot_for(theme: &Theme, index: usize) -> Option<(usize, &Wallpaper)> {
+    let slot = |wanted: Option<u32>| theme.wallpapers.iter().position(|s| s.monitor == wanted);
+    slot(Some(index as u32)).or_else(|| slot(None)).map(|i| (i, &theme.wallpapers[i].source))
 }
 
 struct Screen { index: usize, monitor: Monitor, window: SurfaceWindow, source: Box<dyn Source>, time: f32, last: Option<Instant>, backdrop_at: Option<Instant>, next: Next, due: Option<Instant> }
 
 #[derive(Default)]
-pub struct WallpaperPart { desktop: Option<Desktop>, screens: Vec<Screen>, ear: Option<audio::Ear>, retry: Option<Instant>, shown: Option<Shown> }
+pub struct WallpaperPart { desktop: Option<Desktop>, screens: Vec<Screen>, /** Shown until the new ones have something to show. */ leaving: Vec<Screen>, theatre: Theatre, ear: Option<audio::Ear>, retry: Option<Instant>, shown: Option<Shown> }
 
 /// What the screens were built from. Changing a widget must not restart a video.
 #[derive(PartialEq, Clone)]
@@ -86,11 +94,14 @@ impl WallpaperPart {
         let alive = self.desktop.is_some_and(|d| d.is_alive()) && self.screens.iter().all(|s| s.window.belongs_to(&cx.gfx));
         if alive && !self.screens.is_empty() && self.shown.as_ref() == Some(&wanted) { return Ok(()); }
         self.shown = Some(wanted);
-        self.screens.clear();
+        self.leaving = std::mem::take(&mut self.screens);
+        self.theatre.clear();
         self.retry = None;
         cx.gfx.backdrops.clear();
         if cx.theme.theme.wallpapers.is_empty() {
             self.ear = None;
+            self.leaving.clear();
+            self.theatre.tidy();
             if let Some(d) = self.desktop.take() { d.repaint_original(); }
             return Ok(());
         }
@@ -103,12 +114,14 @@ impl WallpaperPart {
         crate::log!("wallpaper: {}", desktop.describe());
         let theme = cx.theme.clone();
         for (index, monitor) in cx.monitors.clone().iter().enumerate() {
-            let Some(wallpaper) = for_monitor(&theme.theme, index) else { continue };
+            let Some((slot, wallpaper)) = slot_for(&theme.theme, index) else { continue };
             let window = cx.create_window(&WindowOptions { name: "WinThemr Wallpaper", rect: desktop.to_parent(monitor.rect), z: Z::Desktop, click_through: true,
                 focusable: false, parent: Some(desktop.parent) })?;
-            let source = create(&cx.gfx, &cx.theme, wallpaper);
+            let source = match wallpaper { Wallpaper::Scene(s) => self.theatre.wall(cx, slot, s, index, monitor), other => create(&cx.gfx, &cx.theme, other) };
             self.screens.push(Screen { index, monitor: monitor.clone(), window, source, time: 0.0, last: None, backdrop_at: None, next: Next::Never, due: Some(cx.now) });
         }
+        self.theatre.tidy();
+        self.theatre.built();
         let audio = self.screens.iter().any(|s| s.source.wants_audio());
         self.ear = audio.then(|| self.ear.take().unwrap_or_else(audio::Ear::new));
         Ok(())
@@ -126,9 +139,12 @@ impl Screen {
         self.source.present(&frame, &self.window)?;
         self.next = self.source.next(&frame);
         // Glass follows a moving wallpaper slowly; blurred, that is enough.
+        const SOON: Duration = Duration::from_millis(1500);
         let stale = match self.next {
+            _ if !self.source.changed() => false,
             Next::Never => true,
-            _ => self.backdrop_at.is_none_or(|at| cx.now >= at + Duration::from_millis(1500)),
+            Next::After(d) if d > SOON => true,
+            _ => self.backdrop_at.is_none_or(|at| cx.now >= at + SOON),
         };
         if stale { self.backdrop_at = Some(cx.now); self.refresh_backdrop(&frame)?; }
         Ok(())
@@ -153,7 +169,15 @@ impl Component for WallpaperPart {
 
     fn apply(&mut self, cx: &mut Cx) -> Result<()> { self.build(cx) }
 
+    fn on_message(&mut self, cx: &mut Cx, message: Box<dyn Any + Send>) {
+        if self.theatre.on_message(cx, message) {
+            self.shown = None;
+            if let Err(e) = self.build(cx) { crate::log!("wallpaper: {e:#}"); }
+        }
+    }
+
     fn on_window(&mut self, cx: &mut Cx, window: WindowId, event: &WindowEvent) {
+        if self.theatre.on_window(cx, window, event) { return; }
         if *event == WindowEvent::Destroyed && self.screens.iter().any(|s| s.window.id() == window) {
             self.screens.clear();
             self.retry = Some(cx.now + Duration::from_millis(700));
@@ -176,13 +200,16 @@ impl Component for WallpaperPart {
             if let Some(at) = self.retry { return Wake::At(at); }
         }
         let audio = self.ear.as_ref().map_or(0.0, |e| e.loudness());
-        let mut wake = Wake::Idle;
+        let mut wake = self.theatre.frame(cx, self.ear.as_ref());
+        let holding = self.theatre.is_holding();
         for screen in &mut self.screens {
             let first = screen.last.is_none();
             let hidden = cx.hidden(screen.index);
             screen.source.set_visible(!hidden);
             if hidden && !first { continue; }
-            if first || (screen.next == Next::Frame && screen.due.is_none()) || screen.due.is_some_and(|d| d <= cx.now + Duration::from_millis(1)) {
+            // A brake is a `due` for something that wants every frame.
+            let stale = screen.source.is_stale() && (screen.next != Next::Frame || screen.due.is_none());
+            if first || stale || (screen.next == Next::Frame && screen.due.is_none()) || screen.due.is_some_and(|d| d <= cx.now + Duration::from_millis(1)) {
                 let begin = Instant::now();
                 if let Err(e) = screen.draw(cx, audio) { crate::log!("wallpaper: {e:#}"); cx.gfx.note_error(&e); }
                 let cost = begin.elapsed();
@@ -198,14 +225,17 @@ impl Component for WallpaperPart {
                     screen.window.show();
                 }
             }
-            wake = wake.or(match (screen.next, screen.due) { (_, Some(at)) => Wake::At(at), (Next::Frame, None) => Wake::Frame, _ => Wake::Idle });
+            wake = wake.or(match (screen.next, screen.due) { (_, Some(at)) => Wake::At(at), (Next::Frame, None) => if holding { Wake::Smooth } else { Wake::Frame }, _ => Wake::Idle });
         }
+        self.leaving.clear();
         wake
     }
 
     fn stop(&mut self, _cx: &mut Cx) {
         let shown = !self.screens.is_empty();
         self.screens.clear();
+        self.leaving.clear();
+        self.theatre = Theatre::default();
         self.ear = None;
         if let (true, Some(d)) = (shown, self.desktop.take()) { d.repaint_original(); }
     }

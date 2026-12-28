@@ -2,7 +2,7 @@
 //! click through and does not exist while the mouse rests.
 mod draw;
 mod particles;
-mod raw_mouse;
+pub mod raw_mouse;
 
 use crate::apps::{comfort, running};
 use crate::dwm;

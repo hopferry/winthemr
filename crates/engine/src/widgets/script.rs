@@ -1,11 +1,12 @@
-//! Sandboxed widget scripts in Rhai. A script can read live values, change its
-//! widget's settings (`{prop.name}`) and ask for a few things its theme lists
-//! as permissions. It has no files, no programs and no other modules.
-use super::values::{prop, Live};
-use crate::sources::{self, weather::Place, Sources};
+//! Sandboxed scripts in Rhai, for widgets and scenes. A script can read live
+//! values, change its widget's settings (`{prop.name}`) and ask for a few
+//! things its theme lists as permissions. It has no files, no programs and no
+//! other modules.
+use super::values::prop;
+use crate::{render::{Cx, Poster}, sources::{self, weather::Place, Sources}, trust};
 use rhai::{packages::{Package, StandardPackage}, CallFnOptions, Dynamic, Engine, EvalAltResult, ImmutableString, Scope, AST};
 use std::{cell::{Cell, RefCell}, collections::BTreeMap, rc::Rc, time::{Duration, Instant}};
-use winthemr_theme::{binding::{Lookup, Names, Template, Value}, Widget};
+use winthemr_theme::binding::{DateTime, Lookup, Template, Value};
 
 const TIME_LIMIT: Duration = Duration::from_millis(40);
 const OPERATIONS: u64 = 300_000;
@@ -16,21 +17,26 @@ const STRIKES: u32 = 3;
 #[derive(Debug, Clone, PartialEq)]
 pub enum Wish { Fetch { url: String, callback: String }, Media(String), Open(String), Copy(String) }
 
-pub struct Shared { pub sources: Rc<RefCell<Sources>>, pub props: BTreeMap<String, serde_json::Value>, pub place: Option<Place>, pub changed: bool, wishes: Vec<Wish> }
+/// Where live values come from.
+pub type Read = Box<dyn Fn(&str) -> Option<Value>>;
+pub fn reads(sources: Rc<RefCell<Sources>>, place: Option<Place>) -> Read { Box::new(move |source| sources.borrow().get(source, place.as_ref())) }
+
+type Props = BTreeMap<String, serde_json::Value>;
+pub struct Shared { pub read: Read, pub props: Props, pub changed: bool, wishes: Vec<Wish> }
 
 pub struct Script { engine: Engine, ast: AST, memory: Dynamic, pub shared: Rc<RefCell<Shared>>, deadline: Rc<Cell<Instant>>, strikes: u32, name: String }
 
 type Fallible<T> = Result<T, Box<EvalAltResult>>;
 
 impl Script {
-    pub fn new(w: &Widget, source: &str, permissions: &[String], sources: Rc<RefCell<Sources>>, place: Option<Place>) -> Result<Self, String> {
-        let shared = Rc::new(RefCell::new(Shared { sources, props: w.props.clone(), place, changed: false, wishes: vec![] }));
+    /// `extend` adds what only this kind of script can do.
+    pub fn new(name: &str, source: &str, permissions: &[String], props: Props, read: Read, extend: impl FnOnce(&mut Engine)) -> Result<Self, String> {
+        let shared = Rc::new(RefCell::new(Shared { read, props, changed: false, wishes: vec![] }));
         let deadline = Rc::new(Cell::new(Instant::now() + TIME_LIMIT));
-        let engine = sandbox(&shared, &deadline, permissions);
+        let mut engine = sandbox(&shared, &deadline, permissions);
+        extend(&mut engine);
         let ast = engine.compile(source).map_err(|e| e.to_string())?;
-        let mut script = Self { engine, ast, memory: Dynamic::from_map(Default::default()), shared, deadline, strikes: 0, name: w.name.clone() };
-        script.call("start", ());
-        Ok(script)
+        Ok(Self { engine, ast, memory: Dynamic::from_map(Default::default()), shared, deadline, strikes: 0, name: name.into() })
     }
 
     pub fn is_running(&self) -> bool { self.strikes < STRIKES }
@@ -96,16 +102,19 @@ fn wish_for(s: &Rc<RefCell<Shared>>, allowed: bool, permission: &str, wish: Wish
     Ok(())
 }
 
-fn look<T>(s: &Rc<RefCell<Shared>>, read: impl FnOnce(&dyn Lookup) -> T) -> T {
-    let s = s.borrow();
-    let sources = s.sources.borrow();
-    read(&Live { sources: &sources, props: &s.props, place: s.place.as_ref(), names: &Names::default(), now: sources::local_now() })
+struct Seen<'a>(&'a Shared);
+impl Lookup for Seen<'_> {
+    fn get(&self, source: &str) -> Option<Value> {
+        match source.strip_prefix("prop.").or(source.strip_prefix("state.")) { Some(name) => prop(self.0.props.get(name)?), None => (self.0.read)(source) }
+    }
+    fn now(&self) -> DateTime { sources::local_now() }
 }
+fn look<T>(s: &Rc<RefCell<Shared>>, read: impl FnOnce(&dyn Lookup) -> T) -> T { read(&Seen(&s.borrow())) }
 
-fn to_script(v: Value) -> Dynamic {
+pub fn to_script(v: Value) -> Dynamic {
     match v { Value::Text(t) => t.into(), Value::Number(n) | Value::Duration(n) => n.into(), Value::Bool(b) => b.into(), Value::Time(t) => t.unix().into() }
 }
-fn from_script(v: &Dynamic) -> serde_json::Value {
+pub fn from_script(v: &Dynamic) -> serde_json::Value {
     if let Ok(b) = v.as_bool() { b.into() } else if let Ok(i) = v.as_int() { i.into() } else if let Ok(f) = v.as_float() { f.into() } else { v.to_string().into() }
 }
 
@@ -117,14 +126,38 @@ pub fn sources_in(script: &str) -> Vec<String> {
     }).collect()
 }
 
+/// The permissions a script really has. A theme from somebody else asks first;
+/// `trust::Answer` tells the component when that is decided.
+pub fn granted(cx: &Cx, component: &'static str, what: &str, source: &str, wanted: &[String]) -> Vec<String> {
+    if cx.theme.trusted || wanted.is_empty() { return wanted.to_vec(); }
+    let mut hash = std::hash::DefaultHasher::new();
+    std::hash::Hash::hash(&(source, wanted), &mut hash);
+    let key = format!("script:{:016x}", std::hash::Hasher::finish(&hash));
+    if trust::is_allowed(&key) { return wanted.to_vec(); }
+    let wants: Vec<_> = wanted.iter().map(|p| match p.as_str() { "network" => "use the internet", "media" => "control your music", "launch" => "open things", "clipboard" => "copy text to the clipboard", other => other }).collect();
+    trust::ask(&cx.poster, Some(component), key, format!("{what} in the theme \"{}\" wants to {}.\n\nAllow this?", cx.theme.theme.meta.name, wants.join(", ")));
+    vec![]
+}
+
+/// Sent back when a download is there. `owner` is the widget's id.
+pub struct Fetched { pub owner: String, pub callback: String, pub body: String }
+pub fn fetch(poster: &Poster, component: &'static str, owner: String, url: String, callback: String) {
+    let poster = poster.clone();
+    let _ = std::thread::Builder::new().stack_size(256 << 10).spawn(move || {
+        let body = sources::http::get(&url).unwrap_or_else(|e| { crate::log!("fetch: {e:#}"); String::new() });
+        poster.to(component, Fetched { owner, callback, body });
+    });
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     fn run(source: &str, permissions: &[&str]) -> Result<Script, String> {
         let (host, _keep) = crate::render::test_poster();
         let sources = Rc::new(RefCell::new(Sources::new(host)));
-        let w = Widget { props: [("n".to_string(), 1.into())].into(), ..Default::default() };
-        Script::new(&w, source, &permissions.iter().map(|p| p.to_string()).collect::<Vec<_>>(), sources, None)
+        let mut s = Script::new("test", source, &permissions.iter().map(|p| p.to_string()).collect::<Vec<_>>(), [("n".to_string(), 1.into())].into(), reads(sources, None), |_| {})?;
+        s.call("start", ());
+        Ok(s)
     }
     #[test]
     fn changes_props_and_remembers() {
