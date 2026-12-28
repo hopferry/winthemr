@@ -1,0 +1,29 @@
+{
+ "id": "breaks",
+ "name": "Time for a break",
+ "description": "A quiet chime every 50 minutes while you are at the PC. It starts again when you come back.",
+ "category": "time",
+ "rules": [
+  {
+   "name": "Time for a break: count",
+   "when": [{ "type": "every", "seconds": 60 }],
+   "run": [{ "do": { "type": "add", "name": "minutesHere", "by": 1 } }],
+   "onlyIf": [{ "type": "not", "not": { "type": "value", "value": "state.away", "is": "=", "to": true } }]
+  },
+  {
+   "name": "Time for a break: ring",
+   "when": [{ "type": "becomes", "value": "state.minutesHere", "is": ">=", "to": 50 }],
+   "run": [{ "do": { "type": "sound", "sounds": ["builtin:sound/chime/strike"], "volume": 0.5 } }, { "do": { "type": "set", "name": "minutesHere", "to": 0 } }]
+  },
+  {
+   "name": "Time for a break: away",
+   "when": [{ "type": "system", "event": "idle" }, { "type": "system", "event": "lock" }],
+   "run": [{ "do": { "type": "set", "name": "away", "to": true } }]
+  },
+  {
+   "name": "Time for a break: back",
+   "when": [{ "type": "system", "event": "idleEnd" }, { "type": "system", "event": "unlock" }],
+   "run": [{ "do": { "type": "set", "name": "away", "to": false } }, { "do": { "type": "set", "name": "minutesHere", "to": 0 } }]
+  }
+ ]
+}

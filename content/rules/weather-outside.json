@@ -1,0 +1,37 @@
+{
+ "id": "weather-outside",
+ "name": "The weather outside",
+ "description": "Rain on the roof while it rains where you are, wind when it blows, crickets on clear nights from spring to autumn. Follows the place of your weather widget.",
+ "category": "nature",
+ "music": [
+  {
+   "id": "rain-outside",
+   "name": "Rain outside",
+   "tracks": ["builtin:sound/nature/rain"],
+   "volume": 0.6,
+   "fade": 8,
+   "onlyIf": [
+    {
+     "type": "any",
+     "any": [{ "type": "value", "value": "weather.kind", "is": "=", "to": "rain" }, { "type": "value", "value": "weather.kind", "is": "=", "to": "storm" }]
+    }
+   ]
+  },
+  {
+   "id": "wind-outside",
+   "name": "Wind outside",
+   "tracks": ["builtin:sound/nature/wind"],
+   "volume": 0.5,
+   "fade": 8,
+   "onlyIf": [{ "type": "value", "value": "weather.wind", "is": ">", "to": 40 }]
+  },
+  {
+   "id": "clear-night-outside",
+   "name": "Clear night",
+   "tracks": ["builtin:sound/nature/crickets"],
+   "volume": 0.4,
+   "fade": 8,
+   "onlyIf": [{ "type": "value", "value": "weather.kind", "is": "=", "to": "night" }, { "type": "not", "not": { "type": "season", "is": "winter" } }]
+  }
+ ]
+}

@@ -1,7 +1,7 @@
 {
   "id": "wood",
   "name": "Wood",
-  "description": "Taps on blocks and boxes.",
+  "description": "Taps on blocks and a wooden bowl.",
   "silent": false,
   "events": {
     ".Default": "builtin:sound/wood/info",

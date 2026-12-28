@@ -1,0 +1,48 @@
+{
+ "id": "music-of-the-day",
+ "name": "Music for the time of day",
+ "description": "Bright in the morning, light by day, warm in the evening and very quiet at night. Pauses while other apps play.",
+ "category": "music",
+ "music": [
+  {
+   "id": "music-morning",
+   "name": "Morning",
+   "tracks": ["builtin:music/village", "builtin:music/morning-chill", "builtin:music/aria"],
+   "shuffle": true,
+   "volume": 0.7,
+   "fade": 4,
+   "gap": 20,
+   "onlyIf": [{ "type": "between", "from": "06:00", "to": "11:00" }]
+  },
+  {
+   "id": "music-day",
+   "name": "Day",
+   "tracks": ["builtin:music/old-friends", "builtin:music/soft-afternoon", "builtin:music/serenity", "builtin:music/slow-afternoon"],
+   "shuffle": true,
+   "volume": 0.6,
+   "fade": 4,
+   "gap": 30,
+   "onlyIf": [{ "type": "between", "from": "11:00", "to": "18:00" }]
+  },
+  {
+   "id": "music-evening",
+   "name": "Evening",
+   "tracks": ["builtin:music/sugar-and-coffee", "builtin:music/boat-on-the-lake", "builtin:music/music-box", "builtin:music/with-the-fish"],
+   "shuffle": true,
+   "volume": 0.6,
+   "fade": 4,
+   "gap": 20,
+   "onlyIf": [{ "type": "between", "from": "18:00", "to": "22:30" }]
+  },
+  {
+   "id": "music-night",
+   "name": "Night",
+   "tracks": ["builtin:music/seashell", "builtin:music/slow-drift", "builtin:music/cosmic-waves"],
+   "shuffle": true,
+   "volume": 0.45,
+   "fade": 8,
+   "gap": 10,
+   "onlyIf": [{ "type": "between", "from": "22:30", "to": "06:00" }]
+  }
+ ]
+}

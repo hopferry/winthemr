@@ -1,0 +1,47 @@
+{
+ "id": "arcade",
+ "name": "Arcade",
+ "description": "Blips for clicks, a jump when an app opens and a coin for a new song.",
+ "category": "clicks",
+ "rules": [
+  {
+   "name": "Arcade: click",
+   "when": [{ "type": "system", "event": "dockClick" }, { "type": "system", "event": "widgetClick" }],
+   "run": [
+    { "do": { "type": "sound", "sounds": ["builtin:sound/8-bit/click-1", "builtin:sound/8-bit/click-2", "builtin:sound/8-bit/click-3"], "volume": 0.8 } }
+   ]
+  },
+  {
+   "name": "Arcade: pointer over the dock",
+   "when": [{ "type": "system", "event": "dockHover" }],
+   "run": [{ "do": { "type": "sound", "sounds": ["builtin:sound/8-bit/hover"], "volume": 0.5 } }],
+   "cooldown": 0.08
+  },
+  {
+   "name": "Arcade: Start opens",
+   "when": [{ "type": "system", "event": "startOpen" }],
+   "run": [{ "do": { "type": "sound", "sounds": ["builtin:sound/8-bit/open"], "volume": 0.8 } }]
+  },
+  {
+   "name": "Arcade: Start closes",
+   "when": [{ "type": "system", "event": "startClose" }],
+   "run": [{ "do": { "type": "sound", "sounds": ["builtin:sound/8-bit/close"], "volume": 0.7 } }]
+  },
+  {
+   "name": "Arcade: app opens",
+   "when": [{ "type": "system", "event": "appOpen" }],
+   "run": [{ "do": { "type": "sound", "sounds": ["builtin:sound/8-bit/jump"], "volume": 0.6 } }],
+   "cooldown": 0.5
+  },
+  {
+   "name": "Arcade: next song",
+   "when": [{ "type": "system", "event": "trackChange" }],
+   "run": [{ "do": { "type": "sound", "sounds": ["builtin:sound/8-bit/coin"], "volume": 0.6 } }]
+  },
+  {
+   "name": "Arcade: battery is full",
+   "when": [{ "type": "system", "event": "batteryFull" }],
+   "run": [{ "do": { "type": "sound", "sounds": ["builtin:sound/8-bit/power-up"] } }]
+  }
+ ]
+}

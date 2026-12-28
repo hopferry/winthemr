@@ -1,18 +1,45 @@
 name: sounds
-# Finds, cuts and measures the built-in sounds and music.
+# Makes and measures the built-in sounds, and checks the rules, the mixer and
+# the player on a real desktop.
 on:
   workflow_dispatch:
   push:
     branches: [main]
     paths:
       - content/tools/sounds/**
+      - content/sounds/**
+      - content/music/**
+      - content/rules/**
+      - crates/engine/src/rules/**
+      - crates/engine/src/sound/**
+      - crates/engine/src/sources/audio.rs
+      - crates/theme/src/rules.rs
+      - crates/theme/src/validate/sounds.rs
+      - crates/theme/tests/rule*
+      - crates/theme/tests/sounds.rs
+      - scripts/ci/sounds*
+      - scripts/ci/tools.ps1
       - .github/workflows/sounds.yml
 
 concurrency: { group: "sounds-${{ github.ref }}", cancel-in-progress: true }
 permissions: { contents: read }
 
 jobs:
+  # Only when the recipe changed; its result is copied into content/ by hand.
+  changes:
+    runs-on: ubuntu-24.04
+    outputs: { recipe: "${{ steps.look.outputs.recipe }}" }
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 30 }
+      - id: look
+        env: { BEFORE: "${{ github.event.before }}" }
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] || ! git cat-file -e "$BEFORE" 2>/dev/null || ! git diff --quiet "$BEFORE" HEAD -- content/tools/sounds; then echo recipe=true >> "$GITHUB_OUTPUT"; fi
+
   library:
+    needs: changes
+    if: needs.changes.outputs.recipe == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
@@ -43,3 +70,71 @@ jobs:
         with: { name: library, path: "${{ runner.temp }}/library", retention-days: 14 }
       - uses: actions/upload-artifact@v4
         with: { name: look, path: "${{ runner.temp }}/look", retention-days: 5 }
+
+  unit:
+    strategy:
+      fail-fast: false
+      matrix: { os: [ubuntu-24.04, windows-2025] }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: sounds-unit-${{ matrix.os }}-${{ hashFiles('Cargo.lock') }}
+          restore-keys: |
+            sounds-unit-${{ matrix.os }}-
+      - run: cargo test -p winthemr-theme --test rules --test sounds
+      - run: cargo test -p winthemr-engine --bin winthemr-engine sound
+
+  build:
+    strategy:
+      fail-fast: false
+      matrix: { include: [{ os: windows-2025, arch: x64 }, { os: windows-11-arm, arch: arm64 }] }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      # The engine workflow keeps the same build.
+      - uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: engine-${{ matrix.arch }}-${{ hashFiles('Cargo.lock', 'crates/engine/Cargo.toml') }}
+          restore-keys: engine-${{ matrix.arch }}-
+      - run: cargo build --release -p winthemr-engine --bin winthemr-engine
+      - uses: actions/upload-artifact@v4
+        with: { name: "engine-${{ matrix.arch }}", path: target/release/winthemr-engine.exe, retention-days: 3 }
+
+  live:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix: { include: [{ os: windows-2025, arch: x64, part: events }, { os: windows-11-arm, arch: arm64, part: events }, { os: windows-2025, arch: x64, part: device }] }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    env: { ARCH: "${{ matrix.arch }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: "engine-${{ matrix.arch }}" }
+      # Runners have no sound card. Scream is an open-source virtual one.
+      - if: matrix.part == 'device'
+        shell: pwsh
+        run: |
+          $zip = "$env:RUNNER_TEMP\scream.zip"; Invoke-WebRequest https://github.com/duncanthrax/scream/releases/download/3.6/Scream3.6.zip -OutFile $zip
+          if ((Get-FileHash $zip).Hash -ne '25EA5E778B4E6995A98D448B9B5F6D321F681663F1AEEEC69D8E63183D008B19') { throw 'not the file we know' }
+          Expand-Archive $zip "$env:RUNNER_TEMP\scream"; $driver = "$env:RUNNER_TEMP\scream\Install\driver"
+          $store = [Security.Cryptography.X509Certificates.X509Store]::new('TrustedPublisher', 'LocalMachine'); $store.Open('ReadWrite'); $store.Add((Get-AuthenticodeSignature "$driver\Scream.sys").SignerCertificate); $store.Close()
+          & "$env:RUNNER_TEMP\scream\Install\helpers\devcon.exe" install "$driver\Scream.inf" *Scream
+          Start-Service Audiosrv -ErrorAction SilentlyContinue; Start-Sleep 3
+          Get-CimInstance Win32_SoundDevice | Format-Table Name, Status
+      - run: ./scripts/ci/sounds.ps1 -Part ${{ matrix.part }}
+        shell: pwsh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "sounds-${{ matrix.part }}-${{ matrix.arch }}", path: shots, retention-days: 5 }

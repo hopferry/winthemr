@@ -22,3 +22,8 @@ WinThemr is GPL-3.0. Code adapted from other projects is listed here with its li
 
 Fifteen typefaces under the SIL Open Font License 1.1, unchanged, from [google/fonts](https://github.com/google/fonts).
 Each folder holds the font's own `OFL.txt` with its copyright; `docs/THEMES.md` lists them.
+
+## Sound decoding (`crates/engine`)
+
+**[Symphonia](https://github.com/pdeljanov/Symphonia)** by Philip Deljanov and contributors, Mozilla Public License 2.0,
+unchanged, as a Rust crate. It decodes ogg and wav.

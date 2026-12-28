@@ -1,7 +1,7 @@
 {
   "id": "glass",
   "name": "Glass",
-  "description": "Small bells and clear chimes.",
+  "description": "A real glass bell, tuned.",
   "silent": false,
   "events": {
     ".Default": "builtin:sound/glass/info",

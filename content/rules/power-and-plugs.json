@@ -1,0 +1,30 @@
+{
+ "id": "power-and-plugs",
+ "name": "Plugs and power",
+ "description": "A short sound for the charger, a low battery, the internet and USB devices.",
+ "category": "windows",
+ "rules": [
+  {
+   "name": "Plugs and power: connected",
+   "when": [{ "type": "system", "event": "chargerOn" }, { "type": "system", "event": "networkOn" }, { "type": "system", "event": "deviceOn" }],
+   "run": [{ "do": { "type": "sound", "sounds": ["builtin:sound/thumb-piano/open"], "volume": 0.6 } }],
+   "cooldown": 1
+  },
+  {
+   "name": "Plugs and power: disconnected",
+   "when": [{ "type": "system", "event": "chargerOff" }, { "type": "system", "event": "networkOff" }, { "type": "system", "event": "deviceOff" }],
+   "run": [{ "do": { "type": "sound", "sounds": ["builtin:sound/thumb-piano/close"], "volume": 0.6 } }],
+   "cooldown": 1
+  },
+  {
+   "name": "Plugs and power: battery is low",
+   "when": [{ "type": "system", "event": "batteryLow" }],
+   "run": [{ "do": { "type": "sound", "sounds": ["builtin:sound/thumb-piano/error"], "volume": 0.8 } }]
+  },
+  {
+   "name": "Plugs and power: battery is full",
+   "when": [{ "type": "system", "event": "batteryFull" }],
+   "run": [{ "do": { "type": "sound", "sounds": ["builtin:sound/thumb-piano/notify"], "volume": 0.6 } }]
+  }
+ ]
+}

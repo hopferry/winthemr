@@ -1,0 +1,19 @@
+{
+ "id": "fireplace",
+ "name": "Fireplace",
+ "description": "A crackling fire on autumn and winter evenings.",
+ "category": "nature",
+ "music": [
+  {
+   "id": "evening-fire",
+   "name": "Evening fire",
+   "tracks": ["builtin:sound/nature/fire"],
+   "volume": 0.6,
+   "fade": 5,
+   "onlyIf": [
+    { "type": "between", "from": "17:00", "to": "23:30" },
+    { "type": "any", "any": [{ "type": "season", "is": "autumn" }, { "type": "season", "is": "winter" }] }
+   ]
+  }
+ ]
+}

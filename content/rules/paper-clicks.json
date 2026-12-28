@@ -1,0 +1,38 @@
+{
+ "id": "paper-clicks",
+ "name": "Paper",
+ "description": "Pages, cards and a folded letter.",
+ "category": "clicks",
+ "rules": [
+  {
+   "name": "Paper: click",
+   "when": [{ "type": "system", "event": "dockClick" }, { "type": "system", "event": "widgetClick" }],
+   "run": [
+    {
+     "do": {
+      "type": "sound",
+      "sounds": ["builtin:sound/paper/click-1", "builtin:sound/paper/click-2", "builtin:sound/paper/click-3"],
+      "volume": 0.8,
+      "vary": 0.06
+     }
+    }
+   ]
+  },
+  {
+   "name": "Paper: pointer over the dock",
+   "when": [{ "type": "system", "event": "dockHover" }],
+   "run": [{ "do": { "type": "sound", "sounds": ["builtin:sound/paper/hover"], "volume": 0.5, "vary": 0.06 } }],
+   "cooldown": 0.08
+  },
+  {
+   "name": "Paper: Start opens",
+   "when": [{ "type": "system", "event": "startOpen" }],
+   "run": [{ "do": { "type": "sound", "sounds": ["builtin:sound/paper/open"], "volume": 0.8 } }]
+  },
+  {
+   "name": "Paper: Start closes",
+   "when": [{ "type": "system", "event": "startClose" }],
+   "run": [{ "do": { "type": "sound", "sounds": ["builtin:sound/paper/close"], "volume": 0.7 } }]
+  }
+ ]
+}

@@ -1,0 +1,25 @@
+{
+  "id": "toy",
+  "name": "Music box",
+  "description": "A tiny music box on your desk.",
+  "silent": false,
+  "events": {
+    ".Default": "builtin:sound/toy/info",
+    "SystemAsterisk": "builtin:sound/toy/info",
+    "SystemNotification": "builtin:sound/toy/notify",
+    "Notification.Default": "builtin:sound/toy/notify",
+    "Notification.IM": "builtin:sound/toy/notify",
+    "Notification.Mail": "builtin:sound/toy/mail",
+    "MailBeep": "builtin:sound/toy/mail",
+    "Notification.Reminder": "builtin:sound/toy/mail",
+    "SystemQuestion": "builtin:sound/toy/ask",
+    "WindowsUAC": "builtin:sound/toy/ask",
+    "SystemExclamation": "builtin:sound/toy/warning",
+    "SystemHand": "builtin:sound/toy/error",
+    "DeviceConnect": "builtin:sound/toy/connect",
+    "DeviceDisconnect": "builtin:sound/toy/disconnect",
+    "DeviceFail": "builtin:sound/toy/error",
+    "LowBatteryAlarm": "builtin:sound/toy/battery",
+    "CriticalBatteryAlarm": "builtin:sound/toy/battery"
+  }
+}

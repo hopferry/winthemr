@@ -1,0 +1,25 @@
+{
+  "id": "water",
+  "name": "Bubbles",
+  "description": "Small bubbles, higher and lower.",
+  "silent": false,
+  "events": {
+    ".Default": "builtin:sound/water/info",
+    "SystemAsterisk": "builtin:sound/water/info",
+    "SystemNotification": "builtin:sound/water/notify",
+    "Notification.Default": "builtin:sound/water/notify",
+    "Notification.IM": "builtin:sound/water/notify",
+    "Notification.Mail": "builtin:sound/water/mail",
+    "MailBeep": "builtin:sound/water/mail",
+    "Notification.Reminder": "builtin:sound/water/mail",
+    "SystemQuestion": "builtin:sound/water/ask",
+    "WindowsUAC": "builtin:sound/water/ask",
+    "SystemExclamation": "builtin:sound/water/warning",
+    "SystemHand": "builtin:sound/water/error",
+    "DeviceConnect": "builtin:sound/water/connect",
+    "DeviceDisconnect": "builtin:sound/water/disconnect",
+    "DeviceFail": "builtin:sound/water/error",
+    "LowBatteryAlarm": "builtin:sound/water/battery",
+    "CriticalBatteryAlarm": "builtin:sound/water/battery"
+  }
+}

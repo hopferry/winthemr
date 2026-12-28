@@ -196,7 +196,7 @@ def credits(folder, out, report):
             "The recordings were cut, cleaned, retuned, mixed and joined into loops. CC0 asks for no credit; we thank these people anyway.", ""]
     for item, files in sorted(((i, f) for i, f in lines.items() if i), key=lambda p: items[p[0]]["title"].lower()):
         about = items[item]; author = about["author"] if isinstance(about["author"], str) else ", ".join(about["author"])
-        text += [f"## {about['title']}", "", f"By {author}. <https://archive.org/details/{item}>, licence: <{about['licence']}>", ""]
+        text += [f"## {about['title'].strip()}", "", f"By {author}. <https://archive.org/details/{item}>, licence: <{about['licence']}>", ""]
         text += [f"- *{pathlib.Path(file).stem}*: {', '.join(ids)}" for file, ids in sorted(files.items())] + [""]
     text += ["## Made by WinThemr", "", "Synthesised by `content/tools/sounds/synth.py`, alone or under a recording.", "", ", ".join(lines.get(None, {}).get(None, [])), ""]
     (pathlib.Path(out) / "sounds" / "CREDITS.md").write_text("\n".join(text))

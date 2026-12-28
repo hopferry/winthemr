@@ -50,11 +50,12 @@ mod service {
         root: PathBuf,
         director: Director,
         levels: Option<(f32, f32, f32)>,
+        trace: bool,
     }
 
     impl Sound {
         pub fn new(poster: Poster, seed: u32) -> Self {
-            Self { poster, output: None, person: Person::load(), audio: Audio::default(), root: PathBuf::new(), director: Director::new(seed), levels: None }
+            Self { poster, output: None, person: Person::load(), audio: Audio::default(), root: PathBuf::new(), director: Director::new(seed), levels: None, trace: std::env::var_os("WINTHEMR_TRACE_RULES").is_some() }
         }
         pub fn person(&self) -> Person { self.person }
         pub fn set_person(&mut self, person: Person) {
@@ -130,7 +131,7 @@ mod service {
         fn carry_out(&mut self, cues: Vec<super::director::Cue>) {
             if cues.is_empty() { return; }
             self.open();
-            for cue in cues { if let Some(o) = &self.output { o.send(Order::Music { root: self.root.clone(), cue }); } }
+            for cue in cues { if self.trace { crate::log!("music: {cue:?}"); } if let Some(o) = &self.output { o.send(Order::Music { root: self.root.clone(), cue }); } }
         }
 
         fn open(&mut self) {

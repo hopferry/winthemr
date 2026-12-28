@@ -1,0 +1,14 @@
+{
+ "id": "volume-tick",
+ "name": "Hear the volume",
+ "description": "A small tap at the new volume when you change it.",
+ "category": "windows",
+ "rules": [
+  {
+   "name": "Hear the volume",
+   "when": [{ "type": "system", "event": "volumeChange" }],
+   "run": [{ "do": { "type": "sound", "sounds": ["builtin:sound/wood/click-1"], "volume": 0.8 } }],
+   "cooldown": 0.09
+  }
+ ]
+}

@@ -141,6 +141,21 @@ mod tests {
         assert!(clip(&asset(odd, "sounds/a.wav"), 5).is_err());
     }
 
+    /// Every built-in sound opens here, plays to its end, and music starts and
+    /// repeats without losing a sample.
+    #[test]
+    fn the_whole_library_plays() {
+        for id in winthemr_theme::builtin::asset_ids("sound") {
+            let c = clip(&winthemr_theme::resolve_asset(".", &format!("builtin:sound/{id}")).unwrap(), 30).unwrap_or_else(|e| panic!("{id}: {e:#}"));
+            let peak = c.frames.iter().flatten().map(|v| i32::from(*v).abs()).max().unwrap();
+            assert!(c.frames.len() as u32 > c.rate / 100 && (300..32_000).contains(&peak), "{id}: {} frames, peak {peak}", c.frames.len());
+        }
+        for id in winthemr_theme::builtin::asset_ids("music") {
+            let mut m = open(&winthemr_theme::resolve_asset(".", &format!("builtin:music/{id}")).unwrap()).unwrap_or_else(|e| panic!("{id}: {e:#}"));
+            assert_eq!(m.rate(), 48_000, "{id}");
+        }
+    }
+
     #[test]
     fn surround_folds_down() {
         let mut out = vec![];

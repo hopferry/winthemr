@@ -1,0 +1,38 @@
+{
+ "id": "typewriter-clicks",
+ "name": "Typewriter",
+ "description": "Keys, a carriage and a sheet pulled out.",
+ "category": "clicks",
+ "rules": [
+  {
+   "name": "Typewriter: click",
+   "when": [{ "type": "system", "event": "dockClick" }, { "type": "system", "event": "widgetClick" }],
+   "run": [
+    {
+     "do": {
+      "type": "sound",
+      "sounds": ["builtin:sound/typewriter/click-1", "builtin:sound/typewriter/click-2", "builtin:sound/typewriter/click-3"],
+      "volume": 0.8,
+      "vary": 0.06
+     }
+    }
+   ]
+  },
+  {
+   "name": "Typewriter: pointer over the dock",
+   "when": [{ "type": "system", "event": "dockHover" }],
+   "run": [{ "do": { "type": "sound", "sounds": ["builtin:sound/typewriter/hover"], "volume": 0.5, "vary": 0.06 } }],
+   "cooldown": 0.08
+  },
+  {
+   "name": "Typewriter: Start opens",
+   "when": [{ "type": "system", "event": "startOpen" }],
+   "run": [{ "do": { "type": "sound", "sounds": ["builtin:sound/typewriter/open"], "volume": 0.8 } }]
+  },
+  {
+   "name": "Typewriter: Start closes",
+   "when": [{ "type": "system", "event": "startClose" }],
+   "run": [{ "do": { "type": "sound", "sounds": ["builtin:sound/typewriter/close"], "volume": 0.7 } }]
+  }
+ ]
+}

@@ -1,0 +1,38 @@
+{
+ "id": "house-cat",
+ "name": "A cat in the house",
+ "description": "A meow every half hour or so, and one when you come back.",
+ "category": "fun",
+ "rules": [
+  {
+   "name": "A cat in the house: now and then",
+   "when": [{ "type": "every", "seconds": 1500, "vary": 1800 }],
+   "run": [
+    {
+     "do": {
+      "type": "sound",
+      "sounds": ["builtin:sound/animals/cat-1", "builtin:sound/animals/cat-2", "builtin:sound/animals/cat-3"],
+      "volume": 0.4,
+      "vary": 0.1
+     }
+    }
+   ],
+   "onlyIf": [{ "type": "between", "from": "08:00", "to": "22:00" }]
+  },
+  {
+   "name": "A cat in the house: you are back",
+   "when": [{ "type": "system", "event": "unlock" }, { "type": "system", "event": "idleEnd" }],
+   "run": [
+    {
+     "do": {
+      "type": "sound",
+      "sounds": ["builtin:sound/animals/cat-1", "builtin:sound/animals/cat-2", "builtin:sound/animals/cat-3"],
+      "volume": 0.5,
+      "vary": 0.1
+     }
+    }
+   ],
+   "cooldown": 600
+  }
+ ]
+}

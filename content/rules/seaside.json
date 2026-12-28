@@ -1,0 +1,24 @@
+{
+ "id": "seaside",
+ "name": "At the sea",
+ "description": "Slow waves, and a gull now and then.",
+ "category": "nature",
+ "rules": [
+  {
+   "name": "At the sea: a gull",
+   "when": [{ "type": "every", "seconds": 240, "vary": 480 }],
+   "run": [
+    {
+     "do": {
+      "type": "sound",
+      "sounds": ["builtin:sound/animals/gull-1", "builtin:sound/animals/gull-2", "builtin:sound/animals/gull-3"],
+      "volume": 0.35,
+      "vary": 0.08
+     }
+    }
+   ],
+   "onlyIf": [{ "type": "between", "from": "07:00", "to": "21:00" }, { "type": "not", "not": { "type": "musicPlaying" } }]
+  }
+ ],
+ "music": [{ "id": "sea-waves", "name": "Waves", "tracks": ["builtin:sound/nature/waves"], "volume": 0.6, "fade": 5 }]
+}

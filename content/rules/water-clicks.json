@@ -1,0 +1,38 @@
+{
+ "id": "water-clicks",
+ "name": "Water drops",
+ "description": "Drops and small bubbles.",
+ "category": "clicks",
+ "rules": [
+  {
+   "name": "Water drops: click",
+   "when": [{ "type": "system", "event": "dockClick" }, { "type": "system", "event": "widgetClick" }],
+   "run": [
+    {
+     "do": {
+      "type": "sound",
+      "sounds": ["builtin:sound/water/click-1", "builtin:sound/water/click-2", "builtin:sound/water/click-3"],
+      "volume": 0.8,
+      "vary": 0.12
+     }
+    }
+   ]
+  },
+  {
+   "name": "Water drops: pointer over the dock",
+   "when": [{ "type": "system", "event": "dockHover" }],
+   "run": [{ "do": { "type": "sound", "sounds": ["builtin:sound/water/hover"], "volume": 0.5, "vary": 0.12 } }],
+   "cooldown": 0.08
+  },
+  {
+   "name": "Water drops: Start opens",
+   "when": [{ "type": "system", "event": "startOpen" }],
+   "run": [{ "do": { "type": "sound", "sounds": ["builtin:sound/water/open"], "volume": 0.8 } }]
+  },
+  {
+   "name": "Water drops: Start closes",
+   "when": [{ "type": "system", "event": "startClose" }],
+   "run": [{ "do": { "type": "sound", "sounds": ["builtin:sound/water/close"], "volume": 0.7 } }]
+  }
+ ]
+}

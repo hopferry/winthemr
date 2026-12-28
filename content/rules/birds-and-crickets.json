@@ -1,0 +1,24 @@
+{
+ "id": "birds-and-crickets",
+ "name": "Morning birds, evening crickets",
+ "description": "Birdsong from six to ten, crickets from eight in the evening until midnight.",
+ "category": "nature",
+ "music": [
+  {
+   "id": "morning-birds",
+   "name": "Morning birds",
+   "tracks": ["builtin:sound/nature/birds"],
+   "volume": 0.6,
+   "fade": 6,
+   "onlyIf": [{ "type": "between", "from": "06:00", "to": "10:00" }]
+  },
+  {
+   "id": "evening-crickets",
+   "name": "Evening crickets",
+   "tracks": ["builtin:sound/nature/crickets"],
+   "volume": 0.45,
+   "fade": 6,
+   "onlyIf": [{ "type": "between", "from": "20:00", "to": "00:00" }]
+  }
+ ]
+}

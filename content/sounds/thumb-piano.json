@@ -1,0 +1,25 @@
+{
+  "id": "thumb-piano",
+  "name": "Thumb piano",
+  "description": "Warm metal tongues on a wooden box.",
+  "silent": false,
+  "events": {
+    ".Default": "builtin:sound/thumb-piano/info",
+    "SystemAsterisk": "builtin:sound/thumb-piano/info",
+    "SystemNotification": "builtin:sound/thumb-piano/notify",
+    "Notification.Default": "builtin:sound/thumb-piano/notify",
+    "Notification.IM": "builtin:sound/thumb-piano/notify",
+    "Notification.Mail": "builtin:sound/thumb-piano/mail",
+    "MailBeep": "builtin:sound/thumb-piano/mail",
+    "Notification.Reminder": "builtin:sound/thumb-piano/mail",
+    "SystemQuestion": "builtin:sound/thumb-piano/ask",
+    "WindowsUAC": "builtin:sound/thumb-piano/ask",
+    "SystemExclamation": "builtin:sound/thumb-piano/warning",
+    "SystemHand": "builtin:sound/thumb-piano/error",
+    "DeviceConnect": "builtin:sound/thumb-piano/connect",
+    "DeviceDisconnect": "builtin:sound/thumb-piano/disconnect",
+    "DeviceFail": "builtin:sound/thumb-piano/error",
+    "LowBatteryAlarm": "builtin:sound/thumb-piano/battery",
+    "CriticalBatteryAlarm": "builtin:sound/thumb-piano/battery"
+  }
+}

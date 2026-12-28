@@ -1,0 +1,14 @@
+{
+ "id": "hour-chime",
+ "name": "Hour chime",
+ "description": "Four soft notes on the hour, from nine in the morning to nine at night.",
+ "category": "time",
+ "rules": [
+  {
+   "name": "Hour chime",
+   "when": [{ "type": "hour" }],
+   "run": [{ "do": { "type": "sound", "sounds": ["builtin:sound/chime/hour"], "volume": 0.6 } }],
+   "onlyIf": [{ "type": "between", "from": "08:59", "to": "21:01" }]
+  }
+ ]
+}

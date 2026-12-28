@@ -1,0 +1,40 @@
+{
+ "id": "farmyard",
+ "name": "Farmyard",
+ "description": "A rooster at seven, hens and sheep by day, an owl at night.",
+ "category": "fun",
+ "rules": [
+  {
+   "name": "Farmyard: good morning",
+   "when": [{ "type": "at", "time": "07:00" }],
+   "run": [{ "do": { "type": "sound", "sounds": ["builtin:sound/animals/rooster-1"], "volume": 0.5 } }]
+  },
+  {
+   "name": "Farmyard: by day",
+   "when": [{ "type": "every", "seconds": 600, "vary": 900 }],
+   "run": [
+    {
+     "do": {
+      "type": "sound",
+      "sounds": [
+       "builtin:sound/animals/hen-1",
+       "builtin:sound/animals/hen-2",
+       "builtin:sound/animals/sheep-1",
+       "builtin:sound/animals/sheep-2",
+       "builtin:sound/animals/duck-1"
+      ],
+      "volume": 0.35,
+      "vary": 0.06
+     }
+    }
+   ],
+   "onlyIf": [{ "type": "between", "from": "08:00", "to": "19:00" }]
+  },
+  {
+   "name": "Farmyard: by night",
+   "when": [{ "type": "every", "seconds": 1200, "vary": 1800 }],
+   "run": [{ "do": { "type": "sound", "sounds": ["builtin:sound/animals/owl-1"], "volume": 0.35, "vary": 0.04 } }],
+   "onlyIf": [{ "type": "between", "from": "21:00", "to": "00:30" }]
+  }
+ ]
+}

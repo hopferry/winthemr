@@ -1,0 +1,38 @@
+{
+ "id": "soft-clicks",
+ "name": "Soft clicks",
+ "description": "Felt on felt. You notice it only when it is gone.",
+ "category": "clicks",
+ "rules": [
+  {
+   "name": "Soft clicks: click",
+   "when": [{ "type": "system", "event": "dockClick" }, { "type": "system", "event": "widgetClick" }],
+   "run": [
+    {
+     "do": {
+      "type": "sound",
+      "sounds": ["builtin:sound/felt/click-1", "builtin:sound/felt/click-2", "builtin:sound/felt/click-3"],
+      "volume": 0.8,
+      "vary": 0.06
+     }
+    }
+   ]
+  },
+  {
+   "name": "Soft clicks: pointer over the dock",
+   "when": [{ "type": "system", "event": "dockHover" }],
+   "run": [{ "do": { "type": "sound", "sounds": ["builtin:sound/felt/hover"], "volume": 0.5, "vary": 0.06 } }],
+   "cooldown": 0.08
+  },
+  {
+   "name": "Soft clicks: Start opens",
+   "when": [{ "type": "system", "event": "startOpen" }],
+   "run": [{ "do": { "type": "sound", "sounds": ["builtin:sound/felt/open"], "volume": 0.8 } }]
+  },
+  {
+   "name": "Soft clicks: Start closes",
+   "when": [{ "type": "system", "event": "startClose" }],
+   "run": [{ "do": { "type": "sound", "sounds": ["builtin:sound/felt/close"], "volume": 0.7 } }]
+  }
+ ]
+}

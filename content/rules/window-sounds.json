@@ -1,0 +1,23 @@
+{
+ "id": "window-sounds",
+ "name": "Windows that move",
+ "description": "A page turns when a window is put away, comes back or fills the screen.",
+ "category": "windows",
+ "rules": [
+  {
+   "name": "Windows that move: away",
+   "when": [{ "type": "system", "event": "windowMinimize" }],
+   "run": [{ "do": { "type": "sound", "sounds": ["builtin:sound/paper/close"], "volume": 0.5, "vary": 0.05 } }]
+  },
+  {
+   "name": "Windows that move: back",
+   "when": [{ "type": "system", "event": "windowRestore" }],
+   "run": [{ "do": { "type": "sound", "sounds": ["builtin:sound/paper/open"], "volume": 0.5, "vary": 0.05 } }]
+  },
+  {
+   "name": "Windows that move: full size",
+   "when": [{ "type": "system", "event": "windowMaximize" }],
+   "run": [{ "do": { "type": "sound", "sounds": ["builtin:sound/paper/drop"], "volume": 0.5, "vary": 0.05 } }]
+  }
+ ]
+}
