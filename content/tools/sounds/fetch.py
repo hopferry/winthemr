@@ -35,7 +35,7 @@ def main(folder):
         r = records[item]; m = r["metadata"]
         if CC0 not in str(m.get("licenseurl")): raise SystemExit(f"{item} is not marked CC0")
         names = [f["name"] for f in r["files"] if f.get("source") == "original"]
-        items[item] = {"title": m.get("title"), "author": m.get("creator") or m.get("contributor") or "", "licence": m["licenseurl"], "files": {}}
+        items[item] = {"title": m.get("title"), "author": m.get("creator") or ("USC School of Cinematic Arts and Sunset Editorial" if "usc-sound-effect-archive" in str(m.get("collection")) else "unknown"), "licence": m["licenseurl"], "files": {}}
         for key, start in wanted.items():
             found = [n for n in names if start in n]
             if len(found) != 1: raise SystemExit(f"{item}: {len(found)} files match {start!r}")

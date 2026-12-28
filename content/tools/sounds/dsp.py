@@ -12,19 +12,19 @@ def load(path, start=0.0, seconds=None):
     return np.frombuffer(raw, np.float32).reshape(-1, 2).astype(np.float64)
 
 
-def save_wav(path, x):
+def save_wav(path, x, rate=RATE):
     """16 bit; mono when both sides are the same. Always a plain 44 byte header."""
     mono = np.allclose(x[:, 0], x[:, 1], atol=1e-6)
     ints = np.round(np.clip(x[:, :1] if mono else x, -1, 1) * 32767).astype("<i2")
     with wave.open(str(path), "wb") as f:
-        f.setnchannels(ints.shape[1]); f.setsampwidth(2); f.setframerate(RATE); f.writeframes(ints.tobytes())
+        f.setnchannels(ints.shape[1]); f.setsampwidth(2); f.setframerate(rate); f.writeframes(ints.tobytes())
 
 
 def save_ogg(path, x, quality=3):
     """Vorbis keeps the exact number of samples, so loops stay seamless."""
     raw = np.clip(x, -1, 1).astype("<f4").tobytes()
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(RATE), "-ac", "2", "-i", "-", "-map_metadata", "-1", "-fflags", "+bitexact",
-                    "-c:a", "libvorbis", "-q:a", str(quality), str(path)], input=raw, check=True)
+                    *(["-ac", "1"] if np.allclose(x[:, 0], x[:, 1], atol=1e-4) else []), "-c:a", "libvorbis", "-q:a", str(quality), str(path)], input=raw, check=True)
 
 
 def db(v): return 20 * np.log10(np.maximum(v, 1e-9))
@@ -118,6 +118,12 @@ def spectrum(x):
 
 def centre(x):
     f, p = spectrum(x); return float((f * p).sum() / max(p.sum(), 1e-20))
+
+
+def pitch(x):
+    """The strongest tone between 150 Hz and 5 kHz, in Hz."""
+    m = mono(x)[:RATE // 2]; n = 1 << 17; p = np.abs(np.fft.rfft(m * np.hanning(len(m)), n)); f = np.fft.rfftfreq(n, 1 / RATE)
+    return float(f[np.argmax(p * ((f > 150) & (f < 5000)))])
 
 
 def balance(x):

@@ -33,6 +33,13 @@ jobs:
         with:
           path: ${{ runner.temp }}/recordings
           key: recordings-${{ hashFiles('content/tools/sounds/sources.json') }}
-      - run: python content/tools/sounds/look.py "$RUNNER_TEMP/recordings" "$RUNNER_TEMP/look"
+      - run: python content/tools/sounds/make.py "$RUNNER_TEMP/recordings" "$RUNNER_TEMP/library" && python content/tools/sounds/look.py "$RUNNER_TEMP/library" "$RUNNER_TEMP/look"
+      # For the check that Windows' own decoders are used.
+      - run: |
+          mkdir "$RUNNER_TEMP/library/tones"; cd "$RUNNER_TEMP/library/tones"
+          for t in mp3:2600:libmp3lame m4a:2900:aac flac:3200:flac; do IFS=: read -r kind hz codec <<< "$t"
+            ffmpeg -v error -f lavfi -i "sine=frequency=$hz:duration=0.4:sample_rate=44100" -af volume=8dB -c:a "$codec" -fflags +bitexact "tone.$kind"; done
+      - uses: actions/upload-artifact@v4
+        with: { name: library, path: "${{ runner.temp }}/library", retention-days: 14 }
       - uses: actions/upload-artifact@v4
         with: { name: look, path: "${{ runner.temp }}/look", retention-days: 5 }

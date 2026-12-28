@@ -62,6 +62,15 @@ def melody(notes, step, make, level=0): return place([(i * step, level, make(n))
 toy = lambda n: bar(n, 0.8, 0.8, 0.002, MUSIC_BOX)
 thumb = lambda n: bar(n, 0.9, 0.7, 0.003, KALIMBA)
 
+def soft(note):
+    """A felt-covered hammer on a string: round, no edge."""
+    x = bar(note, 0.95, 0.5, 0.009, ((1, 1), (2.0, 0.4), (3.0, 0.1))); return low_pass(x + 0.35 * bar(note, 0.95, 0.4, 0.012, ((1.004, 1), (0.5, 0.35))), 2600)
+
+
+# Instruments for the sound packs.
+VOICES = {"soft": soft, "wood": lambda n: bar(n, 0.4, 0.9, 0.0008, ((1, 1), (3.93, 0.4), (9.2, 0.15))), "chip": lambda n: chip([n], 0.05, 0.25, hold=0.12, decay=9),
+          "toy": toy, "thumb": thumb}
+
 SOUNDS = {
     "8-bit/click-1": lambda: chip(["C6"], 0.035, 0.5, decay=30),
     "8-bit/click-2": lambda: chip(["D6"], 0.035, 0.5, decay=30),
@@ -81,16 +90,14 @@ SOUNDS = {
     "toy/hover": lambda: bar("C7", 0.1, 0.3, 0.002, MUSIC_BOX),
     "toy/open": lambda: melody(["C5", "E5", "G5"], 0.07, toy),
     "toy/close": lambda: melody(["G5", "E5", "C5"], 0.07, toy),
-    "toy/notify": lambda: melody(["G5", "C6", "E6", None, "C6", "G6"], 0.11, toy),
-    "toy/error": lambda: melody(["D#5", "D5"], 0.16, toy),
     "thumb-piano/click-1": lambda: bar("A4", 0.3, 0.6, 0.002, KALIMBA),
     "thumb-piano/click-2": lambda: bar("C5", 0.3, 0.6, 0.002, KALIMBA),
     "thumb-piano/click-3": lambda: bar("E5", 0.3, 0.6, 0.002, KALIMBA),
     "thumb-piano/hover": lambda: bar("A5", 0.14, 0.3, 0.004, KALIMBA),
     "thumb-piano/open": lambda: melody(["A4", "C5", "E5"], 0.09, thumb),
     "thumb-piano/close": lambda: melody(["E5", "C5", "A4"], 0.09, thumb),
-    "thumb-piano/notify": lambda: melody(["E5", "A5", "C6"], 0.13, thumb),
-    "thumb-piano/error": lambda: melody(["F4", "E4"], 0.18, thumb),
+    "felt/notify": lambda: melody(["E5", "A5"], 0.12, soft),
+    "felt/error": lambda: melody(["D4", "A#3"], 0.16, soft),
     "chime/hour": lambda: melody(["E5", "C5", "D5", "G4"], 0.42, lambda n: bar(n, 2.2, 0.5, 0.004, ((1, 1), (2.0, 0.35), (3.0, 0.2), (4.2, 0.12), (5.4, 0.06)), 0.04)),
     "chime/strike": lambda: bar("C4", 3.0, 0.6, 0.004, ((0.5, 0.25), (1, 1), (1.19, 0.4), (1.5, 0.3), (2.0, 0.5), (2.74, 0.2), (3.76, 0.1)), 0.04),
 }

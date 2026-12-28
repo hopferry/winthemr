@@ -12,7 +12,7 @@ WIDE, HIGH, SHOWN = 1500, 96, 45
 def row(path):
     # Four minutes are enough to know a piece, and all that fits in memory.
     x = dsp.load(path, seconds=240); seconds = len(x) / dsp.RATE; long = seconds > 120
-    line = f"{path.stem} | {seconds:.1f}s | {dsp.loudness(x):.0f} LUFS | centre {dsp.centre(x):.0f} | low/mid/high {dsp.balance(x)}"
+    line = f"{path.parent.name}/{path.stem} | {seconds:.1f}s | {dsp.loudness(x):.0f} LUFS | centre {dsp.centre(x):.0f} | low/mid/high {dsp.balance(x)}"
     if long:
         e = dsp.envelope(x, 0.5); rises = np.maximum(0, np.diff(dsp.envelope(x[:120 * dsp.RATE], 0.02)))
         line += f" | level {np.percentile(e, 10):.0f}..{np.percentile(e, 95):.0f} | sudden rises/s {(rises > 6).sum() / 120:.1f}"
@@ -37,7 +37,8 @@ def row(path):
 
 def main(folder, out):
     folder, out = pathlib.Path(folder), pathlib.Path(out); out.mkdir(parents=True, exist_ok=True)
-    files = sorted(p for p in folder.iterdir() if p.suffix in (".wav", ".mp3", ".flac"))
+    # Finished sounds can be drawn too; they are named after their folder.
+    files = sorted(p for p in folder.rglob("*") if p.suffix in (".wav", ".mp3", ".flac", ".ogg"))
     with ProcessPoolExecutor() as pool: rows = list(pool.map(row, files))
     (out / "look.txt").write_text("\n".join(line for line, _ in rows))
     for i in range(0, len(rows), 11):
