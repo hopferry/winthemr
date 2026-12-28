@@ -218,6 +218,7 @@ test('a duck moves, is petted and picked up, two clicks after opening a theme', 
 });
 
 test('from an empty stage to a walking, clickable animal', async ({ page, open }) => {
+  test.slow(); // Many steps on a machine without a graphics card.
   await open();
   await edit(page);
   await starter(page, 'Empty stage');
@@ -248,6 +249,7 @@ test('from an empty stage to a walking, clickable animal', async ({ page, open }
   await expect.poll(async () => (await scene(page)).rules.length).toBe(1);
   const s = await scene(page), duck = s.actors[0];
   expect(s.zones).toHaveLength(1);
+  expect(duck.y).toBeGreaterThan(1080 * 0.78); // It was put down where it may walk.
   expect(duck.moves).toMatchObject([{ type: 'wander', zone: s.zones[0].id }]);
   expect(s.rules[0]).toMatchObject({ when: [{ type: 'click', actor: duck.id }], run: [{ do: { type: 'burst', style: 'hearts', actor: duck.id } }] });
   // Everything goes back, one step at a time.

@@ -35,6 +35,14 @@
   const words = $derived(actor.look.type === 'layers' ? actor.look.layers.find((l) => l.content.type === 'text')?.content : undefined);
   const style = $derived(words?.type === 'text' ? (words.style as TextStyle) : undefined);
   const animations = $derived(actor.look.type === 'sprite' ? Object.keys(actor.look.animations) : []);
+  /** Whoever stands outside a new walking area is put into its middle. */
+  function stepInto(id: string) {
+    const p = scene.zones.find((z) => z.id === id)?.points ?? [];
+    let inside = false;
+    for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > actor.y) !== (p[j][1] > actor.y) && actor.x < ((p[j][0] - p[i][0]) * (actor.y - p[i][1])) / (p[j][1] - p[i][1]) + p[i][0]) inside = !inside;
+    if (inside || !p.length) return;
+    actor.x = Math.round(p.reduce((n, q) => n + q[0], 0) / p.length); actor.y = Math.round(p.reduce((n, q) => n + q[1], 0) / p.length);
+  }
 </script>
 
 <button type="button" class="btn flat small back" onclick={() => (ui.selected = [])}><Icon name="back" size={14} />Everyone</button>
@@ -52,7 +60,7 @@
     {#each actor.moves as m, i (m)}
       <div class="one"><div><Words part="Move" value={said(m)} cast={who} />
         {#if m.type === 'path'}<button type="button" class="btn small" onclick={() => (ui.tool = { kind: 'path', actor: actor.id })}><Icon name="route" size={14} />Shape the path</button><button type="button" class="btn small" onclick={() => (ui.tool = { kind: 'draw', open: true, then: (p) => { m.points = p; ui.tool = { kind: 'path', actor: actor.id }; } })}><Icon name="pen" size={14} />Draw it</button>{/if}
-        {#if m.type === 'wander'}{#if m.zone && scene.zones.some((z) => z.id === m.zone)}<button type="button" class="btn small" onclick={() => (ui.tool = { kind: 'zone', id: m.zone! })}><Icon name="area" size={14} />Shape the area</button>{:else}<button type="button" class="btn small" onclick={() => drawFor((z) => { m.zone = z; actor.zone ??= z; })}><Icon name="pen" size={14} />Draw where it may walk</button>{/if}{/if}
+        {#if m.type === 'wander'}{#if m.zone && scene.zones.some((z) => z.id === m.zone)}<button type="button" class="btn small" onclick={() => (ui.tool = { kind: 'zone', id: m.zone! })}><Icon name="area" size={14} />Shape the area</button>{:else}<button type="button" class="btn small" onclick={() => drawFor((z) => { m.zone = z; actor.zone ??= z; stepInto(z); })}><Icon name="pen" size={14} />Draw where it may walk</button>{/if}{/if}
       </div><button type="button" class="x" aria-label="It no longer does this" title="Remove" onclick={() => { actor.moves.splice(i, 1); ui.tool = null; }}><Icon name="close" size={13} /></button></div>
     {/each}
     <AddWord part="Move" cast={who} who={actor.id} label={actor.moves.length ? 'And it also…' : 'Give it something to do'} onadd={(v) => ui.give(actor, v as unknown as Move)} />
