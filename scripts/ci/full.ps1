@@ -79,6 +79,22 @@ Check 'the studio stays open' (-not $studio.HasExited)
 Save-Screenshot "$Out\03-studio.png"
 if (-not $studio.HasExited) { [void]$studio.CloseMainWindow(); Check 'the studio closes completely' ($studio.WaitForExit(10000)) }
 
+# Explorer or Start may crash on anyone; the style must come back by itself.
+Check 'Explorer never restarted' ([bool](Get-Process -Id $explorer -ErrorAction SilentlyContinue))
+function Get-Hook { [void](Run "$dir\winthemr-hook.exe" @('status') 20); Get-Content "$Out\last.txt" -Raw | ConvertFrom-Json }
+$styled = Get-Hook
+Get-Process explorer, StartMenuExperienceHost -ErrorAction SilentlyContinue | Stop-Process -Force
+Start-Sleep 4
+if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer }
+Set-Start $true; Set-Start $false # Windows starts the Start menu when it is needed
+foreach ($part in 'explorer', 'start') {
+  if (-not $styled.$part.attached) { "  note  $part was not styled by this look"; continue }
+  for ($i = 0; $i -lt 15 -and -not ($now = Get-Hook).$part.attached; $i++) { Start-Sleep 1 }
+  Check "the style of $part comes back after a crash" ($now.$part.attached -and $now.$part.pid -ne $styled.$part.pid) "(process $($styled.$part.pid) -> $($now.$part.pid))"
+}
+$explorer = (Get-Process explorer | Sort-Object StartTime | Select-Object -First 1).Id
+Save-Look '03-after-crash'
+
 $code = Run "$dir\uninstall.exe" @('--uninstall', '--silent', '--remove-data') 120
 Check 'uninstall works' ($code -eq 0) "(exit code $code)"
 Start-Sleep 5
@@ -87,7 +103,7 @@ Check 'the program folder is gone' (-not (Test-Path $dir))
 Check 'the data folder is gone' (-not (Test-Path "$env:LOCALAPPDATA\WinThemr"))
 $after = Get-Look
 foreach ($key in $before.Keys) { Check "$key is back" ($before[$key] -eq $after[$key]) "($($before[$key]) -> $($after[$key]))" }
-Check 'Explorer never restarted' ([bool](Get-Process -Id $explorer -ErrorAction SilentlyContinue))
+Check 'uninstalling did not restart Explorer' ([bool](Get-Process -Id $explorer -ErrorAction SilentlyContinue))
 Save-Look '04-after'
 $left = Get-Change '00-before' '04-after' 0.1 0.9
 Save-Start '04-after-start'

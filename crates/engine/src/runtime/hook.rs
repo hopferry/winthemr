@@ -2,7 +2,8 @@
 //! helper. The engine works the same without it.
 use crate::{apps, render::ThemeCtx};
 use serde_json::json;
-use std::{collections::{BTreeMap, HashMap}, os::windows::process::CommandExt, path::PathBuf, process::Command, sync::Mutex};
+use std::{collections::{BTreeMap, HashMap}, os::windows::process::CommandExt, path::PathBuf, process::Command, sync::Mutex, time::Duration};
+use windows::Win32::{Foundation::CloseHandle, System::Threading::{OpenProcess, WaitForSingleObject, INFINITE, PROCESS_SYNCHRONIZE}};
 use winthemr_theme::{iconpack, resolve_asset, resolve_color, Theme};
 
 fn folder() -> PathBuf { winthemr_system::data_dir().join("hook") }
@@ -12,6 +13,10 @@ pub fn is_active() -> bool { *ACTIVE.lock().unwrap() }
 static ACTIVE: Mutex<bool> = Mutex::new(false);
 /// One helper at a time, in order.
 static TURN: Mutex<()> = Mutex::new(());
+/// What the shell should look like now, for when Explorer or Start restarts.
+static SHOWN: Mutex<Option<ThemeCtx>> = Mutex::new(None);
+/// Styled processes that a thread is waiting for.
+static WATCHED: Mutex<Vec<u32>> = Mutex::new(Vec::new());
 
 fn has_icons(t: &Theme) -> bool { t.icons.pack.as_ref().is_some_and(|p| p.taskbar) }
 fn wanted(t: &Theme) -> bool { t.taskbar.styled || t.start.mode == "styled" || has_icons(t) }
@@ -69,8 +74,13 @@ fn keep(theme: &ThemeCtx, picture: &str) -> Option<PathBuf> {
 /// Blocks for up to a few seconds.
 pub fn sync(theme: &ThemeCtx) -> Option<String> {
     let _turn = TURN.lock().unwrap();
+    show(theme)
+}
+
+fn show(theme: &ThemeCtx) -> Option<String> {
     let t = &theme.theme;
     let was = is_active();
+    *SHOWN.lock().unwrap() = wanted(t).then(|| theme.clone());
     if !wanted(t) { return if was { run("detach") } else { None }; }
     helper()?;
     let write = std::fs::create_dir_all(folder()).and_then(|_| std::fs::write(folder().join("style.json"), serde_json::to_vec_pretty(&style(t, &icons(theme))).unwrap_or_default()));
@@ -78,14 +88,49 @@ pub fn sync(theme: &ThemeCtx) -> Option<String> {
     run(if was { "reload" } else { "attach" })
 }
 /// Returns a sentence when the shell still has our style.
-pub fn detach() -> Option<String> { let _turn = TURN.lock().unwrap(); run("detach") }
+pub fn detach() -> Option<String> {
+    let _turn = TURN.lock().unwrap();
+    *SHOWN.lock().unwrap() = None;
+    run("detach")
+}
+
+/// Explorer and Start lose the style when they restart, so wait for that and
+/// style the new process. The hook's crash guard ends this if the style itself
+/// is to blame.
+fn watch(answer: &[u8]) {
+    let answer: serde_json::Value = serde_json::from_slice(answer).unwrap_or_default();
+    for app in ["explorer", "start"].map(|a| &answer[a]).into_iter().filter(|a| a["attached"] == true) {
+        let Some(pid) = app["pid"].as_u64().and_then(|p| u32::try_from(p).ok()) else { continue };
+        let mut watched = WATCHED.lock().unwrap();
+        if watched.contains(&pid) { continue; }
+        // SAFETY: the handle is ours and closed once, by the thread that waits on it.
+        let Ok(process) = (unsafe { OpenProcess(PROCESS_SYNCHRONIZE, false, pid) }) else { continue };
+        watched.push(pid);
+        let process = process.0 as usize;
+        std::thread::spawn(move || {
+            let process = windows::Win32::Foundation::HANDLE(process as _);
+            unsafe { WaitForSingleObject(process, INFINITE); let _ = CloseHandle(process); }
+            WATCHED.lock().unwrap().retain(|p| *p != pid);
+            crate::log!("a styled part of the shell ended; styling the new one");
+            for _ in 0..6 {
+                std::thread::sleep(Duration::from_secs(2));
+                let _turn = TURN.lock().unwrap();
+                let Some(theme) = SHOWN.lock().unwrap().clone() else { return };
+                if show(&theme).is_none() || folder().join("disabled").exists() || folder().join("disabled-start").exists() { return; }
+            }
+        });
+    }
+}
 
 fn run(command: &str) -> Option<String> {
     const NO_WINDOW: u32 = 0x0800_0000;
     let result = Command::new(helper()?).arg(command).creation_flags(NO_WINDOW).output();
     let ok = result.as_ref().is_ok_and(|o| o.status.success());
     *ACTIVE.lock().unwrap() = ok && command != "detach";
-    if ok { return None; }
+    if ok {
+        if command != "detach" { result.iter().for_each(|o| watch(&o.stdout)); }
+        return None;
+    }
     // The hook explains itself in this file when it switched itself off.
     let reason = std::fs::read_to_string(folder().join("disabled")).ok().map(|r| r.trim().to_string()).filter(|r| !r.is_empty());
     crate::log!("hook {command}: {:?} {}", result.as_ref().map(|o| o.status), reason.clone().unwrap_or_default());
