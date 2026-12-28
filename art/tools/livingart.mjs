@@ -48,6 +48,36 @@ function shade(sheet, columns, rows, standing, { deep = 3, ink = [24, 22, 58], s
   return out;
 }
 
+/**
+ * Painted things: a soft shadow for each cell. `how(n)` gives [right, down, blur, strength] in pixels, or null.
+ * `scale` sets the final size, `wash` a colour that water or shade lays over it.
+ */
+async function lit(sheet, columns, rows, how, { scale = 1, pad = 14, ink = [38, 34, 48], wash } = {}) {
+  const cw = sheet.w / columns, ch = sheet.h / rows, w = Math.round(cw * scale), h = Math.round(ch * scale), W = w + pad * 2, H = h + pad * 2;
+  const png = { raw: { width: sheet.w, height: sheet.h, channels: 4 } }, pieces = [];
+  for (let n = 0; n < columns * rows; n++) {
+    const piece = await sharp(sheet.d, png).extract({ left: Math.round((n % columns) * cw), top: Math.round(Math.floor(n / columns) * ch), width: Math.floor(cw), height: Math.floor(ch) }).resize(w, h, { fit: 'fill' }).raw().toBuffer();
+    if (wash) for (let i = 0; i < piece.length; i += 4) { for (let c = 0; c < 3; c++) piece[i + c] = Math.round(piece[i + c] * (1 - wash[3]) + wash[c] * wash[3]); piece[i + 3] = Math.round(piece[i + 3] * (wash[4] ?? 1)); }
+    const at = [Math.floor(n / columns) * H, (n % columns) * W], shadow = how(n);
+    if (shadow) {
+      const [dx, dy, blur, strength] = shadow, mask = Buffer.alloc(W * H * 4);
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const tx = x + pad + dx, ty = y + pad + dy; if (tx < 0 || ty < 0 || tx >= W || ty >= H) continue; mask[(ty * W + tx) * 4 + 3] = piece[(y * w + x) * 4 + 3] * strength; }
+      for (let i = 0; i < mask.length; i += 4) ink.forEach((v, c) => { mask[i + c] = v; });
+      pieces.push({ input: await sharp(mask, { raw: { width: W, height: H, channels: 4 } }).blur(blur).png().toBuffer(), left: at[1], top: at[0] });
+    }
+    pieces.push({ input: await sharp(piece, { raw: { width: w, height: h, channels: 4 } }).png().toBuffer(), left: at[1] + pad, top: at[0] + pad });
+  }
+  const { data, info } = await sharp({ create: { width: W * columns, height: H * rows, channels: 4, background: '#0000' } }).composite(pieces).raw().toBuffer({ resolveWithObject: true });
+  return { d: data, w: info.width, h: info.height };
+}
+/** Cells of several sheets in one row; each is [sheet, columns, cells], standing on the same line. */
+function row(...parts) {
+  const cells = parts.flatMap(([s, columns, list]) => list.map((n) => [s, Math.floor(s.w / columns), n])), w = Math.max(...cells.map((c) => c[1])), h = Math.max(...cells.map((c) => c[0].h)), out = blank(w * cells.length, h);
+  cells.forEach(([s, cw, n], i) => paste(out, s, [n * cw, 0, cw, s.h], [i * w + ((w - cw) >> 1), h - s.h]));
+  return out;
+}
+const inside = (points, x, y) => points.reduce((odd, [ax, ay], i) => { const [bx, by] = points[(i + 1) % points.length]; return (ay > y) !== (by > y) && x < (bx - ax) * (y - ay) / (by - ay) + ax ? !odd : odd; }, false);
+
 /** A boat in the water: the lowest rows shine through, with a broken line of foam. */
 function afloat(sheet, rows = 5) {
   const { w, h, d } = sheet, half = w / 2;
@@ -105,6 +135,32 @@ const jobs = {
       under.d[p + 3] = 255; veil.d[p + 3] = Math.round(a * 255);
     }
     await save(w, 'night', under); await save(w, 'veil', veil); await save(w, 'water-night', waves(under, [152, 222], water));
+  },
+  async 'tide-pool'() {
+    const w = 'tide-pool', soft = { dither: 0.6, quality: 92 }, put = async (name, columns, rows, how, options) => { const i = await lit(await original(w, name), columns, rows, how, options); await save(w, name, i, soft); };
+    const sand = [5, 7, 4, 0.4], up = [14, 26, 7, 0.24], water = [46, 128, 134, 0.16], deep = { ink: [6, 52, 66], wash: water };
+    await put('crab', 4, 3, (n) => (n === 8 ? up : n > 9 ? null : sand), { scale: 0.62, pad: 26 });
+    const walks = await original(w, 'hermit'), home = await original(w, 'hermit-in');
+    await save(w, 'hermit', await lit(row([walks, 4, [0, 1, 2, 3]], [home, 1, [0, 0]]), 6, 1, (n) => (n === 5 ? up : sand), { scale: 0.56, pad: 26 }), soft);
+    for (const [name, scale] of [['scallop', 0.5], ['whelk', 0.5], ['glass', 0.36]]) { const one = await original(w, name); await save(w, name, await lit(row([one, 1, [0, 0]]), 2, 1, (n) => (n ? up : sand), { scale, pad: 26 }), soft); }
+    await put('goby', 4, 1, () => [12, 22, 6, 0.4], { scale: 0.62, pad: 26, ...deep }); await put('blenny', 4, 1, () => [12, 22, 6, 0.4], { scale: 0.68, pad: 26, ...deep });
+    await put('anemone', 3, 1, () => [5, 8, 6, 0.45], { scale: 0.62, pad: 18, ...deep }); await put('anemone-green', 1, 1, () => [5, 8, 6, 0.45], { scale: 0.6, pad: 18, ...deep });
+    await put('urchin', 1, 1, () => [5, 8, 6, 0.45], { scale: 0.46, pad: 18, ...deep }); await put('starfish', 1, 1, () => [4, 6, 5, 0.45], { scale: 0.62, pad: 18, ...deep });
+    // The net of light on the ground of the pool, to be laid over it once more and moved.
+    const POOL = [[790, 400], [900, 300], [1010, 235], [1150, 190], [1290, 130], [1480, 140], [1640, 290], [1770, 340], [1810, 420], [1660, 470], [1530, 520], [1560, 620], [1400, 670], [1180, 700], [1080, 690], [1020, 610], [900, 540]], W = 1060, H = 600, X = 780, Y = 120;
+    const cutout = sharp(`${OUT}/${w}/beach.jpg`).resize(1920, 1080).extract({ left: X, top: Y, width: W, height: H }), one = await cutout.clone().greyscale().raw().toBuffer(), wide = await cutout.clone().greyscale().blur(16).raw().toBuffer();
+    const mask = Buffer.alloc(W * H); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) mask[y * W + x] = inside(POOL, x + X, y + Y) ? 255 : 0;
+    const edge = await sharp(mask, { raw: { width: W, height: H, channels: 1 } }).blur(16).extractChannel(0).raw().toBuffer(), light = blank(W, H);
+    for (let p = 0; p < W * H; p++) { light.d.set([238, 255, 236], p * 4); light.d[p * 4 + 3] = Math.max(0, Math.min(170, (one[p] - wide[p] - 5) * 7)) * Math.max(0, edge[p] / 127.5 - 1); }
+    await save(w, 'light', await (async () => { const b = await sharp(light.d, { raw: { width: W, height: H, channels: 4 } }).blur(0.8).raw().toBuffer(); return { d: b, w: W, h: H }; })(), { palette: true, colours: 64, dither: 0.8 });
+    // A ring on the water that widens and fades: bright on one side, dark on the other.
+    const N = 14, RW = 240, RH = 190, ring = blank(RW * N, RH);
+    for (let n = 0; n < N; n++) for (let y = 0; y < RH; y++) for (let x = 0; x < RW; x++) {
+      const t = (n + 0.6) / N, size = 1 - (1 - t) ** 1.7, dx = (x - RW / 2) / (RW / 2), dy = (y - RH / 2) / (RH / 2), r = Math.hypot(dx, dy), p = at(ring, n * RW + x, y); let v = 0;
+      for (const [part, much] of [[0.94, 1], [0.62, 0.6]]) { const wide = 0.02 + size * 0.03, d = r - part * size; v += (Math.exp(-((d / wide) ** 2)) - 0.6 * Math.exp(-(((d + wide * 2) / wide) ** 2))) * much; }
+      ring.d.set(v > 0 ? [240, 255, 250] : [4, 60, 76], p); ring.d[p + 3] = Math.min(255, Math.abs(v) * 300 * (1 - t) ** 0.9 * (0.7 + 0.3 * Math.sin(Math.atan2(dy, dx) * 3 + 1)));
+    }
+    await save(w, 'ring', ring, { colours: 160, dither: 0.6 });
   },
 };
 for (const name of process.argv.length > 2 ? process.argv.slice(2) : Object.keys(jobs)) await jobs[name]();

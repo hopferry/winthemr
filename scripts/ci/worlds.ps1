@@ -8,9 +8,11 @@ $Exe = (Resolve-Path $Exe).Path
 $Out = (New-Item -ItemType Directory -Force $Out).FullName
 $env:WINTHEMR_DATA = (New-Item -ItemType Directory -Force (Join-Path $env:TEMP 'wt-worlds')).FullName
 . $PSScriptRoot/tools.ps1
+Add-Type -AssemblyName System.Windows.Forms
 # What a hand does in each world, in parts of the screen: from x, y to x, y; the same place twice is a click.
 $hands = @{
   'pocket-harbour' = @(@(0.283, 0.86, 0.32, 0.55), @(0.371, 0.90, 0.371, 0.90), @(0.69, 0.87, 0.69, 0.87))
+  'tide-pool' = @(@(0.68, 0.40, 0.68, 0.40), @(0.31, 0.585, 0.24, 0.50), @(0.766, 0.55, 0.766, 0.55))
 }
 function Small([string]$Name, [int]$Wide = 1100) {
   Save-Screenshot (Join-Path $Out 'full.png')
@@ -18,7 +20,7 @@ function Small([string]$Name, [int]$Wide = 1100) {
   $g = [Drawing.Graphics]::FromImage($to); $g.InterpolationMode = 'HighQualityBicubic'; $g.DrawImage($from, 0, 0, $to.Width, $to.Height)
   $to.Save((Join-Path $Out "$Name.jpg"), [Drawing.Imaging.ImageFormat]::Jpeg); $g.Dispose(); $to.Dispose(); $from.Dispose()
 }
-function Resize([int]$W, [int]$H) { try { Set-DisplayResolution -Width $W -Height $H -Force } catch { Write-Host "  no size $W x $H`: $_" }; Start-Sleep 4 }
+function Resize([int]$W, [int]$H) { try { Set-DisplayResolution -Width $W -Height $H -Force | Out-Null } catch { Write-Host "  no size $W x $H`: $_" }; Start-Sleep 4 }
 
 $desk = [Environment]::GetFolderPath('Desktop')
 foreach ($n in 'Holiday plans.txt', 'Budget.xlsx', 'Recipes.docx', 'Photo.png') { Set-Content (Join-Path $desk $n) 'x' }

@@ -23,11 +23,12 @@ const entered = (id, where) => ({ type: 'enters', actor: id, zone: where }), mee
 const rule = (name, when, run, more = {}) => ({ name, when: [when].flat(), run, ...more });
 const between = (from, to) => ({ type: 'between', from, to }), is = (value, to) => ({ type: 'value', value, is: '=', to });
 
-const missing = new Set();
+const missing = new Set(), there = (path) => existsSync(new URL(`../sounds/${path}`, import.meta.url));
+const pack = (name, until) => ({ pack: there(`${name}.json`) || !missing.add(`pack ${name}`) ? name : until });
 /** Sounds of the library, by the ids in content/tools/sounds/recipe.json. One that is not there yet is left out, and named at the end. */
 const sound = (names, volume = 0.5, after = 0, vary = 0.06) => {
-  const there = names.split(' ').filter((n) => existsSync(new URL(`../sounds/${n}.ogg`, import.meta.url)) || !missing.add(n));
-  return step(there.length ? { type: 'sound', sounds: there.map((n) => `builtin:sound/${n}`), volume, vary } : { type: 'nothing' }, after);
+  const ready = names.split(' ').filter((n) => there(`${n}.ogg`) || !missing.add(n));
+  return step(ready.length ? { type: 'sound', sounds: ready.map((n) => `builtin:sound/${n}`), volume, vary } : { type: 'nothing' }, after);
 };
 const go = (id, x, y, seconds, after = 0, ease = 'linear') => step({ type: 'moveTo', actor: id, x, y, seconds, ease }, after);
 const tween = (id, property, to, seconds, after = 0, ease = 'smooth') => step({ type: 'tween', actor: id, property, to, seconds, ease }, after);
@@ -103,6 +104,57 @@ const harbour = {
   ],
 };
 
+// ---- Tide Pool: seen from above, so nothing falls; it is only lifted -------
+const TP = 'tide-pool';
+const beach = (name, w, h) => [w, h, sheet(TP, name, 2, 1, { idle: [[0], 1], held: [[1], 1] })];
+/** [name, x, y, look], to be moved about on the sand. */
+const FINDS = [['scallop', 330, 900, ...beach('scallop', 154, 142)], ['whelk', 640, 470, ...beach('whelk', 106, 142)], ['glass', 545, 860, ...beach('glass', 128, 117)]];
+const crabs = { idle: [[4, 4, 4, 4, 5, 4, 4, 4, 5, 5], 1.6], walk: [[0, 1, 2, 3], 9], held: [[8, 9], 4], land: [[9, 6], 4, { repeat: false }], happy: [[6, 7, 6, 7, 6], 5, { repeat: false }], sleep: [[11], 1], threaten: [[6, 7, 6, 7, 4], 5, once], dig: [[10, ...Array(16).fill(11), 10], 1, once] };
+const swims = (cells) => ({ idle: [cells, 1.6], walk: [cells, 7] });
+/** Two rings take turns, so that a new one never cuts the last one short. */
+const ring = (id, when) => ['a', 'b'].map((n, i) => rule(`Ring on the water, ${id} ${n}`, when, [step({ type: 'spawn', actor: `${id}-${n}`, atPointer: id === 'touch', limit: 1 }), step({ type: 'remove', actor: `${id}-${n}` }, 1.3), set(id, 1 - i, 0.05)], { onlyIf: [is(`state.${id}`, i)], cooldown: 1.6 }));
+const anemone = (id, closed) => [rule(`The ${id} closes`, [touched(id), clicked(id)], [play(id, 'close'), sound('water/bubbles', 0.2), play(id, 'open', closed)], { cooldown: closed })];
+const HAND = 'Mynerve', furrow = { shadow: { color: '#FFFFFFD0', blur: 1, x: 1.5, y: 2.5 } };
+const tide = {
+  background: picture(TP, 'beach'), state: { touch: 0, drop: 0 },
+  zones: [
+    zone('sand', [270, 440], [650, 440], [760, 590], [730, 660], [640, 750], [570, 830], [420, 880], [270, 900]),
+    zone('beach', [250, 300], [620, 300], [740, 500], [800, 600], [730, 690], [640, 790], [560, 880], [420, 930], [250, 960]),
+    zone('pool', [990, 420], [1120, 320], [1330, 260], [1480, 260], [1590, 380], [1690, 440], [1560, 500], [1470, 590], [1280, 640], [1140, 610], [1010, 520]),
+  ],
+  light: [['05:30', '#0E1F4A6E'], ['07:00', '#FFB98022'], ['08:30', '#FFFFFF00'], ['17:00', '#FFD9A000'], ['19:00', '#FF9A5A30'], ['20:15', '#3A3A7A60'], ['21:30', '#0E1F4A6E']].map(([at, color]) => ({ at, color })),
+  actors: [
+    ...['one', 'two'].map((n, i) => actor(`light-${n}`, [1310, 720, 1060, 600], still(TP, 'light'), { z: 1, opacity: [0.75, 0.5][i], locked: true, moves: [loop('orbit', [7, 10][i], [11, 17][i]), loop('sway', [0.35, 0.5][i], [9, 14][i])] })),
+    // Written with a finger: dark in the furrow, light on the far edge. Part of the scene, so that it grows dark with the sand and crabs walk over it.
+    actor('writing', [430, 268, 340, 170], { type: 'layers', layers: [text([0, 0, 340, 112], '{time:H:mm}', [HAND, 100, 400], '#8C7C6A', furrow), text([6, 112, 334, 50], '{date:ddd d MMM}', [HAND, 38, 400], '#85755F', furrow)] }, { z: 2, rotation: -6, locked: true }),
+    actor('water', [1310, 640, 580, 400], { type: 'area' }, { z: 0, hover: { scale: 1 }, tags: ['wet'] }), actor('small-water', [900, 850, 210, 140], { type: 'area' }, { z: 0, hover: { scale: 1 }, tags: ['wet'] }),
+    ...['touch', 'drop'].flatMap((id) => ['a', 'b'].map((n) => actor(`${id}-${n}`, [1300, 480, 240, 190], sheet(TP, 'ring', 14, 1, { widen: [Array.from({ length: 14 }, (_, n) => n), 11, { repeat: false }] }), { z: 900, count: 0, ...(id === 'drop' && { zone: 'pool' }) }))),
+    actor('starfish', [1105, 660, 159, 148], still(TP, 'starfish'), { z: 5, rotation: 14, hover: { scale: 1 } }), actor('urchin', [1255, 285, 131, 119], still(TP, 'urchin'), { z: 5 }),
+    actor('red-anemone', [1470, 660, 180, 172], sheet(TP, 'anemone', 3, 1, { idle: [[0], 1], close: [[1, 2], 7, { repeat: false }], open: [[2, 1, 0], 1.5, once] }), { z: 6, moves: [loop('sway', 2.5, 6)], hover: { scale: 1 } }),
+    actor('small-anemone', [958, 838, 130, 124], sheet(TP, 'anemone', 3, 1, { idle: [[0], 1], close: [[1, 2], 7, { repeat: false }], open: [[2, 1, 0], 1.5, once] }), { z: 6, flip: true, moves: [loop('sway', 3, 7)], hover: { scale: 1 } }),
+    actor('green-anemone', [1590, 365, 169, 156], still(TP, 'anemone-green'), { z: 6, moves: [loop('sway', 2, 8)], hover: { scale: 1 } }),
+    ...[['goby', [1230, 520, 225, 120], 46, 7], ['blenny', [1460, 420, 222, 127], 60, 11], ['small-goby', [1370, 590, 160, 85], 52, 5]].map(([id, box, speed, rest]) => actor(id, box, sheet(TP, id === 'blenny' ? 'blenny' : 'goby', 4, 1, swims([0, 1, 2, 3])), { z: 10, tags: ['fish'], zone: 'pool', moves: [{ type: 'flee', target: 'pointer', speed: 330, distance: 130 }, { type: 'wander', zone: 'pool', speed, rest }] })),
+    ...FINDS.map(([name, x, y, w, h, look]) => actor(name, [x, y, w, h], look, { tags: ['find'], hover: { scale: 1 }, grab: { zone: 'beach', gravity: false, throw: false, remember: true } })),
+    actor('hermit', [420, 640, 190, 147], sheet(TP, 'hermit', 6, 1, { idle: [[0, 0, 0, 2, 0, 0, 0, 0, 2, 2], 1.2], walk: [[0, 1, 2, 3], 5], hide: [[4], 1], held: [[5], 1] }), { moves: [{ type: 'wander', zone: 'sand', speed: 17, rest: 13 }], hover: { scale: 1 }, grab: { zone: 'beach', throw: false } }),
+    actor('crab', [590, 690, 224, 170], sheet(TP, 'crab', 4, 3, crabs), { tags: ['crabs'], moves: [{ type: 'wander', zone: 'sand', speed: 62, rest: 12 }], hover: { scale: 1 }, grab: { zone: 'beach', throw: true } }),
+    actor('young-crab', [350, 780, 152, 116], sheet(TP, 'crab', 4, 3, crabs), { tags: ['crabs'], moves: [{ type: 'wander', zone: 'sand', speed: 74, rest: 8 }], hover: { scale: 1 }, grab: { zone: 'beach', throw: true } }),
+  ],
+  rules: [
+    ...ring('touch', clicked('wet')), ...ring('drop', every(11, 16)),
+    rule('Water under the hand', clicked('wet'), [sound('water/click-1 water/click-2 water/click-3', 0.4)]),
+    ...anemone('red-anemone', 7), ...anemone('small-anemone', 6),
+    rule('The green anemone draws in', [touched('green-anemone'), clicked('green-anemone')], [tween('green-anemone', 'width', 112, 0.35), tween('green-anemone', 'height', 104, 0.35), tween('green-anemone', 'width', 169, 2.6, 6), tween('green-anemone', 'height', 156, 2.6, 6)], { cooldown: 9 }),
+    rule('The hermit crab hides', [touched('hermit'), clicked('hermit'), meets('hermit', 'crabs')], [play('hermit', 'hide'), play('hermit', '', 5)], { cooldown: 5.5 }),
+    rule('Claws up', clicked('crabs'), [sound('animals/crab-1 animals/crab-2', 0.35)], { cooldown: 1 }),
+    rule('A nip', { type: 'grabbed', actor: 'crabs' }, [sound('animals/crab-1 animals/crab-2 animals/crab-3', 0.4, 0.5), burst('crabs', 'stars', 0.6, ['#FFFFFF', '#FFD9A0'])]),
+    rule('Two crabs meet', meets('crab', 'young-crab'), [play('crab', 'threaten'), play('young-crab', 'threaten', 0.3)], { cooldown: 15 }),
+    rule('The crab digs in', every(240, 300), [play('crab', 'dig')]), rule('The young crab digs in', every(330, 400), [play('young-crab', 'dig')]),
+    rule('A crab flicks sand', { type: 'landed', actor: 'crabs' }, [burst('crabs', 'dust', 0, ['#D9CBB6', '#EFE6D6'])]),
+    rule('Finds are put down', { type: 'landed', actor: 'find' }, [sound('wood/click-1', 0.2)]),
+    rule('The starfish turns', [clicked('starfish'), every(500, 500)], [tween('starfish', 'rotation', -22, 9), tween('starfish', 'rotation', 14, 14, 60)], { cooldown: 80 }),
+  ],
+};
+
 const JERSEY = 'Jersey 15';
 /** Pixel type with a hard shadow, as in old games. */
 const raised = (box, value, font, more) => [text(box, value, font, '#FFFFFF', { shadow: { color: '#16417F', blur: 0, x: 4, y: 4 }, ...more })];
@@ -111,8 +163,14 @@ const WORLDS = [
   { meta: [PH, 'Pocket Harbour', 'A sunny quay with a cat, gulls and crates. Everything can be picked up.', 'light pixel cute interactive'],
     palette: { accent: '#F2A33A', accent2: '#4FB6E8', bg: '#1D4E94', surface: '#2A62AE', text: '#FFFFFF', muted: '#CFE2F7' }, scene: harbour,
     widgets: [{ id: 'clock', name: 'Clock', width: 420, height: 170, anchor: 'topLeft', x: 372, y: 64, clickThrough: true, layers: [...raised([0, 0, 412, 116], '{time:H:mm}', [JERSEY, 136, 400]), ...raised([4, 114, 408, 44], '{date:dddd d MMMM}', [JERSEY, 40, 400])] }],
-    taskbar: tinted('#143F7EF2'), mouse: { cursors: { builtin: 'pixel', fill: '#FFFFFF', outline: '#143F7E' } }, windows: { accent: '#C96A12', darkApps: false, darkSystem: true, transparency: true }, sounds: { pack: 'toy' }, lockScreen: 'day',
+    taskbar: tinted('#143F7EF2'), mouse: { cursors: { builtin: 'pixel', fill: '#FFFFFF', outline: '#143F7E' } }, windows: { accent: '#C96A12', darkApps: false, darkSystem: true, transparency: true }, sounds: pack('toy', 'retro'), lockScreen: 'day',
     terminal: terminal('#10294F', '#EAF3FF', '#F2A33A', '#2A5796', '1B3B6B FF8F7A 7FD68A F5C860 7DBBFF D7A6F0 6FD8DE D6E4F5 6E8FBE FFAA99 9FE5A8 FFDA85 A3CFFF E6C3F8 9BE8EC FFFFFF') },
+
+  { meta: [TP, 'Tide Pool', 'Low tide. Crabs to carry, shells to collect, anemones that close.', 'light painted nature interactive'],
+    palette: { accent: '#C8503C', accent2: '#2E8C8C', bg: '#DCD5CC', surface: '#EFEAE3', text: '#2E3A40', muted: '#5C625F' }, scene: tide,
+    widgets: [],
+    taskbar: tinted('#E9E3DAF2'), mouse: { cursors: { builtin: 'bubble', fill: '#EAF8F7', outline: '#1F5C66' } }, windows: { accent: '$accent2', darkApps: false, darkSystem: false, transparency: true }, sounds: pack('water', 'soft'), lockScreen: 'beach',
+    terminal: terminal('#F3EFE9', '#2E3A40', '#C8503C', '#CFE0DE', '2E3A40 A93F2E 4B7048 85651E 34688C 86547A 1F7070 5F6664 5C625F B8472F 4F764B 86661F 3B7096 8C597F 22767A 2E3A40') },
 ];
 
 for (const { meta: [id, name, description, tags], scene, lockScreen, ...rest } of WORLDS) {
