@@ -30,7 +30,7 @@
 //! theme in the first ten seconds of a theme, so no theme can trap anybody.
 mod watch;
 
-use crate::render::Wake as Next;
+use crate::{apps::message_window::WinEvent, render::Wake as Next};
 use crate::{render::*, runtime, sound::{others::{Others, OthersPlay}, output::MusicNews, Mood, Person, Sound}, sources::{self, weather::Place, Sources}};
 use anyhow::Result;
 use serde_json::Value as Json;

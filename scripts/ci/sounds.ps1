@@ -32,7 +32,7 @@ public static class Desk {
   [DllImport("user32")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint p);
   [DllImport("user32")] static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
   // Says to every window of the program what Windows would say.
-  public static int Tell(uint pid, uint message, long w) { int n = 0; IntPtr h = IntPtr.Zero; while ((h = FindWindowEx(IntPtr.Zero, h, null, null)) != IntPtr.Zero) { uint p; GetWindowThreadProcessId(h, out p); if (p == pid && PostMessage(h, message, (IntPtr)w, IntPtr.Zero)) n++; } return n; }
+  public static int Tell(uint pid, uint message, long w, long l = 0, string to = null) { int n = 0; IntPtr h = IntPtr.Zero; while ((h = FindWindowEx(IntPtr.Zero, h, to, null)) != IntPtr.Zero) { uint p; GetWindowThreadProcessId(h, out p); if (p == pid && PostMessage(h, message, (IntPtr)w, (IntPtr)l)) n++; } return n; }
 }
 [ComImport, Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)] interface IDevices { int Enum(int f, int s, out IntPtr c); int Default(int flow, int role, out IDevice d); }
 [ComImport, Guid("D666063F-1587-4E43-81F1-B948E807363F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)] interface IDevice { int Activate(ref Guid id, int ctx, IntPtr p, [MarshalAs(UnmanagedType.IUnknown)] out object o); }
@@ -145,7 +145,14 @@ function Test-Events {
   # Its minute may be over already.
   $script:mark = 0; $script:heard = 0; Check-Rule 'clock' 130
 
-  $e = Get-Engine
+  # Our menu beside the clock can silence everything. Its fourth line.
+  $e = Get-Engine; Clear-Screen
+  [void][Desk]::Tell($e.Id, 0x8001, 500 + (400 -shl 16), 0x7B, 'WinThemrHost'); Start-Sleep 1; Save-Screenshot (Join-Path $Out 'tray.png')
+  1..4 | ForEach-Object { [WtDesktop]::Tap(0x28); Start-Sleep -Milliseconds 100 }; [WtDesktop]::Tap(0x0D); Start-Sleep 1
+  Mark; Start-Sleep 5; Check "sounds can be turned off from the tray ($([Tone]::Find($env:WINTHEMR_SOUND_FILE, $script:heard, $Tones['often'])))" ((Fired 'often' 1) -and [Tone]::Find($env:WINTHEMR_SOUND_FILE, $script:heard, $Tones['often']) -lt 0.0001)
+  [void][Desk]::Tell($e.Id, 0x8001, 500 + (400 -shl 16), 0x7B, 'WinThemrHost'); Start-Sleep 1; 1..4 | ForEach-Object { [WtDesktop]::Tap(0x28); Start-Sleep -Milliseconds 100 }; [WtDesktop]::Tap(0x0D); Start-Sleep 1
+  Mark; Check-Rule 'often'
+
   Mark; Check "sleep is told ($([Desk]::Tell($e.Id, 0x218, 4)) windows)" $true; Check-Rule 'sleep'
   Mark; [void][Desk]::Tell($e.Id, 0x218, 0x12); Check-Rule 'wake'
   # Nobody could unlock the runner again, so this comes last; unlocking is only told.
