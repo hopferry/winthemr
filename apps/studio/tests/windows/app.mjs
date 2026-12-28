@@ -39,14 +39,18 @@ try {
   await wait(2500);
   shoot('real-1-gallery');
 
-  const card = page.getByRole('region', { name: 'All themes' }).getByRole('button').first(), THEME = await card.getAttribute('aria-label') ?? (await card.innerText()).trim();
-  await card.click();
+  // The built-in themes change; the one with most widgets has something to arrange.
+  const folder = new URL('../../../../content/themes/', import.meta.url), looks = readdirSync(folder).filter((f) => f.endsWith('.json')).map((f) => JSON.parse(readFileSync(new URL(f, folder), 'utf8')));
+  const THEME = looks.sort((a, b) => (b.widgets?.length ?? 0) - (a.widgets?.length ?? 0))[0].meta.name;
+  await page.getByRole('region', { name: 'All themes' }).getByRole('button', { name: THEME, exact: true }).click();
   await page.getByRole('button', { name: 'Make it mine' }).click();
   await page.getByLabel('Theme name').waitFor();
   const ID = readdirSync(join(data, 'library'))[0], theme = () => JSON.parse(readFileSync(join(data, 'library', ID, 'theme.json'), 'utf8'));
   ok('the copy is on disk and marked as made here', ID.startsWith('my-') && existsSync(join(data, 'library', ID, 'theme.json')) && existsSync(join(data, 'library', ID, 'mine')));
   await page.getByRole('radio', { name: 'Studio' }).check({ force: true });
   await page.getByRole('navigation').getByRole('button', { name: 'Dock' }).click();
+  // Whichever theme comes first, it gets a dock.
+  await page.getByRole('switch', { name: 'Show a dock' }).check({ force: true });
   await page.getByRole('slider', { name: 'Icon size' }).fill('80');
   await until('the change to be saved', () => theme().dock.iconSize === 80);
   await until('the engine to wake for the preview', () => running('winthemr-engine') > 0);

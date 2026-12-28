@@ -283,7 +283,7 @@ test('a step that is tried out changes values, and shows who waits for them', as
   await gallery.getByRole('button', { name: `My ${some()}`, exact: true }).click();
   // In the gallery the second one is not there. In the editor it is faint, so it can be changed.
   await page.screenshot({ path: 'shots/scene/hidden-gallery.jpg', quality: 82 });
-  await gallery.getByRole('button', { name: 'Edit', exact: true }).click();
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
   await panel(page, 'Scene');
   await expect(place).toBeVisible();
   await expect.poll(() => at(760)).toBeGreaterThan(150);
