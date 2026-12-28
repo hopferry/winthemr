@@ -6,6 +6,7 @@ pub mod builtin;
 pub mod color;
 pub mod cursor;
 pub mod error;
+pub mod iconpack;
 pub mod audio;
 pub mod ipc;
 pub mod model;

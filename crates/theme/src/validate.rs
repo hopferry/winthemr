@@ -388,6 +388,13 @@ impl Checker<'_> {
             self.choice("icons.system", name, &["thisPc", "recycleEmpty", "recycleFull", "user", "network"]);
             self.asset("icons.system", file, &["ico"]);
         }
+        if let Some(pack) = &t.icons.pack {
+            if let Some(name) = &pack.builtin {
+                let id = name.strip_prefix("builtin:iconpack/").unwrap_or(name);
+                if !builtin::icon_packs().iter().any(|(p, _)| *p == id) { self.report("icons.pack", format!("There is no icon pack \"{id}\".")); }
+            }
+            for file in pack.files.values() { self.asset("icons.pack", file, &["png"]); }
+        }
         if let Some(pack) = &t.sounds.pack {
             if !builtin::sounds().iter().any(|p| p.id == *pack) { self.report("sounds.pack", format!("There is no sound pack \"{pack}\".")); }
         }

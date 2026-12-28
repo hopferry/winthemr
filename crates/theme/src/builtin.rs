@@ -90,7 +90,25 @@ pub fn shaders() -> &'static [Shader] {
     }).collect())
 }
 
-/// Looks up `<kind>/<id>`: shader, image, icon, sound, or preview.
+/// Built-in icon packs: the id, and the roles it has a picture for. One picture
+/// is `builtin:iconpack/<id>/<role>`.
+pub fn icon_packs() -> &'static [(&'static str, Vec<&'static str>)] {
+    static ALL: OnceLock<Vec<(&'static str, Vec<&'static str>)>> = OnceLock::new();
+    ALL.get_or_init(|| {
+        let mut packs: Vec<(&str, Vec<&str>)> = vec![];
+        // Files are sorted, so one pack's pictures follow each other.
+        for (name, _) in files("iconpacks") {
+            let Some((id, role)) = name["iconpacks/".len()..].strip_suffix(".png").and_then(|n| n.split_once('/')) else { continue };
+            match packs.last_mut() {
+                Some((last, roles)) if *last == id => roles.push(role),
+                _ => packs.push((id, vec![role])),
+            }
+        }
+        packs
+    })
+}
+
+/// Looks up `<kind>/<id>`: shader, image, icon, iconpack, sound, or preview.
 /// `preview/theme/<id>` and `preview/wallpaper/<id>` are pictures for galleries.
 pub(crate) fn asset(reference: &str) -> Option<Asset> {
     let (kind, id) = reference.split_once('/')?;
@@ -98,6 +116,7 @@ pub(crate) fn asset(reference: &str) -> Option<Asset> {
         "shader" => ("shaders", &["hlsl"]),
         "image" => ("images", &["jpg", "png"]),
         "icon" => ("icons", &["svg"]),
+        "iconpack" => ("iconpacks", &["png"]),
         "sound" => ("sounds", &["wav"]),
         "preview" => ("images/preview", &["jpg"]),
         _ => return None,
