@@ -2,7 +2,7 @@ name: setup
 on:
   push:
     branches: [main]
-    paths: [apps/setup/**, apps/studio/src/lib/render/**, apps/studio/src/lib/model/**, assets/brand/**, scripts/ci/package.ps1, .github/workflows/setup.yml]
+    paths: [apps/setup/**, apps/studio/vite.apps.ts, crates/theme/src/iconpack.rs, apps/studio/src/lib/render/**, apps/studio/src/lib/model/**, assets/brand/**, scripts/ci/package.ps1, .github/workflows/setup.yml]
   workflow_dispatch:
 permissions: { contents: read }
 concurrency: { group: "setup-${{ github.ref }}", cancel-in-progress: true }
