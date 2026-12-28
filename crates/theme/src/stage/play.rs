@@ -1,7 +1,7 @@
 //! A stage together with its rules: the whole scene except pictures, sound and
 //! opening things. The engine and the studio both run this.
 use super::{Input, Places, Stage};
-use crate::{binding::{DateTime, Lookup, Names, Value}, rules::{from_json, Happening, Order, Rules, World}, scene::{Do, Scene}};
+use crate::{binding::{DateTime, Lookup, Names, Template, Value}, rules::{from_json, Happening, Order, Rules, World}, scene::{Actor, Do, Scene}};
 use serde::{Deserialize, Serialize};
 use std::{borrow::Cow, collections::BTreeMap};
 
@@ -42,7 +42,10 @@ pub fn settle(stage: &mut Stage, mut orders: Vec<Order>, tell: &mut dyn FnMut(&H
     outside
 }
 
-pub struct Play { pub stage: Stage, pub rules: Rules, keeper: Keeper }
+/// `Actor::visible`, parsed once.
+pub fn condition(a: &Actor) -> Option<Template> { a.visible.as_deref().filter(|v| !v.trim().is_empty()).map(Template::parse_or_plain) }
+
+pub struct Play { pub stage: Stage, pub rules: Rules, keeper: Keeper, visible: Vec<(usize, Template)> }
 
 /// The world as the scene sees it: with its own page and `state.` values.
 pub struct Inside<'a> { pub world: &'a dyn World, pub page: Option<String>, pub state: Option<&'a BTreeMap<String, serde_json::Value>> }
@@ -67,11 +70,20 @@ const ROUNDS: usize = 16;
 
 impl Play {
     /// `now` is any clock in seconds that only goes forward.
-    pub fn new(scene: &Scene, memory: &Memory, seed: u32, now: f64, clock: &DateTime) -> Self {
+    pub fn new(scene: &Scene, memory: &Memory, seed: u32, now: f64, world: &dyn World) -> Self {
         let mut stage = Stage::new(scene, seed);
         let (keeper, state) = Keeper::new(scene, &mut stage, memory);
-        let rules = Rules::new(&scene.rules, state, seed ^ 0x5bd1, now, clock);
-        Self { stage, rules, keeper }
+        let rules = Rules::new(&scene.rules, state, seed ^ 0x5bd1, now, &world.now());
+        let visible = scene.actors.iter().enumerate().filter_map(|(i, a)| Some((i, condition(a)?))).collect();
+        let mut play = Self { stage, rules, keeper, visible };
+        play.look(world);
+        play
+    }
+
+    /// Conditions of actors take over the live values.
+    fn look(&mut self, world: &dyn World) {
+        let seen = Inside { world, page: Some(self.stage.page().into()), state: Some(self.rules.state()) };
+        for (actor, v) in &self.visible { self.stage.set_visible(*actor, v.is_on(&seen)); }
     }
 
     /// Moves the scene forward, does what is due, and returns what is left for
@@ -98,7 +110,9 @@ impl Play {
     /// Carries out orders on the stage and tells the rules what came of it.
     pub fn settle(&mut self, orders: Vec<Order>, now: f64, world: &dyn World) -> Vec<Order> {
         let rules = &mut self.rules;
-        settle(&mut self.stage, orders, &mut |what, page| rules.happen(now, what, &Inside { world, page: Some(page.into()), state: None }))
+        let outside = settle(&mut self.stage, orders, &mut |what, page| rules.happen(now, what, &Inside { world, page: Some(page.into()), state: None }));
+        self.look(world);
+        outside
     }
 
     /// Seconds until something looks different or a rule is due.

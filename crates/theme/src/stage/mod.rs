@@ -28,7 +28,7 @@ mod view;
 pub use area::Area;
 pub use body::Body;
 pub use light::light_at;
-pub use play::{changes_values, settle, Inside, Keeper, Memory, Play};
+pub use play::{changes_values, condition, settle, Inside, Keeper, Memory, Play};
 pub use sparks::Spark;
 pub use view::{Bubble, View};
 
@@ -396,6 +396,11 @@ impl Stage {
     fn place_key(&self, b: &Body) -> String { let id = &self.scene.actors[b.actor].id; if b.copy == 0 { id.clone() } else { format!("{id}#{}", b.copy) } }
 
     /// Whether the binding in `Actor::visible` says yes. Told by the caller,
-    /// who knows the live values.
-    pub fn set_visible(&mut self, actor: usize, visible: bool) { for b in self.bodies.iter_mut().filter(|b| b.actor == actor) { b.bound = visible; } }
+    /// who knows the live values. Before the first step there is no fading.
+    pub fn set_visible(&mut self, actor: usize, visible: bool) {
+        for b in self.bodies.iter_mut().filter(|b| b.actor == actor) {
+            b.bound = visible;
+            if b.age == 0.0 { b.alpha = if b.shown && visible { 1.0 } else { 0.0 }; }
+        }
+    }
 }

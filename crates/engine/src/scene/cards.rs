@@ -4,7 +4,7 @@ use super::show::Around;
 use crate::{render::*, sources, widgets::{draw, place, values::{LayerValues, Shown}}};
 use std::collections::BTreeSet;
 use windows_numerics::Matrix3x2;
-use winthemr_theme::{binding::{Refresh, Template}, scene::{Actor, Look}, Action, Content, Widget};
+use winthemr_theme::{binding::Refresh, scene::{Actor, Look}, Action, Content, Widget};
 
 pub struct Card {
     widget: Widget,
@@ -64,6 +64,3 @@ impl Card {
 
 /// What the cards of one frame share.
 pub struct Surroundings<'a> { pub time: f32, pub bands: Option<[f32; sources::audio::BANDS]>, pub icon: &'a dyn Fn(&str, f32) -> Option<windows::Win32::Graphics::Direct2D::ID2D1Bitmap1> }
-
-/// `Actor::visible`, parsed once.
-pub fn condition(a: &Actor) -> Option<Template> { a.visible.as_deref().filter(|v| !v.trim().is_empty()).map(Template::parse_or_plain) }

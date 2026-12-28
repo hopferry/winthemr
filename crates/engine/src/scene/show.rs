@@ -1,10 +1,10 @@
 //! One running scene: the stage, its rules and script, the texts on it and
 //! what it remembers. Several monitors can show the same one.
-use super::{cards::{self, Card}, memory::Notebook, script::{SceneScript, Seen}};
+use super::{cards::Card, memory::Notebook, script::{SceneScript, Seen}};
 use crate::{render::*, rules::RuleSet, sources::{self, audio::BANDS}, widgets::values::Sample};
 use serde_json::Value as Json;
 use std::{borrow::Cow, collections::{BTreeMap, BTreeSet}, rc::Rc, time::{Duration, Instant, SystemTime, UNIX_EPOCH}};
-use winthemr_theme::{binding::{DateTime, Lookup, Names, Refresh, Template, Value}, rules::{from_json, Happening, Order}, scene::{Do, Scene}, stage::{changes_values, light_at, settle, Input, Keeper, Memory, Stage, View}, Action};
+use winthemr_theme::{binding::{DateTime, Lookup, Names, Refresh, Template, Value}, rules::{from_json, Happening, Order}, scene::{Do, Scene}, stage::{changes_values, condition, light_at, settle, Input, Keeper, Memory, Stage, View}, Action};
 
 /// Live values as texts on the stage see them. `prop.` means the same as
 /// `state.` here, so widgets can be moved onto a stage as they are.
@@ -63,7 +63,7 @@ impl Show {
         let (keeper, state) = Keeper::new(scene, &mut stage, &memory);
         let scene = stage.scene.clone();
         let cards: Vec<_> = scene.actors.iter().map(Card::new).collect();
-        let visible: Vec<_> = scene.actors.iter().map(cards::condition).collect();
+        let visible: Vec<_> = scene.actors.iter().map(condition).collect();
         let hears = stage.dances() || cards.iter().flatten().any(Card::hears) || scene.weather.as_ref().is_some_and(|w| w.audio > 0.0);
         let refresh = cards.iter().flatten().map(|c| c.refresh).chain(visible.iter().flatten().map(|v| v.refresh())).fold(Refresh::Never, Refresh::max);
         let mut wants = BTreeSet::new();

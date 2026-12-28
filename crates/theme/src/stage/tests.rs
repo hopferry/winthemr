@@ -266,6 +266,35 @@ fn paths_drifting_and_loops() {
 }
 
 #[test]
+fn an_endless_strip_has_no_gaps() {
+    for (x, y) in [(170.0, 0.0), (-170.0, 0.0), (0.0, 130.0), (0.0, -130.0)] {
+        // Two pictures as large as the stage, side by side.
+        let part = |id: &str, n: f32| Actor { id: id.into(), x: if x == 0.0 { 500.0 } else { 500.0 + n * 1000.0 }, y: if y == 0.0 { 1000.0 } else { 1000.0 + n * 1000.0 }, width: 1000.0, height: 1000.0, moves: vec![Move::Drift { x, y }], ..Default::default() };
+        let mut s = Stage::new(&Scene { width: 1000.0, height: 1000.0, ..scene(vec![part("a", 0.0), part("b", 1.0)]) }, 1);
+        for _ in 0..60 * 40 {
+            s.advance(STEP, &noon());
+            let b = s.bodies();
+            let apart = (b[0].x - b[1].x).abs() + (b[0].y - b[1].y).abs();
+            assert!((apart - 1000.0).abs() < 0.1, "{apart} apart");
+        }
+    }
+}
+
+#[test]
+fn conditions_hide_actors() {
+    let one = Scene { state: [("on".to_string(), serde_json::json!(false))].into(), ..scene(vec![Actor { id: "a".into(), visible: Some("{state.on}".into()), ..Default::default() }]) };
+    let mut p = Play::new(&one, &Memory::default(), 1, 0.0, &Here);
+    assert!(p.stage.views().is_empty(), "hidden from the first picture on");
+    assert_eq!(p.stage.quiet_for(), None);
+    p.set_state("on", serde_json::json!(true), 0.0, &Here);
+    p.advance(1.0, &noon(), 1.0, &Here);
+    assert_eq!(p.stage.views().len(), 1);
+    p.set_state("on", serde_json::json!(false), 1.0, &Here);
+    p.advance(1.0, &noon(), 2.0, &Here);
+    assert!(p.stage.views().is_empty());
+}
+
+#[test]
 fn quiet_scenes_need_no_frames() {
     let still = Stage::new(&scene(vec![Actor { id: "tree".into(), look: Look::Picture { asset: "t.png".into() }, ..Default::default() }]), 1);
     assert_eq!(still.quiet_for(), None);
@@ -357,7 +386,7 @@ fn a_scene_from_the_docs_plays() {
                 { "do": { "type": "say", "actor": "hen", "text": "{state.eggs} eggs" } }, { "after": 1, "do": { "type": "sound", "sounds": ["assets/a.wav"] } }] },
             { "when": [{ "type": "becomes", "value": "state.eggs", "is": ">=", "to": 2 }], "run": [{ "do": { "type": "burst", "actor": "hen", "style": "confetti" } }] }]
     })).unwrap();
-    let mut p = Play::new(&one, &Memory::default(), 1, 0.0, &crate::binding::Lookup::now(&Here));
+    let mut p = Play::new(&one, &Memory::default(), 1, 0.0, &Here);
     let uid = p.stage.bodies()[0].uid;
     for t in [0.0, 1.0] { p.stage.press(uid, (500.0, 650.0), t); p.stage.release((500.0, 650.0), t); p.advance(STEP, &noon(), t, &Here); }
     assert_eq!(p.stage.bodies().len(), 3);

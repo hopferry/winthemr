@@ -139,10 +139,12 @@ impl Stage {
     fn drift(&self, b: &mut Body, vx: f32, vy: f32) {
         b.x += vx * STEP;
         b.y += vy * STEP;
-        let (w, h) = (self.scene.width, self.scene.height);
+        // The part of a step that went too far is kept, so copies laid side by
+        // side stay side by side.
         let half = b.width / 2.0;
-        if vx > 0.0 && b.x - half > w { b.x = -half; } else if vx < 0.0 && b.x + half < 0.0 { b.x = w + half; }
-        if vy > 0.0 && b.y - b.height > h { b.y = 0.0; } else if vy < 0.0 && b.y < 0.0 { b.y = h + b.height; }
+        let (w, h) = ((self.scene.width + b.width).max(1.0), (self.scene.height + b.height).max(1.0));
+        if vx > 0.0 && b.x + half > w || vx < 0.0 && b.x + half < 0.0 { b.x = (b.x + half).rem_euclid(w) - half; }
+        if vy > 0.0 && b.y > h || vy < 0.0 && b.y < 0.0 { b.y = b.y.rem_euclid(h); }
     }
 
     fn stroll(&mut self, b: &mut Body, a: &Actor, area: Option<&Area>, speed: f32, rest: f32, busy: bool) -> Option<(f32, f32, f32)> {

@@ -64,7 +64,7 @@ impl Door {
         let call: Call = serde_json::from_slice(text).map_err(|e| e.to_string())?;
         if let Call::Create { scene, seed, memory } = call {
             (self.now, self.events) = (0.0, vec![]);
-            self.play = Some(Play::new(&scene, &memory, seed, 0.0, &self.sample.clock));
+            self.play = Some(Play::new(&scene, &memory, seed, 0.0, &self.sample));
             return self.view();
         }
         if let Call::World { values, clock } = call {
