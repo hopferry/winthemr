@@ -193,7 +193,7 @@ def credits(folder, out, report):
         about = items[item]; author = about["author"] if isinstance(about["author"], str) else ", ".join(about["author"])
         text += [f"## {about['title']}", "", f"By {author}. <https://archive.org/details/{item}>, licence: <{about['licence']}>", ""]
         text += [f"- *{pathlib.Path(file).stem}*: {', '.join(ids)}" for file, ids in sorted(files.items())] + [""]
-    text += ["## Made by WinThemr", "", "Synthesised by `content/tools/sounds/synth.py`, alone or under a recording.", "", ", ".join(lines.get(None, [])), ""]
+    text += ["## Made by WinThemr", "", "Synthesised by `content/tools/sounds/synth.py`, alone or under a recording.", "", ", ".join(lines.get(None, {}).get(None, [])), ""]
     (pathlib.Path(out) / "sounds" / "CREDITS.md").write_text("\n".join(text))
 
 
