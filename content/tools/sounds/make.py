@@ -20,7 +20,7 @@ import dsp, synth
 HERE = pathlib.Path(__file__).parent
 RECIPE = json.loads((HERE / "recipe.json").read_text())
 # How loud, by what a sound is for: loudest tenth of a second, in LUFS.
-LEVELS = {"hover": -33, "click": -25, "open": -24, "close": -25, "drop": -24, "error": -22, "notify": -20}
+LEVELS = {"pop": -23, "boing": -22, "hover": -33, "click": -25, "open": -24, "close": -25, "drop": -24, "error": -22, "notify": -20}
 LAYER = re.compile(r"^(?:=(?P<voice>\w+):(?P<tone>[A-G]#?\d)|(?P<name>[\w-]+))(?:#(?P<event>\d+)(?:@(?P<note>[A-G]#?\d))?| (?P<from>[\d.]+)-(?P<to>[\d.]+))?(?: x(?P<speed>[\d.]+))?(?: \+(?P<at>[\d.]+))?(?: (?P<db>[+-]?[\d.]+)dB)?$")
 
 
@@ -81,8 +81,8 @@ def effect(folder, name, how):
     x = level(x, how.get("level", LEVELS.get(role, -21)), True)
     # What is too quiet to hear only makes the file bigger.
     loud = np.nonzero(np.abs(x).max(axis=1) > dsp.gain(-62))[0]; x = x[loud[0] if how.get("synth") is None and loud[0] > 480 else 0:loud[-1] + 1]
-    # A little silence at the end, or compression smears into it.
-    return np.concatenate([dsp.fade(x, 0.002, min(how.get("tail", 0.04), len(x) / dsp.RATE / 3)), np.zeros((dsp.RATE // 100, 2))]), None
+    # A little silence around it, or compression smears into the ends.
+    return np.concatenate([np.zeros((dsp.RATE // 500, 2)), dsp.fade(x, 0.002, min(how.get("tail", 0.04), len(x) / dsp.RATE / 3)), np.zeros((dsp.RATE // 100, 2))]), None
 
 
 def scattered(folder, how):
