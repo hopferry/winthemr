@@ -32,7 +32,7 @@ try {
   browser = await until('the window', () => chromium.connectOverCDP(`http://127.0.0.1:${port}`, { timeout: 5000 }), 40_000);
   const page = await until('the page', () => browser.contexts()[0].pages().find((p) => p.url().startsWith('http://tauri.localhost')));
   const problems = [];
-  page.on('pageerror', (e) => problems.push(e.message)); page.on('console', (m) => { if (m.type() === 'error') problems.push(m.text()); });
+  page.on('pageerror', (e) => problems.push(e.message)); page.on('console', (m) => { if (m.type() === 'error') problems.push(`${m.text()} ${m.location().url}`); });
   await page.getByRole('button', { name: 'Skip' }).click();
   await page.locator('.hero h1').waitFor();
   console.log(`started in ${Date.now() - begin} ms, the page itself took ${Math.round(await page.evaluate(() => performance.getEntriesByType('paint')[0]?.startTime ?? 0))} ms to draw`);
@@ -91,7 +91,7 @@ try {
 
   // A second start brings the window back and hands over its file.
   const pack = join(data, 'shared.winthemr');
-  ps(`$t='${join(data, 'pack')}'; New-Item -ItemType Directory $t | Out-Null; $j = Get-Content -Raw -Encoding UTF8 '${join(data, 'library', ID, 'theme.json')}'; [IO.File]::WriteAllText("$t\\theme.json", $j.Replace('${ID}','from-a-friend')); Compress-Archive "$t\\theme.json" "$t.zip"; Move-Item "$t.zip" '${pack}'`);
+  ps(`$t='${join(data, 'pack')}'; New-Item -ItemType Directory $t | Out-Null; $j = Get-Content -Raw -Encoding UTF8 '${join(data, 'library', ID, 'theme.json')}'; [IO.File]::WriteAllText("$t\\theme.json", $j.Replace('${ID}','from-a-friend')); Copy-Item -Recurse '${join(data, 'library', ID, 'assets')}' $t; Compress-Archive "$t\\*" "$t.zip"; Move-Item "$t.zip" '${pack}'`);
   execFileSync(join(here, 'WinThemr.exe'), [pack], { env, timeout: 15_000 });
   await page.getByText('What it changes').waitFor();
   ok('looking at a shared theme adds nothing', readdirSync(join(data, 'library')).length === 1);
@@ -99,6 +99,7 @@ try {
   shoot('real-5-shared-file');
   await page.getByRole('button', { name: 'Add to library' }).click();
   await until('the shared theme to be added', () => existsSync(join(data, 'library/from-a-friend/theme.json')));
+  ok('its pictures came along', readdirSync(join(data, 'library/from-a-friend/assets')).length >= 2);
   ok('a shared theme is not trusted', !existsSync(join(data, 'library/from-a-friend/mine')));
 
   await page.getByRole('banner').getByRole('button', { name: 'Back to normal' }).click();
