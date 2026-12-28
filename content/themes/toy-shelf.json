@@ -34,7 +34,7 @@
    "width": 420,
    "height": 210,
    "anchor": "topLeft",
-   "x": 330,
+   "x": 284,
    "y": 92,
    "clickThrough": true,
    "layers": [{"x": 0, "y": 0, "width": 420, "height": 140, "shadow": {"color": "#1E343380", "blur": 5, "x": 3, "y": 5}, "content": {"type": "text", "text": "{time:H:mm}", "style": {"font": "Londrina Solid", "size": 136, "weight": 400, "italic": false, "fill": {"type": "solid", "color": "$text"}, "align": "left", "valign": "middle", "letterSpacing": 0, "glow": 0}}}, {"x": 4, "y": 142, "width": 416, "height": 52, "shadow": {"color": "#1E343380", "blur": 3, "x": 2, "y": 3}, "content": {"type": "text", "text": "{date:dddd d MMMM}", "style": {"font": "Londrina Solid", "size": 38, "weight": 300, "italic": false, "fill": {"type": "solid", "color": "$text"}, "align": "left", "valign": "middle", "letterSpacing": 0, "glow": 0}}}]

@@ -331,7 +331,7 @@ const WORLDS = [
 
   { meta: [TS, 'Toy Shelf', 'Wind up the robot, launch the rocket, knock over the blocks.', 'light craft cute interactive'],
     palette: { accent: '#D9473A', accent2: '#E3B23C', bg: '#4B6B69', surface: '#5C7E7B', text: '#FBF4E6', muted: '#D5E0D8' }, scene: shelf,
-    widgets: [{ id: 'clock', name: 'Clock', width: 420, height: 210, anchor: 'topLeft', x: 330, y: 92, clickThrough: true, layers: [text([0, 0, 420, 140], '{time:H:mm}', ['Londrina Solid', 136, 400], '$text', { shadow: { color: '#1E343380', blur: 5, x: 3, y: 5 } }), text([4, 142, 416, 52], '{date:dddd d MMMM}', ['Londrina Solid', 38, 300], '$text', { shadow: { color: '#1E343380', blur: 3, x: 2, y: 3 } })] }],
+    widgets: [{ id: 'clock', name: 'Clock', width: 420, height: 210, anchor: 'topLeft', x: 284, y: 92, clickThrough: true, layers: [text([0, 0, 420, 140], '{time:H:mm}', ['Londrina Solid', 136, 400], '$text', { shadow: { color: '#1E343380', blur: 5, x: 3, y: 5 } }), text([4, 142, 416, 52], '{date:dddd d MMMM}', ['Londrina Solid', 38, 300], '$text', { shadow: { color: '#1E343380', blur: 3, x: 2, y: 3 } })] }],
     taskbar: tinted('#304B4AF2'), mouse: { cursors: { builtin: 'paws', fill: '#FBF4E6', outline: '#6B3A2E' } }, windows: { accent: '#C23A2E', darkApps: false, darkSystem: true, transparency: true }, sounds: pack('toy', 'wood'), lockScreen: 'shelf',
     terminal: terminal('#263C3B', '#F6EFE2', '#E3B23C', '#4B6B69', '35504E F08A7C A3C98A E8C15A 93BFE0 D9A3C0 8FCBC4 DDE3D8 7E9C98 FFA698 BBDBA4 F5D682 B2D3EE EABDD3 ABDDD7 FFFDF6') },
 
