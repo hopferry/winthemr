@@ -1,9 +1,8 @@
 // Which picture of an icon pack an app gets, as crates/theme/src/iconpack.rs
-// decides it. The table of apps is generated from there.
-import table from '$lib/model/apps.json';
+// decides it. The table of apps comes from there, see vite.config.ts.
+import APPS from 'virtual:apps';
 import type { Action, IconPack, LaunchItem } from '$lib/model';
 
-const APPS = Object.entries(table as Record<string, string[]>);
 const packs = new Map<string, Set<string>>();
 /** The built-in packs and the pictures they have. */
 export function knowPacks(list: { id: string; roles: string[] }[]) { for (const p of list) packs.set(p.id, new Set(p.roles)); }

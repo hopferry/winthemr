@@ -35,7 +35,7 @@
 
 <h2 class="top">Icons</h2>
 <div class="packs">
-  <button type="button" class={{ on: !pack }} aria-pressed={!pack} onclick={() => choose(null)}><b>Everyone’s own</b><small class="hint">Leave the icons as they are</small></button>
+  <button type="button" class={{ on: !pack }} aria-pressed={!pack} onclick={() => choose(null)}><b>Windows’ own</b><small class="hint">Leave the icons as they are</small></button>
   {#each app.content.iconPacks as p (p.id)}{const on = $derived(pack?.builtin === `builtin:iconpack/${p.id}`)}<button type="button" class={{ on }} aria-pressed={on} onclick={() => choose(p.id)}><b>{nice(p.id)}</b><span class="strip">{#each SHOWN.filter((r) => p.roles.includes(r)) as r (r)}<img src={backend.assetUrl(`builtin:iconpack/${p.id}/${r}`, '')} alt="" loading="lazy" />{/each}</span></button>{/each}
   {#if !app.content.iconPacks.length && !pack}<button type="button" onclick={() => (t.icons.pack = make())}><b>My own pictures</b><small class="hint">Start an icon pack from nothing</small></button>{/if}
 </div>

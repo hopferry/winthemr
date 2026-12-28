@@ -161,14 +161,7 @@ export function generate() {
   return out;
 }
 
-/** Which app is what, for icon packs in the previews. */
-export function generateApps() {
-  const text = readFileSync(new URL('crates/theme/src/iconpack.rs', root), 'utf8'), table = text.slice(text.indexOf('pub const APPS'), text.indexOf('\n];', text.indexOf('pub const APPS')));
-  return `${JSON.stringify(Object.fromEntries([...table.matchAll(/\("(\w+)", &\[([^\]]*)\]\)/g)].map(([, role, apps]) => [role, [...apps.matchAll(/"([^"]*)"/g)].map((m) => m[1])])))}\n`;
-}
-
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   writeFileSync(outFile, generate());
-  writeFileSync(new URL('apps.json', outFile), generateApps());
   console.log(`Wrote ${fileURLToPath(outFile)}`);
 }

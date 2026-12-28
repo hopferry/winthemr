@@ -1,12 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { complete, completeTheme, defaultOf, schema, slug, variant, type Content, type Theme } from '$lib/model';
-import { generate, generateApps } from '../../scripts/gen-types.mjs';
+import { generate } from '../../scripts/gen-types.mjs';
 
 describe('the theme model', () => {
   it('has the same types as crates/theme (run `npm run types` if this fails)', () => {
     expect(readFileSync(new URL('../../src/lib/model/generated.ts', import.meta.url), 'utf8')).toBe(generate());
-    expect(readFileSync(new URL('../../src/lib/model/apps.json', import.meta.url), 'utf8')).toBe(generateApps());
   });
   it('fills in every field of a partial file', () => {
     const { value, problems } = completeTheme({ meta: { name: 'Tiny' }, widgets: [{ layers: [{ content: { type: 'text', text: 'hi' } }] }] });
