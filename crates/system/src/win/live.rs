@@ -7,11 +7,12 @@ use crate::slot::{Data, Live};
 use anyhow::{bail, Context};
 use std::ffi::c_void;
 use std::time::Duration;
-use windows::core::w;
-use windows::Win32::Foundation::{LPARAM, RECT};
+use windows::Win32::Foundation::LPARAM;
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetDoubleClickTime, SetDoubleClickTime, SwapMouseButton};
 use windows::Win32::UI::Shell::{SHAppBarMessage, ABM_GETSTATE, ABM_SETSTATE, ABS_AUTOHIDE, APPBARDATA};
 use windows::Win32::UI::WindowsAndMessaging::*;
+
+const SLIDE: Duration = Duration::from_millis(500);
 
 type Action = SYSTEM_PARAMETERS_INFO_ACTION;
 
@@ -96,7 +97,8 @@ pub fn write(what: Live, value: &Data) -> anyhow::Result<()> {
             // SAFETY: the structure is filled in and lives through the call.
             unsafe { SHAppBarMessage(ABM_SETSTATE, &mut data) };
             if !on {
-                wait_for_taskbar();
+                // It slides in, and nothing says when it is there.
+                std::thread::sleep(SLIDE);
             }
             Ok(())
         }
@@ -117,28 +119,6 @@ fn appbar() -> APPBARDATA {
 fn taskbar_state() -> u32 {
     // SAFETY: the structure lives through the call.
     unsafe { SHAppBarMessage(ABM_GETSTATE, &mut appbar()) as u32 }
-}
-
-/// Waits until the taskbar has slid in and stays, which `slot::write_all`
-/// relies on. It may still be on its way out when this is called.
-fn wait_for_taskbar() {
-    let mut steady = 0;
-    for _ in 0..60 {
-        std::thread::sleep(Duration::from_millis(50));
-        steady = if taskbar_is_out() { steady + 1 } else { 0 };
-        if steady == 10 {
-            return;
-        }
-    }
-}
-
-fn taskbar_is_out() -> bool {
-    let mut rect = RECT::default();
-    // SAFETY: the out pointer lives through the call; a missing window gives
-    // an error.
-    let found = unsafe { FindWindowW(w!("Shell_TrayWnd"), None).and_then(|bar| GetWindowRect(bar, &mut rect)) };
-    // SAFETY: plain call.
-    found.is_ok() && rect.bottom <= unsafe { GetSystemMetrics(SM_CYSCREEN) }
 }
 
 fn get_number(action: Action) -> anyhow::Result<i64> {

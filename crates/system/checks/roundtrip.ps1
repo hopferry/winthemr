@@ -104,8 +104,25 @@ Check 'notes' (Invoke-Settings restore) @()
 Start-Sleep 1
 Compare-Snapshot 'after that crash' $before (Get-Snapshot)
 
+Write-Host 'Colours on the screen'
+$shell = Get-ShellColors
+foreach ($look in '{ "windows": { "accent": "#1F8A4C" } }', '{ "windows": { "accent": "#1F8A4C", "darkSystem": true, "accentOnTaskbar": true } }') {
+  [IO.File]::WriteAllText("$little\theme.json", $look)
+  [void](Invoke-Settings apply $little); Start-Sleep 1
+  $now = Get-ShellColors
+  Write-Host "  was $(ConvertTo-Json $shell -Compress), now $(ConvertTo-Json $now -Compress)"
+  if ($look -match 'dark') {
+    Check 'taskbar and Start follow' (($now.Taskbar -ne $shell.Taskbar) -and ($now.Start -ne $shell.Start)) $true
+  } else {
+    Check 'underline follows' ($now.Underline -and $now.Underline -ne $shell.Underline) $true
+  }
+  [void](Invoke-Settings restore); Start-Sleep 1
+  Check 'back on the screen' (Get-ShellColors) $shell
+  Compare-Snapshot 'after colours' $before (Get-Snapshot)
+}
+
 Write-Host 'On and off in a hurry'
-foreach ($round in 1..3) {
+foreach ($round in 1..5) {
   [void](Invoke-Settings apply $theme)
   [void](Invoke-Settings restore)
   Start-Sleep 1

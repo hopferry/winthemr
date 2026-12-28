@@ -476,7 +476,7 @@ fn icons_go_back_with_their_size() {
 }
 
 #[test]
-fn the_taskbar_is_visible_while_colours_change() {
+fn the_taskbar_is_visible_and_quiet_while_colours_change() {
     let hide = Slot::live(Live::TaskbarAutoHide);
     let mode = Slot::reg(PERSONALIZE, "AppsUseLightTheme");
     for (value, order) in [(0, ["hide", "mode"]), (1, ["mode", "hide"])] {

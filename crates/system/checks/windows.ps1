@@ -85,10 +85,36 @@ $areas = [ordered]@{
 }
 
 # What is really on the screen, not what a setting says.
-function Get-PixelBrightness([int]$X, [int]$Y) {
+function Get-PixelColor([int]$X, [int]$Y) {
   $bmp = New-Object Drawing.Bitmap 1, 1
   $g = [Drawing.Graphics]::FromImage($bmp); $g.CopyFromScreen($X, $Y, 0, 0, $bmp.Size); $g.Dispose()
-  $bmp.GetPixel(0, 0).GetBrightness()
+  $bmp.GetPixel(0, 0).Name
+}
+function Get-PixelBrightness([int]$X, [int]$Y) { [Drawing.Color]::FromArgb([Convert]::ToInt32((Get-PixelColor $X $Y), 16)).GetBrightness() }
+
+# The colours Explorer and Start really draw: the taskbar, the line under the
+# active app, and the open Start menu.
+function Get-ShellColors {
+  Add-Type -AssemblyName System.Windows.Forms
+  $form = New-Object Windows.Forms.Form -Property @{ Text = 'Probe'; Width = 200; Height = 120; StartPosition = 'Manual'; Location = '20,300'; TopMost = $true }
+  $form.Show()
+  # A tap on Alt lets this process take the focus.
+  [WtDesktop]::Tap(0x12); $form.Activate()
+  foreach ($i in 1..30) { [Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 50 }
+  $strip = New-Object Drawing.Bitmap 1024, 12
+  $g = [Drawing.Graphics]::FromImage($strip); $g.CopyFromScreen(0, 756, 0, 0, $strip.Size); $g.Dispose()
+  $form.Close()
+  $count = @{}
+  foreach ($y in 0..11) { foreach ($x in 0..1023) {
+    $c = $strip.GetPixel($x, $y)
+    # Gray is not an accent, and C42B1C with its tint means "wants attention".
+    if ($c.GetSaturation() -gt 0.3 -and -not ($c.R -gt 180 -and $c.GetHue() -lt 12)) { $count[$c.Name]++ }
+  } }
+  $line = ($count.GetEnumerator() | Sort-Object Value -Descending | Select-Object -First 1).Name
+  Set-Start $true; Start-Sleep 1
+  $start = Get-PixelColor 700 690
+  Set-Start $false; Start-Sleep 1
+  [ordered]@{ Taskbar = Get-PixelColor 800 766; Underline = "$line"; Start = $start }
 }
 
 function Get-Snapshot {
@@ -114,7 +140,8 @@ function Get-Snapshot {
     Arrow = [WinSettings]::Cursor(32512); Hand = [WinSettings]::Cursor(32649)
     SearchBox = (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Search').SearchboxTaskbarMode
     Colorization = [WinSettings]::Colorization(); Accent = "$($ui.GetColorValue('Accent'))"
-    AccentDark1 = "$($ui.GetColorValue('AccentDark1'))"; UiAnimations = $ui.AnimationsEnabled; Transparency = $ui.AdvancedEffectsEnabled
+    Shades = @('AccentLight3', 'AccentLight2', 'AccentLight1', 'Accent', 'AccentDark1', 'AccentDark2', 'AccentDark3' | ForEach-Object { "$($ui.GetColorValue($_))" })
+    UiAnimations = $ui.AnimationsEnabled; Transparency = $ui.AdvancedEffectsEnabled
     IconPlaces = [WinSettings]::IconPlaces(); IconSize = $desktop.IconSize; IconsHidden = ($desktop.FolderFlags -band 0x1000) -ne 0
     LockScreen = "$([Windows.System.UserProfile.LockScreen]::OriginalImageFile)"
     TaskbarIsLight = (Get-PixelBrightness 800 766) -ge 0.5
@@ -160,6 +187,8 @@ function Test-Everything($Now) {
   # Programs are always told 32 pixels; the real size is checked separately.
   Check 'arrow' $l.Arrow '32px hotspot 3,3'
   Check 'accent for apps' $l.Accent '#FFE0218A'
+  $palette = (Get-Item 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Accent').GetValue('AccentPalette')
+  Check 'all shades for apps' $l.Shades @(0..6 | ForEach-Object { '#FF{0:X2}{1:X2}{2:X2}' -f $palette[$_ * 4], $palette[$_ * 4 + 1], $palette[$_ * 4 + 2] })
   # Windows mixes some gray into it: 0078D4 becomes 006FC4.
   Check 'accent for window frames' $l.Colorization.Substring(2) 'CE1E7F'
   Check 'icon size' $l.IconSize 96

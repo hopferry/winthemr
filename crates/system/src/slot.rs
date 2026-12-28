@@ -153,16 +153,19 @@ pub trait Machine {
 /// Writes values, tells Windows about them and waits for it to catch up.
 /// Returns which ones were accepted, in the same order.
 pub fn write_all(machine: &mut dyn Machine, values: &[(&Slot, Option<&Data>)]) -> Vec<bool> {
-    // A hidden taskbar ignores new colours and keeps showing the old ones. So
-    // it comes out before the colours change, and only hides after that.
+    // Explorer repaints the taskbar's background only when the message about
+    // colours is the first to tell it of new ones, and only while the taskbar
+    // is visible. So the taskbar comes out first, everything else that sends
+    // messages follows, then the colours, and hiding is last.
     let hide = Slot::live(Live::TaskbarAutoHide);
     let step = |slot: &Slot, value: Option<&Data>| match (*slot == hide, value) {
-        (false, _) => 1,
-        (true, Some(v)) if *v == Data::number(1) => 2,
+        (true, Some(v)) if *v == Data::number(1) => 3,
         (true, _) => 0,
+        (false, _) if topic(slot) == Some(Topic::Colors) => 2,
+        (false, _) => 1,
     };
     let mut accepted = vec![false; values.len()];
-    for now in 0..3 {
+    for now in 0..4 {
         let mut topics = BTreeSet::new();
         let mut wrote = false;
         for (i, (slot, value)) in values.iter().enumerate().filter(|(_, (s, v))| step(s, *v) == now) {
