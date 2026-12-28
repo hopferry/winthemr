@@ -20,6 +20,11 @@ pub enum Request {
     EditMode { on: bool },
     Pause { on: bool },
     Stats,
+    /// The person's own volume (0..1) and mute for everything WinThemr plays.
+    /// Leave both out to only ask. Answers with `Response::Sound`.
+    Sound { #[serde(default)] volume: Option<f32>, #[serde(default)] muted: Option<bool> },
+    /// Play a sound once, to hear what it is like.
+    TrySound { asset: String, #[serde(default)] root: String, #[serde(default = "one")] volume: f32 },
     Quit,
 }
 
@@ -32,6 +37,7 @@ pub enum Response {
     /// Things that could not be applied, in plain words. The rest was applied.
     Applied { warnings: Vec<String> },
     Stats(Stats),
+    Sound { volume: f32, muted: bool },
 }
 
 /// Pushed to a connected studio without being asked.

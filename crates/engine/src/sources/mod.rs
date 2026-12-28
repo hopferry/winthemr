@@ -15,19 +15,19 @@ use windows::Win32::System::{SystemInformation::GetLocalTime, Time::{GetDynamicT
 use winthemr_theme::binding::{DateTime, Value};
 use worker::Worker;
 
-/// Sent to the widgets when a worker thread has new values.
+/// Sent to the widgets, or another part, when a worker thread has new values.
 pub struct Changed;
 
 /// The latest values, shared with the worker threads.
 #[derive(Clone)]
-pub struct Board { values: Arc<Mutex<HashMap<String, Value>>>, poster: Arc<Mutex<Poster>> }
+pub struct Board { values: Arc<Mutex<HashMap<String, Value>>>, poster: Arc<Mutex<Poster>>, part: &'static str }
 impl Board {
     pub fn set(&self, source: &str, value: Option<Value>) {
         let mut all = self.values.lock().unwrap();
         match value { Some(v) => { all.insert(source.into(), v); } None => { all.remove(source); } }
     }
     fn get(&self, source: &str) -> Option<Value> { self.values.lock().unwrap().get(source).cloned() }
-    pub fn changed(&self) { self.poster.lock().unwrap().to("widgets", Changed); }
+    pub fn changed(&self) { self.poster.lock().unwrap().to(self.part, Changed); }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -70,8 +70,10 @@ pub struct Sources {
 }
 
 impl Sources {
-    pub fn new(poster: Poster) -> Self {
-        Self { board: Board { values: Default::default(), poster: Arc::new(Mutex::new(poster)) }, due: HashMap::new(), drives: BTreeSet::new(), meters: Default::default(),
+    pub fn new(poster: Poster) -> Self { Self::for_part(poster, "widgets") }
+    /// Values for another part, which then gets the `Changed` messages.
+    pub fn for_part(poster: Poster, part: &'static str) -> Self {
+        Self { board: Board { values: Default::default(), poster: Arc::new(Mutex::new(poster)), part }, due: HashMap::new(), drives: BTreeSet::new(), meters: Default::default(),
             gpu: None, media: None, weather: None, volume: None, ear: None }
     }
 
@@ -93,6 +95,8 @@ impl Sources {
         if places.is_empty() { self.weather = None; }
         else if self.weather.as_ref().map(|w| &w.0) != Some(&names) { let b = board.clone(); self.weather = Some((names, Worker::spawn("weather", |s| weather::watch(s, b, places)))); }
     }
+
+    pub fn is_due(&self, now: Instant) -> bool { self.due.values().any(|at| *at <= now + Duration::from_millis(30)) }
 
     /// Reads everything that is due. Returns when to call again.
     pub fn poll(&mut self, now: Instant) -> Option<Instant> {

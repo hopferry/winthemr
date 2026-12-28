@@ -294,6 +294,7 @@ impl Start {
         // Painted before it shows, so it never flashes empty.
         self.draw(cx);
         cx.gfx.flush();
+        crate::rules::announce("startOpen", None);
         if let Some(o) = &self.open {
             o.window.show();
             take_focus(o.window.hwnd);
@@ -337,6 +338,7 @@ impl Start {
         let Some(open) = &mut self.open else { return };
         if open.closing { return; }
         open.closing = true;
+        crate::rules::announce("startClose", None);
         self.closed_at = if give_back { None } else { Some(Instant::now()) };
         open.shown = Tween::new(open.shown.value(cx.now), 0.0, cx.now, Duration::from_millis(ms), ease_out);
         if give_back { running::focus(open.before); }

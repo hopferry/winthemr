@@ -1,16 +1,16 @@
 //! Widgets on the desktop. Each has its own small window; only layers whose
 //! content changed are drawn again.
 mod charts;
-mod draw;
+pub mod draw;
 mod edit;
-mod icons;
+pub mod icons;
 mod note;
 mod nudge;
 mod path;
 mod pets;
 pub mod place;
-mod script;
-mod values;
+pub mod script;
+pub mod values;
 
 use crate::{render::*, sources::{self, audio, weather::Place, Sources}, trust};
 use anyhow::Result;
@@ -108,6 +108,7 @@ impl WidgetsPart {
     fn note_key(theme: &ThemeCtx, w: &Widget, l: &Layer) -> String { format!("{}/{}/{}", theme.theme.meta.id, w.id, l.id) }
 
     fn activate(&mut self, cx: &mut Cx, index: usize, target: Target) {
+        crate::rules::announce("widgetClick", None);
         match target {
             Target::Act(action) => cx.run(&action),
             Target::Script(layer) => {
@@ -150,11 +151,7 @@ impl WidgetsPart {
                 Wish::Fetch { .. } if item.fetched.is_some_and(|t| t.elapsed() < FETCH_PAUSE) => crate::log!("script of {}: only one fetch every 10 seconds", item.widget.name),
                 Wish::Fetch { url, callback } => {
                     item.fetched = Some(Instant::now());
-                    let (poster, widget) = (cx.poster.clone(), widget.clone());
-                    let _ = std::thread::Builder::new().stack_size(256 << 10).spawn(move || {
-                        let body = sources::http::get(&url).unwrap_or_else(|e| { crate::log!("fetch: {e:#}"); String::new() });
-                        poster.to("widgets", Fetched { widget, callback, body });
-                    });
+                    script::fetch(&cx.poster, "widgets", widget.clone(), url, callback);
                 }
             }
         }
@@ -162,18 +159,10 @@ impl WidgetsPart {
 
     fn load_script(&self, cx: &Cx, w: &Widget, place: Option<Place>) -> Option<Script> {
         let source = w.script.as_ref().filter(|s| !s.trim().is_empty())?;
-        let mut allowed = w.permissions.clone();
-        if !cx.theme.trusted && !allowed.is_empty() {
-            let mut hash = std::hash::DefaultHasher::new();
-            std::hash::Hash::hash(&(source, &allowed), &mut hash);
-            let key = format!("script:{:016x}", std::hash::Hasher::finish(&hash));
-            if !trust::is_allowed(&key) {
-                let wants: Vec<_> = allowed.iter().map(|p| match p.as_str() { "network" => "use the internet", "media" => "control your music", "launch" => "open things", "clipboard" => "copy text to the clipboard", other => other }).collect();
-                trust::ask(&cx.poster, Some("widgets"), key, format!("The widget \"{}\" in the theme \"{}\" wants to {}.\n\nAllow this?", w.name, cx.theme.theme.meta.name, wants.join(", ")));
-                allowed.clear();
-            }
-        }
-        Script::new(w, source, &allowed, self.sources.clone()?, place).inspect_err(|e| crate::log!("script of {}: {e}", w.name)).ok()
+        let allowed = script::granted(cx, "widgets", &format!("The widget \"{}\"", w.name), source, &w.permissions);
+        let mut script = Script::new(&w.name, source, &allowed, w.props.clone(), script::reads(self.sources.clone()?, place), |_| {}).inspect_err(|e| crate::log!("script of {}: {e}", w.name)).ok()?;
+        script.call("start", ());
+        Some(script)
     }
 
     fn update_input(&self, item: &Item) {
@@ -222,7 +211,6 @@ impl WidgetsPart {
     }
 }
 
-struct Fetched { widget: String, callback: String, body: String }
 
 fn around(p: &Painter, item: &Item, draw: impl FnOnce(&Painter)) {
     use windows_numerics::Matrix3x2;
@@ -278,7 +266,7 @@ impl Component for WidgetsPart {
             for (v, h) in values.iter_mut().zip(history) { v.history = h; }
             let used = values.iter().flat_map(|v| v.sources()).map(String::from).chain(w.script.iter().flat_map(|s| script::sources_in(s))).collect();
             let place = values::weather_place(w, &used);
-            let script = if same_script { script.inspect(|s| s.shared.borrow_mut().place = place.clone()) } else { self.load_script(cx, w, place.clone()) };
+            let script = if same_script { script.inspect(|s| if let Some(all) = &self.sources { s.shared.borrow_mut().read = script::reads(all.clone(), place.clone()); }) } else { self.load_script(cx, w, place.clone()) };
             let mut widget = w.clone();
             if let Some(s) = &script { widget.props = s.shared.borrow().props.clone(); }
             let refresh = values.iter().zip(&w.layers).map(|(v, l)| v.refresh(l)).fold(if script.as_ref().is_some_and(|s| s.has("tick")) { Refresh::Second } else { Refresh::Never }, Refresh::max);
@@ -390,9 +378,9 @@ impl Component for WidgetsPart {
             Ok(n) => { if let Some(notes) = &mut self.notes { notes.set(n.key, n.text); } for i in &mut self.items { i.fresh = true; } return; }
             Err(other) => other,
         };
-        let message = match message.downcast::<Fetched>() {
+        let message = match message.downcast::<script::Fetched>() {
             Ok(f) => {
-                if let Some(index) = self.items.iter().position(|i| i.widget.id == f.widget) {
+                if let Some(index) = self.items.iter().position(|i| i.widget.id == f.owner) {
                     if let Some(s) = &mut self.items[index].script { s.call(&f.callback, (f.body,)); }
                     self.after_script(cx, index);
                 }
@@ -497,7 +485,7 @@ fn until(step: u64) -> Duration {
 }
 
 /// Month and day names in the user's Windows language.
-fn system_names() -> Names {
+pub fn system_names() -> Names {
     use windows::{core::PCWSTR, Win32::Globalization::*};
     let get = |kind: u32| {
         let mut text = [0u16; 80];
@@ -510,7 +498,7 @@ fn system_names() -> Names {
         am_pm: [get(LOCALE_S1159), get(LOCALE_S2359)] }
 }
 
-fn copy_text(cx: &Cx, text: &str) {
+pub fn copy_text(cx: &Cx, text: &str) {
     use windows::Win32::{Foundation::HANDLE, System::{DataExchange::*, Memory::*, Ole::CF_UNICODETEXT}};
     let wide: Vec<u16> = text.encode_utf16().chain([0]).collect();
     unsafe {

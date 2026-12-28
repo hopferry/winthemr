@@ -163,6 +163,7 @@ impl Component for Dock {
                 if self.drag.is_some() { self.finish_drag(cx); return; }
                 self.pointer_at(cx, x, y);
                 if let Some(i) = self.hovered().filter(|i| press.is_some_and(|p| p.0 == *i)) {
+                    crate::rules::announce("dockClick", None);
                     match button {
                         Button::Left if unsafe { GetKeyState(VK_SHIFT.0 as i32) } >= 0 => self.activate(cx, i),
                         Button::Right => self.show_menu(cx, i),

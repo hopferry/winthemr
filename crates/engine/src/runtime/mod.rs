@@ -143,6 +143,11 @@ impl Runtime {
             Request::EditMode { on } => { host.cx.send(Command::EditMode(on)); answer.send(Response::Ok); }
             Request::Pause { on } => { host.cx.send(Command::Pause(on)); answer.send(Response::Ok); }
             Request::Stats => answer.send(Response::Stats(self.stats(host))),
+            Request::Sound { volume, muted } => {
+                let now = if volume.is_none() && muted.is_none() { crate::rules::person() } else { crate::rules::set_person(|p| { p.volume = volume.unwrap_or(p.volume); p.muted = muted.unwrap_or(p.muted); }) };
+                answer.send(Response::Sound { volume: now.volume, muted: now.muted });
+            }
+            Request::TrySound { asset, root, volume } => { crate::rules::try_sound(root.into(), &asset, volume); answer.send(Response::Ok); }
             Request::Quit => { answer.send(Response::Ok); host.quit(); }
         }
     }
@@ -201,9 +206,10 @@ impl Controller for Runtime {
         };
         if let Some(a) = message.downcast_ref::<trust::Answer>() { return actions::allowed(a); }
         if let Some(crate::apps::menu::Picked(Some(choice))) = message.downcast_ref::<crate::apps::menu::Picked<Choice>>() {
+            if let Choice::Mute(on) = choice { crate::rules::set_person(|p| p.muted = *on); return; }
             host.cx.send(match choice {
                 Choice::Studio => Command::OpenStudio, Choice::Pause(on) => Command::Pause(*on), Choice::NextTheme => Command::NextTheme,
-                Choice::Edit(on) => Command::EditMode(*on), Choice::Restore => Command::RestoreWindows, Choice::Quit => Command::Quit,
+                Choice::Edit(on) => Command::EditMode(*on), Choice::Restore => Command::RestoreWindows, Choice::Quit => Command::Quit, Choice::Mute(_) => return,
             });
         }
     }
@@ -218,7 +224,7 @@ impl Controller for Runtime {
             SystemEvent::ExplorerRestarted => { self.tray.add(); self.looked = None; }
             SystemEvent::Hotkey(PANIC_KEY) => { self.restore(host, None); self.tray.say("Back to normal", "Everything WinThemr changed has been undone."); }
             SystemEvent::Tray { message, x, y } => match *message {
-                WM_CONTEXTMENU => self.tray.menu(&host.cx.poster, (*x, *y), power.user_paused, host.cx.edit_mode),
+                WM_CONTEXTMENU => self.tray.menu(&host.cx.poster, (*x, *y), power.user_paused, host.cx.edit_mode, crate::rules::person().muted),
                 // NIN_SELECT: a click, or Enter on the focused icon.
                 WM_USER => open_studio(),
                 _ => {}

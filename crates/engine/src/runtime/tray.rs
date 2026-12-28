@@ -7,7 +7,7 @@ const ID: u32 = 1;
 pub struct Tray { owner: HWND, icon: HICON }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub enum Choice { Studio, Pause(bool), NextTheme, Edit(bool), Restore, Quit }
+pub enum Choice { Studio, Pause(bool), NextTheme, Edit(bool), Mute(bool), Restore, Quit }
 
 impl Tray {
     pub fn new(owner: HWND) -> Self {
@@ -38,13 +38,14 @@ impl Tray {
     }
 
     /// The menu answers with `Picked<Choice>`.
-    pub fn menu(&self, poster: &Poster, at: (i32, i32), paused: bool, editing: bool) {
+    pub fn menu(&self, poster: &Poster, at: (i32, i32), paused: bool, editing: bool, muted: bool) {
         use crate::apps::menu::{show, Row};
         show(poster, RUNTIME, at, true, vec![
             Row::item("Open WinThemr", Choice::Studio),
             Row::Line,
             Row::item("Next theme", Choice::NextTheme),
             Row::item(if editing { "Finish arranging" } else { "Arrange widgets" }, Choice::Edit(!editing)),
+            Row::item(if muted { "Turn sounds on" } else { "Turn sounds off" }, Choice::Mute(!muted)),
             Row::item(if paused { "Resume animations" } else { "Pause animations" }, Choice::Pause(!paused)),
             Row::Line,
             Row::item("Back to normal Windows", Choice::Restore),

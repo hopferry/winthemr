@@ -29,7 +29,9 @@ pub fn watch(signals: Signals, board: Board) {
     let (send, orders) = mpsc::channel();
     *desk().lock().unwrap() = Some((send, signals.wake.clone()));
     if let Err(e) = run(&signals, &board, &orders) { crate::log!("media: {}", e.message()); }
-    *desk().lock().unwrap() = None;
+    // Another watcher may have taken over the desk in the meantime.
+    let mut desk = desk().lock().unwrap();
+    if desk.as_ref().is_some_and(|(_, wake)| Arc::ptr_eq(wake, &signals.wake)) { *desk = None; }
 }
 
 fn run(signals: &Signals, board: &Board, orders: &mpsc::Receiver<Order>) -> windows::core::Result<()> {

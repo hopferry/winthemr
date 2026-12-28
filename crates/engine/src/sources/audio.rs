@@ -3,7 +3,7 @@
 //! wake it while nothing is playing.
 use super::worker::{Signals, Worker};
 use crate::render::Poster;
-use std::{sync::{Mutex, OnceLock, Weak, Arc}, time::{Duration, Instant}};
+use std::{sync::{atomic::{AtomicBool, Ordering}, Mutex, OnceLock, Weak, Arc}, time::{Duration, Instant}};
 use windows::Win32::{Media::Audio::*, System::Com::{CoCreateInstance, CoTaskMemFree, CLSCTX_ALL}};
 
 pub const BANDS: usize = 64;
@@ -17,6 +17,10 @@ static POSTER: OnceLock<Mutex<Poster>> = OnceLock::new();
 
 /// Sent to the widgets when silence ends.
 pub struct SoundStarted;
+/// Sent to the rules on a beat, while `tell_beats` is on.
+pub struct Beat;
+static BEATS: AtomicBool = AtomicBool::new(false);
+pub fn tell_beats(on: bool) { BEATS.store(on, Ordering::Relaxed); }
 
 pub fn init(poster: Poster) { let _ = POSTER.set(Mutex::new(poster)); }
 
@@ -70,6 +74,7 @@ fn capture(signals: &Signals) -> windows::core::Result<()> {
         let capture: IAudioCaptureClient = client.GetService()?;
         client.Start()?;
         let mut spectrum = Spectrum::new(rate);
+        let mut drum = Drum::default();
         let (mut last_sound, mut checked) = (None::<Instant>, Instant::now());
         loop {
             // The time limit is only there to notice a new default device.
@@ -86,6 +91,7 @@ fn capture(signals: &Signals) -> windows::core::Result<()> {
             }
             if let Some((bands, loudness)) = spectrum.take() {
                 let now = Instant::now();
+                if BEATS.load(Ordering::Relaxed) && drum.hit(&bands, now) { if let Some(p) = POSTER.get() { p.lock().unwrap().to("rules", Beat); } }
                 if loudness > 0.004 {
                     *HEARD.lock().unwrap() = Heard { bands, loudness, at: Some(now) };
                     if last_sound.is_none_or(|t| now - t > Duration::from_millis(500)) {
@@ -102,6 +108,21 @@ fn capture(signals: &Signals) -> windows::core::Result<()> {
                 if !same { return Err(windows::core::Error::new(AUDCLNT_E_DEVICE_INVALIDATED, "the sound device changed")); }
             }
         }
+    }
+}
+
+/// Notices when the low notes jump up: drums and basses.
+#[derive(Default)]
+struct Drum { level: f32, usual: f32, last: Option<Instant> }
+impl Drum {
+    fn hit(&mut self, bands: &[f32; BANDS], now: Instant) -> bool {
+        let level = bands[..12].iter().sum::<f32>() / 12.0;
+        let rise = level - std::mem::replace(&mut self.level, level);
+        self.usual += (rise.max(0.0) - self.usual) * 0.05;
+        // Faster than 240 a minute is not a beat but a roll.
+        let hit = rise > 0.05 && rise > self.usual * 2.5 && self.last.is_none_or(|t| now - t > Duration::from_millis(250));
+        if hit { self.last = Some(now); }
+        hit
     }
 }
 
@@ -178,6 +199,14 @@ mod tests {
         // 1 kHz sits at ln(1000/40)/ln(350) = 55 % of the range.
         assert!((loudest as f32 / BANDS as f32 - 0.55).abs() < 0.05, "band {loudest}");
         assert!(loudness > 0.3);
+    }
+    #[test]
+    fn a_drum_is_a_beat_and_a_steady_tone_is_not() {
+        let start = Instant::now();
+        let mut hits = |level: &dyn Fn(usize) -> f32| { let mut d = Drum::default(); (0..200).filter(|i| d.hit(&[level(*i); BANDS], start + Duration::from_millis(*i as u64 * 20))).count() };
+        // Every half second for four seconds, falling in between.
+        assert_eq!(hits(&|i| 0.8 - (i % 25) as f32 * 0.03), 8);
+        assert!(hits(&|_| 0.7) <= 1);
     }
     #[test]
     fn silence_stays_silent() {

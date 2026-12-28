@@ -22,6 +22,9 @@ pub enum SystemEvent {
     PowerChanged,
     DisplayOff(bool),
     Locked(bool),
+    /// The PC is about to sleep; there are about two seconds.
+    Sleeping,
+    Awake,
     /// Another window has focus, or one was moved, minimised or restored.
     ForegroundChanged,
     /// Accent colour or light/dark mode changed in Windows.
@@ -98,6 +101,8 @@ extern "system" fn proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT
                         else { push(SystemEvent::PowerChanged); }
                     }
                     PBT_APMPOWERSTATUSCHANGE => push(SystemEvent::PowerChanged),
+                    PBT_APMSUSPEND => push(SystemEvent::Sleeping),
+                    PBT_APMRESUMEAUTOMATIC => push(SystemEvent::Awake),
                     _ => {}
                 }
                 return LRESULT(1);

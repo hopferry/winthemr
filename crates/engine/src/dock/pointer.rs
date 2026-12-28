@@ -35,6 +35,7 @@ impl Dock {
         if inside { self.enter(cx); } else { self.leave(cx); }
         let hovered = self.hovered();
         if hovered != self.label.as_ref().map(|l| l.0) {
+            if hovered.is_some() { crate::rules::announce("dockHover", None); }
             let shown = self.label.as_ref().map_or(0.0, |l| l.1.value(cx.now));
             let length = if self.calm { 0 } else { 140 };
             self.label = hovered.map(|i| (i, Tween::new(shown, 1.0, cx.now, Duration::from_millis(length), ease_out)));
