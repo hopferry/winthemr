@@ -6,7 +6,7 @@
 
 ### Make Windows yours.
 
-Moving wallpapers, living widgets, a taskbar with taste, docks, Start menus, cursors, sounds.<br>
+Living wallpapers you can play with, painted icons, widgets, taskbar, Start, docks, cursors, sounds and music.<br>
 One app, one click to apply, one file to share, one click to go back.
 
 [![App](https://github.com/hopferry/winthemr/actions/workflows/app.yml/badge.svg)](https://github.com/hopferry/winthemr/actions/workflows/app.yml)
@@ -22,9 +22,10 @@ One app, one click to apply, one file to share, one click to go back.
 
 | | |
 | --- | --- |
-| ![Night Drive: a neon sun over a pink grid, a glowing clock and an outlined taskbar](docs/media/desktop-night-drive.png) | ![Dunes: soft desert hills, a large serif clock and a taskbar split into cream pills](docs/media/desktop-dunes.png) |
+| ![Pocket Harbour by day: a pixel-art quay, with the ginger cat hanging from the pointer](docs/media/desktop-pocket-harbour.jpg) | ![Pocket Harbour at night: lit windows, a lamp and the cat sitting under it](docs/media/desktop-pocket-harbour-night.jpg) |
+| ![Toy Shelf: a robot balancing a ball that was just put on its head](docs/media/desktop-toy-shelf.jpg) | ![Grand Hotel: a 1930s lobby where the lift doors have just opened](docs/media/desktop-grand-hotel.jpg) |
 
-<div align="center"><sub>Real screenshots from an automated test PC. That is the actual Windows taskbar.</sub></div>
+<div align="center"><sub>Real screenshots from an automated test PC, with the actual Windows taskbar. Yes, you can pick up the cat.</sub></div>
 
 ## Pick a world
 
@@ -40,11 +41,29 @@ Thirteen complete looks come built in. Each has its own world, icons, colours an
 
 Can't decide? **Surprise me** mixes a new one. Lock the parts you love and roll again.
 
+## Make your own living wallpaper
+
+A living wallpaper is a stage. You put pictures on it, say how they behave, and add reactions in plain words. No code needed.
+
+> **When** the duck is clicked, **if** it is after 22:00, **do** play a sleepy quack and show "zzz".
+
+- **Move.** Wander, follow the pointer, run away from it, drift, follow a path. Pick things up, throw them, stack them.
+- **React.** To clicks, drops, the time of day, the weather, the charger, music, apps that open, and more.
+- **Go further.** Pages with transitions make a whole home screen: Grand Hotel is one, and it has no script. Add a small script if you want more.
+- **Or keep it calm.** Animated without interaction, or perfectly still.
+
+Read the [scene guide](docs/SCENES.md).
+
+## Sounds and music
+
+About 200 sounds and 14 pieces of music come built in: wood, paper, glass and typewriter clicks, gulls, cats and crickets, rain and harbour. Switch on a ready-made set such as an hour chime, or make your own rules with your own files. Music can wait for the evening, and it steps aside when something else plays. See [Sounds](docs/SOUNDS.md).
+
 ## What you can change
 
-- **Wallpapers.** Pictures, videos, live shaders, particles, gradients and slideshows, on each monitor. Many react to your pointer or your music.
-- **Widgets.** Clocks, weather, music, system meters, notes, calendars, launchers, visualisers and small animals. Every widget is made of layers you can open up and redraw.
-- **Taskbar.** Floating, split into islands, glass, outlined, tiny or gone.
+- **Wallpapers.** Living scenes, pictures, videos, live shaders, particles, gradients and slideshows, on each monitor.
+- **Widgets.** Clocks, weather, music, a battery made of matches, notes, calendars, launchers and a small cat. Every widget is made of layers you can open up and redraw.
+- **Icons.** Painted icon packs for the desktop, taskbar and dock, or your own pictures for any app.
+- **Taskbar.** Keep the normal one with a tint and painted icons, or make it floating, split into islands, glass, outlined, tiny or gone.
 - **Start menu.** Restyle the Windows one, or swap it for a grid, list, launchpad, tiles, spotlight or radial menu.
 - **Dock.** Any edge, with magnification, labels, pins and running apps.
 - **Mouse.** 16 recolourable cursor sets, a cursor maker, sizes, trails and click effects.
@@ -60,7 +79,7 @@ Can't decide? **Surprise me** mixes a new one. Lock the parts you love and roll 
 
 ## Share your desktop as one file
 
-Export your whole look as a single `.winthemr` file and send it to anyone. They double-click it, see what it changes, and choose whether to apply it.
+Export your whole look, with its pictures, icons, fonts, sounds and music, as a single `.winthemr` file and send it to anyone. They double-click it, see what it changes, and choose whether to apply it.
 
 A theme is data, not a program. It can't contain apps, files are checked before they are opened, and widget scripts run in a sandbox and must ask before they use the internet or open anything. Want to make one by hand? Read [Making themes](docs/THEMES.md).
 
