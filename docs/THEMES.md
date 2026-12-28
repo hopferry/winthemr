@@ -26,10 +26,25 @@ Put files in `assets/` and name them as `assets/picture.jpg`. Built-in things ne
 | `builtin:shader/aurora` | A shader from `content/shaders` |
 | `builtin:image/dunes` | A picture from `content/images` |
 | `builtin:icon/files` | A launcher icon. Add `-light` or `-dark` for one without a tile |
+| `builtin:iconpack/<id>/<role>` | One picture of an icon pack |
 | `builtin:sound/glass/notify` | One sound from a pack |
 | `builtin:preview/theme/dunes` | A small gallery picture |
 
 A `.winthemr` file is a zip of the folder. The rules it must follow are in [ARCHITECTURE.md](ARCHITECTURE.md#a-winthemr-file).
+
+## Icon packs
+`icons.pack` gives apps new pictures on the taskbar, in our dock and Start, in shortcut widgets and on the desktop. Each place can be switched off.
+
+```json
+"icons": { "pack": { "builtin": "builtin:iconpack/<id>", "files": { "browser": "assets/web.png", "spotify.exe": "assets/record.png" } } }
+```
+
+- A key in `files` is a role from [ART.md](ART.md#taskbar-and-icons) or a program. Pictures are square, transparent PNG files of 256 pixels.
+- A program wins over its role, and `files` win over the built-in pack. Which app has which role is listed in [`iconpack.rs`](../crates/theme/src/iconpack.rs); missing ones are welcome.
+- Apps the pack does not know keep their own icon. With `"keepUnknown": false` they get `other`.
+- On the desktop this covers shortcuts, folders, This PC and the Recycle Bin. Shortcuts that belong to everybody on the PC need an administrator, so they stay as they are. Everything goes back exactly.
+
+To open the browser somebody has chosen in Windows, use `{"type": "open", "target": "browser:"}`.
 
 ## Placing widgets
 A widget holds on to an `anchor` (a corner, an edge or the centre). `x` and `y` are added to that place, so on the right and at the bottom they are usually negative. Try your theme at 1366 x 768 as well as 1920 x 1080, and leave the bottom 60 or so pixels to the taskbar.
