@@ -288,7 +288,7 @@ mod tests {
     #[test]
     fn ids_cannot_leave_the_library() {
         let (_t, s) = started("ids");
-        for bad in ["", "..", "a/b", "a\\b", "C:", "con", "com1", "Upper", "a.b", &"x".repeat(65)] { assert!(s.root(bad).is_err() || bad.is_empty(), "{bad}"); assert!(s.duplicate("quiet", &theme(bad)).is_err(), "{bad}"); }
+        for bad in ["", "..", "a/b", "a\\b", "C:", "con", "com1", "Upper", "a.b", &"x".repeat(65)] { assert!(s.root(bad).is_err() || bad.is_empty(), "{bad}"); assert!(s.duplicate("linen", &theme(bad)).is_err(), "{bad}"); }
         assert!(s.root("incoming-../x").is_err());
         assert!(s.asset("-", "../state.json").is_err() && s.asset("-", "builtin:shader/aurora").is_ok());
     }
@@ -297,7 +297,7 @@ mod tests {
     fn edits_keep_earlier_files_until_the_next_start() {
         let (_t, s) = started("assets");
         let mut t = theme("mine");
-        s.duplicate("quiet", &t).unwrap();
+        s.duplicate("linen", &t).unwrap();
         let one = s.add_asset("mine", "My Shader.HLSL", b"one").unwrap();
         let two = s.add_asset("mine", one.strip_prefix("assets/").unwrap(), b"two").unwrap();
         assert!(one.starts_with("assets/my-shader-") && two.starts_with("assets/my-shader-") && one != two && one.len() == two.len(), "{one} {two}");
@@ -313,7 +313,7 @@ mod tests {
     fn only_themes_made_here_are_trusted() {
         let (t, s) = started("trust");
         let marked = |id: &str| s.library().join(id).join(MINE).is_file();
-        s.duplicate("quiet", &theme("my-quiet")).unwrap();
+        s.duplicate("linen", &theme("my-quiet")).unwrap();
         assert!(marked("my-quiet"));
         let file = t.0.join("x.winthemr");
         let mut shared = s.list().remove(0); shared.meta.id = "from-a-friend".into();
@@ -361,7 +361,7 @@ mod tests {
     #[test]
     fn a_broken_theme_does_not_hide_the_others() {
         let (_t, s) = started("broken");
-        s.duplicate("quiet", &theme("good")).unwrap();
+        s.duplicate("linen", &theme("good")).unwrap();
         fs::create_dir_all(s.library().join("bad")).unwrap();
         fs::write(s.library().join("bad/theme.json"), "{").unwrap();
         assert_eq!(s.list().len(), 1);
@@ -380,7 +380,7 @@ mod tests {
         use winthemr_theme::{model::{IconPack, Wallpaper, WallpaperSlot}, scene::Scene};
         let (t, s) = started("whole");
         let mut mine = theme("mine");
-        s.duplicate("quiet", &mine).unwrap();
+        s.duplicate("linen", &mine).unwrap();
         let font = builtin::fonts().find(|(n, _)| n.contains("Federo")).unwrap().1;
         let from = t.0.join("My Files");
         fs::create_dir_all(&from).unwrap();

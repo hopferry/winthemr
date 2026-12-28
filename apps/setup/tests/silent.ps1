@@ -142,7 +142,7 @@ Check 'working data is gone' (-not (Test-Path "$data\hook") -and -not (Test-Path
 Test-NothingLeft
 
 Part 'Settings that can not be put back'
-Check 'install' ((Invoke-Exe $v2 '--silent --theme night-drive') -eq 0)
+Check 'install' ((Invoke-Exe $v2 '--silent --theme grand-hotel') -eq 0)
 [void](New-Item -ItemType Directory -Force "$data\applied")
 Copy-Item "$data\restore" "$env:RUNNER_TEMP\restore" -Recurse
 Remove-Item "$data\restore\journal.json"; Set-Content "$data\restore\original.json" 'damaged'

@@ -64,17 +64,17 @@ Write-Host 'Install through the window'
 $p = Start-Process $setup '--test-port 9222' -PassThru; $null = $p.Handle
 Invoke-Page click "Let's go"
 Invoke-Page click 'Keep my desktop'
-Invoke-Page click 'Night Drive'
+Invoke-Page click 'Grand Hotel'
 Invoke-Page click 'Desktop shortcut'
 Start-Sleep 1; Save-Window 'real-choice'
-Invoke-Page click 'Install with Night Drive'
+Invoke-Page click 'Install with Grand Hotel'
 Invoke-Page see "You're all set."
 Start-Sleep 2; Save-Window 'real-done'
 Invoke-Page click 'Start with Windows'
 Invoke-Page click 'Close'
 if (-not $p.WaitForExit(15000) -or $p.ExitCode) { throw "Setup ended with $($p.ExitCode)" }
 if (-not (Test-Path "$dir\WinThemr.exe") -or -not (Test-Path "$([Environment]::GetFolderPath('Desktop'))\WinThemr.lnk")) { throw 'Nothing was installed' }
-if ((Get-Content $env:WT_DUMMY_LOG) -notcontains 'winthemr-engine: apply night-drive') { throw 'The look was not applied' }
+if ((Get-Content $env:WT_DUMMY_LOG) -notcontains 'winthemr-engine: apply grand-hotel') { throw 'The look was not applied' }
 
 if (-not (Get-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Run).WinThemr) { throw 'The autostart switch did nothing' }
 

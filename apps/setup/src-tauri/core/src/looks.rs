@@ -4,7 +4,7 @@ use std::time::Duration;
 use winthemr_theme::{builtin, ipc::{Request, Response}, Theme};
 
 /// Very different from each other on purpose. `samples.ts` lists them too.
-const FAVOURITES: [&str; 5] = ["northern-lights", "paper-hills", "night-drive", "bubblegum", "late-shift"];
+const FAVOURITES: [&str; 5] = ["pocket-harbour", "northern-lights", "grand-hotel", "slow-train", "linen"];
 
 pub fn choices() -> Vec<&'static Theme> { FAVOURITES.iter().filter_map(|id| find(id)).collect() }
 

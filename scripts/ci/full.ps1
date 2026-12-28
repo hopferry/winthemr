@@ -4,7 +4,7 @@
   looks, open the studio, uninstall, and check that Windows is as it was.
   It changes the PC it runs on, so it is only for CI.
 #>
-param([Parameter(Mandatory)][string]$Setup, [string]$Out = 'full-out', [string[]]$Looks = @('dunes', 'night-drive', 'paper-hills'))
+param([Parameter(Mandatory)][string]$Setup, [string]$Out = 'full-out', [string[]]$Looks = @('linen', 'northern-lights', 'grand-hotel'))
 $ErrorActionPreference = 'Stop'
 . $PSScriptRoot/desktop.ps1
 $Setup = (Resolve-Path $Setup).Path

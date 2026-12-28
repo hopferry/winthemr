@@ -50,7 +50,7 @@ export const open = (target) => ({ type: 'open', target });
 export const system = (command) => ({ type: 'system', command });
 export const moving = (kind, seconds, amount = 0, when = 'always') => ({ animation: { kind, seconds, amount, when } });
 
-/** Apps every Windows 11 PC has. The icon is one of content/icons. */
+/** Apps every Windows 11 PC has. The icon is a role of an icon pack; the theme's pack draws it. */
 const APPS = {
   files: ['Files', 'explorer.exe', 'files'], browser: ['Browser', 'browser:', 'browser'], mail: ['Mail', 'mailto:', 'mail'], calendar: ['Calendar', 'outlookcal:', 'calendar'],
   notes: ['Notepad', 'notepad.exe', 'notes'], photos: ['Photos', 'ms-photos:', 'photos'], music: ['Music', 'shell:My Music', 'music'], video: ['Videos', 'shell:My Video', 'video'],
@@ -58,8 +58,7 @@ const APPS = {
   weather: ['Weather', 'bingweather:', 'weather'], downloads: ['Downloads', 'shell:Downloads', 'downloads'], documents: ['Documents', 'shell:Personal', 'documents'], paint: ['Paint', 'mspaint.exe', 'paint'],
   camera: ['Camera', 'microsoft.windows.camera:', 'camera'], store: ['Store', 'ms-windows-store:', 'store'], trash: ['Recycle Bin', 'shell:RecycleBinFolder', 'trash'],
 };
-/** `look` is '', '-light' or '-dark'. */
-export const apps = (names, look = '') => names.split(' ').map((n) => ({ name: APPS[n][0], icon: `builtin:icon/${APPS[n][2]}${look}`, action: open(APPS[n][1]) }));
+export const apps = (names) => names.split(' ').map((n) => ({ name: APPS[n][0], icon: `builtin:icon/${APPS[n][2]}`, action: open(APPS[n][1]) }));
 
 export const widget = (id, name, size, layers, more = {}) => ({ id, name, width: size[0], height: size[1], ...more, layers });
 

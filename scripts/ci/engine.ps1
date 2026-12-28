@@ -59,7 +59,7 @@ function Test-Desktop {
   Engine run | Out-Null
   Check 'a second start does nothing' (@(Get-Process winthemr-engine).Count -eq 1)
 
-  foreach ($id in 'northern-lights', 'mission-control', 'pixel-parlor', 'abyss', 'paper-hills') {
+  foreach ($id in 'northern-lights', 'grand-hotel', 'pocket-harbour', 'rooftop-rain', 'linen') {
     Engine apply "builtin:$id" | Out-Null
     Start-Sleep 4
     $shot = Shot "02-$id"

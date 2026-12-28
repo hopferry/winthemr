@@ -7,7 +7,7 @@ pub enum Asset {
     /// A real file that is inside the theme folder.
     File(PathBuf),
     /// Compiled into the program. `name` has the real extension, such as
-    /// `images/dunes.jpg`.
+    /// `images/lake.jpg`.
     Builtin { name: &'static str, bytes: &'static [u8] },
 }
 

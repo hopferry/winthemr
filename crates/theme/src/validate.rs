@@ -282,7 +282,7 @@ impl Checker<'_> {
                 self.range(at, *radius, 0.0, 4096.0);
             }
             Content::Image { asset, radius, tint, .. } => {
-                // A picture may be live, such as `{media.art|builtin:image/dunes}`.
+                // A picture may be live, such as `{media.art|builtin:image/linen/wallpaper}`.
                 if asset.contains('{') { self.binding(at, asset, &w.props); } else { self.asset(at, asset, IMAGES); }
                 self.range(at, *radius, 0.0, 4096.0);
                 self.maybe_color(at, tint);

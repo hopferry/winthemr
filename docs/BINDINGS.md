@@ -72,7 +72,7 @@ The engine answers these through `Lookup::get`. Return `None` when a value is no
 | `media.present`, `media.playing` | Yes or no | |
 | `media.position`, `media.length` | Duration | |
 | `media.percent` | Number | |
-| `media.art` | Text | Path of a local picture, for an image layer: `{media.art\|builtin:image/vinyl}` |
+| `media.art` | Text | Path of a local picture, for an image layer: `{media.art\|builtin:image/widget/sleeve}` |
 | `weather.temp`, `weather.feels`, `weather.high`, `weather.low` | Number | In the user's unit |
 | `weather.humidity`, `weather.rain` | Number | Percent |
 | `weather.wind` | Number | In the user's unit |

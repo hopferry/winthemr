@@ -24,11 +24,11 @@ Put files in `assets/` and name them as `assets/picture.jpg`. Built-in things ne
 | Reference | What |
 | --- | --- |
 | `builtin:shader/aurora` | A shader from `content/shaders` |
-| `builtin:image/dunes` | A picture from `content/images` |
-| `builtin:icon/files` | A launcher icon. Add `-light` or `-dark` for one without a tile |
+| `builtin:image/linen/wallpaper` | A picture from `content/images` |
+| `builtin:icon/files` | The picture of a role from the theme's icon pack, or a plain one without a pack |
 | `builtin:iconpack/<id>/<role>` | One picture of an icon pack |
 | `builtin:sound/glass/notify` | One sound from a pack |
-| `builtin:preview/theme/dunes` | A small gallery picture |
+| `builtin:preview/theme/linen` | A small gallery picture |
 
 A `.winthemr` file is a zip of the folder. The rules it must follow are in [ARCHITECTURE.md](ARCHITECTURE.md#a-winthemr-file).
 
@@ -78,15 +78,14 @@ All are under the SIL Open Font License, unchanged from [google/fonts](https://g
 Everything in `content/` is written by small scripts, so shared parts stay the same everywhere:
 
 ```
-node content/tools/themes.mjs       themes
 node content/tools/worlds.mjs       themes made of one painted world, and their wallpapers
+node content/tools/living.mjs       themes whose world is a living scene, and their wallpapers
 node content/tools/widgets.mjs      widgets
 node content/tools/wallpapers.mjs   wallpapers
 node content/tools/docks.mjs        docks, taskbars and Start menus
 node content/tools/cursors.mjs      cursor sets
-node content/tools/icons.mjs        launcher icons
 content/tools/sounds                sounds, sound packs and music (see SOUNDS.md)
-node content/tools/images.mjs       pictures (needs Chrome)
+art/tools, art/build.sh             painted pictures and icon packs (see ART.md)
 node content/tools/previews.mjs     lock screens and gallery pictures (needs Chrome)
 ```
 

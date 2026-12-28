@@ -129,15 +129,22 @@ pub fn fonts() -> impl Iterator<Item = (&'static str, &'static [u8])> {
     files("fonts").filter(|(name, _)| name.ends_with(".ttf") || name.ends_with(".otf"))
 }
 
+/// The pack that lends its pictures to a dock or Start menu of a theme without one.
+const PLAIN: &str = "linen";
+
 /// Looks up `<kind>/<id>`: shader, image, icon, iconpack, sound,
-/// music, or preview.
+/// music, or preview. `icon/<role>` is a picture of the plain pack; themes from
+/// before the packs also say `-light`, `-dark` and roles that have no picture now.
 /// `preview/theme/<id>` and `preview/wallpaper/<id>` are pictures for galleries.
 pub(crate) fn asset(reference: &str) -> Option<Asset> {
     let (kind, id) = reference.split_once('/')?;
+    if kind == "icon" {
+        let role = id.trim_end_matches("-light").trim_end_matches("-dark");
+        return [role, "other"].iter().find_map(|r| asset(&format!("iconpack/{PLAIN}/{r}")));
+    }
     let (folder, extensions): (_, &[&str]) = match kind {
         "shader" => ("shaders", &["hlsl"]),
         "image" => ("images", &["jpg", "png"]),
-        "icon" => ("icons", &["svg"]),
         "iconpack" => ("iconpacks", &["png"]),
         "font" => ("fonts", &["ttf", "otf"]),
         "sound" => ("sounds", &["ogg", "wav"]),
@@ -154,7 +161,8 @@ pub(crate) fn asset(reference: &str) -> Option<Asset> {
 /// Ids of one asset kind, for pickers: `image`, `icon`, `sound` (`<set>/<name>`),
 /// `music` and so on.
 pub fn asset_ids(kind: &str) -> Vec<&'static str> {
-    let (folder, sets) = match kind { "shader" => ("shaders", false), "image" => ("images", false), "icon" => ("icons", false), "sound" => ("sounds", true), "music" => ("music", false), _ => return vec![] };
+    if kind == "icon" { return icon_packs().iter().find(|(id, _)| *id == PLAIN).map_or(vec![], |(_, roles)| roles.clone()); }
+    let (folder, sets) = match kind { "shader" => ("shaders", false), "image" => ("images", false), "sound" => ("sounds", true), "music" => ("music", false), _ => return vec![] };
     files(folder).filter_map(|(name, _)| {
         let (id, extension) = name.strip_prefix(folder)?.strip_prefix('/')?.rsplit_once('.')?;
         (id.contains('/') == sets && !["json", "txt"].contains(&extension)).then_some(id)

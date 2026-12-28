@@ -28,14 +28,15 @@ One app, one click to apply, one file to share, one click to go back.
 
 ## Pick a world
 
-Fourteen complete looks come built in. Each has its own wallpaper, widgets, colours and character.
+Thirteen complete looks come built in. Each has its own world, icons, colours and character. Some are alive: pick up the cat, wind up the mouse, ring for the lift.
 
 | | | |
 | --- | --- | --- |
-| ![Northern Lights](content/images/preview/theme/northern-lights.jpg)<br>**Northern Lights**<br>Thin type and clear glass under a moving sky. | ![Late Shift](content/images/preview/theme/late-shift.jpg)<br>**Late Shift**<br>Rain on the window, a record on, nowhere to be. | ![Paper Hills](content/images/preview/theme/paper-hills.jpg)<br>**Paper Hills**<br>Cut paper, warm light and a dock in reach. |
-| ![Bubblegum](content/images/preview/theme/bubblegum.jpg)<br>**Bubblegum**<br>Plump clouds, soft corners and a cat with no job. | ![Pixel Parlor](content/images/preview/theme/pixel-parlor.jpg)<br>**Pixel Parlor**<br>Level 1. You have mail and three lives. | ![Mission Control](content/images/preview/theme/mission-control.jpg)<br>**Mission Control**<br>All systems nominal. Snacks on deck two. |
-| ![Abyss](content/images/preview/theme/abyss.jpg)<br>**Abyss**<br>Round, slow and lit from above. | ![Form & Colour](content/images/preview/theme/form-and-colour.jpg)<br>**Form & Colour**<br>Circles, squares and a very firm grid. | ![Midnight Library](content/images/preview/theme/midnight-library.jpg)<br>**Midnight Library**<br>Dark ink, gold lines and somewhere to write. |
-| ![Garden After Dark](content/images/preview/theme/garden-after-dark.jpg)<br>**Garden After Dark**<br>Fireflies follow the pointer. | ![Phosphor](content/images/preview/theme/phosphor.jpg)<br>**Phosphor**<br>One font, one colour, no rounded corners. | ![Quiet](content/images/preview/theme/quiet.jpg)<br>**Quiet**<br>One line of text. The rest waits until you ask. |
+| ![Pocket Harbour](content/images/preview/theme/pocket-harbour.jpg)<br>**Pocket Harbour**<br>A sunny quay with a cat, gulls and crates. Everything can be picked up. | ![Tide Pool](content/images/preview/theme/tide-pool.jpg)<br>**Tide Pool**<br>Low tide. Crabs to carry, shells to collect, anemones that close. | ![Toy Shelf](content/images/preview/theme/toy-shelf.jpg)<br>**Toy Shelf**<br>Wind up the robot, launch the rocket, knock over the blocks. |
+| ![Grand Hotel](content/images/preview/theme/grand-hotel.jpg)<br>**Grand Hotel**<br>A lobby from a travel poster. The bell, the telephone, the pigeonholes and the lift all work. | ![Slow Train](content/images/preview/theme/slow-train.jpg)<br>**Slow Train**<br>Fields, poplars and a small station go by. The tea stays warm. | ![Rooftop Rain](content/images/preview/theme/rooftop-rain.jpg)<br>**Rooftop Rain**<br>Rain on a flat roof. A cat watches the city, and now and then a train. |
+| ![Paper Garden](content/images/preview/theme/paper-garden.jpg)<br>**Paper Garden**<br>Foxglove, fern and a moth, all cut from paper. | ![Linocut Woods](content/images/preview/theme/linocut-woods.jpg)<br>**Linocut Woods**<br>A winter wood in two inks. Wait for the fox. | ![Star Atlas](content/images/preview/theme/star-atlas.jpg)<br>**Star Atlas**<br>An engraved sky. Touch a star and see who lives there. |
+| ![Riso Club](content/images/preview/theme/riso-club.jpg)<br>**Riso Club**<br>A happy little band, printed in three loud inks. | ![Northern Lights](content/images/preview/theme/northern-lights.jpg)<br>**Northern Lights**<br>A moving sky and thin type. Nothing else. | ![Linen](content/images/preview/theme/linen.jpg)<br>**Linen**<br>A stoneware jug, one branch and daylight on linen. |
+| ![Basalt](content/images/preview/theme/basalt.jpg)<br>**Basalt**<br>Dark stone with one vein of quartz. |  |  |
 
 Can't decide? **Surprise me** mixes a new one. Lock the parts you love and roll again.
 

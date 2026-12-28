@@ -2,7 +2,7 @@
 //! Only finished content is embedded; READMEs and generator tools are not.
 use std::{env, fmt::Write, fs, path::{Path, PathBuf}};
 
-const FOLDERS: [&str; 13] = ["themes", "widgets", "wallpapers", "shaders", "cursors", "docks", "sounds", "music", "rules", "images", "icons", "iconpacks", "fonts"];
+const FOLDERS: [&str; 12] = ["themes", "widgets", "wallpapers", "shaders", "cursors", "docks", "sounds", "music", "rules", "images", "iconpacks", "fonts"];
 const EXTENSIONS: [&str; 10] = ["json", "hlsl", "wav", "ogg", "jpg", "png", "svg", "txt", "ttf", "otf"];
 
 fn main() {

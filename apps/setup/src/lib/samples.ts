@@ -4,10 +4,10 @@ import type { Setup } from './setup'
 import type { Info, Progress } from './types'
 
 const themes = import.meta.glob('../../../../content/themes/*.json', { eager: true, import: 'default' })
-const files = import.meta.glob<string>('../../../../content/{shaders,images,icons}/*.{hlsl,jpg,png,svg}', { eager: true, import: 'default', query: '?url' })
+const files = import.meta.glob<string>('../../../../content/{shaders,images,iconpacks}/**/*.{hlsl,jpg,png}', { eager: true, import: 'default', query: '?url' })
 
 /** The first ones that `FAVOURITES` in core/src/looks.rs names. */
-const looks = ['northern-lights', 'paper-hills', 'night-drive', 'bubblegum', 'late-shift']
+const looks = ['pocket-harbour', 'northern-lights', 'grand-hotel', 'slow-train', 'linen']
   .map((id) => Object.entries(themes).find(([path]) => path.endsWith(`/${id}.json`))?.[1])
   .filter((theme) => theme).map((theme) => completeTheme(theme).value)
 

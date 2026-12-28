@@ -12,10 +12,10 @@ const LIST = [
     dock: { enabled: true, edge: 'left', items: apps(EVERYDAY), iconSize: 44, magnify: 1.2, spacing: 12, padding: 12, margin: 16, radius: 18, background: solid('$surface'), indicator: 'line', replaceTaskbar: true },
     start: { mode: 'replacement', layout: 'list', background: solid('$surface'), radius: 18, width: 400, height: 640, iconSize: 30, animation: 'slide' } }],
   ['whisper', 'Whisper', 'Hides until you reach for it. Search first, icons second.', {
-    dock: { enabled: true, items: apps('files browser mail notes settings', '-light'), iconSize: 32, magnify: 1, spacing: 18, padding: 12, margin: 14, radius: 16, background: solid('#1B1C22F2'), autoHide: true, labels: false, indicator: 'none', replaceTaskbar: true },
+    dock: { enabled: true, items: apps('files browser mail notes settings'), iconSize: 32, magnify: 1, spacing: 18, padding: 12, margin: 14, radius: 16, background: solid('#1B1C22F2'), autoHide: true, labels: false, indicator: 'none', replaceTaskbar: true },
     start: { mode: 'replacement', layout: 'spotlight', background: solid('$surface'), radius: 18, width: 620, height: 420, iconSize: 28, showUser: false, showPower: false, showRecent: false, animation: 'fade' } }],
   ['ceiling', 'Ceiling', 'A slim strip of icons along the top, taskbar kept below.', {
-    dock: { enabled: true, edge: 'top', items: apps(EVERYDAY, '-light'), iconSize: 26, magnify: 1.3, spacing: 16, padding: 8, margin: 8, radius: 21, background: solid('#1B1C22E6'), indicator: 'none', labels: false },
+    dock: { enabled: true, edge: 'top', items: apps(EVERYDAY), iconSize: 26, magnify: 1.3, spacing: 16, padding: 8, margin: 8, radius: 21, background: solid('#1B1C22E6'), indicator: 'none', labels: false },
     taskbar: { styled: true, mode: 'floating', background: solid('#1B1C22E6'), text: '#FFFFFF', radius: 16, margin: 10, height: 48, indicator: 'line' } }],
   ['islands', 'Islands', 'The real taskbar, split into floating pieces.', {
     taskbar: { styled: true, alignment: 'center', mode: 'islands', background: glass(), border: hairline, radius: 16, margin: 10, height: 50, itemSpacing: 2, indicator: 'dot', text: '$text' },
