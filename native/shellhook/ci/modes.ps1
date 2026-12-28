@@ -9,7 +9,7 @@ Save-StockLook
 
 Write-Host '== Windows alone, never attached'
 Set-WindowsMode -Dark
-[void][WtShell]::SetCursorPos(5, 300)
+Select-Notepad; [void][WtShell]::SetCursorPos(5, 300); Start-Sleep 1
 Save-Screenshot "$Out/stock-dark.png"
 Open-Start; Save-Screenshot "$Out/stock-dark-start.png"; Close-Start
 Assert-That ((Compare-Area "$Out/stock.png" "$Out/stock-dark.png" 0 -48 $width 48) -gt 50) 'dark Windows looks different'

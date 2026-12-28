@@ -10,7 +10,7 @@ public static class WtShell {
   [DllImport("user32")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
   [DllImport("user32")] public static extern bool PostMessageW(IntPtr h, uint m, IntPtr w, IntPtr l);
   [DllImport("user32", CharSet=CharSet.Unicode)] static extern IntPtr SendMessageTimeoutW(IntPtr h, uint m, IntPtr w, string l, uint flags, uint ms, out IntPtr r);
-  public static void ThemeChanged() { IntPtr r; SendMessageTimeoutW((IntPtr)0xffff, 0x1A, IntPtr.Zero, "ImmersiveColorSet", 2, 3000, out r); }
+  public static void Announce(string what) { IntPtr r; SendMessageTimeoutW((IntPtr)0xffff, 0x1A, IntPtr.Zero, what, 2, 3000, out r); }
   public struct RECT { public int L, T, R, B; }
   public static void Tap(byte vk) { keybd_event(vk, 0, 0, UIntPtr.Zero); keybd_event(vk, 0, 2, UIntPtr.Zero); }
   [DllImport("user32", CharSet=CharSet.Unicode)] static extern IntPtr FindWindowExW(IntPtr parent, IntPtr after, string c, string t);
@@ -71,7 +71,7 @@ function Set-WindowsMode([switch]$Dark, [switch]$NoWait) {
   $value = [int](-not $Dark)
   if ((Get-ItemProperty $key).SystemUsesLightTheme -eq $value) { return }
   Set-ItemProperty $key SystemUsesLightTheme $value -Type DWord
-  [WtShell]::ThemeChanged(); if (-not $NoWait) { Start-Sleep 2 }
+  [WtShell]::Announce('ImmersiveColorSet'); if (-not $NoWait) { Start-Sleep 2 }
 }
 function Close-Start { [WtShell]::Tap(0x1B); Start-Sleep -Milliseconds 1200 }
 
@@ -112,8 +112,16 @@ function Compare-Area([string]$A, [string]$B, [int]$X, [int]$Y, [int]$W, [int]$H
   $one.Dispose(); $two.Dispose()
   [Math]::Round(100 * $different / $total, 2)
 }
+# The same button must be the active one in every picture.
+function Select-Notepad { [void](New-Object -ComObject WScript.Shell).AppActivate((Get-Process notepad)[0].Id) }
+
 # Waits for a quiet desktop and photographs how Windows looks by itself.
 function Save-StockLook {
+  if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') {
+    # That taskbar is so full that one more window folds the search box away.
+    Set-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' ShowTaskViewButton 0 -Type DWord
+    [WtShell]::Announce('TraySettings')
+  }
   Close-Messages; Clear-Desktop
   notepad; Start-Sleep 2
   [void][WtShell]::SetCursorPos(5, 300)
@@ -124,14 +132,14 @@ function Save-StockLook {
   $script:width = [Windows.Forms.SystemInformation]::PrimaryMonitorSize.Width
   Save-Screenshot "$Out/stock.png"
   foreach ($i in 1..15) {
-    Close-Messages; Start-Sleep 2; Copy-Item "$Out/stock.png" "$Out/earlier.png" -Force; Save-Screenshot "$Out/stock.png"
+    Close-Messages; Select-Notepad; Start-Sleep 2; Copy-Item "$Out/stock.png" "$Out/earlier.png" -Force; Save-Screenshot "$Out/stock.png"
     if ((Compare-Area "$Out/earlier.png" "$Out/stock.png" 0 -48 $width 48) -lt 0.5) { break }
   }
   Remove-Item "$Out/earlier.png"
   Open-Start; Save-Screenshot "$Out/stock-start.png"; Close-Start
 }
 function Assert-Stock([string]$Name, [string]$Stock = 'stock') {
-  Close-Messages; Start-Sleep 2
+  Close-Messages; Select-Notepad; Start-Sleep 2
   [void][WtShell]::SetCursorPos(5, 300)
   Save-Screenshot "$Out/$Name.png"
   Open-Start; Save-Screenshot "$Out/$Name-start.png"; Close-Start
@@ -139,7 +147,7 @@ function Assert-Stock([string]$Name, [string]$Stock = 'stock') {
   $left = Compare-Area "$Out/$Stock.png" "$Out/$Name.png" 0 -48 ($width - 240) 48
   $tray = Compare-Area "$Out/$Stock.png" "$Out/$Name.png" ($width - 240) -48 240 48
   $menu = Compare-Area "$Out/$Stock-start.png" "$Out/$Name-start.png" ([int]($width / 2) - 300) 120 600 480
-  Assert-That ($left -lt 0.3) "${Name}: stock taskbar is back ($left%)"
+  Assert-That ($left -lt 0.2) "${Name}: stock taskbar is back ($left%)"
   Assert-That ($tray -lt 6) "${Name}: stock tray is back ($tray%)"
   Assert-That ($menu -lt 1) "${Name}: stock Start is back ($menu%)"
 }

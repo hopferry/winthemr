@@ -42,21 +42,27 @@ void putForTheme(const wux::FrameworkElement& e, const wux::DependencyProperty& 
     e.SetValue(dp, other && e.ActualTheme() != o.theme ? other : value);
 }
 
-// Asks XAML what the value would be, by giving this one element the other theme
-// for a moment. Nothing is drawn in between.
-void readOtherTheme(const wux::FrameworkElement& e, const wux::DependencyProperty& dp, Original& o) {
+// Gives this one element the other theme while `f` runs. Nothing is drawn in
+// between.
+template <class F>
+void inOtherTheme(const wux::FrameworkElement& e, F&& f) {
     guarded([&] {
         const auto property = wux::FrameworkElement::RequestedThemeProperty();
-        o.theme = e.ActualTheme();
         auto before = e.ReadLocalValue(property);
         if (before && before.try_as<wux::Data::BindingExpressionBase>()) return;
-        e.RequestedTheme(o.theme == wux::ElementTheme::Dark ? wux::ElementTheme::Light : wux::ElementTheme::Dark);
-        guarded([&] {
-            o.otherValue = e.ReadLocalValue(dp);
-            o.otherShown = e.GetValue(dp);
-        });
+        e.RequestedTheme(e.ActualTheme() == wux::ElementTheme::Dark ? wux::ElementTheme::Light : wux::ElementTheme::Dark);
+        guarded(f);
         if (before == wux::DependencyProperty::UnsetValue()) e.ClearValue(property);
         else e.SetValue(property, before);
+    });
+}
+
+// Asks XAML what the value would be under the other theme.
+void readOtherTheme(const wux::FrameworkElement& e, const wux::DependencyProperty& dp, Original& o) {
+    o.theme = e.ActualTheme();
+    inOtherTheme(e, [&] {
+        o.otherValue = e.ReadLocalValue(dp);
+        o.otherShown = e.GetValue(dp);
     });
 }
 
@@ -291,6 +297,10 @@ struct Styler::Tracked : std::enable_shared_from_this<Tracked> {
             for (auto& s : slots)
                 if (s.original.covered) guarded([&] { putForTheme(element, s.dp, s.property, s.original, s.original.shown, s.original.otherShown); });
         }
+        // Some brushes follow the theme from inside. While ours was in place
+        // they missed every change, and only a new change makes them look.
+        if (std::any_of(slots.begin(), slots.end(), [](const Slot& s) { return s.original.value.try_as<wuxm::Brush>() || s.original.covered; }))
+            inOtherTheme(element, [] {});
         slots.clear();
     }
 };
