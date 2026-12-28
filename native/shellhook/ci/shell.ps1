@@ -54,6 +54,7 @@ function Disable-FirstRun {
 # The ARM runner starts with a message about its paging file on top.
 function Close-Messages {
   # These open or close windows and tray icons of their own while we compare.
+  Get-Process WindowsTerminal -ErrorAction SilentlyContinue | Where-Object MainWindowTitle -like '*wsl*' | Stop-Process -Force -ErrorAction SilentlyContinue
   Get-Process wsl*, OneDrive* -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
   foreach ($title in 'System Properties') {
     $h = [WtShell]::FindWindowW('#32770', $title)
@@ -124,6 +125,11 @@ function Select-Notepad { Close-Messages; [void](New-Object -ComObject WScript.S
 # Waits for a quiet desktop and photographs how Windows looks by itself.
 function Save-StockLook([switch]$SearchIcon) {
   if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') {
+    # Something on this runner starts an outdated WSL at any moment, which opens
+    # a terminal and asks to be updated. Have it start a program that just ends.
+    $wsl = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\wsl.exe'
+    New-Item -Force $wsl | Out-Null
+    Set-ItemProperty $wsl Debugger "$env:SystemRoot\System32\systray.exe"
     # That taskbar is so full that Explorer soon folds the search box into an
     # icon, and it never unfolds it by itself.
     $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion'
