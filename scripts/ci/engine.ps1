@@ -20,6 +20,17 @@ function Test-Themes {
     Engine render-thumb "builtin:$id" (Join-Path $Out "$id-start.png") 1280 720 start | Out-Null
     Check "$id is drawn ($colors colours, $([int]$time.TotalMilliseconds) ms)" ($colors -gt 8)
   }
+  # Every widget preset on one sheet, in rows. Look at it after changing one.
+  $x = $y = 36; $row = 0
+  $widgets = foreach ($file in Get-ChildItem content/widgets/*.json) {
+    $w = (Get-Content $file -Raw | ConvertFrom-Json -AsHashtable).widget
+    if ($x + $w.width + 36 -gt 1920) { $x = 36; $y += $row + 36; $row = 0 }
+    $w.anchor = 'topLeft'; $w.x = $x; $w.y = $y; $x += $w.width + 36; $row = [Math]::Max($row, $w.height); $w
+  }
+  $sheet = New-Theme 'sheet' @{ wallpapers = @(Color '#33506B'); widgets = @($widgets); taskbar = @{ autoHide = $true } }
+  $file = Join-Path $Out 'widgets.png'
+  Engine render-thumb $sheet $file 1920 ([int]($y + $row + 36)) | Out-Null
+  Check "$($widgets.Count) widgets are drawn" ((Test-Path $file) -and [Pic]::Colors((Read-Picture $file)) -gt 100)
 }
 
 # Whether the taskbar hides itself: what Explorer does now, and what it saved.
