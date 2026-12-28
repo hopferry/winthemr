@@ -1,7 +1,7 @@
 // Six built-in worlds with a life of their own: node content/tools/living.mjs
 // See docs/ART.md and docs/SCENES.md. The pictures come from art/build.sh and art/tools/livingart.mjs.
 import { existsSync } from 'node:fs';
-import { MONO, center, save, shape, solid, system, text } from './kit.mjs';
+import { MONO, analog, apps, center, disc, image, linear, media, open, save, shape, solid, system, text } from './kit.mjs';
 
 const picture = (world, name) => `builtin:image/${world}/${name}`;
 const terminal = (background, foreground, cursor, selection, ansi) => ({ background, foreground, cursor, selection, ansi: ansi.split(' ').map((c) => `#${c}`), font: MONO });
@@ -196,6 +196,68 @@ const shelf = {
   ],
 };
 
+// ---- Grand Hotel: a menu with three pages and no script -------------------
+const GH = 'grand-hotel', DECO = 'Federo', INK = '#1E3A44';
+const act = (action, after = 0) => step({ type: 'act', action }, after), turn = (page, after = 0) => step({ type: 'page', page }, after);
+const say = (id, words, seconds = 3, after = 0) => step({ type: 'say', actor: id, text: words, seconds }, after);
+const tip = (words, more = {}) => ({ hover: { scale: 1.03, ...more, tooltip: words } });
+/** A thin needle that stands on the middle of its box; how busy the PC is moves it. */
+const needle = (x, y, long, thick) => ({ ...shape([x - thick / 2, y - long, thick, long * 2], linear(180, '#8C2F28', '#8C2F28', '#8C2F28', '#8C2F28', '#8C2F2800', '#8C2F2800', '#8C2F2800'), 1), turn: { value: '{cpu.percent}', from: -72, to: 72 } });
+const PIGEONHOLES = 'files browser mail calendar notes photos music video paint camera documents downloads calculator store settings'.split(' ');
+const holes = apps(PIGEONHOLES.join(' ')).map(({ name, action }, i) => ({ id: `hole-${PIGEONHOLES[i]}`, role: PIGEONHOLES[i], name, action, x: [748, 1002, 1251, 1503, 1753][i % 5], plate: [752, 1006, 1256, 1506, 1760][i % 5], y: [292, 542, 804][Math.floor(i / 5)] }));
+const FLOORS = [['Lobby', turn('lobby', 0.35)], ['Reception', turn('desk', 0.35)], ['Library', act(open('shell:Personal'))], ['Cinema', act(open('shell:My Video'))], ['Engine room', act(open('ms-settings:'))], ['Good night', act(system('lock'), 1.2)]];
+const leaf = (side, x, w) => actor(`door-${side}`, [x, 832, w, 485], { type: 'layers', layers: [image([0, 0, w, 485], picture(GH, `door-${side}`))] }, { page: 'lobby', z: 11, tags: ['lift-door'], hover: { scale: 1, tooltip: 'Lift' } });
+const doors = (gap, seconds, after = 0) => [['left', 1541, 105, 1], ['right', 1746, 100, -1]].flatMap(([side, edge, w, way]) => [tween(`door-${side}`, 'width', w - gap, seconds, after), tween(`door-${side}`, 'x', edge + (way * (w - gap)) / 2, seconds, after)]);
+const stands = (id, [x, y, w, h], more) => actor(id, [x, y + 12, w, h], still(GH, id), { page: 'lobby', ...more });
+const greeting = (from, to, words) => rule(`${words}`, clicked('bell'), [say('page', `${words}.`, 2.6, 0.5)], { onlyIf: [between(from, to)] });
+const hotel = {
+  background: picture(GH, 'lobby'), pages: ['lobby', 'desk', 'lift'], pageChange: 'fade',
+  zones: [zone('floor', [300, 880], [740, 880], [1060, 960], [1400, 960], [1380, 1012], [300, 1012])],
+  light: [['06:00', '#0F204860'], ['07:30', '#FFC09018'], ['09:00', '#FFFFFF00'], ['17:00', '#FFD9A000'], ['19:00', '#FF9A5A2C'], ['20:30', '#2A2A5A50'], ['22:00', '#0F204860']].map(([at, color]) => ({ at, color })),
+  actors: [
+    // Lobby.
+    actor('clock', [1202, 335, 200, 200], { type: 'layers', layers: [analog([14, 14, 172, 172], null, INK, '#D9503F', true)] }, { page: 'lobby', z: 2, locked: true }),
+    actor('lift-dial', [1646, 288, 190, 74], { type: 'layers', layers: [needle(95, 74, 60, 3), disc([87, 66, 16, 16], INK)] }, { page: 'lobby', z: 2, locked: true }),
+    actor('pigeonholes', [1222, 630, 456, 256], { type: 'area' }, { page: 'lobby', z: 3, hover: { scale: 1, tooltip: 'Pigeonholes' } }),
+    actor('cabin', [1643, 832, 205, 485], still(GH, 'cabin'), { page: 'lobby', z: 10, locked: true }), leaf('left', 1593.5, 105), leaf('right', 1696, 100),
+    stands('bell', [990, 630, 104, 70], { z: 20, ...tip('Ring') }), stands('lilies', [1130, 630, 178, 182], { z: 20, moves: [loop('sway', 0.5, 7)] }), stands('telephone', [1330, 630, 121, 140], { z: 20, ...tip('Phone Link') }),
+    stands('palm', [372, 758, 401, 357], { z: 30, moves: [loop('sway', 0.7, 9)] }), stands('gramophone', [690, 770, 253, 312], { z: 31, ...tip('Play or pause'), moves: [{ type: 'dance', amount: 7 }] }), stands('armchair', [540, 850, 295, 217], { z: 32 }),
+    stands('papers', [345, 905, 241, 230], { z: 33, ...tip('Browser') }),
+    actor('page', [1470, 926, 411, 462], sheet(GH, 'page', 4, 1, { idle: [[0], 1], bow: [[1, 1, 1, 0], 2, once], show: [[2, 2, 2, 2, 0], 1.6, once], sleep: [[3], 1], doze: [[3], 1, { repeat: false }] }), { page: 'lobby', z: 40, hover: { scale: 1 } }),
+    actor('dachshund', [800, 1000, 281, 140], still(GH, 'dachshund'), { page: 'lobby', moves: [loop('pulse', 1.1, 4.2)], hover: { scale: 1 }, grab: { zone: 'floor', gravity: true, throw: false, bounce: 0, remember: true } }),
+
+    // Behind the desk: every compartment opens something.
+    actor('desk', [960, 1080, 1920, 1080], still(GH, 'desk'), { page: 'desk', z: 0, locked: true }),
+    ...holes.map(({ id, role, name, x, y }) => actor(id, [x, y + 5, 158, 158], { type: 'picture', asset: `builtin:iconpack/${GH}/${role}` }, { page: 'desk', z: 5, tags: ['hole'], ...tip(name, { scale: 1.07, lift: 6 }) })),
+    ...holes.map(({ role, name, plate, y }) => actor(`plate-${role}`, [plate, y + 22, 66, 22], { type: 'layers', layers: [center([0, 0, 66, 22], { Documents: 'Papers', Downloads: 'Luggage', Calculator: 'Sums', Calendar: 'Dates', Settings: 'Service' }[name] ?? name, [DECO, 16, 400], INK)] }, { page: 'desk', z: 5, locked: true })),
+    actor('telephone-big', [345, 880, 292, 342], still(GH, 'telephone-big'), { page: 'desk', z: 8, ...tip('Phone Link', { scale: 1.02 }) }), actor('bell-big', [500, 880, 274, 182], still(GH, 'bell-big'), { page: 'desk', z: 9, ...tip('Back to the lobby', { scale: 1.02 }) }),
+
+    // In the lift.
+    actor('lift', [960, 1080, 1920, 1080], still(GH, 'lift'), { page: 'lift', z: 0, locked: true }),
+    actor('floor-dial', [815, 206, 340, 160], { type: 'layers', layers: [needle(170, 160, 136, 5), disc([154, 144, 32, 32], INK)] }, { page: 'lift', z: 2, locked: true }),
+    actor('page-inside', [850, 1112, 668, 751], sheet(GH, 'page', 4, 1, { idle: [[0], 1], show: [[2, 2, 2, 2, 2, 0], 1.4, once], bow: [[1, 1, 0], 1.6, once] }), { page: 'lift', z: 4, hover: { scale: 1 } }),
+    ...FLOORS.map(([name], i) => actor(`button-${i + 1}`, [1436, [156, 268, 378, 490, 602, 712][i] + 48, 552, 96], { type: 'layers', layers: [disc([18, 12, 72, 72], '#E8604C', { opacity: 0.85, hoverOnly: true }), text([146, 4, 390, 88], name, [DECO, 42, 400], INK)] }, { page: 'lift', z: 5, hover: { scale: 1, tooltip: [null, null, 'Documents', 'Videos', 'Settings', 'Lock this PC'][i] } })),
+  ],
+  rules: [
+    rule('To the pigeonholes', clicked('pigeonholes'), [sound('brass/click-1', 0.3), turn('desk')]),
+    rule('The doors give a little', touched('lift-door'), [...doors(8, 0.3), ...doors(0, 0.5, 1.4)], { cooldown: 2 }),
+    rule('Into the lift', clicked('lift-door'), [sound('brass/open', 0.35), ...doors(88, 0.7), turn('lift', 0.75), ...doors(0, 0.1, 1.6)], { cooldown: 2 }),
+    rule('Mind the doors', { type: 'pageOpened', page: 'lift' }, [sound('chime/shop-bell', 0.2, 0.3), play('page-inside', 'show', 0.6)]),
+    rule('Back to the lobby', clicked('bell-big'), [sound('brass/bell', 0.35), turn('lobby', 0.25)]),
+    rule('Ring for service', clicked('bell'), [sound('brass/bell', 0.4), tween('bell', 'rotation', 4, 0.08), tween('bell', 'rotation', 0, 0.6, 0.08, 'spring'), play('page', 'bow', 0.4)], { cooldown: 1 }),
+    greeting('05:00', '12:00', 'Good morning'), greeting('12:00', '18:00', 'Good afternoon'), greeting('18:00', '05:00', 'Good evening'),
+    rule('This way, please', clicked('page'), [play('page', 'show')]), rule('Which floor?', clicked('page-inside'), [play('page-inside', 'bow')]),
+    rule('Telephone', [clicked('telephone'), clicked('telephone-big')], [sound('brass/click-2', 0.35), act(open('ms-phone:'))], { cooldown: 1.5 }),
+    rule('Newspapers', clicked('papers'), [sound('paper/page', 0.4), act(open('browser:'))], { cooldown: 1.5 }),
+    rule('Gramophone', clicked('gramophone'), [sound('wood/click-1', 0.3), act(media('playPause'))], { cooldown: 0.6 }),
+    rule('Music in the lobby', every(3.5, 1.5), [burst('gramophone', 'notes', 0, ['#E8604C', '#1E3A44', '#C99A3A'])], { onlyIf: [is('media.playing', true), { type: 'page', page: 'lobby' }] }),
+    rule('A dream of rabbits', every(150, 200), [tween('dachshund', 'rotation', 2, 0.15), tween('dachshund', 'rotation', -2, 0.15, 0.15), tween('dachshund', 'rotation', 0, 0.4, 0.3)]),
+    rule('Good dog', clicked('dachshund'), [burst('dachshund', 'hearts', 0, ['#E8604C']), sound('animals/dog-1', 0.2)], { cooldown: 1.5 }),
+    ...holes.map(({ id, name, action }) => rule(`Open ${name}`, clicked(id), [sound('wood/open', 0.3), act(action)], { cooldown: 1 })),
+    ...FLOORS.map(([name, what], i) => rule(name, clicked(`button-${i + 1}`), [sound('brass/click-1', 0.35), ...(i === 5 ? [play('page-inside', 'bow')] : []), what], { cooldown: 1 })),
+  ],
+};
+
 const JERSEY = 'Jersey 15';
 /** Pixel type with a hard shadow, as in old games. */
 const raised = (box, value, font, more) => [text(box, value, font, '#FFFFFF', { shadow: { color: '#16417F', blur: 0, x: 4, y: 4 }, ...more })];
@@ -218,6 +280,11 @@ const WORLDS = [
     widgets: [{ id: 'clock', name: 'Clock', width: 420, height: 210, anchor: 'topLeft', x: 330, y: 92, clickThrough: true, layers: [text([0, 0, 420, 140], '{time:H:mm}', ['Londrina Solid', 136, 400], '$text', { shadow: { color: '#1E343380', blur: 5, x: 3, y: 5 } }), text([4, 142, 416, 52], '{date:dddd d MMMM}', ['Londrina Solid', 38, 300], '$text', { shadow: { color: '#1E343380', blur: 3, x: 2, y: 3 } })] }],
     taskbar: tinted('#304B4AF2'), mouse: { cursors: { builtin: 'paws', fill: '#FBF4E6', outline: '#6B3A2E' } }, windows: { accent: '#C23A2E', darkApps: false, darkSystem: true, transparency: true }, sounds: pack('toy', 'wood'), lockScreen: 'shelf',
     terminal: terminal('#263C3B', '#F6EFE2', '#E3B23C', '#4B6B69', '35504E F08A7C A3C98A E8C15A 93BFE0 D9A3C0 8FCBC4 DDE3D8 7E9C98 FFA698 BBDBA4 F5D682 B2D3EE EABDD3 ABDDD7 FFFDF6') },
+
+  { meta: [GH, 'Grand Hotel', 'A lobby from a travel poster. The bell, the telephone, the pigeonholes and the lift all work.', 'light poster menu interactive'],
+    palette: { accent: '#D9503F', accent2: '#C99A3A', bg: '#0F4450', surface: '#17535F', text: '#FBF3E3', muted: '#C8D3CF' }, scene: hotel, widgets: [],
+    taskbar: tinted('#0E3C47F4'), mouse: { cursors: { builtin: 'nib', fill: '#FBF3E3', outline: '#0F4450' } }, windows: { accent: '#C23F30', darkApps: false, darkSystem: true, transparency: true }, sounds: pack('glass', 'glass'), lockScreen: 'lobby',
+    terminal: terminal('#0D343E', '#F7EFDF', '#E3B04A', '#1F5F6D', '17535F F08573 9CC49A E3B04A 8DBCD8 D79FB4 86CBC6 DDE2D6 7A9FA3 FFA192 B6D8B2 F3CB74 ACD3EA EBBBCB A6DFDA FFFBF2') },
 ];
 
 for (const { meta: [id, name, description, tags], scene, lockScreen, ...rest } of WORLDS) {

@@ -63,6 +63,7 @@ grand-hotel() {
   for n in bg:lobby desk:desk lift:lift; do $P photo $r/${n%:*}/out.png $o/${n#*:}.jpg 2560x1440 --neutral 0.5; done
   $P sprites $r/staff/out.png $o/page.png 4x1 --height 560
   local i=0; for n in trolley gramophone palm armchair papers bell telephone lilies dachshund; do $P sprites $r/things/out.png $o/$n.png 3x3 --only $((i++)) --cols 1; done
+  rm $o/trolley.png; living grand-hotel
 }
 
 slow-train() {

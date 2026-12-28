@@ -212,5 +212,16 @@ const jobs = {
     const all = blank(side * 12, side); cells.forEach((c, n) => paste(all, c, [0, 0, side, side], [n * side, 0]));
     await save(w, 'top', await stood(all, 12, 1, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10], { scale: 0.5, pad: 6 }), soft);
   },
+  async 'grand-hotel'() {
+    const w = 'grand-hotel', soft = { dither: 0.5, quality: 92 }, poster = { ink: [38, 58, 66], strength: 0.5, reach: 0.3 };
+    // As tall as they would be where they stand; the lift door is 2.1 metres.
+    for (const [name, height, more] of [['armchair', 205], ['papers', 218], ['gramophone', 300], ['palm', 345], ['dachshund', 128], ['bell', 58], ['telephone', 128], ['lilies', 170], ['bell-big', 170, 'bell'], ['telephone-big', 330, 'telephone']]) {
+      const one = await original(w, more ?? name); await save(w, name, await stood(one, 1, 1, [0], { scale: height / one.h, pad: Math.round(height * 0.12) + 8, below: 12, ...poster }), soft);
+    }
+    await save(w, 'page', await stood(await original(w, 'page'), 4, 1, [0, 1, 2, 3], { scale: 0.8, ...poster }), soft);
+    const lobby = sharp(`${OUT}/${w}/lobby.jpg`).resize(1920, 1080), flat = async (name, picture) => { const i = await picture.jpeg({ quality: 88, mozjpeg: true }).toFile(`${OUT}/${w}/${name}.jpg`); console.log(`${w}/${name}`.padEnd(28), `${i.width}x${i.height}`, `${Math.round(i.size / 1024)} KB`); };
+    await flat('door-left', lobby.clone().extract({ left: 1541, top: 347, width: 105, height: 485 })); await flat('door-right', lobby.clone().extract({ left: 1646, top: 347, width: 100, height: 485 }));
+    await flat('cabin', sharp(await sharp(`${OUT}/${w}/lift.jpg`).resize(1920, 1080).extract({ left: 60, top: 0, width: 456, height: 1080 }).toBuffer()).resize(205, 485).modulate({ brightness: 0.8 }));
+  },
 };
 for (const name of process.argv.length > 2 ? process.argv.slice(2) : Object.keys(jobs)) await jobs[name]();
