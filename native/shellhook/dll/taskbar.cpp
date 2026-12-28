@@ -70,9 +70,9 @@ bool holdsTray(const wux::DependencyObject& item) {
 
 }  // namespace
 
-Taskbar::Taskbar(Styler& styler, const TaskbarStyle& style)
-    : styler_(styler), mode_(style.mode), layout_(layoutBar(style)), padding_(std::max(4.0, std::min(style.radius, layout_.height / 2) / 2)) {
-    if (!style.clockFormat.empty() && mode_ != BarMode::Hidden) clock_ = std::make_unique<ClockText>(style.clockFormat);
+Taskbar::Taskbar(Styler& styler, const TaskbarStyle& style, std::unique_ptr<AppIcons> icons)
+    : styler_(styler), styled_(style.styled), mode_(style.styled ? style.mode : BarMode::Full), layout_(layoutBar(style)), padding_(std::max(4.0, std::min(style.radius, layout_.height / 2) / 2)), icons_(std::move(icons)) {
+    if (styled_ && !style.clockFormat.empty() && mode_ != BarMode::Hidden) clock_ = std::make_unique<ClockText>(style.clockFormat);
     watchWindows();
 }
 
@@ -85,6 +85,7 @@ Taskbar::~Taskbar() {
 }
 
 void Taskbar::watchWindows() {
+    if (!styled_) return;
     eachBarWindow([&](HWND window) {
         bool hidden = mode_ == BarMode::Hidden;
         SetWindowSubclass(window, barProc, kSubclassId, hidden);
@@ -96,6 +97,7 @@ void Taskbar::watchWindows() {
 void Taskbar::refresh() {
     guarded([&] { watchWindows(); });  // a new monitor brings a new bar
     if (clock_) guarded([&] { clock_->use(styler_.elements("clock.time"), styler_.elements("clock.date")); });
+    if (icons_) guarded([&] { icons_->use(styler_.elements("task.image")); });
     if (mode_ == BarMode::Islands) guarded([&] { placeIslands(); });
 }
 

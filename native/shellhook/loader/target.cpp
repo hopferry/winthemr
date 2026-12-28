@@ -157,11 +157,11 @@ std::string load(const Target& target, const std::filesystem::path& dll) {
     return problem;
 }
 
-Answer send(DWORD pid, Command command, const std::string& input, uint32_t build, const std::wstring& record, const std::wstring& logs) {
+Answer send(DWORD pid, Command command, const Parcel& parcel) {
     auto failed = [](std::string why) { return Answer{false, json::Value(std::move(why))}; };
     HWND window = hostWindow(pid);
     if (!window) return failed("Not attached");
-    if (input.size() > kDataBytes || record.size() >= std::size(Request{}.record) || logs.size() >= std::size(Request{}.logs)) return failed("The style is too large");
+    if (parcel.style.size() + parcel.pictures.size() > kDataBytes || parcel.record.size() >= std::size(Request{}.record) || parcel.logs.size() >= std::size(Request{}.logs)) return failed("The style is too large");
     Handle process(OpenProcess(PROCESS_DUP_HANDLE, FALSE, pid));
     if (!process) return failed(lastError("No access"));
     Handle section(CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, kSectionBytes, nullptr));
@@ -170,11 +170,13 @@ Answer send(DWORD pid, Command command, const std::string& input, uint32_t build
     request->magic = kMagic;
     request->protocol = kProtocol;
     request->command = command;
-    request->inputBytes = static_cast<uint32_t>(input.size());
-    request->build = build;
-    wcscpy_s(request->record, record.c_str());
-    wcscpy_s(request->logs, logs.c_str());
-    memcpy(request->data, input.data(), input.size());
+    request->inputBytes = static_cast<uint32_t>(parcel.style.size());
+    request->pictureBytes = static_cast<uint32_t>(parcel.pictures.size());
+    request->build = parcel.build;
+    wcscpy_s(request->record, parcel.record.c_str());
+    wcscpy_s(request->logs, parcel.logs.c_str());
+    memcpy(request->data, parcel.style.data(), parcel.style.size());
+    if (!parcel.pictures.empty()) memcpy(request->data + parcel.style.size(), parcel.pictures.data(), parcel.pictures.size());
 
     Answer answer = failed("The program did not answer");
     HANDLE theirs = nullptr;

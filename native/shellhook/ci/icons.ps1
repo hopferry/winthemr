@@ -1,0 +1,110 @@
+# An icon pack on the real taskbar: on the Windows look, with a tint, for
+# programs that start later, at a higher scale, and gone after detaching.
+param([string]$Bin, [string]$Out)
+$ErrorActionPreference = 'Stop'
+. "$PSScriptRoot/shell.ps1"
+$script:HookExe = (Resolve-Path "$Bin/winthemr-hook.exe").Path
+$env:WINTHEMR_DATA = Join-Path $env:RUNNER_TEMP 'wt-icons'
+Enable-CrashDumps "$Out/dumps"
+Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+Add-Type -ReferencedAssemblies System.Runtime.InteropServices @'
+using System; using System.Runtime.InteropServices;
+public static class WtScale {
+  [DllImport("user32")] static extern bool SystemParametersInfoW(uint action, int param, IntPtr data, uint flags);
+  // Steps from the recommended scale, as the Settings app does it.
+  public static void Set(int steps) { SystemParametersInfoW(0x009F, steps, IntPtr.Zero, 1); }
+}
+'@
+
+# Where the taskbar's app buttons are, by app.
+function Get-Buttons {
+  $bar = [Windows.Automation.AutomationElement]::FromHandle([WtShell]::FindWindowW('Shell_TrayWnd', $null))
+  $found = @{}
+  foreach ($e in $bar.FindAll('Descendants', [Windows.Automation.Condition]::TrueCondition)) {
+    if ($e.Current.AutomationId -like 'Appid: *') { $found[$e.Current.AutomationId.Substring(7)] = $e.Current.BoundingRectangle }
+  }
+  $found
+}
+# How much of the middle of a button has the test picture's colour.
+function Get-Share([string]$Picture, $Rect, [Drawing.Color]$Color) {
+  $bmp = [Drawing.Bitmap]::new((Resolve-Path $Picture).Path); $hit = 0; $all = 0
+  $cx = $Rect.X + $Rect.Width / 2; $cy = $Rect.Y + $Rect.Height / 2
+  for ($y = [int]$cy - 9; $y -lt $cy + 9; $y++) { for ($x = [int]$cx - 9; $x -lt $cx + 9; $x++) {
+    $p = $bmp.GetPixel($x, $y); $all++
+    if ([Math]::Abs($p.R - $Color.R) + [Math]::Abs($p.G - $Color.G) + [Math]::Abs($p.B - $Color.B) -lt 30) { $hit++ }
+  } }
+  $bmp.Dispose(); [int](100 * $hit / $all)
+}
+function New-Picture([string]$Path, [Drawing.Color]$Color, [string]$Letter) {
+  $bmp = [Drawing.Bitmap]::new(256, 256); $g = [Drawing.Graphics]::FromImage($bmp); $g.SmoothingMode = 'AntiAlias'; $g.TextRenderingHint = 'AntiAlias'
+  $g.FillEllipse([Drawing.SolidBrush]::new($Color), 6, 6, 244, 244)
+  $g.DrawEllipse([Drawing.Pen]::new([Drawing.Color]::FromArgb(40, 30, 50), 12), 12, 12, 232, 232)
+  $f = [Drawing.StringFormat]::new(); $f.Alignment = 'Center'; $f.LineAlignment = 'Center'
+  $g.DrawString($Letter, [Drawing.Font]::new('Segoe UI', 80, 'Bold'), [Drawing.Brushes]::White, [Drawing.RectangleF]::new(0, 0, 256, 256), $f)
+  $bmp.Save($Path); $g.Dispose(); $bmp.Dispose()
+}
+
+Save-StockLook -SearchIcon
+$before = Get-Buttons
+$before.Keys | Sort-Object | ForEach-Object { Write-Host "button: $_" }
+$pack = Join-Path $env:WINTHEMR_DATA 'pack'
+New-Item -ItemType Directory -Force $pack | Out-Null
+$orange = [Drawing.Color]::FromArgb(232, 112, 42); $teal = [Drawing.Color]::FromArgb(24, 140, 130); $rose = [Drawing.Color]::FromArgb(206, 62, 106)
+New-Picture "$pack\files.png" $orange 'F'; New-Picture "$pack\web.png" $teal 'W'; New-Picture "$pack\late.png" $rose 'P'
+New-Picture "$env:RUNNER_TEMP\outside.png" $rose 'X'; Set-Content "$pack\broken.png" 'not a picture'
+$icons = @{ 'explorer.exe' = "$pack\files.png"; 'Microsoft.Windows.Explorer' = "$pack\files.png"; 'msedge' = "$pack\web.png"; 'pwsh.exe' = "$pack\late.png"
+            'notepad.exe' = "$env:RUNNER_TEMP\outside.png"; 'microsoft.windowsstore' = "$pack\broken.png"; 'nobody.exe' = "$pack\gone.png" }
+$files = 'Microsoft.Windows.Explorer'
+
+Write-Host '== icons on the Windows look'
+Set-Style @{ taskbar = @{ styled = $false }; icons = $icons }
+$r = Invoke-Hook attach
+Assert-That ($script:HookExit -eq 0 -and $r.explorer.attached) 'attached for icons alone'
+Assert-That (@($r.warnings).Count -eq 2) "says what it could not use: $($r.warnings)"
+Select-Notepad; [void][WtShell]::SetCursorPos(5, 300); Start-Sleep 1
+Save-Screenshot "$Out/plain.png"
+$share = Get-Share "$Out/plain.png" $before[$files] $orange
+Assert-That ($share -gt 40) "File Explorer has its new picture ($share%)"
+$share = Get-Share "$Out/plain.png" $before['MSEdge'] $teal
+Assert-That ($share -gt 40) "Edge has its new picture ($share%)"
+$changed = Compare-Area "$Out/stock.png" "$Out/plain.png" 0 -48 ($width - 240) 48
+Assert-That ($changed -gt 0.5 -and $changed -lt 4) "nothing else changed ($changed%)"
+
+Write-Host '== a program that starts later, with badge, progress and flashing'
+$form = Start-Process pwsh -PassThru -WindowStyle Hidden -ArgumentList '-NoProfile', '-File', "$PSScriptRoot/badge.ps1"
+Start-Sleep 7
+Save-Screenshot "$Out/badge.png"
+$late = Get-Buttons
+$new = @($late.Keys | Where-Object { $_ -notin $before.Keys })
+Write-Host "new: $new"
+$share = if ($new) { Get-Share "$Out/badge.png" $late[$new[0]] $rose } else { 0 }
+Assert-That ($share -gt 25) "a new button gets its picture ($share%)"
+Stop-Process -Id $form.Id -Force; Start-Sleep 2
+
+Write-Host '== only a tint'
+foreach ($tint in @{ name = 'dark'; color = '#1E2A2ECC'; text = '#F2EFE6FF' }, @{ name = 'light'; color = '#F3E9D8CC'; text = '#2B2622FF' }) {
+  Set-WindowsMode -Dark:($tint.name -eq 'dark')
+  Set-Style @{ taskbar = @{ styled = $true; mode = 'full'; background = @{ type = 'glass'; blur = 20; tint = $tint.color }; text = $tint.text }; icons = $icons }
+  Invoke-Hook reload | Out-Null
+  Assert-That ($script:HookExit -eq 0) "$($tint.name): reloaded"
+  Select-Notepad; [void][WtShell]::SetCursorPos(5, 300); Start-Sleep 1
+  Save-Screenshot "$Out/tint-$($tint.name).png"
+  $share = Get-Share "$Out/tint-$($tint.name).png" $before[$files] $orange
+  Assert-That ($share -gt 40) "$($tint.name): the pictures stay ($share%)"
+}
+
+Write-Host '== a higher scale'
+[WtScale]::Set(1); Start-Sleep 5
+$scaled = Get-Buttons
+Save-Screenshot "$Out/scaled.png"
+Write-Host "button width $($before[$files].Width) -> $($scaled[$files].Width)"
+$share = Get-Share "$Out/scaled.png" $scaled[$files] $orange
+Assert-That ($share -gt 40) "the pictures survive a new scale ($share%)"
+[WtScale]::Set(0); Start-Sleep 5
+
+Write-Host '== detach'
+Invoke-Hook detach | Out-Null
+Assert-That ($script:HookExit -eq 0) 'detached'
+Set-WindowsMode
+Assert-Stock 'detached'
+Complete-Test $Out $Bin

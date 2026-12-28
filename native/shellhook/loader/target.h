@@ -6,6 +6,7 @@
 #include <filesystem>
 #include <optional>
 #include <string>
+#include <vector>
 
 #include "json.h"
 #include "protocol.h"
@@ -34,6 +35,13 @@ bool dllLoaded(DWORD pid);
 // Gets the DLL loaded there. Empty string on success, else the reason.
 std::string load(const Target& target, const std::filesystem::path& dll);
 
-Answer send(DWORD pid, Command command, const std::string& input = {}, uint32_t build = 0, const std::wstring& record = {}, const std::wstring& logs = {});
+// What goes along with Command::Apply.
+struct Parcel {
+    std::string style;
+    std::vector<uint8_t> pictures;
+    uint32_t build = 0;
+    std::wstring record, logs;
+};
+Answer send(DWORD pid, Command command, const Parcel& parcel = {});
 
 }  // namespace wt

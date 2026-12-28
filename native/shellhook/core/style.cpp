@@ -193,6 +193,13 @@ Style parseStyle(std::string_view text) {
         s.showRecent = r.flag("showRecent", true);
         s.rules = r.rules();
     }
+    if (const auto* v = section("icons")) {
+        if (v->members().size() > kMaxIconNames) throw Error("icons has too many entries");
+        for (const auto& [app, file] : v->members()) {
+            if (!file.is(Type::String)) throw Error("icons must hold file names");
+            style.icons.add(app, file.string());
+        }
+    }
     return style;
 }
 

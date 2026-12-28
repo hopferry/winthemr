@@ -4,6 +4,7 @@
 #include <chrono>
 
 #include "clock.h"
+#include "held_value.h"
 
 namespace wt {
 namespace {
@@ -38,42 +39,15 @@ winrt::hstring now(const std::string& format) {
 }  // namespace
 
 struct ClockText::Line {
-    wuxc::TextBlock block{nullptr};
     std::string format;
-    wf::IInspectable original{nullptr};
-    wux::Data::Binding binding{nullptr};
-    winrt::hstring written;
-    int64_t token = 0;
+    std::unique_ptr<HeldValue> value;
+    winrt::hstring shown;
 
-    void write() {
+    void write(bool always = false) {
         auto text = now(format);
-        if (text == written && block.Text() == written) return;
-        written = text;
-        block.Text(text);
-    }
-    void start(const std::shared_ptr<Line>& self) {
-        if (auto e = block.GetBindingExpression(wuxc::TextBlock::TextProperty())) binding = e.ParentBinding();
-        original = block.ReadLocalValue(wuxc::TextBlock::TextProperty());
-        std::weak_ptr<Line> weak = self;
-        // Explorer writes its own text every minute. Keep that for later and
-        // put ours back.
-        token = block.RegisterPropertyChangedCallback(wuxc::TextBlock::TextProperty(), [weak](auto&&, auto&&) {
-            guarded([&] {
-                auto line = weak.lock();
-                if (!line || line->block.Text() == line->written) return;
-                line->original = line->block.ReadLocalValue(wuxc::TextBlock::TextProperty());
-                line->write();
-            });
-        });
-        write();
-    }
-    void stop() {
-        guarded([&] { block.UnregisterPropertyChangedCallback(wuxc::TextBlock::TextProperty(), token); });
-        guarded([&] {
-            if (binding) block.SetBinding(wuxc::TextBlock::TextProperty(), binding);
-            else if (original == wux::DependencyProperty::UnsetValue()) block.ClearValue(wuxc::TextBlock::TextProperty());
-            else block.SetValue(wuxc::TextBlock::TextProperty(), original);
-        });
+        if (!always && text == shown) return;
+        shown = text;
+        value->set(winrt::box_value(text));
     }
 };
 
@@ -91,8 +65,6 @@ ClockText::~ClockText() {
             timer_.Tick(token_);
         });
     }
-    for (auto* lines : {&times_, &dates_})
-        for (auto& line : *lines) line->stop();
 }
 
 void ClockText::use(const std::vector<wux::FrameworkElement>& times, const std::vector<wux::FrameworkElement>& dates) {
@@ -110,18 +82,20 @@ void ClockText::use(const std::vector<wux::FrameworkElement>& times, const std::
 void ClockText::sync(std::vector<std::shared_ptr<Line>>& lines, const std::vector<wux::FrameworkElement>& elements, const std::string& format) {
     if (format.empty()) return;
     std::erase_if(lines, [&](const std::shared_ptr<Line>& line) {
-        if (std::find(elements.begin(), elements.end(), line->block.as<wux::FrameworkElement>()) != elements.end()) return false;
-        line->stop();
-        return true;
+        return std::find(elements.begin(), elements.end(), line->value->element()) == elements.end();
     });
     for (const auto& element : elements) {
-        auto block = element.try_as<wuxc::TextBlock>();
-        if (!block || std::any_of(lines.begin(), lines.end(), [&](const auto& line) { return line->block == block; })) continue;
+        if (!element.try_as<wuxc::TextBlock>()) continue;
+        if (std::any_of(lines.begin(), lines.end(), [&](const auto& line) { return line->value->element() == element; })) continue;
         auto line = std::make_shared<Line>();
-        line->block = block;
+        std::weak_ptr<Line> weak = line;
         line->format = format;
+        // Explorer writes its own text every minute.
+        line->value = std::make_unique<HeldValue>(element, wuxc::TextBlock::TextProperty(), [weak] {
+            if (auto l = weak.lock()) l->write(true);
+        });
         lines.push_back(line);
-        line->start(line);
+        line->write();
     }
 }
 

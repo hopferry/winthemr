@@ -1,9 +1,10 @@
 // What the taskbar needs beyond fixed values: islands that hug the icons, the
-// clock format, and a hidden bar that lets clicks through.
+// clock format, app pictures, and a hidden bar that lets clicks through.
 #pragma once
 #include <memory>
 #include <vector>
 
+#include "app_icons.h"
 #include "clock_text.h"
 #include "common.h"
 #include "plan.h"
@@ -15,13 +16,15 @@ class Styler;
 
 class Taskbar {
 public:
-    Taskbar(Styler& styler, const TaskbarStyle& style);
+    // `icons` may be null.
+    Taskbar(Styler& styler, const TaskbarStyle& style, std::unique_ptr<AppIcons> icons);
     ~Taskbar();
     Taskbar(const Taskbar&) = delete;
     Taskbar& operator=(const Taskbar&) = delete;
 
     // After elements came or went.
     void refresh();
+    json::Value apps() const { return icons_ ? icons_->status() : json::Value::object(); }
 
 private:
     struct Island {
@@ -33,11 +36,13 @@ private:
     void watchWindows();
 
     Styler& styler_;
+    bool styled_;
     BarMode mode_;
     BarLayout layout_;
     double padding_;
     std::vector<Island> islands_;
     std::unique_ptr<ClockText> clock_;
+    std::unique_ptr<AppIcons> icons_;
 };
 
 }  // namespace wt

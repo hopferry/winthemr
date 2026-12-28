@@ -11,6 +11,7 @@
 #include "files.h"
 #include "guard.h"
 #include "json.h"
+#include "pictures.h"
 #include "style.h"
 #include "target.h"
 
@@ -86,7 +87,7 @@ json::Value detachFrom(App app, DWORD pid) {
     return out.set("unloaded", !loaded);
 }
 
-json::Value attachTo(App app, const std::string& style, DWORD build, int& exit) {
+json::Value attachTo(App app, Parcel parcel, int& exit) {
     if (auto reason = readFile(disabledFile(app), 4096)) {
         exit = kDisabled;
         return problem(*reason).set("disabled", true);
@@ -115,7 +116,9 @@ json::Value attachTo(App app, const std::string& style, DWORD build, int& exit) 
             return problem(why);
         }
     }
-    auto answer = send(target->pid, Command::Apply, style, build, recordFile(app).wstring(), (hookFolder().parent_path() / L"logs").wstring());
+    parcel.record = recordFile(app).wstring();
+    parcel.logs = (hookFolder().parent_path() / L"logs").wstring();
+    auto answer = send(target->pid, Command::Apply, parcel);
     auto state = [&] { const auto* s = answer.value.find("state"); return s ? s->string() : std::string(); };
     for (int i = 0; i < 100 && answer.ok && state() == "starting"; ++i) {
         Sleep(100);
@@ -143,16 +146,24 @@ int apply(json::Value& out) {
         return kFailed;
     }
     int exit = kDone;
-    DWORD build = windowsVersion().build;
+    Parcel parcel{.style = std::move(*text), .build = windowsVersion().build};
+    std::vector<std::string> warnings;
+    auto pictures = loadPictures(style.icons, hookFolder().parent_path(), warnings);
     for (App app : kApps) {
-        bool wanted = app == App::Explorer ? style.taskbar.styled : style.start.styled;
+        bool wanted = app == App::Explorer ? style.taskbar.styled || !style.icons.empty() : style.start.styled;
         if (wanted) {
-            out.set(appName(app), attachTo(app, *text, build, exit));
+            parcel.pictures = app == App::Explorer ? std::move(pictures) : std::vector<uint8_t>{};
+            out.set(appName(app), attachTo(app, parcel, exit));
             continue;
         }
         std::string why;
         auto target = findTarget(app, why);
         out.set(appName(app), target && hostWindow(target->pid) ? detachFrom(app, target->pid) : object().set("attached", false));
+    }
+    if (!warnings.empty()) {
+        auto list = json::Value::array();
+        for (auto& w : warnings) list.push(std::move(w));
+        out.set("warnings", std::move(list));
     }
     return exit;
 }

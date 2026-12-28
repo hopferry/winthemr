@@ -17,7 +17,7 @@ inline constexpr char kHookExport[] = "WinThemrHook";
 inline constexpr wchar_t kWakeMessage[] = L"WinThemrShellWake";
 inline constexpr UINT kMessage = WM_APP + 0x57;
 inline constexpr uint32_t kMagic = 0x4D544857;  // "WHTM"
-inline constexpr uint32_t kProtocol = 1;
+inline constexpr uint32_t kProtocol = 2;
 inline constexpr uint32_t kSectionBytes = 8 * 1024 * 1024;
 
 enum class Command : uint32_t { Apply = 1, Detach = 2, Status = 3, Tree = 4 };
@@ -26,7 +26,8 @@ struct Request {
     uint32_t magic;
     uint32_t protocol;
     Command command;
-    uint32_t inputBytes;
+    uint32_t inputBytes;    // of style JSON in `data`
+    uint32_t pictureBytes;  // of icon pictures right after it
     uint32_t outputBytes;  // written by the DLL
     uint32_t ok;           // written by the DLL
     uint32_t build;        // Windows build, read once by the loader

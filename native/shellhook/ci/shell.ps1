@@ -116,10 +116,13 @@ function Compare-Area([string]$A, [string]$B, [int]$X, [int]$Y, [int]$W, [int]$H
 function Select-Notepad { [void](New-Object -ComObject WScript.Shell).AppActivate((Get-Process notepad)[0].Id) }
 
 # Waits for a quiet desktop and photographs how Windows looks by itself.
-function Save-StockLook {
+function Save-StockLook([switch]$SearchIcon) {
   if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') {
-    # That taskbar is so full that one more window folds the search box away.
-    Set-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' ShowTaskViewButton 0 -Type DWord
+    # That taskbar is so full that Explorer soon folds the search box into an
+    # icon, and it never unfolds it by itself.
+    $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion'
+    Set-ItemProperty "$key\Explorer\Advanced" ShowTaskViewButton 0 -Type DWord
+    if ($SearchIcon) { Set-ItemProperty "$key\Search" SearchboxTaskbarMode 1 -Type DWord }
     [WtShell]::Announce('TraySettings')
   }
   Close-Messages; Clear-Desktop

@@ -193,6 +193,36 @@ static void testPlan() {
     CHECK(planStart({}, 26100).rules.empty());
 }
 
+static void testIcons() {
+    auto icons = parseStyle(R"({"icons":{"explorer.exe":"C:\\d\\files.png","Spotify.exe":"C:\\d\\music.png","microsoft.windows.explorer":"C:\\d\\files.png",
+        "Microsoft.Office.WINWORD.EXE":"C:\\d\\doc.png","SpotifyAB.SpotifyMusic":"C:\\d\\music.png","chrome":"C:\\d\\web.png","A.B_c!d":"C:\\d\\exact.png","a.b":"C:\\d\\web.png"}})").icons;
+    CHECK(icons.pictures.size() == 5 && icons.apps.size() == 8);
+    CHECK(icons.find("Microsoft.Windows.Explorer") == 0);
+    CHECK(icons.find(R"({F38BF404-1D43-42F2-9305-67DE0B28FC23}\explorer.exe)") == 0);
+    CHECK(icons.find(R"(C:\Apps\SPOTIFY.EXE)") == 1 && icons.find("SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify") == 1);
+    CHECK(icons.find("Microsoft.Office.WINWORD.EXE.15") == 2);
+    CHECK(icons.find("Chrome") == 3 && icons.find("Chrome.Profile 1") == 3);
+    CHECK(icons.find("Chrome._crx_agimnkijcaahngcdmfeangaknmldooml") == -1);  // a web app
+    CHECK(icons.find("A.B_c!d") == 4 && icons.find("A.B_c!other") == 3);      // the exact name wins
+    CHECK(icons.find("") == -1 && icons.find("!") == -1 && icons.find("unknown.exe") == -1 && icons.find(R"(C:\explorer.exe\other.exe)") == -1);
+    CHECK(parseStyle("{}").icons.empty());
+    CHECK(styleError(R"({"icons":{"a":1}})") != "" && styleError(R"({"icons":["a"]})") != "");
+    CHECK(planTaskbar({}, 26100, true).rules.size() == 1);  // icons without any other styling
+
+    std::vector<uint8_t> flat(96 * 96 * 4, 200);
+    for (int size : {24, 30, 36, 42, 48, 96}) {
+        auto out = scalePicture(flat.data(), 96, size);
+        CHECK(out.size() == static_cast<size_t>(size) * size * 4 && std::all_of(out.begin(), out.end(), [](uint8_t v) { return v == 200; }));
+    }
+    std::vector<uint8_t> half(4 * 4 * 4);
+    for (int y = 0; y < 4; ++y)
+        for (int x = 2; x < 4; ++x)
+            for (int c = 0; c < 4; ++c) half[(y * 4 + x) * 4 + c] = 255;
+    auto two = scalePicture(half.data(), 4, 2);
+    CHECK(two[0] == 0 && two[4] == 255);  // a straight edge stays sharp
+    CHECK(scalePicture(half.data(), 4, 3)[4] == 128);
+}
+
 static void testClock() {
     ClockTime t{2026, 3, 7, 6, 15, 4, 9};
     auto names = [](char kind, int n) -> std::string {
@@ -239,6 +269,7 @@ int main() {
     testSelectors();
     testStyle();
     testPlan();
+    testIcons();
     testClock();
     testGuard();
     std::printf("%d checks, %d failed\n", checks, failures);

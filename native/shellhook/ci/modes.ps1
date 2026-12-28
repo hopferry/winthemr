@@ -17,11 +17,12 @@ Set-WindowsMode
 Assert-Stock 'alone'
 
 Write-Host '== light theme, dark theme, then a light one without styles'
+# Two bars of full width, so that Explorer has no reason to fold the search box.
 # In the order and pace of the engine: the mode first, the hook right after.
-Set-Style $script:Styles.bubblegum
+Set-Style $script:Styles.sunset
 Invoke-Hook attach | Out-Null; Open-Start; Close-Start
 Set-WindowsMode -Dark -NoWait
-Set-Style $script:Styles.neon
+Set-Style $script:Styles.phosphor
 Invoke-Hook reload | Out-Null; Open-Start; Save-Screenshot "$Out/themed-dark-start.png"; Close-Start
 Set-WindowsMode -NoWait
 Invoke-Hook detach | Out-Null
@@ -32,7 +33,7 @@ Assert-Stock 'after-themes-dark' 'stock-dark'
 Set-WindowsMode
 
 Write-Host '== there and back in light Windows'
-Set-Style $script:Styles.neon
+Set-Style $script:Styles.phosphor
 Invoke-Hook attach | Out-Null; Open-Start; Close-Start
 Invoke-Hook detach | Out-Null
 Assert-Stock 'back-light'

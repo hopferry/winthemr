@@ -38,6 +38,7 @@ constexpr Part kParts[] = {
     {"task.icon", 0, kAny,
      "Taskbar.TaskListButton Image#Icon, "
      "Taskbar.ExperienceToggleButton > Taskbar.TaskListButtonPanel AnimatedVisualPlayer#Icon"},
+    {"task.image", 0, kAny, "Taskbar.TaskListButton Image#Icon"},
     // Up to 24H2 the state groups sit on a panel type of its own, from 25H2 on
     // a plain Grid; both are called IconPanel.
     {"task.indicator", 0, kAny, "Taskbar.TaskListButton > *#IconPanel@RunningIndicatorStates > Rectangle#RunningIndicator"},
@@ -149,8 +150,9 @@ BarLayout layoutBar(const TaskbarStyle& s) {
     return l;
 }
 
-Plan planTaskbar(const TaskbarStyle& s, int build) {
+Plan planTaskbar(const TaskbarStyle& s, int build, bool icons) {
     Builder b(build);
+    if (icons) b.watch("task.image");
     if (!s.styled) return std::move(b.plan);
     auto& warnings = b.plan.warnings;
     if (s.mode == BarMode::Hidden) {

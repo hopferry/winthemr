@@ -54,7 +54,7 @@ jobs:
       fail-fast: false
       matrix:
         arch: [x64, arm64]
-        test: [looks, modes, stability]
+        test: [looks, modes, icons, stability]
     name: Desktop ${{ matrix.test }} ${{ matrix.arch }}
     runs-on: ${{ matrix.arch == 'x64' && 'windows-2025' || 'windows-11-arm' }}
     timeout-minutes: 12

@@ -7,6 +7,7 @@
 #include <utility>
 #include <vector>
 
+#include "icons.h"
 #include "json.h"
 #include "values.h"
 
@@ -52,6 +53,7 @@ struct StartStyle {
 struct Style {
     TaskbarStyle taskbar;
     StartStyle start;
+    IconPack icons;  // for the taskbar, also when that is not styled
     std::vector<std::string> warnings;
 };
 

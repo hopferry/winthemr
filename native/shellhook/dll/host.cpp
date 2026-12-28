@@ -62,7 +62,7 @@ HWND neighbourWindow() {
     return found;
 }
 
-void applyStyle(const Request& request, std::string_view text) {
+void applyStyle(const Request& request, std::string_view text, std::vector<uint8_t> pictures) {
     Style style = parseStyle(text);
     bool first = !g_session;
     if (first) g_session = new Session;
@@ -71,7 +71,7 @@ void applyStyle(const Request& request, std::string_view text) {
     wcscpy_s(g_record, request.record);
     openLog(request.logs);
     log("apply: build %d, %zu bytes, %s", s.build, text.size(), first ? "first" : "again");
-    Plan plan = inExplorer() ? planTaskbar(style.taskbar, s.build) : planStart(style.start, s.build);
+    Plan plan = inExplorer() ? planTaskbar(style.taskbar, s.build, !style.icons.empty()) : planStart(style.start, s.build);
     s.warnings = std::move(style.warnings);
     s.warnings.insert(s.warnings.end(), plan.warnings.begin(), plan.warnings.end());
     // The old one lets go of the elements before their values are put back.
@@ -79,7 +79,8 @@ void applyStyle(const Request& request, std::string_view text) {
     s.taskbar.reset();
     s.styler.clear();
     if (inExplorer()) {
-        s.taskbar = std::make_unique<Taskbar>(s.styler, style.taskbar);
+        auto icons = style.icons.empty() ? nullptr : std::make_unique<AppIcons>(std::move(style.icons), std::move(pictures));
+        s.taskbar = std::make_unique<Taskbar>(s.styler, style.taskbar, std::move(icons));
         s.styler.onChange = [bar = s.taskbar.get()] { bar->refresh(); };
     }
     s.styler.use(std::move(plan));
@@ -115,6 +116,7 @@ json::Value status() {
         v.set("reloads", g_session->reloads);
         auto styler = g_session->styler.status();
         for (const auto& [key, value] : styler.members()) v.set(key, value);
+        if (g_session->taskbar) v.set("apps", g_session->taskbar->apps());
         for (const auto& w : g_session->warnings) warnings.push(w);
     }
     v.set("warnings", std::move(warnings));
@@ -130,13 +132,15 @@ void reply(Request& request, bool ok, std::string_view text) {
 
 // Returns true when the window should go away.
 bool handle(Request& request) {
-    if (request.magic != kMagic || request.protocol != kProtocol || request.inputBytes > kDataBytes) return false;
+    if (request.magic != kMagic || request.protocol != kProtocol || request.inputBytes > kDataBytes || request.pictureBytes > kDataBytes - request.inputBytes) return false;
     // A private copy: the sender could still change the shared one.
-    std::string input(request.data, request.inputBytes);
+    const uint32_t textBytes = std::min(request.inputBytes, kDataBytes), pictureBytes = std::min(request.pictureBytes, kDataBytes - textBytes);
+    std::string input(request.data, textBytes);
+    std::vector<uint8_t> pictures(request.data + textBytes, request.data + textBytes + pictureBytes);
     try {
         switch (request.command) {
             case Command::Apply:
-                applyStyle(request, input);
+                applyStyle(request, input, std::move(pictures));
                 reply(request, true, json::write(status()));
                 return false;
             case Command::Detach:

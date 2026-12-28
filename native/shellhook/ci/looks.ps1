@@ -6,7 +6,7 @@ $ErrorActionPreference = 'Stop'
 $script:HookExe = (Resolve-Path "$Bin/winthemr-hook.exe").Path
 $env:WINTHEMR_DATA = Join-Path $env:RUNNER_TEMP 'wt-looks'
 Enable-CrashDumps "$Out/dumps"
-Save-StockLook
+Save-StockLook -SearchIcon
 $explorer = [WtShell]::TaskbarPid()
 $startPid = (Get-Process StartMenuExperienceHost).Id
 
