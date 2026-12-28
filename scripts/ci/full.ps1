@@ -79,12 +79,12 @@ foreach ($look in $Looks | Select-Object -Skip 1) {
 $studio = Start-Process "$dir\WinThemr.exe" -PassThru
 $clock = [Diagnostics.Stopwatch]::StartNew()
 # The first start of the web view takes long on a busy runner.
-while (-not $studio.HasExited -and $studio.MainWindowHandle -eq 0 -and $clock.Elapsed.TotalSeconds -lt 40) { Start-Sleep -Milliseconds 250; $studio.Refresh() }
-Check 'the studio opens its window' (-not $studio.HasExited -and $studio.MainWindowHandle -ne 0) "(after $([math]::Round($clock.Elapsed.TotalSeconds, 1)) s)"
+while (-not $studio.HasExited -and $studio.MainWindowTitle -ne 'WinThemr' -and $clock.Elapsed.TotalSeconds -lt 40) { Start-Sleep -Milliseconds 250; $studio.Refresh() }
+Check 'the studio opens its window' (-not $studio.HasExited -and $studio.MainWindowTitle -eq 'WinThemr') "('$($studio.MainWindowTitle)' after $([math]::Round($clock.Elapsed.TotalSeconds, 1)) s)"
 Start-Sleep 5
 Check 'the studio stays open' (-not $studio.HasExited)
 Save-Screenshot "$Out\03-studio.png"
-if (-not $studio.HasExited) { [void]$studio.CloseMainWindow(); Check 'the studio closes completely' ($studio.WaitForExit(10000)) }
+if (-not $studio.HasExited) { $studio.Refresh(); [void]$studio.CloseMainWindow(); Check 'the studio closes completely' ($studio.WaitForExit(10000)) }
 
 # Explorer or Start may crash on anyone; the style must come back by itself.
 Check 'Explorer never restarted' ([bool](Get-Process -Id $explorer -ErrorAction SilentlyContinue))

@@ -405,7 +405,9 @@ function Test-Fx {
     Set-Theme @{ mouse = @{ trail = @{ style = $t; length = 0.7; size = 9; colors = @('$accent', '$accent2') } } } "trail-$t"; Start-Sleep -Milliseconds 500
     & $wave 250 850 "fx-trail-$t"
     if ($t -eq 'line') {
-      $w = Wait-For { @(Ours)[0] } 2000
+      # The picture above takes longer than a trail lasts on a slow PC, so keep moving while looking.
+      $w = $null
+      for ($i = 0; $i -lt 8 -and -not $w; $i++) { & $wave (250 + 40 * $i) (400 + 40 * $i); $w = @(Ours)[0] }
       Check 'the overlay appears' ($null -ne $w)
       if ($w) { Check 'and lets clicks through' (([In]::GetWindowLong($w, -20) -band 0x20) -ne 0) }
     }

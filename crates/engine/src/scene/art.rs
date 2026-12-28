@@ -41,6 +41,20 @@ impl Sheet {
     }
 }
 
+/// A gap with something visible on all four sides belongs to the thing: nobody
+/// expects a click between the horn and the box of a gramophone to miss it.
+fn fill_gaps(mask: &mut [bool], width: usize) {
+    let seen = mask.to_vec();
+    let height = seen.len() / width;
+    let row = |y: usize, mut xs: std::ops::Range<usize>| xs.any(|x| seen[y * width + x]);
+    let column = |x: usize, mut ys: std::ops::Range<usize>| ys.any(|y| seen[y * width + x]);
+    for y in 0..height {
+        for x in 0..width {
+            if !seen[y * width + x] { mask[y * width + x] = row(y, 0..x) && row(y, x + 1..width) && column(x, 0..y) && column(x, y + 1..height); }
+        }
+    }
+}
+
 /// The pictures of one scene for one graphics device.
 #[derive(Default)]
 pub struct Art { sheets: HashMap<String, Option<(f32, Rc<Sheet>)>>, used: f32 }
@@ -121,6 +135,7 @@ fn load(gfx: &Gfx, theme: &ThemeCtx, asset: &str, (columns, rows): (u32, u32), s
             mask[index as usize] = true;
         }
     }
+    for cell in mask.chunks_exact_mut((mask_size.0 * mask_size.1) as usize) { fill_gaps(cell, mask_size.0 as usize); }
     let bitmap = gfx.bitmap_from_bgra(w, h, &apart)?;
     let opaque = pixels.iter().skip(3).step_by(4).all(|a| *a > 250);
     Ok((Sheet { bitmap, opaque, columns, cell, hard, mask, mask_size }, whole))
@@ -155,5 +170,17 @@ impl Source {
             source.CopyPixels(std::ptr::null(), width * 4, &mut pixels)?;
             Ok(pixels)
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn enclosed_gaps_can_be_clicked_and_open_ones_not() {
+        let picture = ["..##.", ".#..#", ".####", ".#...", ".####"];
+        let mut mask: Vec<bool> = picture.iter().flat_map(|r| r.chars().map(|c| c == '#')).collect();
+        super::fill_gaps(&mut mask, 5);
+        let now: Vec<String> = mask.chunks(5).map(|r| r.iter().map(|on| if *on { '#' } else { '.' }).collect()).collect();
+        assert_eq!(now, ["..##.", ".####", ".####", ".#...", ".####"]);
     }
 }

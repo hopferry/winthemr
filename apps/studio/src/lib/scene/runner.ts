@@ -104,5 +104,11 @@ function isSolid(ref: string, root: string, columns: number, rows: number, cell:
   }
   if (!m) return true;
   const x = Math.min(m.w - 1, Math.floor((((cell % columns) + u) / columns) * m.w)), y = Math.min(m.h - 1, Math.floor(((Math.floor(cell / columns) + v) / rows) * m.h));
-  return m.alpha[(y * m.w + x) * 4 + 3] > 24;
+  const on = (px: number, py: number) => m.alpha[(py * m.w + px) * 4 + 3] > 24;
+  if (on(x, y)) return true;
+  // Like the engine: a gap with something visible on all four sides belongs to the thing.
+  const cw = m.w / columns, ch = m.h / rows, left = Math.floor((cell % columns) * cw), top = Math.floor(Math.floor(cell / columns) * ch);
+  const any = (from: number, to: number, at: (n: number) => boolean) => { for (let n = from; n < to; n++) if (at(n)) return true; return false; };
+  return any(left, x, (n) => on(n, y)) && any(x + 1, Math.min(m.w, Math.floor(left + cw)), (n) => on(n, y))
+    && any(top, y, (n) => on(x, n)) && any(y + 1, Math.min(m.h, Math.floor(top + ch)), (n) => on(x, n));
 }

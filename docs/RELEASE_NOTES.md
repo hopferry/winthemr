@@ -23,5 +23,6 @@ Downloads aren't code-signed yet, so Windows may say it "protected your PC". Cho
 - Not tested yet: several monitors, touch and pen, and most display scales other than 100% and 125%.
 - The sounds were measured, not listened to. If one is annoying, say so.
 - Shortcuts shared by all users of a PC (often browsers) keep their own icons on the desktop, because changing them needs an administrator. They do change on the taskbar.
+- On squarer screens, such as 3:2 laptops, the sides of a scene are cut off. In Grand Hotel that hides part of the last column of pigeonholes.
 - The Start, Search and Task View buttons keep their Windows icons.
 - Moving worlds cost more on PCs without a graphics card. Linen and Basalt are the lightest.

@@ -82,10 +82,12 @@ function Describe($w) { "$((Get-Process -Id $w.Pid -ErrorAction SilentlyContinue
 $rows = @()
 # Clicks and says what came up. `$Store`: apps that Windows Server does not have.
 function Test-Opens([string]$What, [double]$X, [double]$Y, [string]$Wanted, [switch]$Store) {
+  # The picture fills the screen, so a squarer screen cuts off its sides.
+  if ([Math]::Abs($X - 960) * $k -gt $size.Width / 2 - 20) { Write-Host "  --    $What`: outside this screen"; $script:rows += "| $What | outside this screen | |"; return }
   Hide-Others
   $known = @([Desk]::Windows().Handle); $engine = (Get-Engine).Id; $new = @(); $found = $null; $asked = $false
   $watch = [Diagnostics.Stopwatch]::StartNew(); Click $X $Y
-  while ($watch.Elapsed.TotalSeconds -lt 25 -and -not $found -and -not $asked) {
+  while ($watch.Elapsed.TotalSeconds -lt $(if ($client) { 60 } else { 25 }) -and -not $found -and -not $asked) {
     Start-Sleep -Milliseconds 300; $new = Get-New $known
     $asked = @($new | Where-Object { $_.Pid -eq $engine -and $_.Class -eq '#32770' }).Count -gt 0
     $found = $new | Where-Object { (Describe $_) -match $Wanted } | Select-Object -First 1
