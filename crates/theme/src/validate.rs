@@ -1,4 +1,6 @@
 //! Finds mistakes in a theme and says where they are, in plain words.
+mod sounds;
+
 use crate::{asset::resolve_asset, binding::Template, builtin, color::try_resolve_color, package::check_name, shader, *};
 use std::{collections::{BTreeMap, HashSet}, path::Path};
 
@@ -48,6 +50,7 @@ impl Checker<'_> {
         self.dock();
         self.mouse();
         self.system();
+        self.sound();
         self.count("hotkeys", t.hotkeys.len(), 64);
         for (i, hotkey) in t.hotkeys.iter().enumerate() {
             let at = format!("hotkeys[{i}]");
@@ -211,7 +214,7 @@ impl Checker<'_> {
             }
         }
         self.count(&format!("{at}.rules"), scene.rules.len(), 500);
-        for (i, rule) in scene.rules.iter().enumerate() { self.scene_rule(&format!("{at}.rules[{i}]"), rule, scene); }
+        for (i, rule) in scene.rules.iter().enumerate() { let at = format!("{at}.rules[{i}]"); self.rule(&at, rule); self.scene_rule(&at, rule, scene); }
     }
 
     /// Names in a scene's rules that mean nothing there.

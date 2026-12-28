@@ -2,8 +2,8 @@
 //! Only finished content is embedded; READMEs and generator tools are not.
 use std::{env, fmt::Write, fs, path::{Path, PathBuf}};
 
-const FOLDERS: [&str; 11] = ["themes", "widgets", "wallpapers", "shaders", "cursors", "docks", "sounds", "images", "icons", "iconpacks", "fonts"];
-const EXTENSIONS: [&str; 9] = ["json", "hlsl", "wav", "jpg", "png", "svg", "txt", "ttf", "otf"];
+const FOLDERS: [&str; 13] = ["themes", "widgets", "wallpapers", "shaders", "cursors", "docks", "sounds", "music", "rules", "images", "icons", "iconpacks", "fonts"];
+const EXTENSIONS: [&str; 10] = ["json", "hlsl", "wav", "ogg", "jpg", "png", "svg", "txt", "ttf", "otf"];
 
 fn main() {
     let root = PathBuf::from(env::var("CARGO_MANIFEST_DIR").unwrap()).join("../../content");

@@ -354,7 +354,7 @@ fn a_scene_from_the_docs_plays() {
             { "id": "egg", "count": 0, "zone": "meadow" }],
         "rules": [
             { "when": [{ "type": "click", "actor": "hen" }], "run": [{ "do": { "type": "add", "name": "eggs", "by": 1 } }, { "do": { "type": "spawn", "actor": "egg" } },
-                { "do": { "type": "say", "actor": "hen", "text": "{state.eggs} eggs" } }, { "after": 1, "do": { "type": "sound", "sounds": ["a.wav"] } }] },
+                { "do": { "type": "say", "actor": "hen", "text": "{state.eggs} eggs" } }, { "after": 1, "do": { "type": "sound", "sounds": ["assets/a.wav"] } }] },
             { "when": [{ "type": "becomes", "value": "state.eggs", "is": ">=", "to": 2 }], "run": [{ "do": { "type": "burst", "actor": "hen", "style": "confetti" } }] }]
     })).unwrap();
     let mut p = Play::new(&one, &Memory::default(), 1, 0.0, &crate::binding::Lookup::now(&Here));

@@ -17,6 +17,21 @@ pub struct WidgetPreset {
     pub widget: Widget,
 }
 
+/// Rules someone can switch on in one click. Switching a set on adds its rules
+/// to the theme and its playlists to `audio.music`; both carry ids and names of
+/// their own, so switching it off finds them again.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct RuleSet {
+    pub id: String,
+    pub name: String,
+    pub description: String,
+    /// clicks | nature | time | windows | music | fun
+    pub category: String,
+    pub rules: Vec<crate::scene::Rule>,
+    pub music: Vec<crate::audio::Playlist>,
+}
+
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct WallpaperPreset {
@@ -80,6 +95,7 @@ collection!(wallpapers, WallpaperPreset, "wallpapers");
 collection!(cursor_sets, CursorArt, "cursors");
 collection!(docks, LaunchPreset, "docks");
 collection!(sounds, SoundPack, "sounds");
+collection!(rule_sets, RuleSet, "rules");
 
 pub fn shaders() -> &'static [Shader] {
     static ALL: OnceLock<Vec<Shader>> = OnceLock::new();
@@ -113,7 +129,8 @@ pub fn fonts() -> impl Iterator<Item = (&'static str, &'static [u8])> {
     files("fonts").filter(|(name, _)| name.ends_with(".ttf") || name.ends_with(".otf"))
 }
 
-/// Looks up `<kind>/<id>`: shader, image, icon, iconpack, sound, or preview.
+/// Looks up `<kind>/<id>`: shader, image, icon, iconpack, sound,
+/// music, or preview.
 /// `preview/theme/<id>` and `preview/wallpaper/<id>` are pictures for galleries.
 pub(crate) fn asset(reference: &str) -> Option<Asset> {
     let (kind, id) = reference.split_once('/')?;
@@ -122,7 +139,9 @@ pub(crate) fn asset(reference: &str) -> Option<Asset> {
         "image" => ("images", &["jpg", "png"]),
         "icon" => ("icons", &["svg"]),
         "iconpack" => ("iconpacks", &["png"]),
-        "sound" => ("sounds", &["wav"]),
+        "font" => ("fonts", &["ttf", "otf"]),
+        "sound" => ("sounds", &["ogg", "wav"]),
+        "music" => ("music", &["ogg"]),
         "preview" => ("images/preview", &["jpg"]),
         _ => return None,
     };
@@ -132,11 +151,12 @@ pub(crate) fn asset(reference: &str) -> Option<Asset> {
     })
 }
 
-/// Ids of one asset kind, for pickers: `image`, `icon` and so on.
+/// Ids of one asset kind, for pickers: `image`, `icon`, `sound` (`<set>/<name>`),
+/// `music` and so on.
 pub fn asset_ids(kind: &str) -> Vec<&'static str> {
-    let folder = match kind { "shader" => "shaders", "image" => "images", "icon" => "icons", _ => return vec![] };
+    let (folder, sets) = match kind { "shader" => ("shaders", false), "image" => ("images", false), "icon" => ("icons", false), "sound" => ("sounds", true), "music" => ("music", false), _ => return vec![] };
     files(folder).filter_map(|(name, _)| {
         let (id, extension) = name.strip_prefix(folder)?.strip_prefix('/')?.rsplit_once('.')?;
-        (!id.contains('/') && extension != "json").then_some(id)
+        (id.contains('/') == sets && !["json", "txt"].contains(&extension)).then_some(id)
     }).collect()
 }
