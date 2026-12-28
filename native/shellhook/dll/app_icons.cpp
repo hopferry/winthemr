@@ -76,17 +76,14 @@ int AppIcons::pictureFor(const std::string& app) {
 
 // Drawn at the exact number of screen pixels, so nothing is scaled twice.
 wuxm::ImageSource AppIcons::source(int picture, int size) {
-    auto& cached = sources_[{picture, size}];
-    if (!cached) {
-        auto scaled = scalePicture(pixels_.data() + pack_.pictures.size() + picture * kPictureBytes, kPictureSize, size);
-        wuxm::Imaging::WriteableBitmap bitmap(size, size);
-        auto buffer = bitmap.PixelBuffer();
-        if (buffer.Length() != scaled.size()) throw winrt::hresult_error(E_UNEXPECTED);
-        std::memcpy(buffer.data(), scaled.data(), scaled.size());
-        bitmap.Invalidate();
-        cached = bitmap;
-    }
-    return cached;
+    if (auto it = sources_.find({picture, size}); it != sources_.end()) return it->second;
+    auto scaled = scalePicture(pixels_.data() + pack_.pictures.size() + picture * kPictureBytes, kPictureSize, size);
+    wuxm::Imaging::WriteableBitmap bitmap(size, size);
+    auto buffer = bitmap.PixelBuffer();
+    if (buffer.Length() != scaled.size()) throw winrt::hresult_error(E_UNEXPECTED);
+    std::memcpy(buffer.data(), scaled.data(), scaled.size());
+    bitmap.Invalidate();
+    return sources_.emplace(std::pair(picture, size), bitmap).first->second;
 }
 
 void AppIcons::show(Button& button) {
