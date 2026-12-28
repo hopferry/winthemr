@@ -73,7 +73,10 @@ try {
 
   // A living wallpaper: its pictures go into the theme, and it plays in the window.
   await page.getByRole('navigation').getByRole('button', { name: 'Scene' }).click();
-  await page.getByRole('button', { name: /^A duck of your own/ }).click();
+  const other = page.getByRole('button', { name: 'Start from another' }), duck = page.getByRole('button', { name: /^A duck of your own/ });
+  await other.or(duck).first().waitFor();
+  if (await other.isVisible()) await other.click(); // The theme has a scene of its own.
+  await duck.click();
   await until('the scene to be saved', () => theme().wallpapers.some((w) => w.source.type === 'scene' && w.source.actors.length === 1));
   ok('the pictures of a scene are inside the theme', readdirSync(join(data, 'library', ID, 'assets')).filter((f) => f.startsWith('pond-')).length === 2);
   await page.getByRole('button', { name: 'Play' }).click();
