@@ -10,7 +10,7 @@ public static class WtShell {
   [DllImport("user32")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
   [DllImport("user32")] public static extern bool PostMessageW(IntPtr h, uint m, IntPtr w, IntPtr l);
   [DllImport("user32", CharSet=CharSet.Unicode)] static extern IntPtr SendMessageTimeoutW(IntPtr h, uint m, IntPtr w, string l, uint flags, uint ms, out IntPtr r);
-  public static void ThemeChanged() { IntPtr r; SendMessageTimeoutW((IntPtr)0xffff, 0x1A, IntPtr.Zero, "ImmersiveColorSet", 2, 3000, out r); }
+  public static void Announce(string what) { IntPtr r; SendMessageTimeoutW((IntPtr)0xffff, 0x1A, IntPtr.Zero, what, 2, 3000, out r); }
   public struct RECT { public int L, T, R, B; }
   public static void Tap(byte vk) { keybd_event(vk, 0, 0, UIntPtr.Zero); keybd_event(vk, 0, 2, UIntPtr.Zero); }
   [DllImport("user32", CharSet=CharSet.Unicode)] static extern IntPtr FindWindowExW(IntPtr parent, IntPtr after, string c, string t);
@@ -71,7 +71,7 @@ function Set-WindowsMode([switch]$Dark, [switch]$NoWait) {
   $value = [int](-not $Dark)
   if ((Get-ItemProperty $key).SystemUsesLightTheme -eq $value) { return }
   Set-ItemProperty $key SystemUsesLightTheme $value -Type DWord
-  [WtShell]::ThemeChanged(); if (-not $NoWait) { Start-Sleep 2 }
+  [WtShell]::Announce('ImmersiveColorSet'); if (-not $NoWait) { Start-Sleep 2 }
 }
 function Close-Start { [WtShell]::Tap(0x1B); Start-Sleep -Milliseconds 1200 }
 
@@ -114,6 +114,11 @@ function Compare-Area([string]$A, [string]$B, [int]$X, [int]$Y, [int]$W, [int]$H
 }
 # Waits for a quiet desktop and photographs how Windows looks by itself.
 function Save-StockLook {
+  if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') {
+    # That taskbar is so full that one more window folds the search box away.
+    Set-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' ShowTaskViewButton 0 -Type DWord
+    [WtShell]::Announce('TraySettings')
+  }
   Close-Messages; Clear-Desktop
   notepad; Start-Sleep 2
   [void][WtShell]::SetCursorPos(5, 300)
