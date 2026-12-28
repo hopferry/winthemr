@@ -5,7 +5,7 @@
 //! someone else must never get one, and neither may a copy of it.
 use crate::{fonts::{self, family, is_font, Font}, words, Result};
 use serde::Serialize;
-use std::{fs, hash::Hasher, path::{Path, PathBuf}, sync::atomic::{AtomicU32, Ordering}, time::SystemTime};
+use std::{collections::BTreeMap, fs, hash::Hasher, path::{Path, PathBuf}, sync::atomic::{AtomicU32, Ordering}, time::SystemTime};
 use winthemr_theme::{builtin, load_dir, pack, package::ASSET_EXTENSIONS, resolve_asset, unpack, validate_in, Asset, Problem, Theme};
 
 const MINE: &str = "mine";
@@ -14,7 +14,7 @@ const INCOMING: &str = "incoming-";
 const MAX_ASSET: u64 = 300 << 20;
 
 #[derive(Clone, Serialize)]
-pub struct Incoming { pub token: String, pub file: String, pub bytes: u64, pub assets: usize, pub theme: Theme, pub problems: Vec<Problem>, pub replaces: bool }
+pub struct Incoming { pub token: String, pub file: String, pub bytes: u64, pub files: BTreeMap<&'static str, usize>, pub theme: Theme, pub problems: Vec<Problem>, pub replaces: bool }
 
 pub struct Store { data: PathBuf }
 
@@ -147,7 +147,7 @@ impl Store {
         Ok(Incoming {
             file: file.file_name().unwrap_or_default().to_string_lossy().into_owned(),
             bytes: fs::metadata(file).map(|m| m.len()).unwrap_or(0),
-            assets: count_files(&folder.join("assets")),
+            files: { let mut n = BTreeMap::new(); count_files(&folder.join("assets"), &mut n); n },
             problems: validate_in(&theme, &folder),
             replaces: self.replaceable(&theme.meta.id),
             token, theme,
@@ -261,8 +261,17 @@ fn copy_files(from: &Path, to: &Path) -> Result<()> {
     Ok(())
 }
 
-fn count_files(folder: &Path) -> usize {
-    fs::read_dir(folder).into_iter().flatten().flatten().map(|e| if e.path().is_dir() { count_files(&e.path()) } else { 1 }).sum()
+/// How many files of each kind.
+fn count_files(folder: &Path, out: &mut BTreeMap<&'static str, usize>) {
+    for entry in fs::read_dir(folder).into_iter().flatten().flatten() {
+        let path = entry.path();
+        if path.is_dir() { count_files(&path, out); continue; }
+        let kind = match path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default().as_str() {
+            "png" | "jpg" | "jpeg" | "webp" | "gif" | "bmp" | "svg" | "ico" => "picture", "wav" | "ogg" | "mp3" | "m4a" | "flac" => "sound",
+            "ttf" | "otf" | "woff2" => "font", "mp4" | "webm" | "mkv" => "video", "cur" | "ani" => "pointer", "hlsl" => "shader", _ => "other",
+        };
+        *out.entry(kind).or_default() += 1;
+    }
 }
 
 #[cfg(test)]
@@ -344,7 +353,9 @@ mod tests {
         let seen = s.look_at(&file).unwrap();
         s.refuse(&seen.token).unwrap();
         assert!(s.accept(&seen.token).is_err() && s.list().is_empty());
-        assert_eq!(count_files(&s.data().join("incoming")), 0);
+        let mut left = BTreeMap::new();
+        count_files(&s.data().join("incoming"), &mut left);
+        assert!(left.is_empty(), "{left:?}");
     }
 
     #[test]
@@ -362,5 +373,47 @@ mod tests {
         assert!(s.list().len() == 1 && s.bring_back("good").is_err());
         s.remove("good").unwrap();
         assert!(s.list().is_empty() && s.save(&theme("good")).is_err());
+    }
+
+    #[test]
+    fn one_file_carries_scene_sprites_font_sounds_and_music() {
+        use winthemr_theme::{model::{IconPack, Wallpaper, WallpaperSlot}, scene::Scene};
+        let (t, s) = started("whole");
+        let mut mine = theme("mine");
+        s.duplicate("quiet", &mine).unwrap();
+        let font = builtin::fonts().find(|(n, _)| n.contains("Federo")).unwrap().1;
+        let from = t.0.join("My Files");
+        fs::create_dir_all(&from).unwrap();
+        let mut add = |name: &str, bytes: &[u8]| { fs::write(from.join(name), bytes).unwrap(); s.add_file("mine", &from.join(name)).unwrap() };
+        let (stage, duck, icon) = (add("Stage.jpg", b"\xff\xd8\xffstage"), add("duck.png", b"\x89PNG\r\n\x1a\nduck"), add("mail.png", b"\x89PNG\r\n\x1a\nmail"));
+        let (quack, song, letters, old) = (add("quack.wav", b"RIFF....WAVE"), add("Slow song.ogg", b"OggS..."), add("Federo.ttf", font), add("unused.png", b"\x89PNG\r\n\x1a\nold"));
+        let unused_font = add("Other.ttf", builtin::fonts().find(|(n, _)| n.contains("Shrikhand")).unwrap().1);
+        let scene: Scene = serde_json::from_value(serde_json::json!({
+            "background": stage, "zones": [{ "id": "grass", "points": [[0, 800], [1900, 800], [1900, 1000]] }], "pages": ["Home", "More"],
+            "actors": [{ "id": "duck", "look": { "type": "sprite", "asset": duck, "columns": 4, "rows": 2, "animations": { "walk": { "frames": [0, 1, 2, 3], "fps": 8 } } }, "moves": [{ "type": "wander", "zone": "grass" }], "grab": { "zone": "grass", "gravity": true } },
+                { "id": "sign", "look": { "type": "layers", "layers": [{ "content": { "type": "text", "text": "Hi", "style": { "font": "Federo" } } }] } }],
+            "rules": [{ "when": [{ "type": "click", "actor": "duck" }], "run": [{ "do": { "type": "sound", "sounds": [quack] } }, { "after": 0.5, "do": { "type": "page", "page": "More" } }] }]
+        })).unwrap();
+        mine.wallpapers = vec![WallpaperSlot { monitor: None, source: Wallpaper::Scene(Box::new(scene)) }];
+        mine.audio = serde_json::from_value(serde_json::json!({ "music": [{ "id": "m", "name": "Slow", "tracks": [song], "onlyIf": [{ "type": "season", "is": "winter" }] }], "quietFrom": "22:00", "quietTo": "07:00" })).unwrap();
+        mine.rules = serde_json::from_value(serde_json::json!([{ "when": [{ "type": "system", "event": "windowMinimize" }], "run": [{ "do": { "type": "sound", "sounds": [quack], "vary": 0.1 } }] }])).unwrap();
+        mine.icons.pack = Some(IconPack { files: [("mail".to_string(), icon.clone())].into(), taskbar: true, ..Default::default() });
+        s.save(&mine).unwrap();
+
+        let file = t.0.join("whole.winthemr");
+        s.export(&mine, None, &file).unwrap();
+        // Another PC, where nothing of this exists.
+        let there = Store::open(t.0.join("elsewhere"));
+        let seen = there.look_at(&file).unwrap();
+        assert!(seen.problems.is_empty(), "{:?}", seen.problems);
+        assert_eq!(seen.files, [("font", 1), ("picture", 3), ("sound", 2)].into());
+        let got = there.accept(&seen.token).unwrap();
+        assert_eq!(got, mine);
+        for part in [&stage, &duck, &icon, &quack, &song, &letters] { assert_eq!(there.asset("mine", part).unwrap().bytes().unwrap(), s.asset("mine", part).unwrap().bytes().unwrap(), "{part}"); }
+        assert!(there.asset("mine", &old).is_err() && there.asset("mine", &unused_font).is_err(), "what is not used stays at home");
+        assert_eq!(there.fonts("mine").unwrap()[0].family, "Federo");
+        // The next start must not tidy any of it away.
+        there.tidy_all();
+        assert!([&stage, &duck, &icon, &quack, &song, &letters].iter().all(|p| there.asset("mine", p).is_ok()));
     }
 }

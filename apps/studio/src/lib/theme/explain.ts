@@ -1,17 +1,21 @@
 // What a shared theme would do, in plain words, for the import screen.
-import type { Action, Theme, Widget } from '$lib/model';
+import type { Action, Rule, Scene, Theme, Widget } from '$lib/model';
 
-export interface Change { icon: 'image' | 'widgets' | 'taskbar' | 'start' | 'dock' | 'mouse' | 'window' | 'bell' | 'lock' | 'terminal' | 'keyboard'; title: string; detail: string }
+export interface Change { icon: 'image' | 'widgets' | 'taskbar' | 'start' | 'dock' | 'mouse' | 'window' | 'bell' | 'lock' | 'terminal' | 'keyboard' | 'scene' | 'music' | 'star'; title: string; detail: string }
 export interface Ask { title: string; detail: string }
 
 const PERMISSION: Record<string, string> = { network: 'go online', media: 'control your music', launch: 'open apps and links', clipboard: 'read what you copy' };
 const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const list = (items: string[]) => (items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`);
 
+const scenes = (t: Theme): Scene[] => t.wallpapers.flatMap((w) => (w.source.type === 'scene' ? [w.source] : []));
+const plays = (r: Rule) => r.run.some((s) => s.do.type === 'sound');
+
 export function changes(t: Theme): Change[] {
   const out: Change[] = [];
-  const kinds: Record<string, string> = { color: 'a plain colour', gradient: 'a gradient', image: 'a picture', video: 'a video', shader: 'a living scene', particles: 'moving particles', slideshow: 'a slideshow' };
-  if (t.wallpapers.length) out.push({ icon: 'image', title: 'Wallpaper', detail: list([...new Set(t.wallpapers.map((w) => kinds[w.source.type]))]) });
+  const kinds: Record<string, string> = { color: 'a plain colour', gradient: 'a gradient', image: 'a picture', video: 'a video', shader: 'moving light', particles: 'moving particles', slideshow: 'a slideshow' };
+  if (t.wallpapers.length) out.push({ icon: 'image', title: 'Wallpaper', detail: list([...new Set(t.wallpapers.filter((w) => w.source.type !== 'scene').map((w) => kinds[w.source.type] ?? 'something new'))]) || 'a scene' });
+  for (const s of scenes(t)) out.push({ icon: 'scene', title: 'Scene', detail: `${count(s.actors.length, 'actor')}${s.pages.length > 1 ? ` on ${s.pages.length} pages` : ''}, ${s.animated ? (s.interactive ? 'moves, and you can play with it' : 'moves by itself') : s.interactive ? 'waits for your clicks' : 'a still picture'}` });
   if (t.widgets.length) out.push({ icon: 'widgets', title: count(t.widgets.length, 'widget'), detail: list(t.widgets.slice(0, 4).map((w) => w.name).concat(t.widgets.length > 4 ? [`${t.widgets.length - 4} more`] : [])) });
   const bar = t.taskbar;
   if (bar.styled || bar.alignment !== null || bar.autoHide !== null || bar.showSearch !== null || bar.showTaskView !== null || bar.showWidgetsButton !== null) out.push({ icon: 'taskbar', title: 'Taskbar', detail: bar.styled ? (bar.mode === 'hidden' ? 'hidden' : `new look, ${bar.mode}`) : 'a few settings' });
@@ -21,8 +25,14 @@ export function changes(t: Theme): Change[] {
   if (mouse.length) out.push({ icon: 'mouse', title: 'Mouse', detail: list(mouse) });
   const w = t.windows, win = [(w.accent || w.darkApps !== null || w.darkSystem !== null || w.accentOnTaskbar !== null || w.accentOnTitleBars !== null) && 'colours', (w.borderColor || w.titleBarColor || w.titleTextColor) && 'borders', w.corners && 'corners', w.backdrop && 'backgrounds', (w.transparency !== null || w.animations !== null) && 'effects', w.inactiveOpacity !== null && 'see-through windows'].filter(Boolean) as string[];
   if (win.length) out.push({ icon: 'window', title: 'Windows', detail: list(win) });
+  const pack = t.icons.pack;
+  if (pack && (pack.builtin || Object.keys(pack.files).length)) out.push({ icon: 'star', title: 'Icons', detail: `new ones ${list([pack.taskbar && 'on the taskbar', pack.desktop && 'on the desktop', pack.dock && 'in the dock'].filter((x) => x !== false)) || 'kept ready'}` });
   if (t.icons.showDesktopIcons !== null || t.icons.desktopSize !== null || t.icons.hideShortcutArrow !== null || Object.keys(t.icons.system).length) out.push({ icon: 'window', title: 'Desktop icons', detail: t.icons.showDesktopIcons === false ? 'hidden' : 'new look' });
   if (t.sounds.pack || Object.keys(t.sounds.events).length) out.push({ icon: 'bell', title: 'Sounds', detail: t.sounds.pack ? `${t.sounds.pack} set` : count(Object.keys(t.sounds.events).length, 'sound') });
+  const noises = [...t.rules, ...scenes(t).flatMap((s) => s.rules)].filter(plays).length;
+  if (noises) out.push({ icon: 'bell', title: 'Sound effects', detail: `for ${count(noises, 'thing')} that can happen` });
+  const songs = t.audio.music.reduce((n, p) => n + p.tracks.length, 0);
+  if (songs) out.push({ icon: 'music', title: 'Music', detail: `${count(songs, 'track')}${t.audio.music.some((p) => p.auto) ? ', starts by itself' : ''}` });
   if (t.lockScreen.image) out.push({ icon: 'lock', title: 'Lock screen', detail: 'a new picture' });
   if (t.terminal) out.push({ icon: 'terminal', title: 'Terminal', detail: 'a colour scheme' });
   if (t.hotkeys.length) out.push({ icon: 'keyboard', title: count(t.hotkeys.length, 'shortcut'), detail: list(t.hotkeys.slice(0, 3).map((h) => h.keys)) });
@@ -34,12 +44,19 @@ const wants = (w: Widget) => list(w.permissions.map((p) => PERMISSION[p] ?? p));
 /** Things worth a second look before saying yes. */
 export function asks(t: Theme): Ask[] {
   const out: Ask[] = t.widgets.filter((w) => w.script || w.permissions.length).map((w) => ({ title: w.name, detail: w.permissions.length ? `runs a small script that wants to ${wants(w)}` : 'runs a small script, with no special access' }));
+  for (const s of scenes(t)) if (s.script || s.permissions.length) out.push({ title: 'The scene', detail: s.permissions.length ? `runs a small script that wants to ${list(s.permissions.map((p) => PERMISSION[p] ?? p))}` : 'runs a small script, with no special access' });
   const targets = new Set<string>();
   const look = (a: Action | null) => { if (a?.type === 'open' && a.target) targets.add(a.target); };
   for (const w of t.widgets) for (const l of w.layers) { look(l.onClick); if (l.content.type === 'launcher') l.content.items.forEach((i) => look(i.action)); }
   t.dock.items.forEach((i) => look(i.action)); t.start.pinned.forEach((i) => look(i.action)); t.hotkeys.forEach((h) => look(h.action));
+  for (const r of [...t.rules, ...scenes(t).flatMap((s) => s.rules)]) for (const s of r.run) if (s.do.type === 'act') look(s.do.action);
+  for (const s of scenes(t)) for (const a of s.actors) if (a.look.type === 'layers') for (const l of a.look.layers) look(l.onClick);
   if (targets.size) out.push({ title: count(targets.size, 'shortcut'), detail: `can open ${list([...targets].slice(0, 3).concat(targets.size > 3 ? [`${targets.size - 3} more`] : []))}. WinThemr asks you the first time.` });
   return out;
 }
+
+const FILES: Record<string, [string, string?]> = { picture: ['picture'], sound: ['sound'], font: ['font'], video: ['video'], pointer: ['pointer'], shader: ['shader'], other: ['other file'] };
+/** "5 pictures, 2 sounds and a font" */
+export const inside = (files: Record<string, number>) => list(Object.entries(FILES).filter(([k]) => files[k]).map(([k, [one, many]]) => count(files[k], one, many)));
 
 export const size = (bytes: number) => (bytes < 1e6 ? `${Math.max(1, Math.round(bytes / 1e3))} KB` : `${(bytes / 1e6).toFixed(1)} MB`);

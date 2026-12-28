@@ -17,7 +17,7 @@ export interface Content {
 }
 
 /** A shared file that has been looked at but not added yet. */
-export interface Incoming { token: string; file: string; bytes: number; assets: number; theme: Theme; problems: Problem[]; replaces: boolean }
+export interface Incoming { token: string; file: string; bytes: number; /** How many of each kind: picture, sound, font… */ files: Record<string, number>; theme: Theme; problems: Problem[]; replaces: boolean }
 
 /** A font file inside a theme, and the name texts use for it. */
 export interface OwnFont { family: string; asset: string }

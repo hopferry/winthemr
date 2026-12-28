@@ -48,7 +48,7 @@ function sample(file: string): Incoming {
   base.meta = { ...base.meta, id: 'rainy-window', name: 'Rainy Window', author: 'Mika', description: 'For slow Sundays. Turn the lights down.', tags: ['cosy', 'dark'], preview: null };
   base.widgets.push({ ...defaultOf<Widget>('Widget'), id: 'rain-radar', name: 'Rain radar', script: 'fn tick() { set("dry", 20); }', permissions: ['network', 'launch'], x: 60, y: 420 });
   base.hotkeys = [{ keys: 'Ctrl+Alt+R', action: { type: 'open', target: 'https://example.org/radar' } }];
-  return { token: `t${Date.now()}`, file, bytes: 4_310_000, assets: 7, theme: base, problems: [], replaces: store.library.some((t) => t.meta.id === 'rainy-window') };
+  return { token: `t${Date.now()}`, file, bytes: 4_310_000, files: { picture: 5, sound: 2, font: 1 }, theme: base, problems: [], replaces: store.library.some((t) => t.meta.id === 'rainy-window') };
 }
 
 let cachedThemes: Theme[] | undefined;

@@ -2,11 +2,12 @@
   import type { Incoming } from '$lib/backend';
   import Desktop from '$lib/render/Desktop.svelte';
   import { app } from '$lib/state/app.svelte';
-  import { asks, changes, size } from '$lib/theme/explain';
+  import { asks, changes, inside, size } from '$lib/theme/explain';
   import Icon from '$lib/ui/Icon.svelte';
   let { incoming }: { incoming: Incoming } = $props();
   const t = $derived(incoming.theme);
   const does = $derived(changes(t)), wants = $derived(asks(t));
+  const files = $derived(inside(incoming.files));
   let busy = $state(false);
   const go = async (then: 'keep' | 'apply' | 'edit') => { busy = true; await app.accept(then); busy = false; };
 </script>
@@ -14,6 +15,7 @@
 <div class="in">
   <div class="left scroll">
     <p class="file cut"><Icon name="file" size={16} />{incoming.file}, {size(incoming.bytes)}</p>
+    {#if files}<p class="hint">Everything it needs is inside: {files}.</p>{/if}
     <h1>{t.meta.name || 'Unnamed theme'}</h1>
     {#if t.meta.author}<p class="by">by {t.meta.author}</p>{/if}
     <p class="about">{t.meta.description}</p>
