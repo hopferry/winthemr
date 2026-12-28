@@ -41,7 +41,7 @@
   {
    "name": "Arcade: battery is full",
    "when": [{ "type": "system", "event": "batteryFull" }],
-   "run": [{ "do": { "type": "sound", "sounds": ["builtin:sound/8-bit/power-up"] } }]
+   "run": [{ "do": { "type": "sound", "sounds": ["builtin:sound/8-bit/power-up"], "volume": 0.6 } }]
   }
  ]
 }

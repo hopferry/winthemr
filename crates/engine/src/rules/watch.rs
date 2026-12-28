@@ -23,6 +23,8 @@ pub enum News {
     /// The window in front changed its size.
     Resized,
     Focused,
+    /// The window of the game that was in front is gone.
+    GameGone,
     Online(bool),
     Device(bool),
     BinChanged,
@@ -42,6 +44,8 @@ pub struct Watch {
     bin: Option<Bin>,
     battery: Option<Battery>,
     last_focus: isize,
+    follow_start: bool,
+    start: Option<(HWND, [WinEvent; 2])>,
 }
 
 fn keep<T>(slot: &mut Option<T>, wanted: bool, make: impl FnOnce() -> Option<T>) { if !wanted { *slot = None; } else if slot.is_none() { *slot = make(); } }
@@ -66,6 +70,8 @@ impl Watch {
             }
             if focus { let tell = tell.clone(); self.hooks.push(WinEvent::new(EVENT_SYSTEM_FOREGROUND, move |_, _| tell(News::Focused))); }
         }
+        self.follow_start = any(&["startOpen", "startClose"]);
+        if !self.follow_start { self.start = None; }
         if self.follow_front { if self.front.is_none() { self.follow(&tell); } } else { self.front = None; }
         keep(&mut self.network, any(&["networkOn", "networkOff"]), || Network::new(poster));
         keep(&mut self.devices, any(&["deviceOn", "deviceOff"]), || Some(Devices::new(poster)));
@@ -78,6 +84,13 @@ impl Watch {
     pub fn focused(&mut self, poster: &Poster) -> bool {
         let to = poster.clone();
         if self.follow_front { self.follow(&(Rc::new(move |n| to.to("rules", n)) as Tell)); }
+        // Start comes to the front first and shows itself a little later. When
+        // it closes over an empty desktop, it stays in front and only hides.
+        let front = unsafe { GetForegroundWindow() };
+        if self.follow_start && self.start.as_ref().is_none_or(|s| s.0 != front) && running::is_stock_start(front) {
+            let thread = unsafe { GetWindowThreadProcessId(front, None) };
+            self.start = Some((front, [EVENT_OBJECT_UNCLOAKED, EVENT_OBJECT_CLOAKED].map(|event| { let to = poster.clone(); WinEvent::on_thread(event, thread, move |_, _| to.to("rules", News::Focused)) })));
+        }
         let hwnd = running::foreground();
         if !running::is_app_window(HWND(hwnd as _)) { return false; }
         std::mem::replace(&mut self.last_focus, hwnd) != hwnd
@@ -173,6 +186,12 @@ pub fn full_screen() -> bool {
     let class = crate::render::class_name(front);
     !matches!(class.as_str(), "Progman" | "WorkerW" | "Shell_TrayWnd" | "XamlExplorerHostIslandWindow") && !running::stock_start_is_open()
         && !program(front).starts_with("winthemr") && !program(front).eq_ignore_ascii_case("lockapp.exe")
+}
+
+/// Tells when a window is gone. Its program may go on for a while.
+pub fn until_gone(hwnd: HWND, poster: &Poster) -> WinEvent {
+    let (to, thread) = (poster.clone(), unsafe { GetWindowThreadProcessId(hwnd, None) });
+    WinEvent::on_thread(EVENT_OBJECT_DESTROY, thread, move |_, gone| if gone == hwnd { to.to("rules", News::GameGone); })
 }
 
 /// Windows keeps its own list of the games it has recognised on this PC.

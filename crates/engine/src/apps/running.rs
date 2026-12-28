@@ -161,8 +161,12 @@ pub fn foreground() -> isize {
 /// The Windows Start menu or search has the focus.
 pub fn stock_start_is_open() -> bool {
     let front = unsafe { GetForegroundWindow() };
-    let program = program_of(front);
-    ["\\startmenuexperiencehost.exe", "\\searchhost.exe"].iter().any(|p| program.ends_with(p)) && !is_cloaked(front)
+    is_stock_start(front) && !is_cloaked(front)
+}
+/// Start or Search, shown or hidden.
+pub fn is_stock_start(hwnd: HWND) -> bool {
+    let program = program_of(hwnd);
+    ["\\startmenuexperiencehost.exe", "\\searchhost.exe"].iter().any(|p| program.ends_with(p))
 }
 
 #[cfg(test)]

@@ -53,10 +53,10 @@ function Rule([string]$Name, $When, [string]$Sound, [hashtable]$More = @{}) { @{
 function Read-Log { if (Test-Path $Log) { @(Get-Content $Log) } else { @() } }
 $script:mark = 0; $script:heard = 0
 function Mark { $script:mark = (Read-Log).Count; $script:heard = if (Test-Path "$env:WINTHEMR_SOUND_FILE") { (Get-Item $env:WINTHEMR_SOUND_FILE).Length } else { 0 } }
-# Waits until a rule did its thing since the last Mark.
+# Waits until a rule played its sound since the last Mark.
 function Fired([string]$Name, [int]$Seconds = 8) {
   $end = (Get-Date).AddSeconds($Seconds)
-  do { if ((Read-Log | Select-Object -Skip $script:mark) -match "rules: do $([regex]::Escape($Name)) ") { return $true }; Start-Sleep -Milliseconds 200 } while ((Get-Date) -lt $end)
+  do { if ((Read-Log | Select-Object -Skip $script:mark) -match "rules: do \d+ .*assets/($Name\.wav|tone\.$Name)") { return $true }; Start-Sleep -Milliseconds 200 } while ((Get-Date) -lt $end)
   $false
 }
 $Tones = @{}
@@ -132,17 +132,18 @@ function Test-Events {
   $disk = Join-Path $env:TEMP 'wt.vhdx'
   Mark; "create vdisk file=`"$disk`" maximum=64 type=expandable`nselect vdisk file=`"$disk`"`nattach vdisk`ncreate partition primary`nformat fs=ntfs quick`nassign" | Set-Content "$env:TEMP\on.txt"; diskpart /s "$env:TEMP\on.txt" | Out-Null
   Check-Rule 'deviceOn' 15
-  Start-Sleep 2; Mark; "select vdisk file=`"$disk`"`ndetach vdisk" | Set-Content "$env:TEMP\off.txt"; diskpart /s "$env:TEMP\off.txt" | Out-Null
+  Start-Sleep 2; Mark; "select vdisk file=`"$disk`"`ndetach vdisk" | Set-Content "$env:TEMP\off.txt"; diskpart /s "$env:TEMP\off.txt" | Select-Object -Last 3
   Check-Rule 'deviceOff' 15
 
   Mark; $jobs = 1..[Environment]::ProcessorCount | ForEach-Object { Start-Process pwsh -PassThru -WindowStyle Hidden -ArgumentList '-NoProfile', '-Command', '$e = (Get-Date).AddSeconds(14); while ((Get-Date) -lt $e) { }' }
   Check-Rule 'busy' 20; $jobs | Wait-Process -Timeout 30
 
-  Mark; Check-Rule 'idle' 15
+  # It was idle before, while the processor was busy.
+  [Win]::Move(480, 480); [Win]::Move(490, 490); Start-Sleep 1; Mark; Check-Rule 'idle' 15
   Mark; [Win]::Move(500, 500); [Win]::Move(520, 520); Check-Rule 'idleEnd'
 
-  if ((Get-Date) -lt $soon) { Mark }
-  Check-Rule 'clock' 130
+  # Its minute may be over already.
+  $script:mark = 0; $script:heard = 0; Check-Rule 'clock' 130
 
   $e = Get-Engine
   Mark; Check "sleep is told ($([Desk]::Tell($e.Id, 0x218, 4)) windows)" $true; Check-Rule 'sleep'
@@ -164,13 +165,14 @@ function Test-Device {
   $wall = @(Color '#203040')
   $plain = New-Theme 'plain' @{ wallpapers = $wall }
   $sets = @(Get-ChildItem content/rules/*.json | ForEach-Object { Get-Content $_ -Raw | ConvertFrom-Json -AsHashtable })
-  $ruled = New-Theme 'ruled' @{ wallpapers = $wall; rules = @($sets | ForEach-Object { $_.rules } | Where-Object { $_.when.type -notcontains 'every' }) }
+  $ruled = New-Theme 'ruled' @{ wallpapers = $wall; rules = @($sets | ForEach-Object { $_.rules } | Where-Object { $_ -and $_.when.type -notcontains 'every' }) }
   $song = New-Theme 'song' @{ wallpapers = $wall; audio = @{ volume = 1; musicVolume = 1; whenOthersPlay = 'pause'; music = @(@{ id = 'm'; tracks = @((Get-ChildItem content/music/*.ogg | Select-Object -First 2 | ForEach-Object { "builtin:music/$($_.BaseName)" })); fade = 0.5 }) } }
   $volume = New-Theme 'volume' @{ wallpapers = $wall; audio = @{ volume = 1 }; rules = @((Rule 'volume' (On 'volumeChange') 'builtin:sound/wood/click-1'), (Rule 'ding' (On 'appOpen') 'builtin:sound/wood/ask'), (Rule 'beat' (On 'beat') 'builtin:sound/wood/click-1' @{ off = $true })) }
   [Speaker]::SetVolume(0.5)
   Clear-Screen
   Engine apply $plain | Out-Null; Start-Sleep 8; $a = Measure-Cost 'without-rules' 25
   Engine apply $ruled | Out-Null; Start-Sleep 12; $b = Measure-Cost 'all-rule-sets-waiting' 25
+  Check "all $(($ruleCount = (Get-Content (Join-Path $ruled 'theme.json') -Raw | ConvertFrom-Json).rules.Count)) rules are loaded" ($ruleCount -gt 20 -and -not ((Read-Log) -match 'could not be read'))
   Check "rules that wait cost nothing: $($b.cpuOfOneCorePercent)% of one core, $($a.cpuOfOneCorePercent)% without" ($b.cpuOfOneCorePercent -lt $a.cpuOfOneCorePercent + 0.6)
   Engine apply $volume | Out-Null; Start-Sleep 6
   Check "silence at first ($([Speaker]::Hear(500)))" ([Speaker]::Hear(500) -lt 0.0001)
@@ -194,6 +196,6 @@ try { switch ($Part) { 'events' { Test-Events } 'device' { Test-Device } } }
 catch { Write-Host "::error::$Part`: $_ $($_.ScriptStackTrace)"; $script:failed++ }
 finally {
   if (Get-Engine) { Engine quit | Out-Null }
-  Read-Log | Select-Object -Last 90
+  Read-Log | Where-Object { $_ -notmatch 'assets/often' } | Select-Object -Last 120
 }
 if ($script:failed) { Write-Host "$($script:failed) failed"; exit 1 }

@@ -36,7 +36,7 @@ use anyhow::Result;
 use serde_json::Value as Json;
 use std::{any::Any, cell::RefCell, collections::{BTreeMap, BTreeSet}, path::PathBuf, time::{Duration, Instant}};
 use watch::{News, Watch};
-use windows::Win32::{Foundation::HWND, System::SystemInformation::GetTickCount, UI::{Input::KeyboardAndMouse::{GetLastInputInfo, LASTINPUTINFO}, WindowsAndMessaging::IsWindow}};
+use windows::Win32::{Foundation::HWND, System::SystemInformation::GetTickCount, UI::{Input::KeyboardAndMouse::{GetLastInputInfo, LASTINPUTINFO}}};
 use winthemr_theme::{binding::{DateTime, Lookup, Value}, rules::{holds, Happening, Needs, Order, Rules, World}, scene::{Do, Rule}, Action};
 
 pub const NAME: &str = "rules";
@@ -112,7 +112,7 @@ struct Service {
     volume: Option<(i64, bool)>,
     device: Option<(bool, Instant)>,
     bin: Option<i64>,
-    game: Option<(isize, String)>,
+    game: Option<(String, WinEvent)>,
     start_open: bool,
     idle: bool,
     idle_after: u32,
@@ -208,7 +208,8 @@ impl Service {
         sources::audio::tell_beats(beats);
         if !beats { self.beats = None; } else if self.beats.is_none() { self.beats = Some(sources::audio::Ear::new()); }
         if needs.events.contains("recycleBin") && self.bin.is_none() { self.bin = watch::bin_count(); }
-        if !needs.events.contains("volumeChange") { self.volume = None; }
+        // Known from the start, or the first change would only be the first sight of it.
+        if !needs.events.contains("volumeChange") { self.volume = None; } else if self.volume.is_none() { self.volume = self.heard_volume(); }
         self.needs = needs;
     }
 
@@ -281,6 +282,13 @@ impl Service {
         !trap
     }
 
+    /// The volume in percent, and whether it is muted.
+    fn heard_volume(&self) -> Option<(i64, bool)> {
+        let get = |name| self.facts.sources.get(name, None);
+        let Some(Value::Number(v)) = get("volume") else { return None };
+        Some((v as i64, matches!(get("muted"), Some(Value::Bool(true)))))
+    }
+
     /// New live values: events that follow from them, and `Becomes`.
     fn values_changed(&mut self) {
         let get = |s: &Self, name: &str| s.facts.sources.get(name, None);
@@ -292,8 +300,7 @@ impl Service {
             else if playing && !title.is_empty() && !was.1.is_empty() && title != was.1 { self.announce("trackChange", None); }
         }
         if self.needs.events.contains("volumeChange") {
-            if let Some(Value::Number(v)) = get(self, "volume") {
-                let new = (v as i64, matches!(get(self, "muted"), Some(Value::Bool(true))));
+            if let Some(new) = self.heard_volume() {
                 let was = self.volume.replace(new);
                 if was.is_some_and(|w| w != new) && self.hushed.is_none_or(|t| t.elapsed() > Duration::from_millis(400)) { self.announce("volumeChange", None); }
             }
@@ -327,13 +334,13 @@ impl Service {
                 let start = crate::apps::running::stock_start_is_open();
                 if std::mem::replace(&mut self.start_open, start) != start { self.announce(if start { "startOpen" } else { "startClose" }, None); }
                 if switched { self.announce("windowFocus", Some(watch::program(HWND(front as _)))); }
-                if self.game.as_ref().is_some_and(|g| !unsafe { IsWindow(Some(HWND(g.0 as _))) }.as_bool()) { let app = self.game.take().map(|g| g.1); self.announce("gameEnd", app); }
                 if switched && self.game.is_none() && ["gameStart", "gameEnd"].iter().any(|e| self.needs.events.contains(*e)) && watch::is_game(HWND(front as _)) {
                     let app = watch::program(HWND(front as _));
-                    self.game = Some((front, app.clone()));
+                    self.game = Some((app.clone(), watch::until_gone(HWND(front as _), &poster)));
                     self.announce("gameStart", Some(app));
                 }
             }
+            News::GameGone => if let Some((app, _)) = self.game.take() { self.announce("gameEnd", Some(app)); },
             News::Online(on) => if let Some(was) = self.facts.online.replace(on) { if was != on { self.announce(if on { "networkOn" } else { "networkOff" }, None); } },
             News::Device(on) => {
                 // One stick is a USB device and a drive, and may be both twice.
