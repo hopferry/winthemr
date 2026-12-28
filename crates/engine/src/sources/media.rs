@@ -1,6 +1,6 @@
 //! What is playing in any app, through Windows' media session.
 use super::{worker::{Event, Signals}, Board};
-use std::{hash::{DefaultHasher, Hash, Hasher}, path::PathBuf, sync::{mpsc, Arc, Mutex, OnceLock}, time::Duration};
+use std::{hash::{DefaultHasher, Hash, Hasher}, path::PathBuf, sync::{atomic::{AtomicBool, Ordering::Relaxed}, mpsc, Arc, Mutex, OnceLock}, time::Duration};
 use windows::{
     Foundation::{TypedEventHandler, TimeSpan},
     Media::Control::{GlobalSystemMediaTransportControlsSession as Session, GlobalSystemMediaTransportControlsSessionManager as Manager,
@@ -19,9 +19,13 @@ pub enum Order { PlayPause, Next, Previous }
 type Desk = Mutex<Option<(mpsc::Sender<Order>, Arc<Event>)>>;
 fn desk() -> &'static Desk { static DESK: OnceLock<Desk> = OnceLock::new(); DESK.get_or_init(Default::default) }
 
-/// Controls the app that is playing. False when the media source is not
-/// running; the caller then presses the media key instead.
+/// Whether any app offers its music to Windows right now.
+static PLAYER: AtomicBool = AtomicBool::new(false);
+
+/// Controls the app that is playing. False when there is none, or nobody
+/// watches; the caller then presses the media key, which can wake a player.
 pub fn order(order: Order) -> bool {
+    if !PLAYER.load(Relaxed) { return false; }
     desk().lock().unwrap().as_ref().is_some_and(|(send, wake)| send.send(order).map(|()| wake.set()).is_ok())
 }
 
@@ -31,7 +35,7 @@ pub fn watch(signals: Signals, board: Board) {
     if let Err(e) = run(&signals, &board, &orders) { crate::log!("media: {}", e.message()); }
     // Another watcher may have taken over the desk in the meantime.
     let mut desk = desk().lock().unwrap();
-    if desk.as_ref().is_some_and(|(_, wake)| Arc::ptr_eq(wake, &signals.wake)) { *desk = None; }
+    if desk.as_ref().is_some_and(|(_, wake)| Arc::ptr_eq(wake, &signals.wake)) { *desk = None; PLAYER.store(false, Relaxed); }
 }
 
 fn run(signals: &Signals, board: &Board, orders: &mpsc::Receiver<Order>) -> windows::core::Result<()> {
@@ -42,6 +46,7 @@ fn run(signals: &Signals, board: &Board, orders: &mpsc::Receiver<Order>) -> wind
     let mut art = None;
     loop {
         let current = manager.GetCurrentSession().ok();
+        PLAYER.store(current.is_some(), Relaxed);
         let id = current.as_ref().and_then(|s| s.SourceAppUserModelId().ok()).map(|s| s.to_string_lossy());
         if watched.as_ref().map(|w| &w.id) != id.as_ref() { watched = current.clone().zip(id.clone()).and_then(|(s, id)| Watched::new(s, id, signals.wake.clone()).ok()); }
         while let Ok(order) = orders.try_recv() {

@@ -103,6 +103,7 @@ function Test-Opens([string]$What, [double]$X, [double]$Y, [string]$Wanted, [swi
   foreach ($w in $new) { Close-Window $w }
 }
 
+foreach ($f in 'MyMusic', 'MyVideos', 'MyDocuments') { $at = [Environment]::GetFolderPath($f); Write-Host "  $f is '$at', there: $([bool]($at -and (Test-Path $at)))" }
 Clear-Screen
 Engine apply 'builtin:grand-hotel' | Out-Null; Start-Sleep 7; Clear-Screen
 $browser = 'edge|chrome|firefox|iexplore|OpenWith'

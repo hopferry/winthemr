@@ -156,10 +156,16 @@ function Save-StockLook([switch]$SearchIcon) {
 function Assert-Stock([string]$Name, [string]$Stock = 'stock') {
   Close-Messages; Select-Notepad; Start-Sleep 2
   [void][WtShell]::SetCursorPos(5, 300)
-  Save-Screenshot "$Out/$Name.png"
+  # Windows draws its magnifier with a short animation; a picture taken in the
+  # middle of that is no difference that stays.
+  foreach ($try in 1..4) {
+    Save-Screenshot "$Out/$Name.png"
+    $left = Compare-Area "$Out/$Stock.png" "$Out/$Name.png" 0 -48 ($width - 240) 48
+    if ($left -lt 0.2) { break }
+    Write-Host "  $Name differs by $left%, looking again"; Start-Sleep 2
+  }
   Open-Start; Save-Screenshot "$Out/$Name-start.png"; Close-Start
   # The clock moves on, so the tray gets some slack.
-  $left = Compare-Area "$Out/$Stock.png" "$Out/$Name.png" 0 -48 ($width - 240) 48
   $tray = Compare-Area "$Out/$Stock.png" "$Out/$Name.png" ($width - 240) -48 240 48
   $menu = Compare-Area "$Out/$Stock-start.png" "$Out/$Name-start.png" ([int]($width / 2) - 300) 120 600 480
   Assert-That ($left -lt 0.2) "${Name}: stock taskbar is back ($left%)"

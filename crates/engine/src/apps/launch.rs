@@ -2,7 +2,7 @@
 //! arguments, so a theme cannot smuggle a command line in.
 use super::icon::shell_name;
 use windows::core::{w, HSTRING, PCWSTR, PWSTR};
-use windows::Win32::UI::Shell::{AssocQueryStringW, ShellExecuteExW, ASSOCF_NONE, ASSOCSTR_EXECUTABLE, SEE_MASK_ASYNCOK, SEE_MASK_FLAG_NO_UI, SHELLEXECUTEINFOW};
+use windows::Win32::UI::Shell::{AssocQueryStringW, ShellExecuteExW, ASSOCF_NONE, ASSOCSTR_EXECUTABLE, SEE_MASK_FLAG_NO_UI, SEE_MASK_NOASYNC, SHELLEXECUTEINFOW};
 use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
 
 /// Stands for the browser the person chose in Windows, opened as it starts.
@@ -33,7 +33,7 @@ fn spawn(target: String, admin: bool) {
     std::thread::spawn(move || {
         super::watch::init_com();
         if let Err(e) = open_now(&target, admin) {
-            eprintln!("Could not open {target}: {e}");
+            crate::log!("could not open {target}: {e}");
         }
     });
 }
@@ -42,7 +42,9 @@ fn open_now(target: &str, admin: bool) -> windows::core::Result<()> {
     let file = HSTRING::from(expand(target));
     let mut info = SHELLEXECUTEINFOW {
         cbSize: size_of::<SHELLEXECUTEINFOW>() as u32,
-        fMask: SEE_MASK_ASYNCOK | SEE_MASK_FLAG_NO_UI,
+        // Our thread ends right after this, so Windows must finish before it
+        // returns; otherwise the launch is lost now and then.
+        fMask: SEE_MASK_NOASYNC | SEE_MASK_FLAG_NO_UI,
         lpVerb: if admin { w!("runas") } else { PCWSTR::null() },
         lpFile: PCWSTR(file.as_ptr()),
         nShow: SW_SHOWNORMAL.0,
