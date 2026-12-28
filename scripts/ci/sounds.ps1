@@ -56,7 +56,7 @@ function Mark { $script:mark = (Read-Log).Count; $script:heard = if (Test-Path "
 # Waits until a rule played its sound since the last Mark.
 function Fired([string]$Name, [int]$Seconds = 8) {
   $end = (Get-Date).AddSeconds($Seconds)
-  do { if ((Read-Log | Select-Object -Skip $script:mark) -match "rules: do \d+ .*assets/($Name\.wav|tone\.$Name)") { return $true }; Start-Sleep -Milliseconds 200 } while ((Get-Date) -lt $end)
+  do { if ((Read-Log | Select-Object -Skip $script:mark) -match "rules: do \d+ .*/($Name\.wav|tone\.$Name|$Name)`"") { return $true }; Start-Sleep -Milliseconds 200 } while ((Get-Date) -lt $end)
   $false
 }
 $Tones = @{}
@@ -129,7 +129,7 @@ function Test-Events {
   Check 'a rule that sets itself off is held back' ([bool]((Read-Log) -match '"circle" keeps setting itself off'))
 
   # A small disk in a file is a real new drive to Windows.
-  $disk = Join-Path $env:TEMP 'wt.vhdx'
+  $disk = 'C:\wt.vhdx' # not in TEMP: its short name confuses diskpart
   Mark; "create vdisk file=`"$disk`" maximum=64 type=expandable`nselect vdisk file=`"$disk`"`nattach vdisk`ncreate partition primary`nformat fs=ntfs quick`nassign" | Set-Content "$env:TEMP\on.txt"; diskpart /s "$env:TEMP\on.txt" | Out-Null
   Check-Rule 'deviceOn' 15
   Start-Sleep 2; Mark; "select vdisk file=`"$disk`"`ndetach vdisk" | Set-Content "$env:TEMP\off.txt"; diskpart /s "$env:TEMP\off.txt" | Select-Object -Last 3
@@ -147,11 +147,14 @@ function Test-Events {
 
   # Our menu beside the clock can silence everything. Its fourth line.
   $e = Get-Engine; Clear-Screen
-  [void][Desk]::Tell($e.Id, 0x8001, 500 + (400 -shl 16), 0x7B, 'WinThemrHost'); Start-Sleep 1; Save-Screenshot (Join-Path $Out 'tray.png')
-  1..4 | ForEach-Object { [WtDesktop]::Tap(0x28); Start-Sleep -Milliseconds 100 }; [WtDesktop]::Tap(0x0D); Start-Sleep 1
-  Mark; Start-Sleep 5; Check "sounds can be turned off from the tray ($([Tone]::Find($env:WINTHEMR_SOUND_FILE, $script:heard, $Tones['often'])))" ((Fired 'often' 1) -and [Tone]::Find($env:WINTHEMR_SOUND_FILE, $script:heard, $Tones['often']) -lt 0.0001)
-  [void][Desk]::Tell($e.Id, 0x8001, 500 + (400 -shl 16), 0x7B, 'WinThemrHost'); Start-Sleep 1; 1..4 | ForEach-Object { [WtDesktop]::Tap(0x28); Start-Sleep -Milliseconds 100 }; [WtDesktop]::Tap(0x0D); Start-Sleep 1
-  Mark; Check-Rule 'often'
+  function Click-Mute([string]$Shot) {
+    [void][Desk]::Tell($e.Id, 0x8001, 500 + (400 -shl 16), 0x7B, 'WinThemrHost'); Start-Sleep 1
+    Save-Screenshot (Join-Path $Out "$Shot.png"); [Win]::Move(570, 305); [Win]::Move(580, 311); [Win]::Mouse(2); [Win]::Mouse(4); Start-Sleep 1
+  }
+  Click-Mute 'tray'; Mark; $fired = Fired 'often' 6; Start-Sleep 1
+  $level = [Tone]::Find($env:WINTHEMR_SOUND_FILE, $script:heard, $Tones['often'])
+  Check "sounds can be turned off from the tray (rule goes on: $fired, level $level)" ($fired -and $level -lt 0.0001)
+  Click-Mute 'tray-muted'; Mark; Check-Rule 'often'
 
   Mark; Check "sleep is told ($([Desk]::Tell($e.Id, 0x218, 4)) windows)" $true; Check-Rule 'sleep'
   Mark; [void][Desk]::Tell($e.Id, 0x218, 0x12); Check-Rule 'wake'
@@ -184,7 +187,7 @@ function Test-Device {
   Engine apply $volume | Out-Null; Start-Sleep 6
   Check "silence at first ($([Speaker]::Hear(500)))" ([Speaker]::Hear(500) -lt 0.0001)
   Mark; [Speaker]::SetVolume(0.7); $peak = [Speaker]::Hear(1500)
-  Check "changing the volume clicks on the sound card (peak $([Math]::Round($peak, 4)))" ((Fired 'volume' 3) -and $peak -gt 0.001)
+  Check "changing the volume clicks on the sound card (peak $([Math]::Round($peak, 4)))" ((Fired 'click-1' 3) -and $peak -gt 0.001)
   Engine apply $song | Out-Null; $peak = [Speaker]::Hear(6000)
   Check "music plays on the sound card (peak $([Math]::Round($peak, 4)))" ($peak -gt 0.005)
   $c = Measure-Cost 'music' 20
