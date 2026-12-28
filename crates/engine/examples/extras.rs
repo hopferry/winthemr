@@ -12,6 +12,8 @@ mod log;
 #[path = "../src/extras.rs"]
 mod extras;
 #[cfg(windows)]
+/// No rules here; the dock and Start only tell them what was clicked.
+mod rules { pub fn announce(_event: &str, _app: Option<&str>) {} }
 #[path = "../src/render/mod.rs"]
 mod render;
 #[cfg(windows)]

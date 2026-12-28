@@ -1,0 +1,32 @@
+name: sounds
+# Finds, cuts and measures the built-in sounds and music.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - content/tools/sounds/**
+      - .github/workflows/sounds.yml
+
+concurrency: { group: "sounds-${{ github.ref }}", cancel-in-progress: true }
+permissions: { contents: read }
+
+jobs:
+  library:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - run: pip install -q numpy pillow && sudo apt-get install -yqq ffmpeg > /dev/null
+      # The recordings never change; only new ones are downloaded.
+      - uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/recordings
+          key: recordings-${{ hashFiles('content/tools/sounds/sources.json') }}
+          restore-keys: recordings-
+      - run: python content/tools/sounds/fetch.py "$RUNNER_TEMP/recordings"
+      - run: python content/tools/sounds/look.py "$RUNNER_TEMP/recordings" "$RUNNER_TEMP/look"
+      - uses: actions/upload-artifact@v4
+        with: { name: look, path: "${{ runner.temp }}/look", retention-days: 5 }
