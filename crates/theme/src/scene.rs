@@ -16,6 +16,9 @@ pub struct Scene {
     pub fit: Fit,
     /// Scale with hard pixels, for pixel art.
     pub pixelated: bool,
+    /// Off = nothing moves by itself: no `moves`, weather or playing sprites.
+    /// What the pointer starts still happens. Both off is a still picture.
+    pub animated: bool,
     /// Off = it still moves and plays, but ignores the pointer.
     pub interactive: bool,
     pub background: Option<AssetRef>,
@@ -43,7 +46,7 @@ pub struct Scene {
     pub permissions: Vec<String>,
 }
 impl Default for Scene {
-    fn default() -> Self { Self { width: 1920.0, height: 1080.0, fit: Fit::Cover, pixelated: false, interactive: true, background: None,
+    fn default() -> Self { Self { width: 1920.0, height: 1080.0, fit: Fit::Cover, pixelated: false, animated: true, interactive: true, background: None,
         fill: Fill::Solid { color: "$bg".into() }, parallax: 0.0, zones: vec![], actors: vec![], weather: None, light: vec![], pages: vec![],
         page_change: "fade".into(), state: BTreeMap::new(), remember: vec![], rules: vec![], script: None, permissions: vec![] } }
 }
@@ -84,13 +87,15 @@ pub struct Actor {
     pub tags: Vec<String>,
     pub look: Look,
     pub moves: Vec<Move>,
+    /// Only for the studio: it cannot be moved by accident.
+    pub locked: bool,
     pub hover: Option<Hover>,
     /// `None` = cannot be picked up.
     pub grab: Option<Grab>,
 }
 impl Default for Actor {
     fn default() -> Self { Self { id: String::new(), name: String::new(), x: 960.0, y: 700.0, width: 128.0, height: 128.0, rotation: 0.0, opacity: 1.0,
-        flip: false, z: None, depth: 0.0, page: None, visible: None, count: 1, zone: None, tags: vec![], look: Look::default(), moves: vec![], hover: None, grab: None } }
+        flip: false, z: None, depth: 0.0, page: None, visible: None, count: 1, zone: None, tags: vec![], look: Look::default(), moves: vec![], locked: false, hover: None, grab: None } }
 }
 
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]

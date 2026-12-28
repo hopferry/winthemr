@@ -34,7 +34,10 @@ function zero(f: FieldSchema): unknown {
   }
   const name = f.name!;
   if (schema.enums[name]) return schema.enums[name][0];
-  return defaultOf(name);
+  if (name in defaults) return defaultOf(name);
+  // Not every choice has a natural first one (`Trigger`, `Move`...).
+  const u = schema.unions[name];
+  return typed(name, { [u.tag]: Object.keys(u.variants)[0] }, '', []);
 }
 
 function fields(spec: Record<string, FieldSchema>, value: Record<string, unknown>, base: Record<string, unknown> | null, path: string, out: Problem[], skip?: string) {
@@ -101,7 +104,7 @@ function typed(name: string, value: unknown, path: string, out: Problem[]): unkn
   const variant = union.variants[kind];
   if (!variant) {
     out.push({ path: path ? `${path}.${union.tag}` : union.tag, message: `should be one of: ${Object.keys(union.variants).join(', ')}` });
-    return defaultOf(name);
+    return zero({ t: 'ref', name });
   }
   const spec = variant.fields ?? schema.structs[variant.flatten!];
   const base = variant.flatten ? (defaults[variant.flatten] as Record<string, unknown>) : null;
@@ -117,7 +120,7 @@ export function complete<T>(name: string, value: unknown): { value: T; problems:
 export const completeTheme = (v: unknown) => complete<Theme>('Theme', v);
 
 /** A default variant of a tagged union, e.g. `variant('Content', 'gauge')`. */
-export function variant<T extends { type: string }>(union: 'Content' | 'Fill' | 'Wallpaper' | 'Action', type: T['type'], over: object = {}): T {
+export function variant<T extends { type: string }>(union: 'Content' | 'Fill' | 'Wallpaper' | 'Action' | 'Look' | 'Move' | 'Trigger' | 'Condition' | 'Do', type: T['type'], over: object = {}): T {
   const { value } = complete<T>(union, { type, ...over });
   return value;
 }

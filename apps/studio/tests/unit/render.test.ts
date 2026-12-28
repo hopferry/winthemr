@@ -6,6 +6,7 @@ import { workArea } from '$lib/render/shell';
 import { paramValues, shaderParams, toGlsl } from '$lib/render/shader';
 import { encodeCur } from '$lib/render/cursors';
 import { align, angleTo, bounds, resize, snap, spread } from '$lib/canvas/geometry';
+import { dress } from '$lib/theme/mix';
 import { History } from '$lib/state/history';
 import { restack } from '$lib/state/doc.svelte';
 
@@ -108,4 +109,17 @@ describe('what Start may cover', () => {
     expect(area({ edge: 'bottom', replaceTaskbar: false }).h).toBe(768 - 48 - 74);
   });
   it('ignores a dock that hides', () => expect(area({ autoHide: true }).h).toBe(768));
+});
+
+describe('a page dressed like any palette', () => {
+  it('always has readable buttons and text', () => {
+    const theme = defaultOf<Theme>('Theme');
+    for (let h = 0; h < 360; h += 7) for (const v of [0.35, 0.55, 0.75, 0.95]) for (const dark of [true, false]) {
+      theme.palette = paletteFrom(toHex(fromHsv({ h, s: 0.67, v })), dark);
+      const look = dress(theme), read = (a: string, b: string) => contrast(parseHex(a)!, parseHex(b)!);
+      expect(read(look.onKey, look.key), `${h} ${v} ${dark}`).toBeGreaterThan(4.5);
+      expect(read(look.ink, look.bg)).toBeGreaterThan(4.5);
+      expect(read(look.soft, look.bg)).toBeGreaterThan(4.5);
+    }
+  });
 });

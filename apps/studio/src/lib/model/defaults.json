@@ -2,11 +2,46 @@
   "Action": {
     "type": "none"
   },
+  "Actor": {
+    "count": 1,
+    "depth": 0.0,
+    "flip": false,
+    "grab": null,
+    "height": 128.0,
+    "hover": null,
+    "id": "",
+    "locked": false,
+    "look": {
+      "type": "area"
+    },
+    "moves": [],
+    "name": "",
+    "opacity": 1.0,
+    "page": null,
+    "rotation": 0.0,
+    "tags": [],
+    "visible": null,
+    "width": 128.0,
+    "x": 960.0,
+    "y": 700.0,
+    "z": null,
+    "zone": null
+  },
   "Animation": {
     "amount": 0.0,
     "kind": "",
     "seconds": 0.0,
     "when": ""
+  },
+  "Audio": {
+    "effects": 1.0,
+    "music": [],
+    "musicVolume": 0.5,
+    "muteInFullScreen": true,
+    "quietFrom": "",
+    "quietTo": "",
+    "volume": 0.7,
+    "whenOthersPlay": "pause"
   },
   "ClickEffect": {
     "colors": [
@@ -30,6 +65,9 @@
     "files": {},
     "fill": null,
     "outline": null
+  },
+  "Do": {
+    "type": "nothing"
   },
   "Dock": {
     "autoHide": false,
@@ -57,15 +95,46 @@
     "color": "$surface",
     "type": "solid"
   },
+  "Frames": {
+    "fps": 6.0,
+    "frames": [
+      0
+    ],
+    "repeat": true,
+    "then": null
+  },
+  "Grab": {
+    "bounce": 0.3,
+    "gravity": false,
+    "remember": false,
+    "throw": true,
+    "zone": null
+  },
   "Hotkey": {
     "action": {
       "type": "none"
     },
     "keys": ""
   },
+  "Hover": {
+    "animation": null,
+    "glow": null,
+    "lift": 0.0,
+    "scale": 1.05,
+    "tooltip": null
+  },
+  "IconPack": {
+    "builtin": null,
+    "desktop": true,
+    "dock": true,
+    "files": {},
+    "keepUnknown": true,
+    "taskbar": true
+  },
   "Icons": {
     "desktopSize": null,
     "hideShortcutArrow": null,
+    "pack": null,
     "showDesktopIcons": null,
     "system": {}
   },
@@ -99,8 +168,15 @@
     "x": 0.0,
     "y": 0.0
   },
+  "Light": {
+    "at": "",
+    "color": ""
+  },
   "LockScreen": {
     "image": null
+  },
+  "Look": {
+    "type": "area"
   },
   "Meta": {
     "author": "",
@@ -144,6 +220,52 @@
     "pauseOnFullscreen": true,
     "pauseWhenCovered": true
   },
+  "Playlist": {
+    "auto": true,
+    "fade": 2.0,
+    "gap": 0.0,
+    "id": "",
+    "name": "",
+    "onlyIf": [],
+    "shuffle": false,
+    "tracks": [],
+    "volume": 1.0
+  },
+  "Rule": {
+    "chance": 1.0,
+    "cooldown": 0.0,
+    "name": "",
+    "off": false,
+    "onlyIf": [],
+    "pickOne": false,
+    "run": [],
+    "when": []
+  },
+  "Scene": {
+    "actors": [],
+    "animated": true,
+    "background": null,
+    "fill": {
+      "color": "$bg",
+      "type": "solid"
+    },
+    "fit": "cover",
+    "height": 1080.0,
+    "interactive": true,
+    "light": [],
+    "pageChange": "fade",
+    "pages": [],
+    "parallax": 0.0,
+    "permissions": [],
+    "pixelated": false,
+    "remember": [],
+    "rules": [],
+    "script": null,
+    "state": {},
+    "weather": null,
+    "width": 1920.0,
+    "zones": []
+  },
   "Shadow": {
     "blur": 0.0,
     "color": "",
@@ -176,6 +298,12 @@
     "showUser": true,
     "text": null,
     "width": 640.0
+  },
+  "Step": {
+    "after": 0.0,
+    "do": {
+      "type": "nothing"
+    }
   },
   "Stroke": {
     "color": "",
@@ -234,6 +362,16 @@
     "weight": 400
   },
   "Theme": {
+    "audio": {
+      "effects": 1.0,
+      "music": [],
+      "musicVolume": 0.5,
+      "muteInFullScreen": true,
+      "quietFrom": "",
+      "quietTo": "",
+      "volume": 0.7,
+      "whenOthersPlay": "pause"
+    },
     "dock": {
       "autoHide": false,
       "background": {
@@ -261,6 +399,7 @@
     "icons": {
       "desktopSize": null,
       "hideShortcutArrow": null,
+      "pack": null,
       "showDesktopIcons": null,
       "system": {}
     },
@@ -302,6 +441,7 @@
       "pauseOnFullscreen": true,
       "pauseWhenCovered": true
     },
+    "rules": [],
     "sounds": {
       "events": {},
       "pack": null
@@ -427,5 +567,9 @@
     "titleBarColor": null,
     "titleTextColor": null,
     "transparency": null
+  },
+  "Zone": {
+    "id": "",
+    "points": []
   }
 }

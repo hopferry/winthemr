@@ -21,6 +21,9 @@ export interface Theme {
   terminal: TerminalScheme | null;
   hotkeys: Hotkey[];
   performance: Performance;
+  /** Sounds and other reactions to things that happen on the PC. */
+  rules: Rule[];
+  audio: Audio;
 }
 
 export interface Meta {
@@ -281,6 +284,21 @@ export interface Icons {
   hideShortcutArrow: boolean | null;
   /** thisPc | recycleEmpty | recycleFull | user | network -> .ico asset */
   system: Record<string, AssetRef>;
+  pack: IconPack | null;
+}
+
+export interface IconPack {
+  /** `builtin:iconpack/<id>`; `files` replaces single pictures of it. */
+  builtin: string | null;
+  files: Record<string, AssetRef>;
+  /** On the real Windows taskbar, through the shell hook. */
+  taskbar: boolean;
+  /** On desktop shortcuts and system icons, put back afterwards. */
+  desktop: boolean;
+  /** In WinThemr's own dock and Start. */
+  dock: boolean;
+  /** Apps without a picture keep their own icon instead of `other`. */
+  keepUnknown: boolean;
 }
 
 export interface Sounds {
@@ -330,6 +348,7 @@ export type Wallpaper =
   | { type: 'video'; asset: AssetRef; fit: Fit; muted: boolean; speed: number }
   | { type: 'shader'; asset: AssetRef; params: Record<string, number>; colors: Color[] }
   | ({ type: 'particles' } & Particles)
+  | ({ type: 'scene' } & Scene)
   | { type: 'slideshow'; assets: AssetRef[]; seconds: number; fit: Fit };
 
 export type Content =
@@ -360,6 +379,229 @@ export type Action =
   | { type: 'system'; command: string }
   | { type: 'applyTheme'; id: string }
   | { type: 'toggleWidget'; id: string };
+
+export interface Audio {
+  /** 0..1, for everything. The person's own volume and mute come on top. */
+  volume: number;
+  effects: number;
+  musicVolume: number;
+  music: Playlist[];
+  /** Turn our music down or off while other apps play: off | lower | pause */
+  whenOthersPlay: string;
+  muteInFullScreen: boolean;
+  /** "HH:mm" to "HH:mm" without any sound. Empty = never. */
+  quietFrom: string;
+  quietTo: string;
+}
+
+export interface Playlist {
+  id: string;
+  name: string;
+  tracks: AssetRef[];
+  shuffle: boolean;
+  volume: number;
+  /** Seconds to fade in, out and between tracks. */
+  fade: number;
+  /** Silence between tracks, in seconds. */
+  gap: number;
+  auto: boolean;
+  onlyIf: Condition[];
+}
+
+export interface Scene {
+  /** The stage in its own units. Every position below uses them. */
+  width: number;
+  height: number;
+  fit: Fit;
+  /** Scale with hard pixels, for pixel art. */
+  pixelated: boolean;
+  /** Off = nothing moves by itself: no `moves`, weather or playing sprites. What the pointer starts still happens. Both off is a still picture. */
+  animated: boolean;
+  /** Off = it still moves and plays, but ignores the pointer. */
+  interactive: boolean;
+  background: AssetRef | null;
+  fill: Fill;
+  /** How far the closest actors shift with the pointer, in stage units. */
+  parallax: number;
+  /** Named areas: where animals may walk, where things may be dropped. */
+  zones: Zone[];
+  actors: Actor[];
+  /** Rain, snow, leaves... in front of everything. */
+  weather: Particles | null;
+  /** Colour laid over the stage by time of day. */
+  light: Light[];
+  /** Screens of a menu. Actors with a `page` show only on that one. */
+  pages: string[];
+  /** none | fade | slide | zoom */
+  pageChange: string;
+  /** Values that rules, texts (`{state.eggs}`) and scripts share. */
+  state: Record<string, unknown>;
+  /** Names from `state` that are kept after a restart, on this PC only. */
+  remember: string[];
+  rules: Rule[];
+  /** Optional sandboxed Rhai script; see docs/SCRIPTING.md. */
+  script: string | null;
+  permissions: string[];
+}
+
+export interface Zone {
+  id: string;
+  /** Corners of the area. */
+  points: [number, number][];
+}
+
+export interface Light {
+  /** "HH:mm"; colours blend from one entry to the next. */
+  at: string;
+  color: Color;
+}
+
+export interface Actor {
+  id: string;
+  name: string;
+  /** Where it stands: the middle of its bottom edge. */
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  rotation: number;
+  opacity: number;
+  flip: boolean;
+  /** Drawing order. `None` = by `y`, so lower things are in front. */
+  z: number | null;
+  /** 0 = far away, 1 = close: how much parallax moves it. */
+  depth: number;
+  page: string | null;
+  /** Binding that hides the actor when empty, "0" or "false". */
+  visible: string | null;
+  /** More than one makes copies, spread over `zone`. */
+  count: number;
+  zone: string | null;
+  /** Rules can name a tag to mean every actor that has it. */
+  tags: string[];
+  look: Look;
+  moves: Move[];
+  /** Only for the studio: it cannot be moved by accident. */
+  locked: boolean;
+  hover: Hover | null;
+  /** `None` = cannot be picked up. */
+  grab: Grab | null;
+}
+
+export interface Frames {
+  /** Cell numbers, counted row by row from 0. */
+  frames: number[];
+  fps: number;
+  repeat: boolean;
+  /** What plays after a run that does not repeat. */
+  then: string | null;
+}
+
+export interface Hover {
+  scale: number;
+  lift: number;
+  glow: Color | null;
+  animation: string | null;
+  tooltip: string | null;
+}
+
+export interface Grab {
+  /** Where it may be put down; elsewhere it goes back. `None` = anywhere. */
+  zone: string | null;
+  /** Keeps the speed it had when let go. */
+  throw: boolean;
+  /** Falls back to the ground it stood on. */
+  gravity: boolean;
+  bounce: number;
+  /** Remember where it was left after a restart. */
+  remember: boolean;
+}
+
+export interface Rule {
+  name: string;
+  off: boolean;
+  when: Trigger[];
+  onlyIf: Condition[];
+  run: Step[];
+  /** Do one of `run` by chance instead of all of them. */
+  pickOne: boolean;
+  /** 0..1 */
+  chance: number;
+  /** Seconds before it can happen again. */
+  cooldown: number;
+}
+
+export interface Step {
+  /** Seconds after the rule fires. */
+  after: number;
+  do: Do;
+}
+
+export type Look =
+  | { type: 'area' }
+  | { type: 'picture'; asset: AssetRef }
+  | { type: 'sprite'; asset: AssetRef; columns: number; rows: number; animations: Record<string, Frames> }
+  | { type: 'layers'; layers: Layer[] };
+
+export type Move =
+  | { type: 'wander'; zone: string | null; speed: number; rest: number }
+  | { type: 'path'; points: [number, number][]; speed: number; repeat: string }
+  | { type: 'follow'; target: string; speed: number; distance: number }
+  | { type: 'flee'; target: string; speed: number; distance: number }
+  | { type: 'drift'; x: number; y: number }
+  | { type: 'loop'; kind: string; amount: number; seconds: number }
+  | { type: 'look'; amount: number }
+  | { type: 'dance'; amount: number };
+
+export type Trigger =
+  | { type: 'click'; actor: string }
+  | { type: 'doubleClick'; actor: string }
+  | { type: 'hoverStart'; actor: string }
+  | { type: 'hoverEnd'; actor: string }
+  | { type: 'grabbed'; actor: string }
+  | { type: 'dropped'; actor: string; on: string | null }
+  | { type: 'landed'; actor: string }
+  | { type: 'meets'; actor: string; other: string }
+  | { type: 'enters'; actor: string; zone: string }
+  | { type: 'pageOpened'; page: string }
+  | { type: 'system'; event: string; app: string | null }
+  | { type: 'every'; seconds: number; vary: number }
+  | { type: 'at'; time: string }
+  | { type: 'hour' }
+  | { type: 'becomes'; value: string; is: string; to: unknown }
+  | { type: 'signal'; name: string };
+
+export type Condition =
+  | { type: 'between'; from: string; to: string }
+  | { type: 'days'; days: string[] }
+  | { type: 'season'; is: string }
+  | { type: 'value'; value: string; is: string; to: unknown }
+  | { type: 'appRunning'; app: string }
+  | { type: 'musicPlaying' }
+  | { type: 'fullScreen' }
+  | { type: 'onBattery' }
+  | { type: 'page'; page: string }
+  | { type: 'not'; not: Condition }
+  | { type: 'any'; any: Condition[] };
+
+export type Do =
+  | { type: 'nothing' }
+  | { type: 'sound'; sounds: AssetRef[]; volume: number; vary: number }
+  | { type: 'music'; playlist: string; command: string }
+  | { type: 'animate'; actor: string; animation: string }
+  | { type: 'moveTo'; actor: string; x: number; y: number; seconds: number; ease: string }
+  | { type: 'tween'; actor: string; property: string; to: number; seconds: number; ease: string }
+  | { type: 'show'; actor: string }
+  | { type: 'hide'; actor: string }
+  | { type: 'spawn'; actor: string; atPointer: boolean; limit: number }
+  | { type: 'remove'; actor: string }
+  | { type: 'say'; actor: string; text: string; seconds: number }
+  | { type: 'burst'; actor: string; style: string; colors: Color[] }
+  | { type: 'page'; page: string }
+  | { type: 'set'; name: string; to: unknown }
+  | { type: 'add'; name: string; by: number }
+  | { type: 'signal'; name: string }
+  | { type: 'act'; action: Action };
 
 export interface Stats {
   cpuPercent: number;
@@ -399,7 +641,7 @@ export type Event =
   | { event: 'hookDisabled'; reason: string }
   | { event: 'notice'; message: string };
 
-export interface FieldSchema { t: string; nullable?: boolean; of?: FieldSchema; name?: string; alias?: string; doc?: string; default?: number | null }
+export interface FieldSchema { t: string; nullable?: boolean; of?: FieldSchema; name?: string; alias?: string; length?: number; doc?: string; default?: number | null }
 export interface UnionSchema { tag: string; variants: Record<string, { fields?: Record<string, FieldSchema>; flatten?: string; doc?: string }> }
 export const schema: { structs: Record<string, Record<string, FieldSchema>>; enums: Record<string, string[]>; unions: Record<string, UnionSchema> } = {
  "structs": {
@@ -480,6 +722,18 @@ export const schema: { structs: Record<string, Record<string, FieldSchema>>; enu
    "performance": {
     "t": "ref",
     "name": "Performance"
+   },
+   "rules": {
+    "t": "list",
+    "of": {
+     "t": "ref",
+     "name": "Rule"
+    },
+    "doc": "Sounds and other reactions to things that happen on the PC."
+   },
+   "audio": {
+    "t": "ref",
+    "name": "Audio"
    }
   },
   "Meta": {
@@ -1173,6 +1427,41 @@ export const schema: { structs: Record<string, Record<string, FieldSchema>>; enu
      "alias": "AssetRef"
     },
     "doc": "thisPc | recycleEmpty | recycleFull | user | network -> .ico asset"
+   },
+   "pack": {
+    "t": "ref",
+    "name": "IconPack",
+    "nullable": true
+   }
+  },
+  "IconPack": {
+   "builtin": {
+    "t": "string",
+    "nullable": true,
+    "doc": "`builtin:iconpack/<id>`; `files` replaces single pictures of it."
+   },
+   "files": {
+    "t": "map",
+    "of": {
+     "t": "string",
+     "alias": "AssetRef"
+    }
+   },
+   "taskbar": {
+    "t": "bool",
+    "doc": "On the real Windows taskbar, through the shell hook."
+   },
+   "desktop": {
+    "t": "bool",
+    "doc": "On desktop shortcuts and system icons, put back afterwards."
+   },
+   "dock": {
+    "t": "bool",
+    "doc": "In WinThemr's own dock and Start."
+   },
+   "keepUnknown": {
+    "t": "bool",
+    "doc": "Apps without a picture keep their own icon instead of `other`."
    }
   },
   "Sounds": {
@@ -1256,6 +1545,417 @@ export const schema: { structs: Record<string, Record<string, FieldSchema>>; enu
    },
    "pauseOnBatterySaver": {
     "t": "bool"
+   }
+  },
+  "Audio": {
+   "volume": {
+    "t": "number",
+    "doc": "0..1, for everything. The person's own volume and mute come on top."
+   },
+   "effects": {
+    "t": "number"
+   },
+   "musicVolume": {
+    "t": "number"
+   },
+   "music": {
+    "t": "list",
+    "of": {
+     "t": "ref",
+     "name": "Playlist"
+    }
+   },
+   "whenOthersPlay": {
+    "t": "string",
+    "doc": "Turn our music down or off while other apps play: off | lower | pause"
+   },
+   "muteInFullScreen": {
+    "t": "bool"
+   },
+   "quietFrom": {
+    "t": "string",
+    "doc": "\"HH:mm\" to \"HH:mm\" without any sound. Empty = never."
+   },
+   "quietTo": {
+    "t": "string"
+   }
+  },
+  "Playlist": {
+   "id": {
+    "t": "string"
+   },
+   "name": {
+    "t": "string"
+   },
+   "tracks": {
+    "t": "list",
+    "of": {
+     "t": "string",
+     "alias": "AssetRef"
+    }
+   },
+   "shuffle": {
+    "t": "bool"
+   },
+   "volume": {
+    "t": "number"
+   },
+   "fade": {
+    "t": "number",
+    "doc": "Seconds to fade in, out and between tracks."
+   },
+   "gap": {
+    "t": "number",
+    "doc": "Silence between tracks, in seconds."
+   },
+   "auto": {
+    "t": "bool"
+   },
+   "onlyIf": {
+    "t": "list",
+    "of": {
+     "t": "ref",
+     "name": "Condition"
+    }
+   }
+  },
+  "Scene": {
+   "width": {
+    "t": "number",
+    "doc": "The stage in its own units. Every position below uses them."
+   },
+   "height": {
+    "t": "number"
+   },
+   "fit": {
+    "t": "ref",
+    "name": "Fit"
+   },
+   "pixelated": {
+    "t": "bool",
+    "doc": "Scale with hard pixels, for pixel art."
+   },
+   "animated": {
+    "t": "bool",
+    "doc": "Off = nothing moves by itself: no `moves`, weather or playing sprites. What the pointer starts still happens. Both off is a still picture."
+   },
+   "interactive": {
+    "t": "bool",
+    "doc": "Off = it still moves and plays, but ignores the pointer."
+   },
+   "background": {
+    "t": "string",
+    "alias": "AssetRef",
+    "nullable": true
+   },
+   "fill": {
+    "t": "ref",
+    "name": "Fill"
+   },
+   "parallax": {
+    "t": "number",
+    "doc": "How far the closest actors shift with the pointer, in stage units."
+   },
+   "zones": {
+    "t": "list",
+    "of": {
+     "t": "ref",
+     "name": "Zone"
+    },
+    "doc": "Named areas: where animals may walk, where things may be dropped."
+   },
+   "actors": {
+    "t": "list",
+    "of": {
+     "t": "ref",
+     "name": "Actor"
+    }
+   },
+   "weather": {
+    "t": "ref",
+    "name": "Particles",
+    "nullable": true,
+    "doc": "Rain, snow, leaves... in front of everything."
+   },
+   "light": {
+    "t": "list",
+    "of": {
+     "t": "ref",
+     "name": "Light"
+    },
+    "doc": "Colour laid over the stage by time of day."
+   },
+   "pages": {
+    "t": "list",
+    "of": {
+     "t": "string"
+    },
+    "doc": "Screens of a menu. Actors with a `page` show only on that one."
+   },
+   "pageChange": {
+    "t": "string",
+    "doc": "none | fade | slide | zoom"
+   },
+   "state": {
+    "t": "map",
+    "of": {
+     "t": "any"
+    },
+    "doc": "Values that rules, texts (`{state.eggs}`) and scripts share."
+   },
+   "remember": {
+    "t": "list",
+    "of": {
+     "t": "string"
+    },
+    "doc": "Names from `state` that are kept after a restart, on this PC only."
+   },
+   "rules": {
+    "t": "list",
+    "of": {
+     "t": "ref",
+     "name": "Rule"
+    }
+   },
+   "script": {
+    "t": "string",
+    "nullable": true,
+    "doc": "Optional sandboxed Rhai script; see docs/SCRIPTING.md."
+   },
+   "permissions": {
+    "t": "list",
+    "of": {
+     "t": "string"
+    }
+   }
+  },
+  "Zone": {
+   "id": {
+    "t": "string"
+   },
+   "points": {
+    "t": "list",
+    "of": {
+     "t": "list",
+     "of": {
+      "t": "number"
+     },
+     "length": 2
+    },
+    "doc": "Corners of the area."
+   }
+  },
+  "Light": {
+   "at": {
+    "t": "string",
+    "doc": "\"HH:mm\"; colours blend from one entry to the next."
+   },
+   "color": {
+    "t": "string",
+    "alias": "Color"
+   }
+  },
+  "Actor": {
+   "id": {
+    "t": "string"
+   },
+   "name": {
+    "t": "string"
+   },
+   "x": {
+    "t": "number",
+    "doc": "Where it stands: the middle of its bottom edge."
+   },
+   "y": {
+    "t": "number"
+   },
+   "width": {
+    "t": "number"
+   },
+   "height": {
+    "t": "number"
+   },
+   "rotation": {
+    "t": "number"
+   },
+   "opacity": {
+    "t": "number"
+   },
+   "flip": {
+    "t": "bool"
+   },
+   "z": {
+    "t": "number",
+    "nullable": true,
+    "doc": "Drawing order. `None` = by `y`, so lower things are in front."
+   },
+   "depth": {
+    "t": "number",
+    "doc": "0 = far away, 1 = close: how much parallax moves it."
+   },
+   "page": {
+    "t": "string",
+    "nullable": true
+   },
+   "visible": {
+    "t": "string",
+    "nullable": true,
+    "doc": "Binding that hides the actor when empty, \"0\" or \"false\"."
+   },
+   "count": {
+    "t": "int",
+    "doc": "More than one makes copies, spread over `zone`."
+   },
+   "zone": {
+    "t": "string",
+    "nullable": true
+   },
+   "tags": {
+    "t": "list",
+    "of": {
+     "t": "string"
+    },
+    "doc": "Rules can name a tag to mean every actor that has it."
+   },
+   "look": {
+    "t": "ref",
+    "name": "Look"
+   },
+   "moves": {
+    "t": "list",
+    "of": {
+     "t": "ref",
+     "name": "Move"
+    }
+   },
+   "locked": {
+    "t": "bool",
+    "doc": "Only for the studio: it cannot be moved by accident."
+   },
+   "hover": {
+    "t": "ref",
+    "name": "Hover",
+    "nullable": true
+   },
+   "grab": {
+    "t": "ref",
+    "name": "Grab",
+    "nullable": true,
+    "doc": "`None` = cannot be picked up."
+   }
+  },
+  "Frames": {
+   "frames": {
+    "t": "list",
+    "of": {
+     "t": "int"
+    },
+    "doc": "Cell numbers, counted row by row from 0."
+   },
+   "fps": {
+    "t": "number"
+   },
+   "repeat": {
+    "t": "bool"
+   },
+   "then": {
+    "t": "string",
+    "nullable": true,
+    "doc": "What plays after a run that does not repeat."
+   }
+  },
+  "Hover": {
+   "scale": {
+    "t": "number"
+   },
+   "lift": {
+    "t": "number"
+   },
+   "glow": {
+    "t": "string",
+    "alias": "Color",
+    "nullable": true
+   },
+   "animation": {
+    "t": "string",
+    "nullable": true
+   },
+   "tooltip": {
+    "t": "string",
+    "nullable": true
+   }
+  },
+  "Grab": {
+   "zone": {
+    "t": "string",
+    "nullable": true,
+    "doc": "Where it may be put down; elsewhere it goes back. `None` = anywhere."
+   },
+   "throw": {
+    "t": "bool",
+    "doc": "Keeps the speed it had when let go."
+   },
+   "gravity": {
+    "t": "bool",
+    "doc": "Falls back to the ground it stood on."
+   },
+   "bounce": {
+    "t": "number"
+   },
+   "remember": {
+    "t": "bool",
+    "doc": "Remember where it was left after a restart."
+   }
+  },
+  "Rule": {
+   "name": {
+    "t": "string"
+   },
+   "off": {
+    "t": "bool"
+   },
+   "when": {
+    "t": "list",
+    "of": {
+     "t": "ref",
+     "name": "Trigger"
+    }
+   },
+   "onlyIf": {
+    "t": "list",
+    "of": {
+     "t": "ref",
+     "name": "Condition"
+    }
+   },
+   "run": {
+    "t": "list",
+    "of": {
+     "t": "ref",
+     "name": "Step"
+    }
+   },
+   "pickOne": {
+    "t": "bool",
+    "doc": "Do one of `run` by chance instead of all of them."
+   },
+   "chance": {
+    "t": "number",
+    "doc": "0..1"
+   },
+   "cooldown": {
+    "t": "number",
+    "doc": "Seconds before it can happen again."
+   }
+  },
+  "Step": {
+   "after": {
+    "t": "number",
+    "doc": "Seconds after the rule fires."
+   },
+   "do": {
+    "t": "ref",
+    "name": "Do"
    }
   }
  },
@@ -1382,6 +2082,10 @@ export const schema: { structs: Record<string, Record<string, FieldSchema>>; enu
     },
     "particles": {
      "flatten": "Particles"
+    },
+    "scene": {
+     "flatten": "Scene",
+     "doc": "A living, optionally interactive stage; see docs/SCENES.md."
     },
     "slideshow": {
      "fields": {
@@ -1732,6 +2436,629 @@ export const schema: { structs: Record<string, Record<string, FieldSchema>>; enu
        "t": "string"
       }
      }
+    }
+   }
+  },
+  "Look": {
+   "tag": "type",
+   "variants": {
+    "area": {
+     "fields": {},
+     "doc": "Nothing to see, but it can still be clicked."
+    },
+    "picture": {
+     "fields": {
+      "asset": {
+       "t": "string",
+       "alias": "AssetRef"
+      }
+     }
+    },
+    "sprite": {
+     "fields": {
+      "asset": {
+       "t": "string",
+       "alias": "AssetRef"
+      },
+      "columns": {
+       "t": "int"
+      },
+      "rows": {
+       "t": "int"
+      },
+      "animations": {
+       "t": "map",
+       "of": {
+        "t": "ref",
+        "name": "Frames"
+       },
+       "default": null
+      }
+     },
+     "doc": "A sheet of equal cells. The engine picks `idle`, `walk`, `held`, `land`, `sleep` and `happy` by itself when they exist; rules can play any."
+    },
+    "layers": {
+     "fields": {
+      "layers": {
+       "t": "list",
+       "of": {
+        "t": "ref",
+        "name": "Layer"
+       }
+      }
+     },
+     "doc": "The same layers widgets are made of: text, shapes, clocks, graphs..."
+    }
+   }
+  },
+  "Move": {
+   "tag": "type",
+   "variants": {
+    "wander": {
+     "fields": {
+      "zone": {
+       "t": "string",
+       "nullable": true,
+       "default": null
+      },
+      "speed": {
+       "t": "number",
+       "default": 40
+      },
+      "rest": {
+       "t": "number",
+       "default": 3
+      }
+     },
+     "doc": "Strolls inside a zone with pauses of `rest` to twice `rest` seconds."
+    },
+    "path": {
+     "fields": {
+      "points": {
+       "t": "list",
+       "of": {
+        "t": "list",
+        "of": {
+         "t": "number"
+        },
+        "length": 2
+       }
+      },
+      "speed": {
+       "t": "number",
+       "default": 40
+      },
+      "repeat": {
+       "t": "string",
+       "doc": "loop | backAndForth | once",
+       "default": null
+      }
+     }
+    },
+    "follow": {
+     "fields": {
+      "target": {
+       "t": "string"
+      },
+      "speed": {
+       "t": "number",
+       "default": 40
+      },
+      "distance": {
+       "t": "number",
+       "default": null
+      }
+     },
+     "doc": "`target` is \"pointer\" or an actor id."
+    },
+    "flee": {
+     "fields": {
+      "target": {
+       "t": "string"
+      },
+      "speed": {
+       "t": "number",
+       "default": 40
+      },
+      "distance": {
+       "t": "number",
+       "default": 160
+      }
+     }
+    },
+    "drift": {
+     "fields": {
+      "x": {
+       "t": "number",
+       "default": null
+      },
+      "y": {
+       "t": "number",
+       "default": null
+      }
+     },
+     "doc": "Clouds, boats, traffic: keeps going and comes back on the other side."
+    },
+    "loop": {
+     "fields": {
+      "kind": {
+       "t": "string"
+      },
+      "amount": {
+       "t": "number",
+       "default": 10
+      },
+      "seconds": {
+       "t": "number",
+       "default": 3
+      }
+     },
+     "doc": "float | sway | spin | pulse | bounce | orbit | shake"
+    },
+    "look": {
+     "fields": {
+      "amount": {
+       "t": "number",
+       "default": null
+      }
+     },
+     "doc": "Turns towards the pointer, or shifts `amount` that way (eyes)."
+    },
+    "dance": {
+     "fields": {
+      "amount": {
+       "t": "number",
+       "default": 10
+      }
+     },
+     "doc": "Moves with loudness."
+    }
+   }
+  },
+  "Trigger": {
+   "tag": "type",
+   "variants": {
+    "click": {
+     "fields": {
+      "actor": {
+       "t": "string"
+      }
+     }
+    },
+    "doubleClick": {
+     "fields": {
+      "actor": {
+       "t": "string"
+      }
+     }
+    },
+    "hoverStart": {
+     "fields": {
+      "actor": {
+       "t": "string"
+      }
+     }
+    },
+    "hoverEnd": {
+     "fields": {
+      "actor": {
+       "t": "string"
+      }
+     }
+    },
+    "grabbed": {
+     "fields": {
+      "actor": {
+       "t": "string"
+      }
+     }
+    },
+    "dropped": {
+     "fields": {
+      "actor": {
+       "t": "string"
+      },
+      "on": {
+       "t": "string",
+       "nullable": true,
+       "default": null
+      }
+     },
+     "doc": "`on`: a zone, actor or tag it was dropped on."
+    },
+    "landed": {
+     "fields": {
+      "actor": {
+       "t": "string"
+      }
+     }
+    },
+    "meets": {
+     "fields": {
+      "actor": {
+       "t": "string"
+      },
+      "other": {
+       "t": "string"
+      }
+     }
+    },
+    "enters": {
+     "fields": {
+      "actor": {
+       "t": "string"
+      },
+      "zone": {
+       "t": "string"
+      }
+     }
+    },
+    "pageOpened": {
+     "fields": {
+      "page": {
+       "t": "string"
+      }
+     }
+    },
+    "system": {
+     "fields": {
+      "event": {
+       "t": "string"
+      },
+      "app": {
+       "t": "string",
+       "nullable": true,
+       "default": null
+      }
+     },
+     "doc": "themeStart | themeChange | signIn | lock | unlock | sleep | wake | appOpen | appClose | windowFocus | windowMinimize | windowMaximize | windowRestore | startOpen | startClose | dockClick | dockHover | widgetClick | notification | volumeChange | chargerOn | chargerOff | batteryLow | batteryFull | networkOn | networkOff | deviceOn | deviceOff | musicStart | musicStop | trackChange | recycleBin | idle | idleEnd | gameStart | gameEnd | beat `app` narrows app and window events to one program, e.g. \"notepad.exe\"."
+    },
+    "every": {
+     "fields": {
+      "seconds": {
+       "t": "number"
+      },
+      "vary": {
+       "t": "number",
+       "doc": "Up to this much longer, by chance.",
+       "default": null
+      }
+     }
+    },
+    "at": {
+     "fields": {
+      "time": {
+       "t": "string",
+       "doc": "\"HH:mm\""
+      }
+     }
+    },
+    "hour": {
+     "fields": {},
+     "doc": "Every hour on the hour."
+    },
+    "becomes": {
+     "fields": {
+      "value": {
+       "t": "string"
+      },
+      "is": {
+       "t": "string"
+      },
+      "to": {
+       "t": "any"
+      }
+     },
+     "doc": "A live value starts to match, e.g. `cpu.percent` `>` `90`."
+    },
+    "signal": {
+     "fields": {
+      "name": {
+       "t": "string"
+      }
+     },
+     "doc": "Another rule or a script sent this word."
+    }
+   }
+  },
+  "Condition": {
+   "tag": "type",
+   "variants": {
+    "between": {
+     "fields": {
+      "from": {
+       "t": "string"
+      },
+      "to": {
+       "t": "string"
+      }
+     },
+     "doc": "May pass midnight."
+    },
+    "days": {
+     "fields": {
+      "days": {
+       "t": "list",
+       "of": {
+        "t": "string"
+       }
+      }
+     },
+     "doc": "mon..sun"
+    },
+    "season": {
+     "fields": {
+      "is": {
+       "t": "string"
+      }
+     },
+     "doc": "spring | summer | autumn | winter"
+    },
+    "value": {
+     "fields": {
+      "value": {
+       "t": "string"
+      },
+      "is": {
+       "t": "string"
+      },
+      "to": {
+       "t": "any"
+      }
+     },
+     "doc": "Any binding source or `state.x`. `is`: = != < > <= >="
+    },
+    "appRunning": {
+     "fields": {
+      "app": {
+       "t": "string"
+      }
+     }
+    },
+    "musicPlaying": {
+     "fields": {},
+     "doc": "Other apps are playing sound."
+    },
+    "fullScreen": {
+     "fields": {}
+    },
+    "onBattery": {
+     "fields": {}
+    },
+    "page": {
+     "fields": {
+      "page": {
+       "t": "string"
+      }
+     }
+    },
+    "not": {
+     "fields": {
+      "not": {
+       "t": "ref",
+       "name": "Condition"
+      }
+     }
+    },
+    "any": {
+     "fields": {
+      "any": {
+       "t": "list",
+       "of": {
+        "t": "ref",
+        "name": "Condition"
+       }
+      }
+     }
+    }
+   }
+  },
+  "Do": {
+   "tag": "type",
+   "variants": {
+    "nothing": {
+     "fields": {}
+    },
+    "sound": {
+     "fields": {
+      "sounds": {
+       "t": "list",
+       "of": {
+        "t": "string",
+        "alias": "AssetRef"
+       }
+      },
+      "volume": {
+       "t": "number",
+       "default": 1
+      },
+      "vary": {
+       "t": "number",
+       "default": null
+      }
+     },
+     "doc": "One of `sounds` by chance. `vary` changes the pitch a little each time."
+    },
+    "music": {
+     "fields": {
+      "playlist": {
+       "t": "string"
+      },
+      "command": {
+       "t": "string"
+      }
+     },
+     "doc": "Starts, stops or skips a playlist from `audio.music`: play | stop | next"
+    },
+    "animate": {
+     "fields": {
+      "actor": {
+       "t": "string"
+      },
+      "animation": {
+       "t": "string"
+      }
+     }
+    },
+    "moveTo": {
+     "fields": {
+      "actor": {
+       "t": "string"
+      },
+      "x": {
+       "t": "number"
+      },
+      "y": {
+       "t": "number"
+      },
+      "seconds": {
+       "t": "number",
+       "default": 1
+      },
+      "ease": {
+       "t": "string",
+       "doc": "linear | smooth | bounce | spring",
+       "default": null
+      }
+     }
+    },
+    "tween": {
+     "fields": {
+      "actor": {
+       "t": "string"
+      },
+      "property": {
+       "t": "string"
+      },
+      "to": {
+       "t": "number"
+      },
+      "seconds": {
+       "t": "number",
+       "default": 1
+      },
+      "ease": {
+       "t": "string",
+       "default": null
+      }
+     },
+     "doc": "Fades `x y width height rotation opacity` of an actor to a value."
+    },
+    "show": {
+     "fields": {
+      "actor": {
+       "t": "string"
+      }
+     }
+    },
+    "hide": {
+     "fields": {
+      "actor": {
+       "t": "string"
+      }
+     }
+    },
+    "spawn": {
+     "fields": {
+      "actor": {
+       "t": "string"
+      },
+      "atPointer": {
+       "t": "bool",
+       "default": null
+      },
+      "limit": {
+       "t": "int",
+       "doc": "Most copies at once.",
+       "default": 20
+      }
+     },
+     "doc": "Adds a copy of an actor, at the pointer or in its zone."
+    },
+    "remove": {
+     "fields": {
+      "actor": {
+       "t": "string"
+      }
+     }
+    },
+    "say": {
+     "fields": {
+      "actor": {
+       "t": "string"
+      },
+      "text": {
+       "t": "string"
+      },
+      "seconds": {
+       "t": "number",
+       "default": 3
+      }
+     },
+     "doc": "Speech bubble. Text accepts bindings."
+    },
+    "burst": {
+     "fields": {
+      "actor": {
+       "t": "string"
+      },
+      "style": {
+       "t": "string"
+      },
+      "colors": {
+       "t": "list",
+       "of": {
+        "t": "string",
+        "alias": "Color"
+       },
+       "default": null
+      }
+     },
+     "doc": "hearts | stars | confetti | dust | splash | sparks | notes | leaves"
+    },
+    "page": {
+     "fields": {
+      "page": {
+       "t": "string"
+      }
+     }
+    },
+    "set": {
+     "fields": {
+      "name": {
+       "t": "string"
+      },
+      "to": {
+       "t": "any"
+      }
+     },
+     "doc": "`to` accepts bindings; numbers stay numbers."
+    },
+    "add": {
+     "fields": {
+      "name": {
+       "t": "string"
+      },
+      "by": {
+       "t": "number"
+      }
+     }
+    },
+    "signal": {
+     "fields": {
+      "name": {
+       "t": "string"
+      }
+     }
+    },
+    "act": {
+     "fields": {
+      "action": {
+       "t": "ref",
+       "name": "Action"
+      }
+     },
+     "doc": "Everything a widget click can do: open apps, media keys, themes..."
     }
    }
   }

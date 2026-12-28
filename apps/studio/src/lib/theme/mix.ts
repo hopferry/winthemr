@@ -1,7 +1,7 @@
 // Whole-theme moves: palettes, "Surprise me", and the Easy sliders.
 import type { Content, LaunchPreset } from '$lib/backend';
 import { clone, type Fill, type Theme, type Wallpaper, type Widget } from '$lib/model';
-import { contrast, parseHex, paletteFrom, resolve, toHex, toHsv, fromHsv } from '$lib/render/color';
+import { contrast, mix as mixed, parseHex, paletteFrom, resolve, toHex, toHsv, fromHsv } from '$lib/render/color';
 
 export const PALETTES: { name: string; dark: boolean; colors: Record<string, string> }[] = [
   ['Ember', true, '#FF6B3D', '#FFC24B', '#170D0B', '#2B1814CC', '#FFF3EA', '#C9A596'], ['Lagoon', true, '#1FD1C1', '#5AA9FF', '#071518', '#0F272BCC', '#E9FFFC', '#8FB8B8'],
@@ -120,5 +120,8 @@ export function dress(t: Theme): { bg: string; ink: string; soft: string; key: s
   // A button must stand out from the page it sits on.
   if (contrast(key, bg) < 2.2) { const h = toHsv(key); key = fromHsv({ ...h, v: dark ? Math.max(0.85, h.v) : Math.min(0.5, h.v) }); }
   if (contrast(key, bg) < 2.2) key = ink;
-  return { bg: toHex(bg), ink: toHex(ink), soft: toHex(soft), key: toHex(key), onKey: contrast(white, key) >= 4.5 || contrast(white, key) > contrast(black, key) ? '#FFFFFF' : '#14171A' };
+  // A middling colour suits neither label, so it moves until one can be read.
+  const on = contrast(white, key) >= 4.5 || contrast(white, key) > contrast(black, key) ? white : black;
+  for (let i = 0; i < 40 && contrast(on, key) < 4.6; i++) key = { ...mixed(key, on === white ? black : white, 0.03), a: 1 };
+  return { bg: toHex(bg), ink: toHex(ink), soft: toHex(soft), key: toHex(key), onKey: toHex(on) };
 }

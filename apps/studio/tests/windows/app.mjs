@@ -75,7 +75,7 @@ try {
 
   // A second start brings the window back and hands over its file.
   const pack = join(data, 'shared.winthemr');
-  ps(`$t='${join(data, 'pack')}'; New-Item -ItemType Directory $t | Out-Null; $j = Get-Content -Raw '${join(data, 'library/my-paper-hills/theme.json')}'; [IO.File]::WriteAllText("$t\\theme.json", $j.Replace('my-paper-hills','from-a-friend')); Compress-Archive "$t\\theme.json" "$t.zip"; Move-Item "$t.zip" '${pack}'`);
+  ps(`$t='${join(data, 'pack')}'; New-Item -ItemType Directory $t | Out-Null; $j = Get-Content -Raw -Encoding UTF8 '${join(data, 'library/my-paper-hills/theme.json')}'; [IO.File]::WriteAllText("$t\\theme.json", $j.Replace('my-paper-hills','from-a-friend')); Compress-Archive "$t\\theme.json" "$t.zip"; Move-Item "$t.zip" '${pack}'`);
   execFileSync(join(here, 'WinThemr.exe'), [pack], { env, timeout: 15_000 });
   await page.getByText('What it changes').waitFor();
   ok('looking at a shared theme adds nothing', readdirSync(join(data, 'library')).length === 1);
@@ -107,7 +107,7 @@ try {
   const back = page.getByRole('button', { name: 'Back to the gallery' });
   if (await back.isVisible()) await back.click();
   await page.getByRole('region', { name: 'All themes' }).getByRole('button', { name: 'My Paper Hills' }).first().click();
-  await page.getByRole('button', { name: /^(Edit|Make it mine)$/ }).click();
+  await page.locator('.hero').getByRole('button', { name: 'Make it mine' }).click();
   await page.getByLabel('Theme name').fill('Typed just before closing');
   const asked = Date.now();
   ps(`(Get-Process -Id ${app.pid}).CloseMainWindow() | Out-Null`);

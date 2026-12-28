@@ -16,7 +16,7 @@
   import Icon from '$lib/ui/Icon.svelte';
 
   const theme = $derived(doc.theme!), w = $derived(doc.wallpaper);
-  const KINDS: [Wallpaper['type'], string][] = [['shader', 'Living scene'], ['particles', 'Particles'], ['gradient', 'Gradient'], ['color', 'One colour'], ['image', 'Picture'], ['slideshow', 'Slideshow'], ['video', 'Video']];
+  const KINDS: [Wallpaper['type'], string][] = [['shader', 'Moving light'], ['particles', 'Particles'], ['gradient', 'Gradient'], ['color', 'One colour'], ['image', 'Picture'], ['slideshow', 'Slideshow'], ['video', 'Video'], ['scene', 'Scene with actors']];
   const FITS: [Fit, string][] = [['cover', 'Fill the screen'], ['contain', 'Show all of it'], ['stretch', 'Stretch'], ['center', 'Real size'], ['tile', 'Tiles']];
   const STYLES = [['dots', 'Dots'], ['network', 'Network'], ['stars', 'Stars'], ['fireflies', 'Fireflies'], ['snow', 'Snow'], ['rain', 'Rain'], ['bubbles', 'Bubbles'], ['leaves', 'Leaves'], ['matrix', 'Falling letters']] as [string, string][];
   let version = $state(0);
@@ -25,7 +25,7 @@
   const params = $derived(source ? shaderParams(source) : []);
   const firstImage = $derived(app.content.images[0] ? `builtin:image/${app.content.images[0]}` : '');
   function change(type: Wallpaper['type']) {
-    const first = { color: { color: '$bg' }, gradient: { stops: ['$bg', '$accent', '$accent2'], angle: 160 }, image: { asset: firstImage }, video: { asset: '', muted: true }, shader: { asset: `builtin:shader/${app.content.shaders[0]?.id ?? 'aurora'}` }, particles: {}, slideshow: { assets: firstImage ? [firstImage] : [] } }[type];
+    const first = { color: { color: '$bg' }, gradient: { stops: ['$bg', '$accent', '$accent2'], angle: 160 }, image: { asset: firstImage }, video: { asset: '', muted: true }, shader: { asset: `builtin:shader/${app.content.shaders[0]?.id ?? 'aurora'}` }, particles: {}, slideshow: { assets: firstImage ? [firstImage] : [] }, scene: {} }[type];
     doc.setWallpaper(variant<Wallpaper>('Wallpaper', type, first));
   }
   const own = $derived(theme.wallpapers.some((s) => s.monitor === doc.monitor));
@@ -60,6 +60,8 @@
     <Slider label="Blur" min={0} max={60} bind:value={w.blur} /><Slider label="Dim" min={0} max={1} step={0.01} scale={100} unit="%" bind:value={w.dim} /><Slider label="Depth" hint="Moves a little with the pointer" min={0} max={1} step={0.01} scale={100} unit="%" bind:value={w.parallax} />
   {:else if w.type === 'video'}
     <AssetField label="Video" kind="video" bind:value={() => w.asset || null, (v) => (w.asset = v ?? '')} /><Pick label="Fit" options={FITS} bind:value={w.fit} /><Slider label="Speed" min={0.25} max={2} step={0.05} unit="×" bind:value={w.speed} /><Switch label="No sound" bind:checked={w.muted} />
+  {:else if w.type === 'scene'}
+    <p class="hint">The scene editor is on its way.</p>
   {:else}
     <ul class="slides">{#each w.assets as ref, i (i)}<li><img src={backend.assetUrl(ref, theme.meta.id)} alt="Slide {i + 1}" /><button class="btn small square" aria-label="Remove slide {i + 1}" onclick={() => w.assets.splice(i, 1)}><Icon name="close" size={13} /></button></li>{/each}</ul>
     <button class="btn small" onclick={addSlide}><Icon name="plus" size={14} />Add a picture</button>
