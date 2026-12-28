@@ -2,7 +2,7 @@
 //!
 //! Apps are known by program ("chrome.exe", with or without its folder), by
 //! AppUserModelID, by link ("ms-settings:") or by role ("browser").
-use crate::{builtin, resolve_asset, Asset, IconPack, Theme};
+use crate::{builtin, resolve_asset, Asset, AssetRef, IconPack, Theme};
 use std::path::Path;
 
 pub const ROLES: [&str; 27] = ["files", "browser", "mail", "music", "photos", "video", "notes", "terminal", "settings", "store",
@@ -97,13 +97,15 @@ pub const APPS: &[(&str, &[&str])] = &[
 /// What kind of app this is, or `None` for one nobody has told us about.
 pub fn role(app: &str) -> Option<&'static str> {
     if let Some(role) = ROLES.iter().find(|r| r.eq_ignore_ascii_case(app)) { return Some(role); }
-    let names = names(app);
-    names.iter().find_map(|name| APPS.iter().find(|(_, apps)| apps.contains(&name.as_str())).map(|(role, _)| *role))
+    // One game is not the app that starts it, and its own icon says which it is.
+    if ["steam://rungameid", "com.epicgames.launcher://apps"].iter().any(|game| app.starts_with(game)) { return None; }
+    names(app).iter().find_map(|name| APPS.iter().find(|(_, apps)| apps.contains(&name.as_str())).map(|(role, _)| *role))
 }
 
 /// The names an app can be listed under, most exact first.
 fn names(app: &str) -> Vec<String> {
     let app = app.trim().trim_matches('"').to_lowercase();
+    let app = app.strip_prefix("shell:appsfolder\\").unwrap_or(&app).to_string();
     let mut names = vec![app.clone()];
     // Web apps carry their browser's name, but they are not the browser.
     if app.contains("_crx_") { return names; }
@@ -128,23 +130,38 @@ fn stand_in(role: &str) -> Option<&'static str> {
     Some(match role { "trashFull" => "trash", "documents" | "downloads" => "folder", "folder" => "files", _ => return None })
 }
 
-/// The picture for a program, AppUserModelID, link or role. The pack's own
-/// `files` win over the built-in pack; a program wins over its role. `None`
-/// means the app keeps its own icon.
+/// The picture for a program, AppUserModelID, link or role. `None` means the
+/// app keeps its own icon.
 pub fn resolve(theme: &Theme, root: impl AsRef<Path>, app: &str) -> Option<Asset> {
-    let pack = theme.icons.pack.as_ref()?;
-    let root = root.as_ref();
-    let names = names(app);
-    let own = pack.files.iter().find(|(key, _)| names.iter().any(|n| n.eq_ignore_ascii_case(key)));
-    if let Some(found) = own.and_then(|(_, asset)| resolve_asset(root, asset).ok()) { return Some(found); }
-    role(app).and_then(|role| picture(pack, root, role)).or_else(|| if pack.keep_unknown { None } else { picture(pack, root, "other") })
+    resolve_asset(root, &find(theme.icons.pack.as_ref()?, &[app])?).ok()
 }
 
-fn picture(pack: &IconPack, root: &Path, role: &str) -> Option<Asset> {
+/// The same as a reference, for one app under all the names it is known by.
+/// The pack's own `files` win over the built-in pack; a program wins over its
+/// role.
+pub fn find(pack: &IconPack, app: &[&str]) -> Option<AssetRef> {
+    let names: Vec<String> = app.iter().flat_map(|a| names(a)).collect();
+    let own = pack.files.iter().find(|(key, _)| names.iter().any(|n| n.eq_ignore_ascii_case(key)));
+    if let Some((_, asset)) = own { return Some(asset.clone()); }
+    if let Some(found) = app.iter().find_map(|a| picture(pack, role(a)?)) { return Some(found); }
+    let unknown = !pack.keep_unknown && app.iter().any(|a| !a.is_empty()) && !app.iter().any(|a| is_document(a));
+    if unknown { picture(pack, "other") } else { None }
+}
+
+/// A file or folder of the user, which `other` would only make harder to tell.
+fn is_document(app: &str) -> bool {
+    let app = app.to_lowercase();
+    app.contains(['\\', '/']) && !app.contains("://") && !app.starts_with("shell:appsfolder") && !app.ends_with(".exe")
+}
+
+fn picture(pack: &IconPack, role: &str) -> Option<AssetRef> {
     let mut role = role;
     loop {
-        let own = pack.files.iter().find(|(key, _)| key.eq_ignore_ascii_case(role)).and_then(|(_, asset)| resolve_asset(root, asset).ok());
-        if let Some(found) = own.or_else(|| builtin::asset(&format!("iconpack/{}/{role}", pack_id(pack)?))) { return Some(found); }
+        if let Some((_, asset)) = pack.files.iter().find(|(key, _)| key.eq_ignore_ascii_case(role)) { return Some(asset.clone()); }
+        if let Some(id) = pack_id(pack) {
+            let name = format!("iconpack/{id}/{role}");
+            if builtin::asset(&name).is_some() { return Some(format!("builtin:{name}")); }
+        }
         role = stand_in(role)?;
     }
 }
@@ -164,11 +181,11 @@ mod tests {
             ("308046B0AF4A39CB", "browser"), ("explorer.exe", "files"), ("Microsoft.Windows.Explorer", "files"), ("OUTLOOK.EXE", "mail"),
             ("Microsoft.Office.WINWORD.EXE.15", "documents"), ("SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify", "music"),
             ("com.squirrel.Discord.Discord", "chat"), ("Microsoft.WindowsTerminal_8wekyb3d8bbwe!App", "terminal"),
-            ("Microsoft.VisualStudioCode", "code"), ("Photoshop.exe", "paint"), ("steam://rungameid/400", "games"),
+            ("Microsoft.VisualStudioCode", "code"), ("Photoshop.exe", "paint"), ("steam://open/games", "games"), (r"shell:AppsFolder\MSEdge", "browser"),
             ("ms-settings:display", "settings"), ("https://example.org/a.exe", "browser"), ("Browser", "browser"), ("trashFull", "trashFull"),
             ("windows.immersivecontrolpanel_cw5n1h2txyewy!microsoft.windows.immersivecontrolpanel", "settings"),
         ] { assert_eq!(role(app), Some(expected), "{app}"); }
-        for app in ["", "chrome_proxy.exe", "Chrome._crx_agimnkijcaahngcdmfeangaknmldooml", "my-tool.exe", r"C:\chrome.exe\tool.exe", "!", "_"] {
+        for app in ["", "steam://rungameid/400", "chrome_proxy.exe", "Chrome._crx_agimnkijcaahngcdmfeangaknmldooml", "my-tool.exe", r"C:\chrome.exe\tool.exe", "!", "_"] {
             assert_eq!(role(app), None, "{app}");
         }
     }
@@ -198,6 +215,9 @@ mod tests {
         assert_eq!((found(&theme, "trashFull"), found(&theme, "unknown.exe")), (None, None));
         theme.icons.pack.as_mut().unwrap().keep_unknown = false;
         assert_eq!(found(&theme, "unknown.exe").as_deref(), Some("other"));
+        assert_eq!(found(&theme, r"C:\Users\me\letter.docx"), None);
+        let pack = theme.icons.pack.as_ref().unwrap();
+        assert_eq!(find(pack, &["Vendor.Unknown", r"c:\x\slack.exe"]).as_deref(), Some("chat.png"), "any name will do");
         std::fs::remove_dir_all(&root).unwrap();
     }
 
