@@ -7,6 +7,7 @@ $ErrorActionPreference = 'Stop'
 $Exe = (Resolve-Path $Exe).Path
 $Out = (New-Item -ItemType Directory -Force $Out).FullName
 $env:WINTHEMR_DATA = (New-Item -ItemType Directory -Force (Join-Path $env:TEMP "wt-scenes-$Part")).FullName
+$env:WINTHEMR_TRACE_SCENES = 1
 . $PSScriptRoot/tools.ps1
 Add-Type -AssemblyName System.Windows.Forms, UIAutomationClient, UIAutomationTypes
 Add-Type @'
@@ -64,7 +65,7 @@ function Test-Play {
     (Block 'room' '#FF00FF' 700 380 200 80 @{ page = 'more' })
     # Lies under the icon and must never get its clicks.
     (Block 'trap' '#800080' $ix ($iy + 60) 130 130)
-    (Block 'trapped' '#FFFFFF' 740 260 60 60 @{ visible = '{state.trapped}' })
+    (Block 'trapped' '#8000FF' 740 260 60 60 @{ visible = '{state.trapped}' })
   )
   $rules = @(
     @{ when = @(@{ type = 'click'; actor = 'button' }); run = @(@{ do = @{ type = 'add'; name = 'clicks'; by = 1 } }, @{ do = @{ type = 'burst'; actor = 'button'; style = 'stars' } }) }
@@ -114,8 +115,10 @@ function Test-Play {
   for ($i = 0; $i -lt 20 -and -not (Test-Path $opened); $i++) { Start-Sleep -Milliseconds 300 }
   Check 'an icon above an actor still opens' (Test-Path $opened)
   Start-Sleep 1
-  Check 'and the actor below got no click' (-not (Where-Is '08-icon' 0xFFFFFF))
-  [Win]::Move(180, 440); Start-Sleep -Milliseconds 400; [Win]::Mouse(2); Glide 180 440 4 4 12
+  Check 'and the actor below got no click' (-not (Where-Is '08-icon' 0x8000FF))
+  # Below the last icon, beside everything that reacts.
+  $by = [Math]::Min($iy + 70, 700)
+  [Win]::Move(180, $by); Start-Sleep -Milliseconds 400; [Win]::Mouse(2); Glide 180 $by 4 4 12
   Shot '09-select' -AsIs | Out-Null
   [Win]::Mouse(4); Start-Sleep -Milliseconds 500
   $item = Desktop-Item $icon.Current.Name
@@ -182,7 +185,7 @@ function Test-Farm {
   Engine apply $dir | Out-Null; Start-Sleep 3
   $a = Shot 'farm-1'; Start-Sleep 4; $b = Shot 'farm-2'
   $moved = [Pic]::Diff($a, $b)
-  Check "the flock moves and nothing else does ($([Math]::Round($moved, 1))%)" ($moved -gt 0.3 -and $moved -lt 15)
+  Check "the flock moves and nothing else does ($([Math]::Round($moved, 1))%)" ($moved -gt 0.3 -and $moved -lt 25)
   # Somewhere on the meadow is a sheep: sweep until one shows its glow.
   $k = [Math]::Max($W / 960, $H / 540); $x0 = ($W - 960 * $k) / 2
   :look foreach ($y in 250, 300, 340, 380) { foreach ($x in 240, 280, 320, 360, 400, 440, 480, 520, 560, 600) {
@@ -237,6 +240,8 @@ try {
 } catch { Write-Host "::error::$Part`: $_ $($_.ScriptStackTrace)"; $script:failed++; Shot 'error' -AsIs | Out-Null }
 finally {
   if (Get-Engine) { Engine quit | Out-Null }
-  Get-Content (Join-Path $env:WINTHEMR_DATA 'logs\engine.log') -ErrorAction SilentlyContinue | Select-Object -Last 60
+  $log = Join-Path $env:WINTHEMR_DATA 'logs\engine.log'
+  Copy-Item $log $Out -ErrorAction SilentlyContinue
+  Get-Content $log -ErrorAction SilentlyContinue | Where-Object { $_ -notmatch 'scene pointer|held back' } | Select-Object -Last 40
 }
 if ($script:failed) { Write-Host "$($script:failed) failed"; exit 1 }

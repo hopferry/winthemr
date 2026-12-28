@@ -6,7 +6,7 @@
 //! desktop is under the pointer, no icon is and no button is down, so icons,
 //! menus and drag-select work as always.
 use super::Seat;
-use crate::{fx::raw_mouse::{pointer, RawMouse}, render::*, widgets::icons};
+use crate::{fx::raw_mouse::RawMouse, render::*, widgets::icons};
 use std::time::{Duration, Instant};
 use windows::Win32::{Foundation::{HWND, POINT}, UI::{Input::KeyboardAndMouse::*, WindowsAndMessaging::*}};
 
@@ -39,6 +39,8 @@ pub struct Hand {
     pressed: Option<usize>,
     /// The desktop is answering a right click.
     aside: Option<Instant>,
+    /// For tests: WINTHEMR_TRACE_SCENES says in the log what the pointer finds.
+    trace: bool,
 }
 
 /// Mouse or touch on the desktop itself, or on our window above it.
@@ -58,6 +60,7 @@ fn desktop_under(at: (i32, i32), gate: Option<HWND>) -> Option<HWND> {
         matches!(class_name(root).as_str(), "Progman" | "WorkerW").then_some(root)
     }
 }
+fn pointer() -> Option<(i32, i32)> { let mut p = POINT::default(); unsafe { GetCursorPos(&mut p) }.ok().map(|()| (p.x, p.y)) }
 fn any_button_down() -> bool { [VK_LBUTTON, VK_RBUTTON, VK_MBUTTON].iter().any(|k| unsafe { GetAsyncKeyState(i32::from(k.0)) } < 0) }
 
 impl Hand {
@@ -81,9 +84,8 @@ impl Hand {
     pub fn look(&mut self, cx: &mut Cx, seats: &[Seat]) -> Wake {
         if self.mouse.is_none() {
             let poster = cx.poster.clone();
-            match RawMouse::new(move |_| poster.to(super::OWNER, Moved)) { Ok(m) => self.mouse = Some(m), Err(e) => { crate::log!("scene pointer: {}", e.message()); return Wake::Idle; } }
+            match RawMouse::new(move |_| poster.to(super::OWNER, Moved)) { Ok(m) => { self.mouse = Some(m); self.trace = std::env::var_os("WINTHEMR_TRACE_SCENES").is_some(); } Err(e) => { crate::log!("scene pointer: {}", e.message()); return Wake::Idle; } }
         }
-        // Hidden while somebody types or plays: it is where it was.
         let at = pointer().unwrap_or(self.at);
         if at != self.at { self.moved = Some(cx.now); }
         self.at = at;
@@ -104,6 +106,7 @@ impl Hand {
         let arrived = !std::mem::replace(&mut self.over_desktop, seat.is_some()) && seat.is_some();
         let Some((seat, desktop)) = seat.zip(desktop) else {
             self.close_gate();
+            if self.trace { crate::log!("scene pointer: {at:?} is over something else"); }
             for s in seats { s.show.borrow_mut().stage.hover(None); }
             if moving { return Wake::At(cx.now + ELSEWHERE); }
             if let Some(m) = &self.mouse { m.listen(); }
@@ -116,6 +119,7 @@ impl Hand {
         let p = seat.to_stage(at);
         let free = self.icons.as_ref().is_some_and(|all| !all.iter().any(|r| r.contains(at.0, at.1))) && !any_button_down() && self.aside.is_none_or(|t| cx.now > t);
         let hit = if free { seat.hit(p) } else { None };
+        if self.trace { crate::log!("scene pointer: {at:?} stage {p:?} icons {:?} free {free} hit {hit:?}", self.icons.as_ref().map(Vec::len)); }
         for s in seats.iter().filter(|s| !std::rc::Rc::ptr_eq(&s.show, &seat.show)) { s.show.borrow_mut().stage.hover(None); }
         {
             let mut show = seat.show.borrow_mut();
@@ -150,6 +154,7 @@ impl Hand {
     }
 
     pub fn on_window(&mut self, cx: &mut Cx, seats: &[Seat], event: &WindowEvent) {
+        if self.trace { crate::log!("scene pointer: {event:?}"); }
         cx.redraw();
         match *event {
             WindowEvent::MouseDown { button: Button::Left, x, y, .. } => {
