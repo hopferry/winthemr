@@ -2,12 +2,19 @@
 // water that moves, night over day. Run after art/build.sh, from the root:
 //   node art/tools/livingart.mjs [world...]
 // Everything is worked out from the painted files; nothing new is drawn.
-import { existsSync, mkdirSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync } from 'node:fs';
 import sharp from 'sharp';
 import { cutout, load } from './process.mjs';
 
 const OUT = 'content/images', CUT = 'art/raw/cut';
 const read = async (file) => { const { data, info } = await sharp(file).ensureAlpha().raw().toBuffer({ resolveWithObject: true }); return { d: data, w: info.width, h: info.height }; };
+/** Desktop icons stand on the left with white names, so that side lies in a soft shade. `reach` is a part of the width. */
+async function shaded(world, name, strength = 0.42, reach = 0.17) {
+  const kept = `${CUT}/${world}-${name}.jpg`; if (!existsSync(kept)) { mkdirSync(CUT, { recursive: true }); copyFileSync(`${OUT}/${world}/${name}.jpg`, kept); }
+  const { width, height } = await sharp(kept).metadata();
+  const veil = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><defs><linearGradient id="g"><stop offset="0" stop-color="#1c2a38" stop-opacity="${strength}"/><stop offset="${reach * 0.45}" stop-color="#1c2a38" stop-opacity="${strength * 0.85}"/><stop offset="${reach}" stop-color="#1c2a38" stop-opacity="0"/></linearGradient></defs><rect width="100%" height="100%" fill="url(#g)"/></svg>`);
+  await sharp(kept).composite([{ input: veil }]).jpeg({ quality: 88, mozjpeg: true, chromaSubsampling: '4:4:4' }).toFile(`${OUT}/${world}/${name}.jpg`);
+}
 /** The cut-out as art/build.sh made it. Kept aside once, so this can run again. */
 async function original(world, name) {
   const kept = `${CUT}/${world}-${name}.png`;
@@ -156,6 +163,7 @@ const jobs = {
     await save(w, 'night', under); await save(w, 'veil', veil); await save(w, 'water-night', waves(under, [152, 222], water));
   },
   async 'tide-pool'() {
+    await shaded('tide-pool', 'beach');
     const w = 'tide-pool', soft = { dither: 0.6, quality: 92 }, put = async (name, columns, rows, how, options) => { const i = await lit(await original(w, name), columns, rows, how, options); await save(w, name, i, soft); };
     const sand = [5, 7, 4, 0.4], up = [14, 26, 7, 0.24], water = [46, 128, 134, 0.16], deep = { ink: [6, 52, 66], wash: water };
     await put('crab', 4, 3, (n) => (n === 8 ? up : n > 9 ? null : sand), { scale: 0.62, pad: 26 });
@@ -182,6 +190,7 @@ const jobs = {
     await save(w, 'ring', ring, { colours: 160, dither: 0.6 });
   },
   async 'toy-shelf'() {
+    await shaded('toy-shelf', 'shelf');
     const w = 'toy-shelf', soft = { dither: 0.6, quality: 92 };
     await save(w, 'robot', await stood(await original(w, 'robot'), 4, 2, [0, 1, 2, 3, 4, 5, 7], { scale: 0.72 }), soft);
     await save(w, 'jack', await stood(await original(w, 'jack'), 4, 1, [0, 1, 2, 3], { scale: 0.66 }), soft);
@@ -214,6 +223,8 @@ const jobs = {
     await save(w, 'top', await stood(all, 12, 1, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10], { scale: 0.5, pad: 6 }), soft);
   },
   async 'grand-hotel'() {
+    await shaded('grand-hotel', 'lobby');
+    await shaded('grand-hotel', 'desk');
     const w = 'grand-hotel', soft = { dither: 0.5, quality: 92 }, poster = { ink: [38, 58, 66], strength: 0.5, reach: 0.3 };
     // As tall as they would be where they stand; the lift door is 2.1 metres.
     for (const [name, height, more] of [['armchair', 205], ['papers', 218], ['gramophone', 300], ['palm', 345], ['dachshund', 128], ['bell', 58], ['telephone', 128], ['lilies', 170], ['bell-big', 170, 'bell'], ['telephone-big', 330, 'telephone']]) {

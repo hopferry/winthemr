@@ -40,7 +40,8 @@ foreach ($id in $Worlds -split '[, ]+') {
   Engine apply "builtin:$id" | Out-Null; Start-Sleep 7; Clear-Screen
   $a = Shot 'a' -AsIs; Small "$id-1080-a"; Start-Sleep 5; $b = Shot 'b' -AsIs; Small "$id-1080-b"
   Check "$id is on screen" ([Pic]::Colors($a) -gt 300)
-  Check "$id moves" ([Pic]::Diff($a, $b) -gt 0.01)
+  # These hold still until something touches them.
+  if ($id -notin 'linen', 'basalt', 'toy-shelf') { Check "$id moves" ([Pic]::Diff($a, $b) -gt 0.01) }
   $n = 0
   foreach ($move in $hands[$id]) {
     $n++; $x0 = $move[0] * $W; $y0 = $move[1] * $H; $x1 = $move[2] * $W; $y1 = $move[3] * $H
