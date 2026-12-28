@@ -1,5 +1,4 @@
 // What people do, done for real in the page.
-import { mkdirSync, writeFileSync } from 'node:fs';
 import { drop, edit, expect, panel, some, starter, stored, test } from './studio';
 
 test('a surprise keeps locked parts, can be undone and becomes a theme of its own', async ({ page, open }) => {
@@ -195,29 +194,6 @@ test('starting with Windows is off until asked for', async ({ page, open }) => {
 const files = new URL('../../src/starters/', import.meta.url);
 const scene = async (page: any) => (await stored(page)).library[0].wallpapers.map((w: any) => w.source).find((s: any) => s.type === 'scene');
 
-test('temporary: what the stage shows after a throw', async ({ page, open }) => {
-  test.setTimeout(150_000); mkdirSync('shots/scene', { recursive: true });
-  await open({ calm: false }); await edit(page); await starter(page, 'A duck of your own');
-  const stage = page.getByRole('region', { name: 'Stage' }).locator('.stage'), box = (await stage.boundingBox())!, k = box.width / 1920;
-  const shot = () => stage.locator('canvas').evaluate((c: HTMLCanvasElement) => { const d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data; let h = 0; for (let i = 0; i < d.length; i += 97) h = Math.imul(h ^ d[i], 16777619); return { h, url: c.toDataURL('image/jpeg', 0.6), t: Math.round(performance.now()) }; });
-  for (let n = 0; n < 14; n++) {
-    await page.getByRole('button', { name: 'Play' }).click();
-    await expect(page.getByRole('button', { name: 'Stop' })).toBeVisible();
-    await page.waitForTimeout(300);
-    const at = { x: box.x + 760 * k, y: box.y + 850 * k }, still = await shot();
-    await page.mouse.move(at.x, at.y); await page.mouse.down(); await page.mouse.move(at.x + 120 * k, at.y - 200 * k, { steps: 8 });
-    await page.waitForTimeout(250);
-    const held = await shot();
-    await page.mouse.up();
-    await page.waitForTimeout(900);
-    const after = await shot();
-    console.log(`throw ${n}: still ${still.h} held ${held.h} after ${after.h}, ${held.t - still.t} and ${after.t - held.t} ms${still.h === after.h ? '  SAME' : ''}`);
-    if (still.h === after.h || n === 0) for (const [name, s] of Object.entries({ still, held, after })) writeFileSync(`shots/scene/throw-${n}-${name}.jpg`, Buffer.from(s.url.split(',')[1], 'base64'));
-    await page.keyboard.press('Escape');
-    await expect(page.getByRole('button', { name: 'Play' })).toBeVisible();
-  }
-});
-
 test('a duck moves, is petted and picked up, two clicks after opening a theme', async ({ page, open }) => {
   await open({ calm: false });
   await edit(page);
@@ -233,9 +209,11 @@ test('a duck moves, is petted and picked up, two clicks after opening a theme', 
   await page.mouse.move(at.x, at.y); await page.mouse.down(); await page.mouse.move(at.x + 120 * k, at.y - 200 * k, { steps: 8 });
   await page.waitForTimeout(250);
   await page.screenshot({ path: 'shots/scene/duck-held.jpg', quality: 82 });
+  const held = await look();
+  expect(held).not.toBe(still);
   await page.mouse.up();
-  await page.waitForTimeout(900);
-  expect(await look()).not.toBe(still);
+  // Where it lands depends on the throw; off the meadow it even goes back to where it stood.
+  await expect.poll(look).not.toBe(held);
   await page.keyboard.press('Escape');
   await expect(page.getByRole('button', { name: 'Play' })).toBeVisible();
   expect((await scene(page)).actors[0]).toMatchObject({ x: 760, y: 930 }); // Playing changes nothing.
@@ -270,7 +248,7 @@ test('from an empty stage to a walking, clickable animal', async ({ page, open }
   await page.getByRole('button', { name: 'Choose what happens' }).click();
   await page.getByRole('button', { name: 'Show hearts, stars or a splash' }).click();
   await page.screenshot({ path: 'shots/scene/actor.jpg', quality: 82 });
-  await expect.poll(async () => (await scene(page))?.rules.length).toBe(1);
+  await expect.poll(async () => (await scene(page))?.rules[0]?.run.length).toBe(1);
   const s = await scene(page), duck = s.actors[0];
   expect(s.zones).toHaveLength(1);
   expect(duck.y).toBeGreaterThan(1080 * 0.78); // It was put down where it may walk.
@@ -281,6 +259,46 @@ test('from an empty stage to a walking, clickable animal', async ({ page, open }
   const undo = page.getByRole('button', { name: 'Undo', exact: true });
   for (let i = 0; i < 25 && await scene(page); i++) { await undo.click({ timeout: 1000 }).catch(() => {}); await page.waitForTimeout(120); }
   await expect.poll(async () => await scene(page)).toBeUndefined();
+});
+
+test('a step that is tried out changes values, and shows who waits for them', async ({ page, open }) => {
+  await open();
+  await edit(page);
+  await starter(page, 'A duck of your own');
+  await expect.poll(async () => (await scene(page))?.actors.length).toBe(1);
+  // A second duck that is only there once somebody has counted.
+  await page.evaluate(() => {
+    const all = JSON.parse(localStorage.getItem('winthemr.mock')!), s = all.library[0].wallpapers.map((w: any) => w.source).find((x: any) => x.type === 'scene');
+    s.state = { eggs: 0 };
+    Object.assign(s.actors[0], { moves: [], grab: null });
+    s.actors.push({ ...s.actors[0], id: 'second', name: 'Second', x: 1300, visible: '{state.eggs}' });
+    s.rules = [{ ...s.rules[0], name: 'Count', when: [{ type: 'signal', name: 'never' }], onlyIf: [], pickOne: false, run: [{ after: 0, do: { type: 'add', name: 'eggs', by: 1 } }] }];
+    localStorage.setItem('winthemr.mock', JSON.stringify(all));
+  });
+  const place = page.getByRole('region', { name: 'Stage' }).locator('.stage canvas');
+  /** How much blue there is at a duck's height: much on a white duck, little on grass. */
+  const at = (x: number) => place.evaluate((c: HTMLCanvasElement, x) => { const k = c.width / 1920, d = c.getContext('2d')!.getImageData((x - 40) * k, 850 * k, 80 * k, 40 * k).data; let n = 0, sum = 0; for (let i = 0; i < d.length; i += 4) { n++; sum += d[i + 2]; } return sum / n; }, x);
+  await page.reload();
+  const gallery = page.getByRole('region', { name: 'All themes' });
+  await gallery.getByRole('button', { name: `My ${some()}`, exact: true }).click();
+  // In the gallery the second one is not there. In the editor it is faint, so it can be changed.
+  await page.screenshot({ path: 'shots/scene/hidden-gallery.jpg', quality: 82 });
+  await gallery.getByRole('button', { name: 'Edit', exact: true }).click();
+  await panel(page, 'Scene');
+  await expect(place).toBeVisible();
+  await expect.poll(() => at(760)).toBeGreaterThan(150);
+  const grass = await at(1550), faint = await at(1300);
+  expect(faint).toBeGreaterThan(grass + 15);
+  await page.screenshot({ path: 'shots/scene/hidden-editor.jpg', quality: 82 });
+  await page.getByRole('tab', { name: /^Reactions/ }).click();
+  await page.getByRole('button', { name: 'Play', exact: true }).click();
+  // Hidden from the first picture on, while the first duck stands there.
+  await expect.poll(() => at(1300)).toBeLessThan(faint - 10);
+  await expect.poll(() => at(760)).toBeGreaterThan(150);
+  await page.screenshot({ path: 'shots/scene/hidden-playing.jpg', quality: 82 });
+  await page.getByRole('button', { name: 'Try it now' }).click();
+  await expect.poll(() => at(1300)).toBeGreaterThan(150);
+  await page.screenshot({ path: 'shots/scene/tried.jpg', quality: 82 });
 });
 
 test('pages come with a way there and back', async ({ page, open }) => {

@@ -1,7 +1,7 @@
 // The ready-made scenes, played by the engine's own code.
 import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import { complete, type Scene } from '$lib/model';
+import { complete, type Rule, type Scene } from '$lib/model';
 import { SampleData } from '$lib/render/data';
 import { resting } from '$lib/render/stage';
 import cabinet from '../../src/starters/cabinet/scene.json';
@@ -71,5 +71,28 @@ describe('ready-made scenes', () => {
     expect(who(p.frame.views)).toEqual(expect.arrayContaining([0, 4, 7]));
     for (const hidden of [1, 2, 3, 8]) expect(who(p.frame.views)).not.toContain(hidden);
     expect(resting(s, look, '', 0.3)).toHaveLength(conditions.length);
+  });
+  it('a duck thrown off the meadow goes back to where it stood', () => {
+    const { p, run, see } = start(pond), d = { ...see() };
+    p.move(d.x, d.y); p.press(d.x, d.y); run(0.1, [d.x, d.y]); run(0.1, [d.x + 500, d.y - 300]);
+    p.release(d.x + 1100, d.y - 300);
+    let back = false;
+    run(8, null, () => { back ||= Math.abs(see().x - d.x) < 0.01 && Math.abs(see().y - d.y) < 0.01; });
+    expect(back).toBe(true);
+  });
+  it('trying a rule changes values, and other rules and actors follow', async () => {
+    const s = complete<Scene>('Scene', {
+      state: { eggs: 1, won: false }, actors: [{ id: 'host' }, { id: 'cup', visible: '{state.won}' }],
+      rules: [{ when: [{ type: 'becomes', value: '{state.eggs}', is: '>', to: 2 }], run: [{ do: { type: 'set', name: 'won', to: true } }] }],
+    }).value;
+    const { p, run } = start(s);
+    const attempt = async (...steps: object[]) => { p.run(complete<Rule>('Rule', { run: steps.map((x) => ({ after: 0, do: x })) }).value); await new Promise((r) => setTimeout(r, 20)); run(0.5); };
+    expect(p.frame.views).toHaveLength(1);
+    await attempt({ type: 'add', name: 'eggs', by: 1 }, { type: 'say', actor: 'host', text: '{state.eggs} eggs' });
+    expect(p.frame.state).toMatchObject({ eggs: 2, won: false });
+    expect(p.frame.views[0].bubble?.text).toBe('2 eggs');
+    await attempt({ type: 'set', name: 'eggs', to: 5 });
+    expect(p.frame.state).toMatchObject({ eggs: 5, won: true });
+    expect(p.frame.views).toHaveLength(2);
   });
 });

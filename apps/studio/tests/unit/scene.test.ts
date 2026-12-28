@@ -12,6 +12,7 @@ import shelf from '../../src/starters/shelf/scene.json';
 import roofs from '../../src/starters/window/scene.json';
 import { complete } from '$lib/model';
 import { dressed, knowPacks, roleOf } from '$lib/render/packs';
+import { SampleData } from '$lib/render/data';
 import { resting } from '$lib/render/stage';
 
 const castOf = (s: Scene): Cast => ({ scene: true, actors: s.actors.map((a) => ({ id: a.id, name: a.name, tags: a.tags, animations: a.look.type === 'sprite' ? Object.keys(a.look.animations) : [] })), zones: s.zones.map((z) => z.id), pages: s.pages, playlists: [{ id: 'm', name: 'Music' }], names: ['eggs'] });
@@ -74,7 +75,7 @@ describe('sheets', () => {
 it('draws lower actors in front and hides other pages', () => {
   const a = (id: string, y: number, page: string | null = null): Actor => ({ ...defaultOf<Actor>('Actor'), id, y, page });
   const s = { ...defaultOf<Scene>('Scene'), pages: ['Home', 'More'], actors: [a('front', 900), a('back', 300), a('other', 500, 'More')] };
-  expect(resting(s).map((v) => s.actors[v.actor].id)).toEqual(['back', 'front']);
+  expect(resting(s, new SampleData(new Date()).at(0, {})).map((v) => s.actors[v.actor].id)).toEqual(['back', 'front']);
 });
 
 describe('icon packs', () => {
