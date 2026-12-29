@@ -72,6 +72,8 @@ function Test-Free([string]$When) {
   Check "$When`: nothing of ours is left in Explorer or Start" (-not $now.explorer.attached -and -not $now.start.attached)
 }
 function Test-Looks([string]$Name) {
+  # Windows' own first Start after a boot can take seconds. Nothing of ours runs yet.
+  Set-Start $true; Start-Sleep 5; Set-Start $false; Start-Sleep 2
   Test-Start 'before'
   $normal = New-Theme 'normal' @{ wallpapers = $paint }
   foreach ($dark in $true, $false) {
