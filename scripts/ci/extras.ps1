@@ -339,7 +339,7 @@ function Test-Start {
     $opened = $null -ne (Wait-For $wins 2000); if (-not $opened) { Shot 'start-button-missing' }
     Check 'the Start button opens it' $opened
     Start-Sleep -Milliseconds 500; [In]::Click()
-    Check 'and closes it' ($null -ne (Wait-For { -not (& $wins) } 2000))
+    Check 'and closes it' ($opened -and $null -ne (Wait-For { -not (& $wins) } 2000))
   }
   [In]::Press(0x11, 0x1B) # Ctrl+Esc
   $stock = Wait-For { $p = [In]::Pid([In]::GetForegroundWindow()); (Get-Process -Id $p).ProcessName -match 'StartMenuExperienceHost|SearchHost' } 5000

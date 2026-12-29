@@ -14,9 +14,11 @@ use windows::Win32::UI::Accessibility::{CUIAutomation, IUIAutomation, TreeScope_
 use windows::Win32::UI::WindowsAndMessaging::*;
 
 const TIMER: usize = 1;
+const RAISE_TIMER: usize = 2;
 const FOLLOW: u32 = WM_APP + 31;
 /// The button was found: left and top, then right and bottom, 32 bits each.
 const PLACED: u32 = WM_APP + 32;
+const RAISE: u32 = WM_APP + 33;
 
 /// Lives on a thread of its own, so clicks still go somewhere when our window
 /// thread is stuck. Explorer is asked on yet another one: that can take long.
@@ -51,6 +53,11 @@ impl StartButton {
         unsafe { let _ = PostMessageW(Some(HWND(self.window as _)), FOLLOW, WPARAM(0), LPARAM(0)); }
     }
 
+    /// Another window came to the front, which can put the taskbar before this.
+    pub fn raise(&self) {
+        unsafe { let _ = PostMessageW(Some(HWND(self.window as _)), RAISE, WPARAM(0), LPARAM(0)); }
+    }
+
     /// Where the button is on screen, when there is one.
     pub fn place(&self) -> Option<RECT> {
         Some(*self.place.lock().unwrap()).filter(|r| r.right > r.left)
@@ -78,6 +85,9 @@ fn create(clicked: impl Fn() + 'static, place: Arc<Mutex<RECT>>) -> windows::cor
                 let _ = to.send(());
                 seeker.set(Some(to));
             }
+            // Explorer reacts to a new front window a moment later, so twice.
+            RAISE => { cover(hwnd, *place.lock().unwrap()); unsafe { SetTimer(Some(hwnd), RAISE_TIMER, 250, None); } }
+            WM_TIMER if w.0 == RAISE_TIMER => { unsafe { let _ = KillTimer(Some(hwnd), RAISE_TIMER); } cover(hwnd, *place.lock().unwrap()); }
             PLACED => {
                 let rect = RECT { left: (w.0 >> 32) as i32, top: w.0 as i32, right: (l.0 >> 32) as i32, bottom: l.0 as i32 };
                 *place.lock().unwrap() = rect;
@@ -88,7 +98,7 @@ fn create(clicked: impl Fn() + 'static, place: Arc<Mutex<RECT>>) -> windows::cor
         Some(LRESULT(0))
     })?;
     unsafe {
-        let style = GetWindowLongW(window.0, GWL_EXSTYLE) | (WS_EX_LAYERED | WS_EX_NOACTIVATE | WS_EX_TOPMOST).0 as i32;
+        let style = GetWindowLongW(window.0, GWL_EXSTYLE) | (WS_EX_LAYERED | WS_EX_NOACTIVATE).0 as i32;
         SetWindowLongW(window.0, GWL_EXSTYLE, style);
         // Fully invisible windows do not get clicks; this one is 0.4 % visible.
         SetLayeredWindowAttributes(window.0, COLORREF(0), 1, LWA_ALPHA)?;
@@ -125,12 +135,21 @@ fn find_button(automation: &IUIAutomation) -> Option<RECT> {
     }
 }
 
+/// Right above the taskbar, not above everything: a full-screen game covers the
+/// taskbar, and then it has to cover this too.
 fn cover(hwnd: HWND, r: RECT) {
     unsafe {
-        let _ = if r.right > r.left {
-            SetWindowPos(hwnd, Some(HWND_TOPMOST), r.left, r.top, r.right - r.left, r.bottom - r.top, SWP_NOACTIVATE | SWP_SHOWWINDOW)
-        } else {
-            SetWindowPos(hwnd, None, 0, 0, 0, 0, SWP_NOACTIVATE | SWP_HIDEWINDOW | SWP_NOZORDER)
+        let bar = FindWindowW(w!("Shell_TrayWnd"), None).ok().filter(|_| r.right > r.left);
+        let Some(bar) = bar else {
+            let _ = SetWindowPos(hwnd, None, 0, 0, 0, 0, SWP_NOACTIVATE | SWP_HIDEWINDOW | SWP_NOZORDER);
+            return;
         };
+        let on_top = GetWindowLongW(bar, GWL_EXSTYLE) as u32 & WS_EX_TOPMOST.0 != 0;
+        let edge = if on_top { HWND_TOPMOST } else { HWND_TOP };
+        let above = GetWindow(bar, GW_HWNDPREV).ok();
+        let order = if above == Some(hwnd) { SWP_NOZORDER } else { SET_WINDOW_POS_FLAGS(0) };
+        let put = |after: HWND, order| SetWindowPos(hwnd, Some(after), r.left, r.top, r.right - r.left, r.bottom - r.top, SWP_NOACTIVATE | SWP_SHOWWINDOW | order);
+        // While Start or search is open the taskbar is on a layer that is not for us.
+        if put(above.unwrap_or(edge), order).is_err() { let _ = put(edge, SET_WINDOW_POS_FLAGS(0)); }
     }
 }

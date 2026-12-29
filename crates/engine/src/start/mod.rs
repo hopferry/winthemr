@@ -145,6 +145,7 @@ impl Component for Start {
         let Some(triggers) = &mut self.triggers else { return };
         match event {
             SystemEvent::DisplaysChanged | SystemEvent::ExplorerRestarted => if let Some(b) = &triggers.button { b.follow(); },
+            SystemEvent::ForegroundChanged => if let Some(b) = &triggers.button { b.raise(); },
             SystemEvent::ColorsChanged => { let _ = self.apply(cx); }
             SystemEvent::Locked(true) => self.open = None,
             _ => {}
