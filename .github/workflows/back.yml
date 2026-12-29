@@ -1,0 +1,32 @@
+# Does Windows work again after a look is taken off? Runs against a released
+# setup exe, so a report about a version can be looked into without building it.
+name: back
+on:
+  push:
+    branches: [main]
+    paths: [scripts/ci/back.ps1, .github/workflows/back.yml]
+  workflow_dispatch:
+    inputs:
+      version: { description: "A released version", default: v0.1.0 }
+permissions: { contents: read }
+concurrency: { group: "back-${{ github.ref }}", cancel-in-progress: true }
+jobs:
+  back:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, windows-11-arm]
+        part: [start, icons, floating]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - shell: pwsh
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          $arch = if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { 'arm64' } else { 'x64' }
+          gh release download "${{ inputs.version || 'v0.1.0' }}" -p "WinThemr-Setup-$arch.exe" -O setup.exe
+          ./scripts/ci/back.ps1 -Setup setup.exe -Part ${{ matrix.part }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "back-${{ matrix.part }}-${{ matrix.os }}", path: back-out }
