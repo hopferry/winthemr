@@ -268,7 +268,7 @@ impl Start {
             // just closed the menu: the same click must not open it again.
             _ if self.closed_at.is_some_and(|t| t.elapsed() < Duration::from_millis(250)) => {}
             // Ctrl+Esc opened the Windows menu: the same key closes it, as always.
-            _ if running::stock_start_is_open() => win_key::press_escape(),
+            _ if running::stock_start_is_open() => { crate::log!("start: closing the Windows one"); win_key::press_escape() }
             _ => if let Err(e) = self.show(cx) { crate::log!("start: {e:#}"); },
         }
     }

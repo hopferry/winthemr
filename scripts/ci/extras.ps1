@@ -336,7 +336,8 @@ function Test-Start {
   if ($cover) {
     $r = [In]::Rect($cover); Write-Host "  button at $($r.L),$($r.T) $($r.W)x$($r.H)"
     [In]::Move(($r.L + $r.Rt) / 2, ($r.T + $r.B) / 2); Start-Sleep -Milliseconds 200; [In]::Click()
-    Check 'the Start button opens it' ($null -ne (Wait-For $wins 2000))
+    $opened = $null -ne (Wait-For $wins 2000); if (-not $opened) { Shot 'start-button-missing' }
+    Check 'the Start button opens it' $opened
     Start-Sleep -Milliseconds 500; [In]::Click()
     Check 'and closes it' ($null -ne (Wait-For { -not (& $wins) } 2000))
   }

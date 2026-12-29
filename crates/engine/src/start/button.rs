@@ -2,8 +2,9 @@
 //! invisible window sits exactly on the button and takes its clicks.
 use super::win_key::{ask, open_windows_start, send_win_x};
 use crate::apps::{message_window::MessageWindow, watch::init_com};
-use std::cell::RefCell;
+use std::cell::Cell;
 use std::sync::{mpsc, Arc, Mutex};
+use std::time::Instant;
 use windows::core::w;
 use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, LRESULT, RECT, WPARAM};
 use windows::Win32::System::Com::{CoCreateInstance, CLSCTX_INPROC_SERVER};
@@ -14,9 +15,11 @@ use windows::Win32::UI::WindowsAndMessaging::*;
 
 const TIMER: usize = 1;
 const FOLLOW: u32 = WM_APP + 31;
+/// The button was found: left and top, then right and bottom, 32 bits each.
+const PLACED: u32 = WM_APP + 32;
 
-/// Lives on a thread of its own: asking Explorer where its button is can take
-/// long, and the window thread must never wait for Explorer.
+/// Lives on a thread of its own, so clicks still go somewhere when our window
+/// thread is stuck. Explorer is asked on yet another one: that can take long.
 pub struct StartButton {
     window: isize,
     thread: u32,
@@ -60,20 +63,23 @@ impl Drop for StartButton {
 }
 
 fn create(clicked: impl Fn() + 'static, place: Arc<Mutex<RECT>>) -> windows::core::Result<MessageWindow> {
-    let automation: RefCell<Option<IUIAutomation>> = RefCell::new(None);
-    let window = MessageWindow::new(move |hwnd, msg, w, _| {
+    let seeker: Cell<Option<mpsc::Sender<()>>> = Cell::new(None);
+    let window = MessageWindow::new(move |hwnd, msg, w, l| {
         match msg {
             // On release, like the real button, so the press cannot reach
             // the menu that just opened.
-            WM_LBUTTONUP => if ask() { clicked() } else { open_windows_start() },
+            WM_LBUTTONUP => if ask() { clicked() } else { crate::log!("start button: no reaction, opening the Windows one"); open_windows_start() },
             WM_RBUTTONUP => send_win_x(),
             WM_MOUSEACTIVATE => return Some(LRESULT(MA_NOACTIVATE as isize)),
             FOLLOW => unsafe { SetTimer(Some(hwnd), TIMER, 500, None); },
             WM_TIMER if w.0 == TIMER => {
                 unsafe { let _ = KillTimer(Some(hwnd), TIMER); }
-                let mut automation = automation.borrow_mut();
-                if automation.is_none() { *automation = unsafe { CoCreateInstance(&CUIAutomation, None, CLSCTX_INPROC_SERVER) }.ok(); }
-                let rect = automation.as_ref().and_then(find_button).unwrap_or_default();
+                let to = seeker.take().unwrap_or_else(|| seek(hwnd.0 as isize));
+                let _ = to.send(());
+                seeker.set(Some(to));
+            }
+            PLACED => {
+                let rect = RECT { left: (w.0 >> 32) as i32, top: w.0 as i32, right: (l.0 >> 32) as i32, bottom: l.0 as i32 };
                 *place.lock().unwrap() = rect;
                 cover(hwnd, rect);
             }
@@ -89,6 +95,25 @@ fn create(clicked: impl Fn() + 'static, place: Arc<Mutex<RECT>>) -> windows::cor
         let _ = SetWindowTextW(window.0, w!("WinThemr Start button"));
     }
     Ok(window)
+}
+
+/// Looks for the button whenever it is told to, until the sender is gone.
+fn seek(window: isize) -> mpsc::Sender<()> {
+    let (tx, rx) = mpsc::channel();
+    std::thread::spawn(move || {
+        init_com();
+        let mut automation: Option<IUIAutomation> = None;
+        while rx.recv().is_ok() {
+            while rx.try_recv().is_ok() {}
+            let begin = Instant::now();
+            if automation.is_none() { automation = unsafe { CoCreateInstance(&CUIAutomation, None, CLSCTX_INPROC_SERVER) }.ok(); }
+            let r = automation.as_ref().and_then(find_button).unwrap_or_default();
+            if begin.elapsed().as_millis() > 1000 { crate::log!("start button: Explorer took {} ms to say where it is", begin.elapsed().as_millis()); }
+            let pack = |high: i32, low: i32| ((high as u32 as u64) << 32 | low as u32 as u64) as usize;
+            unsafe { let _ = PostMessageW(Some(HWND(window as _)), PLACED, WPARAM(pack(r.left, r.top)), LPARAM(pack(r.right, r.bottom) as isize)); }
+        }
+    });
+    tx
 }
 
 fn find_button(automation: &IUIAutomation) -> Option<RECT> {
