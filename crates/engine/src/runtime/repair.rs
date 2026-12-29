@@ -3,7 +3,7 @@
 //! Runs as a program of its own, so it also works when the engine is stuck.
 use crate::ipc;
 use anyhow::{bail, Result};
-use std::{process::Command, sync::mpsc, time::{Duration, Instant}};
+use std::{process::{Command, Stdio}, sync::mpsc, time::{Duration, Instant}};
 use windows::{core::w, Win32::{
     Foundation::{CloseHandle, HWND},
     System::{Diagnostics::ToolHelp::*, RemoteDesktop::ProcessIdToSessionId, Threading::*},
@@ -31,7 +31,7 @@ pub fn run() -> Result<bool> {
         }
         false
     };
-    if !back(8) && taskbar_owner() == 0 { Command::new("explorer.exe").spawn()?; }
+    if !back(8) && taskbar_owner() == 0 { Command::new("explorer.exe").stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn()?; }
     if !back(20) { bail!("The taskbar did not come back. Press Ctrl+Shift+Esc, choose Run new task and type explorer."); }
     crate::log!("repair: Start and taskbar are fresh, engine was stuck: {stuck}");
     Ok(stuck)

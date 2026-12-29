@@ -118,7 +118,8 @@ function Test-Part-Stuck {
     $what = if ($stuck) { 'repair with a stuck engine' } else { 'repair' }
     Engine apply $theme | Out-Null; Start-Sleep 4
     $old = (Get-Engine).Id; $shell = (Get-Process explorer).Id; if ($stuck) { [void][Bar]::Freeze() }
-    $clock.Restart(); Engine repair | Out-Null
+    $clock.Restart(); $p = Start-Process $Exe 'repair' -PassThru
+    Check "$what`: ends by itself" ($p.WaitForExit(60000))
     Check "$what`: Explorer is fresh (after $([int]$clock.Elapsed.TotalSeconds) s)" ([bool](Get-Process explorer -ErrorAction SilentlyContinue | Where-Object Id -notin $shell))
     Start-Sleep 6; Clear-Desktop; $now = (Get-Engine).Id
     Check "$what`: the engine is $(if ($stuck) { 'a new' } else { 'the same' }) one" ($now -and ($now -ne $old) -eq $stuck)

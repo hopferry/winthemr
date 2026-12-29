@@ -44,7 +44,7 @@ pub fn main() -> i32 {
 fn command(words: &[&str]) -> Result<String> {
     match words {
         ["run", "after", id] => { runtime::wait_for_end(id.parse().context("process")?); run().map(|()| String::new()) }
-        ["repair"] => { if runtime::repair::run()? { start_engine()?; } Ok(String::new()) }
+        ["repair"] => { keep_output(); if runtime::repair::run()? { start_engine()?; } Ok(String::new()) }
         [] | ["run", ..] => run().map(|()| String::new()),
         ["apply", name] => { let (theme, root) = state::find(name)?; tell(Request::Apply { theme: Box::new(theme), root: root.to_string_lossy().into() }, true) }
         ["preview", name] => { let (theme, root) = state::find(name)?; tell(Request::Preview { theme: Box::new(theme), root: root.to_string_lossy().into() }, true) }
@@ -89,13 +89,18 @@ fn tell(request: Request, start: bool) -> Result<String> {
 
 fn start_engine() -> Result<()> {
     const DETACHED: u32 = 0x0000_0008;
-    // Otherwise a program reading our output would wait for the engine to end.
-    for which in [STD_INPUT_HANDLE, STD_OUTPUT_HANDLE, STD_ERROR_HANDLE] {
-        unsafe { if let Ok(h) = GetStdHandle(which) { let _ = SetHandleInformation(h, HANDLE_FLAG_INHERIT.0, HANDLE_FLAGS(0)); } }
-    }
+    keep_output();
     let mut engine = Command::new(std::env::current_exe()?);
     engine.arg("run").creation_flags(DETACHED).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn()?;
     Ok(())
+}
+
+/// Programs we start do not get our output. Whoever reads it would otherwise
+/// wait for them to end too.
+fn keep_output() {
+    for which in [STD_INPUT_HANDLE, STD_OUTPUT_HANDLE, STD_ERROR_HANDLE] {
+        unsafe { if let Ok(h) = GetStdHandle(which) { let _ = SetHandleInformation(h, HANDLE_FLAG_INHERIT.0, HANDLE_FLAGS(0)); } }
+    }
 }
 
 fn show(answer: Response) -> Result<String> {
