@@ -73,7 +73,14 @@ function Test-Free([string]$When) {
 }
 function Test-Looks([string]$Name) {
   # Windows' own first Start after a boot can take seconds. Nothing of ours runs yet.
-  Set-Start $true; Start-Sleep 5; Set-Start $false; Start-Sleep 2
+  # It can even hold the focus without being visible, so go on until it reacts twice in a row.
+  $good = 0
+  for ($i = 1; $i -le 15 -and $good -lt 2; $i++) {
+    [Win]::Keys(0x5B); $opened = Wait-Start $true 3000; Start-Sleep 2
+    [Win]::Keys(0x1B); $closed = Wait-Start $false 2000; Start-Sleep 1
+    $good = if ($opened -ge 0 -and $closed -ge 0) { $good + 1 } else { 0 }
+  }
+  Check "Windows' own Start is ready (after $($i - 1) rounds)" ($good -ge 2)
   Test-Start 'before'
   $normal = New-Theme 'normal' @{ wallpapers = $paint }
   foreach ($dark in $true, $false) {
