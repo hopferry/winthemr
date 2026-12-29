@@ -1,10 +1,10 @@
 // The real thing: thin calls into src-tauri. Paths never reach this side; a
 // theme's files are named by library id plus asset reference.
-import { convertFileSrc, invoke } from '@tauri-apps/api/core';
+import { Channel, convertFileSrc, invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import type { Event as EngineEvent, Theme } from '$lib/model';
-import type { Backend, Content, EngineState, Incoming, OwnFont } from './types';
+import type { Backend, Content, EngineState, Incoming, OwnFont, Update } from './types';
 
 const win = getCurrentWindow();
 
@@ -36,6 +36,10 @@ export const backend: Backend = {
   keepDropped: (root) => invoke<string[]>('keep_dropped', { root }),
   autostart: () => invoke<boolean>('autostart'),
   setAutostart: (on) => invoke('set_autostart', { on }),
+  repairShell: () => invoke('repair_shell'),
+  version: () => invoke<string>('version'),
+  checkUpdate: () => invoke<Update | null>('check_update'),
+  installUpdate(tell) { const progress = new Channel<number>(); progress.onmessage = tell; return invoke('install_update', { progress }); },
   engine: {
     state: () => invoke<EngineState>('engine_state'),
     preview: (theme) => invoke('engine_preview', { theme }),

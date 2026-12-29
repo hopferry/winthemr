@@ -5,7 +5,7 @@ on:
   push:
     branches: [main]
     tags: ["v*"]
-    paths: [.github/workflows/app.yml, scripts/ci/full.ps1, scripts/ci/package.ps1]
+    paths: [.github/workflows/app.yml, scripts/ci/full.ps1, scripts/ci/back.ps1, .github/workflows/back.yml, scripts/ci/package.ps1]
   workflow_dispatch:
 permissions: { contents: read }
 concurrency: { group: "app-${{ github.ref }}", cancel-in-progress: true }
@@ -107,9 +107,14 @@ jobs:
         if: always()
         with: { name: "full-${{ matrix.arch }}", path: full-out }
 
+  back:
+    needs: package
+    uses: ./.github/workflows/back.yml
+    with: { built: true }
+
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: full
+    needs: [full, back]
     runs-on: ubuntu-latest
     permissions: { contents: write }
     steps:

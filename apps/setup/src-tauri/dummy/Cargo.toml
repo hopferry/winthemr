@@ -1,6 +1,6 @@
 [package]
 name = "winthemr-dummy"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 license = "GPL-3.0-only"
 description = "Stand-in for the real programs in setup tests"

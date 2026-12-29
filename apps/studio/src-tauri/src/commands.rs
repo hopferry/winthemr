@@ -4,8 +4,8 @@ use crate::window::{self, Dropped, Waiting};
 use percent_encoding::percent_decode_str;
 use rfd::AsyncFileDialog;
 use std::path::Path;
-use tauri::{command, ipc::{InvokeBody, Request as Raw}, AppHandle, State, WebviewWindow};
-use winthemr_studio_core::{autostart, content::{self, Content}, engine::{self, Engine}, fonts::Font, store::{Incoming, Store}, Result};
+use tauri::{command, ipc::{Channel, InvokeBody, Request as Raw}, AppHandle, State, WebviewWindow};
+use winthemr_studio_core::{autostart, content::{self, Content}, engine::{self, Engine}, fonts::Font, store::{Incoming, Store}, update::{self, Source, Update}, Result};
 use winthemr_theme::{ipc::{Request, Response, Stats}, Theme};
 
 #[command(async)]
@@ -89,6 +89,24 @@ pub fn engine_path() -> std::path::PathBuf { std::env::current_exe().unwrap_or_d
 pub fn autostart() -> bool { autostart::is_on(autostart::NAME, &engine_path()) }
 #[command(async)]
 pub fn set_autostart(on: bool) -> Result<()> { autostart::set(autostart::NAME, &engine_path(), on) }
+
+#[command]
+pub fn version() -> &'static str { update::VERSION }
+pub fn updates_folder(store: &Store) -> std::path::PathBuf { store.data().join("updates") }
+#[command(async)]
+pub fn check_update(source: State<'_, Source>) -> Result<Option<Update>> { source.check() }
+/// Fetches the newest version and hands over to its setup, which closes this
+/// window like a click on its X would and opens the new one.
+#[command(async)]
+pub fn install_update(store: State<'_, Store>, source: State<'_, Source>, progress: Channel<u32>) -> Result<()> {
+    let update = source.check()?.ok_or("You already have the newest version.")?;
+    let mut told = u32::MAX;
+    let setup = source.fetch(&update, &updates_folder(&store), &mut |part| { let percent = (part * 100.0) as u32; if percent != told { told = percent; let _ = progress.send(percent); } })?;
+    update::install(&setup, &store.data().join("logs").join("update.log"))
+}
+
+#[command]
+pub async fn repair_shell() -> Result<()> { winthemr_studio_core::engine::repair(&engine_path()).await }
 
 #[command]
 pub async fn engine_state(engine: State<'_, Engine>) -> Result<engine::State> { Ok(engine.state().await) }

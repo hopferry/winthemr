@@ -7,6 +7,7 @@ pub mod content;
 pub mod engine;
 pub mod fonts;
 pub mod store;
+pub mod update;
 
 /// Errors end up in front of the user, so they are plain sentences.
 pub type Result<T> = std::result::Result<T, String>;

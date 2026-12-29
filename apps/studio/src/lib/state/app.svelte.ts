@@ -1,5 +1,5 @@
 // What the window shows, and everything that talks to the PC.
-import { backend, connect, type Content, type EngineState, type Incoming } from '$lib/backend';
+import { backend, connect, type Content, type EngineState, type Incoming, type Update } from '$lib/backend';
 import { clone, completeTheme, slug, type Theme } from '$lib/model';
 import { SampleData } from '$lib/render/data';
 import { assets } from '$lib/render/images';
@@ -29,7 +29,7 @@ class App {
   /** Id of the theme now on the real desktop. */
   applied = $state<string | null>(null);
   engine = $state<EngineState>('off');
-  working = $state<'apply' | 'restore' | 'export' | null>(null);
+  working = $state<'apply' | 'restore' | 'repair' | 'export' | null>(null);
   incoming = $state.raw<Incoming | null>(null);
   dragging = $state(false);
   arranging = $state(false);
@@ -49,6 +49,46 @@ class App {
     this.autostart = on;
     try { await backend.setAutostart(on); } catch (e) { this.fail('Could not change that.', e); }
     await this.checkAutostart();
+  }
+  version = $state('');
+  update = $state.raw<Update | null>(null);
+  /** Percent of the download; null while nothing is being updated. */
+  updating = $state<number | null>(null);
+  checkingUpdate = $state(false);
+  autoUpdate = $state(remember('updates', true));
+  setAutoUpdate(on: boolean) { this.autoUpdate = on; save('updates', on); if (on) void this.checkUpdate(false); }
+  /** Asks GitHub; by itself at most once a day, and then without a word if it does not work. */
+  async checkUpdate(asked: boolean) {
+    if (this.checkingUpdate || this.updating !== null) return;
+    if (!asked && (!this.autoUpdate || Date.now() - remember('updateChecked', 0) < 864e5)) return;
+    this.checkingUpdate = true;
+    try {
+      this.update = await backend.checkUpdate();
+      // A version that is waiting is offered at every start, not once a day.
+      save('updateChecked', this.update ? 0 : Date.now());
+      if (asked && !this.update) this.toast(`WinThemr ${this.version} is the newest version`, 'good');
+    } catch (e) { if (asked) this.fail('Could not look for updates.', e); else console.warn('Updates', e); }
+    this.checkingUpdate = false;
+  }
+  async installUpdate() {
+    if (!this.update || this.updating !== null || this.working) return;
+    this.updating = 0;
+    try {
+      await doc.settle();
+      save('updatingTo', this.update.version);
+      await backend.installUpdate((p) => (this.updating = p));
+      this.updating = 100;
+      // Setup closes this window within seconds. If it could not, the button is there again.
+      setTimeout(() => { if (this.updating === 100) { this.updating = null; this.toast('The update did not start. Please try again.', 'bad'); } }, 60_000);
+    } catch (e) { this.updating = null; save('updatingTo', null); this.fail('Could not update.', e); }
+  }
+  /** After a restart by setup: says how it went. */
+  async greetVersion() {
+    this.version = await backend.version().catch(() => '');
+    const wanted = remember<string | null>('updatingTo', null);
+    if (!wanted) return;
+    save('updatingTo', null);
+    if (wanted === this.version) this.toast(`WinThemr is now version ${this.version}`, 'good'); else this.toast('The update did not work, so you still have the version from before. Nothing is lost.', 'bad');
   }
   setMode(m: Mode) { this.mode = m; save('mode', m); }
   setLevel(l: Level) { this.level = l; save('level', l); }
@@ -160,6 +200,13 @@ class App {
     void this.checkEngine();
   }
 
+  /** For when Start or the taskbar does not react, whoever is to blame. */
+  async repair() {
+    if (this.working) return;
+    this.working = 'repair';
+    try { await backend.repairShell(); this.toast('Start and the taskbar have been restarted', 'good'); } catch (e) { this.fail('Could not restart them.', e); }
+    this.working = null;
+  }
   async restore() {
     if (this.working) return;
     this.working = 'restore';
@@ -217,6 +264,7 @@ export async function start() {
     knowPacks(app.content.iconPacks);
   } catch (e) { console.error(e); app.toast('Could not read your themes.', 'bad'); }
   void app.checkEngine();
+  void app.greetVersion().then(() => app.checkUpdate(false));
   backend.onIncoming((i) => app.show(i), (m) => app.toast(m, 'bad'), (on) => { app.dragging = on; files.over(on); });
   backend.onDropped((at) => {
     if (!files.wanted || !doc.theme) { app.toast('Open a theme first, or drop a .winthemr file.', 'bad'); return; }

@@ -1,6 +1,7 @@
 #include "taskbar.h"
 
 #include <commctrl.h>
+#include <dwmapi.h>
 
 #include <algorithm>
 #include <cmath>
@@ -25,6 +26,17 @@ void clearSurface(HWND window) {
     }
 }
 
+// Explorer's window is see-through only as long as Explorer asks for it. When it
+// does not, everything around a floating bar is black. Asking for it with an
+// empty blur area changes nothing else, and the stock bar fills its window
+// anyway, so this is not taken back.
+void keepSeeThrough(HWND window) {
+    HRGN nothing = CreateRectRgn(0, 0, -1, -1);
+    DWM_BLURBEHIND blur{DWM_BB_ENABLE | DWM_BB_BLURREGION, TRUE, nothing, FALSE};
+    DwmEnableBlurBehindWindow(window, &blur);
+    DeleteObject(nothing);
+}
+
 // An empty region hides the window and lets clicks reach what is behind it.
 void hideWindow(HWND window) {
     RECT box;
@@ -40,6 +52,10 @@ LRESULT CALLBACK barProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam
     // Explorer resets the region when the bar moves or slides in.
     // Explorer may have let a detach through in the meantime.
     DWORD_PTR now = 0;
+    if (message == WM_DWMCOMPOSITIONCHANGED || message == WM_DISPLAYCHANGE || message == WM_SETTINGCHANGE || message == WM_THEMECHANGED) {
+        keepSeeThrough(window);
+        clearSurface(window);
+    }
     if (message == WM_NCDESTROY) RemoveWindowSubclass(window, barProc, kSubclassId);
     if (!GetWindowSubclass(window, barProc, kSubclassId, &now) || now != bar) return result;
     auto* self = reinterpret_cast<Taskbar*>(bar);
@@ -91,6 +107,7 @@ void Taskbar::watchWindows() {
     if (!styled_) return;
     eachBarWindow([&](HWND window) {
         SetWindowSubclass(window, barProc, kSubclassId, reinterpret_cast<DWORD_PTR>(this));
+        keepSeeThrough(window);
         clearSurface(window);
         if (hidden()) hideWindow(window);
     });

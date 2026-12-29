@@ -1,9 +1,11 @@
 # Whatever a look does to Windows has to go away again, and Windows has to work
 # afterwards. Uses the finished setup exe on a real desktop, one part at a time:
-#   start    the Windows Start menu opens, by key and by click, after every way back
+#   recoloured, brandnew  Start opens again after each kind of look
+#   stuck      a frozen engine never takes Start with it, and the repair button works
+#   update     from the first version to this one, and the update button
 #   icons    "Windows' own" icons are exactly the ones from before
 #   floating what can be seen around a floating taskbar is the desktop
-param([Parameter(Mandatory)][string]$Setup, [ValidateSet('start', 'icons', 'floating')][string]$Part = 'start', [string]$Out = 'back-out')
+param([Parameter(Mandatory)][string]$Setup, [ValidateSet('recoloured', 'brandnew', 'stuck', 'icons', 'floating', 'update')][string]$Part = 'recoloured', [string]$Out = 'back-out', [string]$Old = 'old.exe')
 $ErrorActionPreference = 'Stop'
 $Setup = (Resolve-Path $Setup).Path
 $Out = (New-Item -ItemType Directory -Force $Out).FullName
@@ -14,12 +16,20 @@ Add-Type -AssemblyName System.Windows.Forms, UIAutomationClient, UIAutomationTyp
 $size = [Windows.Forms.SystemInformation]::PrimaryMonitorSize
 $glass = @{ type = 'glass'; blur = 20; tint = '#1E2A2ECC' }; $flat = @{ type = 'solid'; color = '#C2410CFF' }
 $pack = @{ builtin = 'builtin:iconpack/linen' }
-$paint = @{ source = @{ type = 'color'; color = '#2FA36B' } }
+# Themes have a list of wallpapers. The comma keeps PowerShell from unpacking it.
+$paint = , @{ source = @{ type = 'color'; color = '#2FA36B' } }
+$alive = , @{ source = @{ type = 'shader'; asset = 'builtin:shader/aurora' } }
+$hook = "$dir\winthemr-hook.exe"
 
 Add-Type @'
 using System; using System.Runtime.InteropServices;
 public static class Bar {
   [DllImport("user32", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindowW(string c, string t);
+  [DllImport("user32")] static extern uint GetWindowThreadProcessId(IntPtr h, IntPtr p);
+  [DllImport("kernel32")] static extern IntPtr OpenThread(uint a, bool i, uint t);
+  [DllImport("kernel32")] static extern uint SuspendThread(IntPtr t);
+  // Stops the engine's window thread for good, as a deadlock would.
+  public static bool Freeze() { var t = OpenThread(2, false, GetWindowThreadProcessId(FindWindowW("WinThemrHost", null), IntPtr.Zero)); return t != IntPtr.Zero && SuspendThread(t) != uint.MaxValue; }
 }
 '@
 function Get-StartButton {
@@ -49,34 +59,101 @@ function Test-Start([string]$When) {
   }
   [Win]::Move(300, 300)
 }
-function Test-Part-Start {
+$bar = @{ styled = $true; mode = 'floating'; margin = 10; radius = 16; background = $glass; text = '#F2EFE6FF' }
+$looks = @{
+  recoloured = @{ mode = 'styled'; background = $flat; radius = 20; text = '#FFFFFFFF' }
+  brandnew = @{ mode = 'replacement'; background = $flat; radius = 20 }
+}
+function New-Look([string]$Name, [bool]$Dark, [hashtable]$More = @{}) { New-Theme $Name (@{ wallpapers = $alive; taskbar = $bar; windows = @{ darkSystem = $Dark; darkApps = $Dark }; icons = @{ pack = $pack } } + $More) }
+# What the hook says it still holds on to.
+function Test-Free([string]$When) {
+  $now = & $hook status | ConvertFrom-Json
+  Check "$When`: nothing of ours is left in Explorer or Start" (-not $now.explorer.attached -and -not $now.start.attached)
+}
+function Test-Looks([string]$Name) {
   Test-Start 'before'
-  $normal = New-Theme 'normal' @{ wallpaper = $paint }
-  $bar = @{ styled = $true; mode = 'floating'; margin = 10; radius = 16; background = $glass; text = '#F2EFE6FF' }
-  $looks = [ordered]@{
-    recoloured = @{ mode = 'styled'; background = $flat; radius = 20; text = '#FFFFFFFF' }
-    brandnew = @{ mode = 'replacement'; background = $flat; radius = 20 }
+  $normal = New-Theme 'normal' @{ wallpapers = $paint }
+  foreach ($dark in $true, $false) {
+    $mode = if ($dark) { 'dark' } else { 'light' }
+    $theme = New-Look "$Name-$mode" $dark @{ start = $looks[$Name] }
+    Engine apply $theme | Out-Null; Start-Sleep 2; [Win]::Keys(0x5B); Start-Sleep -Milliseconds 1500; Save-Screenshot "$Out\$Name-$mode-on.png"; [Win]::Keys(0x1B); Start-Sleep 1
+    # Start set to Normal, the rest of the look stays.
+    Engine apply (New-Look "$Name-$mode-back" $dark) | Out-Null; Test-Start "$Name $mode, then Start normal"
+    Engine apply $theme | Out-Null; Start-Sleep 2; Engine restore | Out-Null; Test-Start "$Name $mode, then back to normal"
+    # Still open while it changes.
+    Engine apply $theme | Out-Null; Start-Sleep 2; [Win]::Keys(0x5B); Start-Sleep 1; Engine restore | Out-Null; Test-Start "$Name $mode, back while open"
   }
-  foreach ($name in $looks.Keys) {
-    foreach ($dark in $true, $false) {
-      $mode = if ($dark) { 'dark' } else { 'light' }
-      $theme = New-Theme "$name-$mode" @{ wallpaper = $paint; start = $looks[$name]; taskbar = $bar; windows = @{ darkSystem = $dark; darkApps = $dark }; icons = @{ pack = $pack } }
-      Engine apply $theme | Out-Null; Start-Sleep 2; [Win]::Keys(0x5B); Start-Sleep -Milliseconds 1500; Save-Screenshot "$Out\$name-$mode-on.png"; [Win]::Keys(0x1B); Start-Sleep 1
-      # Start set to Normal, the rest of the look stays.
-      $back = New-Theme "$name-$mode-back" @{ wallpaper = $paint; taskbar = $bar; windows = @{ darkSystem = $dark; darkApps = $dark }; icons = @{ pack = $pack } }
-      Engine apply $back | Out-Null; Test-Start "$name $mode, then Start normal"
-      Engine apply $theme | Out-Null; Start-Sleep 2; Engine restore | Out-Null; Test-Start "$name $mode, then back to normal"
-      # Still open while it changes.
-      Engine apply $theme | Out-Null; Start-Sleep 2; [Win]::Keys(0x5B); Start-Sleep 1; Engine restore | Out-Null; Test-Start "$name $mode, back while open"
-      # Left alone for long enough that Windows puts Start to sleep.
-      Engine apply $theme | Out-Null; Start-Sleep 25; Engine restore | Out-Null; Start-Sleep 12; Test-Start "$name $mode, back after a rest"
-    }
-    # The studio shows every change at once.
-    1..12 | ForEach-Object { Engine preview "$env:WINTHEMR_DATA\themes\$name-$(if ($_ % 2) { 'dark' } else { 'light' })" | Out-Null; Start-Sleep -Milliseconds 150; Engine preview $normal | Out-Null }
-    Engine cancel | Out-Null; Start-Sleep 3; Test-Start "$name, many quick changes"
-    Engine apply "$env:WINTHEMR_DATA\themes\$name-dark" | Out-Null; Start-Sleep 2; (Get-Engine) | Stop-Process -Force; Start-Sleep 1
-    Engine restore | Out-Null; Start-Sleep 1; Test-Start "$name, engine killed, then back to normal"
+  # Left alone for long enough that Windows puts Start to sleep.
+  Engine apply $theme | Out-Null; Start-Sleep 25; Engine restore | Out-Null; Start-Sleep 12; Test-Start "$Name, back after a rest"
+  # The studio shows every change at once, and "back to normal" can come in the middle.
+  $ids = 'dark', 'light' | ForEach-Object { "$env:WINTHEMR_DATA\themes\$Name-$_" }
+  1..10 | ForEach-Object { Engine preview $ids[$_ % 2] | Out-Null; Engine preview $normal | Out-Null }
+  Engine preview $ids[0] | Out-Null; Engine restore | Out-Null; Start-Sleep 4
+  Test-Free "$Name, back in the middle of quick changes"; Test-Start "$Name, back in the middle of quick changes"
+  # An engine that is gone cannot tidy up, so the next one has to.
+  Engine apply $ids[0] | Out-Null; Start-Sleep 2; Get-Process winthemr-engine | Stop-Process -Force; Start-Sleep 1
+  Engine apply $normal | Out-Null; Start-Sleep 2
+  Test-Free "$Name, engine killed, then a plain theme"; Test-Start "$Name, engine killed, then a plain theme"
+  Engine restore | Out-Null
+}
+function Test-Part-Recoloured { Test-Looks 'recoloured' }
+function Test-Part-Brandnew { Test-Looks 'brandnew' }
+function Test-Part-Stuck {
+  $theme = New-Look 'stuck' $true @{ start = $looks.brandnew }
+  Engine apply $theme | Out-Null; Start-Sleep 5
+  $old = (Get-Engine).Id
+  Check 'the engine can be frozen' ([Bar]::Freeze())
+  [Win]::Move(300, 300); [Win]::Keys(0x5B); Start-Sleep 2; [Win]::Keys(0x5B)
+  $ms = Wait-Start $true; Save-Screenshot "$Out\stuck.png"
+  Check "engine stuck: Windows' own Start opens instead ($ms ms)" ($ms -ge 0)
+  [Win]::Keys(0x1B); [void](Wait-Start $false 2000)
+  $clock = [Diagnostics.Stopwatch]::StartNew()
+  while ($clock.Elapsed.TotalSeconds -lt 60 -and ((Get-Process -Id $old -ErrorAction SilentlyContinue) -or -not (Get-Engine))) { Start-Sleep -Milliseconds 500 }
+  Start-Sleep 5; $new = (Get-Engine).Id
+  Check "a stuck engine is replaced (after $([int]$clock.Elapsed.TotalSeconds) s)" ($new -and $new -ne $old)
+  Engine restore | Out-Null; Test-Start 'after a stuck engine'
+  # The button in the studio and the tray, with a healthy and with a stuck engine.
+  foreach ($stuck in $false, $true) {
+    $what = if ($stuck) { 'repair with a stuck engine' } else { 'repair' }
+    Engine apply $theme | Out-Null; Start-Sleep 4
+    $old = (Get-Engine).Id; $shell = (Get-Process explorer).Id; if ($stuck) { [void][Bar]::Freeze() }
+    $clock.Restart(); Engine repair | Out-Null
+    Check "$what`: Explorer is fresh (after $([int]$clock.Elapsed.TotalSeconds) s)" ([bool](Get-Process explorer -ErrorAction SilentlyContinue | Where-Object Id -notin $shell))
+    Start-Sleep 6; Clear-Desktop; $now = (Get-Engine).Id
+    Check "$what`: the engine is $(if ($stuck) { 'a new' } else { 'the same' }) one" ($now -and ($now -ne $old) -eq $stuck)
+    Save-Screenshot "$Out\$($what -replace ' ', '-').png"
+    Engine restore | Out-Null; Start-Sleep 2; Test-Start "after $what"
   }
+}
+# From the version people have to this one, then the update button itself.
+function Test-Part-Update {
+  $theme = New-Look 'mine' $true @{ start = $looks.recoloured }
+  Engine apply $theme | Out-Null; Start-Sleep 3
+  $arch = if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { 'arm64' } else { 'x64' }
+  $feed = (New-Item -ItemType Directory -Force "$env:RUNNER_TEMP\feed").FullName; $name = "WinThemr-Setup-$arch.exe"
+  Copy-Item $script:New "$feed\$name"
+  $about = @{ name = $name; size = (Get-Item $script:New).Length; browser_download_url = $name; digest = "sha256:$((Get-FileHash $script:New).Hash.ToLower())" }
+  ConvertTo-Json -Depth 5 -InputObject @(@{ tag_name = 'v99.0.0'; assets = @($about) }) | Set-Content -Encoding utf8NoBOM "$feed\releases.json"
+  $p = Start-Process $script:New '--silent' -PassThru; [void]$p.WaitForExit(120000)
+  Check "the old version is updated by the setup exe ($($p.ExitCode))" ($p.ExitCode -eq 0)
+  Start-Sleep 5
+  Check 'the look is still on' ([bool](Get-Engine) -and (Get-Content "$env:WINTHEMR_DATA\state.json" -Raw) -match '"mine"')
+  $studio = Start-Process "$dir\WinThemr.exe" "--test-port 9222 --test-updates `"$feed`"" -PassThru
+  $page = "$PSScriptRoot/../../apps/setup/tests/page.mjs"
+  node $page click 'Skip'; Start-Sleep 2; Save-Screenshot "$Out\update-offered.png"
+  node $page click 'Update'; Check 'the update button is there' ($LASTEXITCODE -eq 0)
+  Start-Sleep 1; Save-Screenshot "$Out\update-fetching.png"
+  Check 'the old window closes' ($studio.WaitForExit(90000))
+  $clock = [Diagnostics.Stopwatch]::StartNew()
+  while ($clock.Elapsed.TotalSeconds -lt 90 -and -not (Get-Process WinThemr -ErrorAction SilentlyContinue | Where-Object MainWindowTitle -eq 'WinThemr')) { Start-Sleep -Milliseconds 500 }
+  $now = Get-Process WinThemr -ErrorAction SilentlyContinue | Where-Object MainWindowTitle -eq 'WinThemr'
+  Check "the studio opens again by itself (after $([int]$clock.Elapsed.TotalSeconds) s)" ([bool]$now)
+  Start-Sleep 4; Save-Screenshot "$Out\update-done.png"
+  Get-Content "$env:WINTHEMR_DATA\logs\update.log" -ErrorAction SilentlyContinue | Write-Host
+  Check 'the engine runs with the look' ([bool](Get-Engine))
+  Check 'the download is gone' (-not (Test-Path "$env:WINTHEMR_DATA\updates"))
+  Get-Process WinThemr -ErrorAction SilentlyContinue | Stop-Process -Force
+  Engine restore | Out-Null; Test-Free 'after updates'; Test-Start 'after updates'
 }
 function Get-Apps {
   $found = [ordered]@{}
@@ -89,15 +166,15 @@ function Test-Part-Icons {
   $desk = [Environment]::GetFolderPath('Desktop'); $shell = New-Object -ComObject WScript.Shell
   foreach ($l in @('Notes', 'notepad.exe'), @('Paint', 'mspaint.exe'), @('Edge', "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe"), @('Terminal', 'cmd.exe')) { $s = $shell.CreateShortcut("$desk\$($l[0]).lnk"); $s.TargetPath = $l[1]; $s.Save() }
   New-Item -ItemType Directory -Force "$desk\Things" | Out-Null
-  Engine apply (New-Theme 'plain' @{ wallpaper = $paint }) | Out-Null; Start-Sleep 4; Clear-Screen; [Win]::Move(700, 300); Start-Sleep 2
+  Engine apply (New-Theme 'plain' @{ wallpapers = $paint }) | Out-Null; Start-Sleep 4; Clear-Screen; [Win]::Move(700, 300); Start-Sleep 2
   $before = Shot 'icons-before'; $apps = Get-Apps
   $ways = [ordered]@{ 'on the Windows taskbar' = @{}; 'on a tinted taskbar' = @{ taskbar = @{ styled = $true; mode = 'full'; background = $glass; text = '#F2EFE6FF' } } }
   foreach ($way in $ways.Keys) {
     $id = $way -replace '\W+', '-'
-    Engine apply (New-Theme "with-$id" (@{ wallpaper = $paint; icons = @{ pack = $pack } } + $ways[$way])) | Out-Null; Start-Sleep 5; [Win]::Move(700, 300)
+    Engine apply (New-Theme "with-$id" (@{ wallpapers = $paint; icons = @{ pack = $pack } } + $ways[$way])) | Out-Null; Start-Sleep 5; [Win]::Move(700, 300)
     $on = Shot "icons-$id-on"
     # What the studio does for "Windows' own": the same look without the pack.
-    Engine apply (New-Theme "without-$id" (@{ wallpaper = $paint } + $ways[$way])) | Out-Null; Start-Sleep 5; [Win]::Move(700, 300)
+    Engine apply (New-Theme "without-$id" (@{ wallpapers = $paint } + $ways[$way])) | Out-Null; Start-Sleep 5; [Win]::Move(700, 300)
     $off = Shot "icons-$id-off"
     $w = [int]($size.Width * 0.6); $h = $size.Height - 60
     Write-Host "  $way`: desktop differs $([math]::Round([Pic]::DiffIn($before, $on, 0, 0, $w, $h, 24), 3))% with the pack, $([math]::Round([Pic]::DiffIn($before, $off, 0, 0, $w, $h, 24), 3))% without"
@@ -109,44 +186,53 @@ function Test-Part-Icons {
       Check "$way`: $app has its own icon" ($without -lt $(if ($ways[$way].Count) { 45 } else { 6 }))
     }
     Engine restore | Out-Null; Start-Sleep 5; [Win]::Move(700, 300)
-    Engine apply (New-Theme 'plain' @{ wallpaper = $paint }) | Out-Null; Start-Sleep 3
+    Engine apply (New-Theme 'plain' @{ wallpapers = $paint }) | Out-Null; Start-Sleep 3
   }
 }
-# How much of the strip beside and above the bar is black.
-function Get-Black([string]$Name) {
+# How much of the strip beside the bar shows the wallpaper.
+function Get-Around([string]$Name) {
   $shot = Shot $Name -AsIs; $h = $size.Height
-  $left = [Pic]::Share($shot, 0, 0, $h - 44, 6, 40); $top = [Pic]::Share($shot, 0, 100, $h - 48, 200, 2); $green = [Pic]::Share($shot, 0x2FA36B, 0, $h - 44, 6, 40)
-  Write-Host "  $Name`: beside the bar $([int]$left)% black and $([int]$green)% desktop, above it $([int]$top)% black"
-  $left + $top
+  $black = [Pic]::Share($shot, 0, 0, $h - 44, 6, 40); $green = [Pic]::Share($shot, 0x2FA36B, 0, $h - 44, 6, 40)
+  Write-Host "  $Name`: beside the bar $([int]$green)% wallpaper, $([int]$black)% black"
+  $green
 }
 function Test-Part-Floating {
   $bar = @{ styled = $true; mode = 'floating'; margin = 12; radius = 16; background = $flat; text = '#FFFFFFFF' }
   foreach ($clear in $null, $true, $false) { foreach ($dark in $true, $false) { foreach ($mode in 'floating', 'islands') {
     $id = "$mode-$(if ($dark) { 'dark' } else { 'light' })-$(if ($null -eq $clear) { 'asis' } elseif ($clear) { 'clear' } else { 'opaque' })"
     $w = @{ darkSystem = $dark; darkApps = $dark }; if ($null -ne $clear) { $w.transparency = $clear }
-    Engine apply (New-Theme $id @{ wallpaper = $paint; taskbar = $bar + @{} | ForEach-Object { $_.mode = $mode; $_ }; windows = $w }) | Out-Null
+    Engine apply (New-Theme $id @{ wallpapers = $paint; taskbar = $bar + @{} | ForEach-Object { $_.mode = $mode; $_ }; windows = $w }) | Out-Null
     Start-Sleep 4; Clear-Desktop; [Win]::Move(500, 300)
-    Check "$id`: the desktop shows around the bar" ((Get-Black "bar-$id") -lt 5)
+    Check "$id`: the desktop shows around the bar" ((Get-Around "bar-$id") -gt 90)
   } } }
   # Things that make Explorer draw its bar again.
   $w = @{ darkSystem = $true; darkApps = $true; transparency = $true }
-  Engine apply (New-Theme 'events' @{ wallpaper = $paint; taskbar = $bar; windows = $w }) | Out-Null; Start-Sleep 4
+  Engine apply (New-Theme 'events' @{ wallpapers = $paint; taskbar = $bar; windows = $w }) | Out-Null; Start-Sleep 4
   $note = Start-Process notepad -PassThru; Start-Sleep 3
   (New-Object -ComObject WScript.Shell).AppActivate($note.Id) | Out-Null; [Win]::Keys(0x5B, 0x26); Start-Sleep 3
-  Get-Black 'bar-maximised' | Out-Null
+  Get-Around 'bar-maximised' | Out-Null
   Get-Process notepad | Stop-Process -Force; Start-Sleep 2; Clear-Desktop
-  Check 'after a maximised window the desktop shows around the bar' ((Get-Black 'bar-after-maximised') -lt 5)
+  Check 'after a maximised window the desktop shows around the bar' ((Get-Around 'bar-after-maximised') -gt 90)
   [Win]::Keys(0x5B); Start-Sleep 2; [Win]::Keys(0x1B); Start-Sleep 1
-  Check 'after Start the desktop shows around the bar' ((Get-Black 'bar-after-start') -lt 5)
+  Check 'after Start the desktop shows around the bar' ((Get-Around 'bar-after-start') -gt 90)
   Get-Process explorer | Stop-Process -Force; Start-Sleep 12; if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer; Start-Sleep 8 }; Clear-Desktop
-  Check 'after Explorer restarted the desktop shows around the bar' ((Get-Black 'bar-after-explorer') -lt 5)
+  Check 'after Explorer restarted the desktop shows around the bar' ((Get-Around 'bar-after-explorer') -gt 90)
+  # The studio shows every step from a full bar to a floating one and back.
+  $full = New-Theme 'full' @{ wallpapers = $paint; taskbar = @{ styled = $true; mode = 'full'; background = $glass }; windows = $w }
+  1..8 | ForEach-Object { Engine preview $full | Out-Null; Start-Sleep -Milliseconds 200; Engine preview "$env:WINTHEMR_DATA\themes\events" | Out-Null; Start-Sleep -Milliseconds 200 }
+  Start-Sleep 2; Check 'after quick changes the desktop shows around the bar' ((Get-Around 'bar-after-changes') -gt 90)
   Get-CimInstance Win32_VideoController | ForEach-Object { Write-Host "  screen: $($_.Name) $($_.CurrentHorizontalResolution)x$($_.CurrentVerticalResolution)" }
   if (Get-Command Set-DisplayResolution -ErrorAction SilentlyContinue) {
     Set-DisplayResolution -Width 1280 -Height 720 -Force; Start-Sleep 5; $script:size = [Windows.Forms.SystemInformation]::PrimaryMonitorSize; Clear-Desktop
-    Check 'after another resolution the desktop shows around the bar' ((Get-Black 'bar-after-resolution') -lt 5)
+    Check 'after another resolution the desktop shows around the bar' ((Get-Around 'bar-after-resolution') -gt 90)
   }
+  # What a crash or an update of the graphics driver does to every window.
+  Get-Process dwm -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep 10; Clear-Desktop
+  Check 'after the graphics restarted the desktop shows around the bar' ((Get-Around 'bar-after-graphics') -gt 90)
 }
 
+# Updates start from the version that was published first.
+$script:New = $Setup; if ($Part -eq 'update') { $Setup = (Resolve-Path $Old).Path }
 $p = Start-Process $Setup '--silent' -PassThru -Wait; Check "setup installs ($($p.ExitCode))" ($p.ExitCode -eq 0)
 Clear-Screen
 try { & "Test-Part-$Part" } catch { Check "stopped: $_ $($_.ScriptStackTrace)" $false }

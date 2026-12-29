@@ -362,3 +362,62 @@ test('the scene has its own script, with a start that names its actors', async (
   await page.keyboard.type('fn event(kind, who, what) ]');
   await expect(page.locator('.cm-lintRange-error').first()).toBeVisible();
 });
+
+// Menus used to be placed before their contents arrived, and grew past the edge.
+for (const size of [{ width: 1000, height: 640 }, { width: 1440, height: 900 }]) test(`every menu stays inside a window of ${size.width} × ${size.height}`, async ({ page, open }) => {
+  test.setTimeout(150_000);
+  await page.setViewportSize(size);
+  await open();
+  let seen = 0;
+  const check = async (where: string) => {
+    const buttons = page.locator('button[popovertarget]:visible:enabled'), count = await buttons.count();
+    for (let i = 0; i < count; i++) {
+      const button = buttons.nth(i);
+      await button.scrollIntoViewIfNeeded();
+      const name = `${where}: ${await button.getAttribute('aria-label')}`;
+      await button.click();
+      const menu = page.locator('.pop:popover-open').last();
+      await expect(menu, name).toBeVisible();
+      // Twice, as lists may still load.
+      for (const wait of [250, 300]) {
+        await page.waitForTimeout(wait);
+        const box = (await menu.boundingBox())!;
+        expect(box.x, `${name}, left`).toBeGreaterThanOrEqual(0); expect(box.y, `${name}, top`).toBeGreaterThanOrEqual(0);
+        expect(box.x + box.width, `${name}, right`).toBeLessThanOrEqual(size.width); expect(box.y + box.height, `${name}, bottom`).toBeLessThanOrEqual(size.height);
+        expect(box.height, `${name}, height`).toBeGreaterThan(30);
+      }
+      await page.keyboard.press('Escape');
+      await expect(page.locator('.pop:popover-open')).toHaveCount(0);
+      seen++;
+    }
+  };
+  await check('Home');
+  await edit(page, some('busy'));
+  const parts = page.getByRole('navigation', { name: 'Parts of the theme' }).getByRole('button');
+  for (let i = 0, n = await parts.count(); i < n; i++) { await parts.nth(i).click(); await check((await parts.nth(i).innerText()).trim() || `part ${i}`); }
+  expect(seen).toBeGreaterThan(12);
+});
+
+test('a new version is offered, fetched and installed from one button', async ({ page, open }) => {
+  await open();
+  const bar = page.getByRole('banner');
+  await expect(bar.getByRole('button', { name: 'Update' })).toHaveCount(0);
+  await bar.getByRole('button', { name: /^Options/ }).click();
+  await page.getByRole('button', { name: 'Check for updates now' }).click();
+  await expect(page.getByText('is the newest version')).toBeVisible();
+  await page.evaluate(() => localStorage.removeItem('wt.updateChecked'));
+  await page.goto('/?now=2026-10-14T10:09:36&update');
+  await bar.getByRole('button', { name: 'Update', exact: true }).click();
+  await expect(bar.getByRole('button', { name: 'Installing…' })).toBeVisible();
+  // The pretend PC keeps its old version, which must not pass for a success.
+  await page.goto('/?now=2026-10-14T10:09:36');
+  await expect(page.getByText('The update did not work')).toBeVisible();
+});
+
+test('Windows’ own icons means every icon', async ({ page, open }) => {
+  await open();
+  await edit(page);
+  await panel(page, 'Icons');
+  await page.getByRole('button', { name: /^Windows’ own/ }).click();
+  await expect.poll(async () => { const icons = (await stored(page)).library[0].theme?.icons ?? (await stored(page)).library[0].icons; return [icons.pack ?? null, Object.keys(icons.system ?? {}).length]; }).toEqual([null, 0]);
+});

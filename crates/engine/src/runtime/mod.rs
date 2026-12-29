@@ -3,18 +3,22 @@
 mod actions;
 mod hook;
 mod power;
+pub mod repair;
 pub mod state;
 mod stats;
 mod tray;
+pub mod watchdog;
+mod work;
 
 use crate::{ipc::{Answerer, Call, Server}, render::*, trust};
 use anyhow::{bail, Result};
 use state::State;
 use std::{any::Any, path::{Path, PathBuf}, time::{Duration, Instant}};
 use tray::{Choice, Tray};
+use work::{Job, Worker};
 use windows::{
     core::w,
-    Win32::{System::Recovery::{RegisterApplicationRestart, RESTART_NO_PATCH, RESTART_NO_REBOOT}, UI::{Input::KeyboardAndMouse::*, WindowsAndMessaging::*}},
+    Win32::{Foundation::CloseHandle, System::{Recovery::{RegisterApplicationRestart, RESTART_NO_PATCH, RESTART_NO_REBOOT}, Threading::{OpenProcess, WaitForSingleObject, PROCESS_SYNCHRONIZE}}, UI::{Input::KeyboardAndMouse::*, WindowsAndMessaging::*}},
 };
 use winthemr_theme::{ipc::{Event, Request, Response, Stats, WidgetCost}, Theme};
 
@@ -25,6 +29,7 @@ const SETTLED: Duration = Duration::from_secs(60);
 pub struct Runtime {
     state: State,
     tray: Tray,
+    work: Worker,
     server: Option<Server>,
     meter: stats::Meter,
     began: Instant,
@@ -50,7 +55,7 @@ pub fn run(components: Vec<Box<dyn Component>>) -> Result<()> {
         let _ = RegisterApplicationRestart(w!("run"), RESTART_NO_PATCH | RESTART_NO_REBOOT);
     }
     let server = Server::start(host.cx.poster.clone()).inspect_err(|e| crate::log!("ipc: {e:#}")).ok();
-    let mut runtime = Runtime { state, tray: Tray::new(window), server, meter: stats::Meter::new(), began: Instant::now(), settled: false, looked: None, previewing: false };
+    let mut runtime = Runtime { state, tray: Tray::new(window), work: Worker::new(), server, meter: stats::Meter::new(), began: Instant::now(), settled: false, looked: None, previewing: false };
     power::read_battery(&mut host.cx.power);
     if looping {
         crate::log!("three bad starts in a row, starting without a theme");
@@ -60,8 +65,9 @@ pub fn run(components: Vec<Box<dyn Component>>) -> Result<()> {
         host.cx.placement = Placement { flexible: !state::is_mine(&runtime.state.root), placed: runtime.state.placed.clone() };
         let shown = context.clone();
         host.set_theme(context);
-        std::thread::spawn(move || hook::sync(&shown));
+        runtime.work.add(Job::Style(shown));
     }
+    watchdog::start(window);
     crate::log!("engine {} ready, {} rendering", env!("CARGO_PKG_VERSION"), if host.cx.gfx.software { "software" } else { "hardware" });
     host.run(&mut runtime)?;
     runtime.state.is_fine();
@@ -89,14 +95,7 @@ impl Runtime {
         let colors_change = dark(&theme) != dark(&before);
         let context = self.show(host, theme, &root);
         let poster = host.cx.poster.clone();
-        std::thread::spawn(move || {
-            let mut warnings = winthemr_system::apply(&context.theme, &context.root);
-            // Taskbar and Start switch between light and dark on their own time.
-            // Styled in the middle of that, they would mix both.
-            if colors_change { std::thread::sleep(Duration::from_millis(1500)); }
-            warnings.extend(hook::sync(&context));
-            poster.to_controller(Done { warnings, failed: false, answer });
-        });
+        self.work.add(Job::Apply { theme: context, colors_change, poster, answer });
     }
 
     fn apply_named(&mut self, host: &mut Host, name: &str) {
@@ -109,7 +108,7 @@ impl Runtime {
     fn preview(&mut self, host: &mut Host, theme: Theme, root: &Path) {
         self.previewing = true;
         let context = self.show(host, theme, root);
-        std::thread::spawn(move || hook::sync(&context));
+        self.work.add(Job::Style(context));
     }
 
     fn restore(&mut self, host: &mut Host, answer: Option<Answerer>) {
@@ -119,10 +118,7 @@ impl Runtime {
         self.state.save();
         self.show(host, Theme::default(), Path::new(""));
         let poster = host.cx.poster.clone();
-        std::thread::spawn(move || {
-            let (warnings, failed) = restore_windows();
-            poster.to_controller(Done { warnings, failed, answer });
-        });
+        self.work.add(Job::Restore { poster, answer });
     }
 
     fn request(&mut self, host: &mut Host, call: Call) {
@@ -135,7 +131,7 @@ impl Runtime {
                 if std::mem::take(&mut self.previewing) {
                     let (theme, root) = (self.state.theme.clone().unwrap_or_default(), self.state.root.clone());
                     let context = self.show(host, theme, &root);
-                    std::thread::spawn(move || hook::sync(&context));
+                    self.work.add(Job::Style(context));
                 }
                 answer.send(Response::Ok);
             }
@@ -210,6 +206,7 @@ impl Controller for Runtime {
             host.cx.send(match choice {
                 Choice::Studio => Command::OpenStudio, Choice::Pause(on) => Command::Pause(*on), Choice::NextTheme => Command::NextTheme,
                 Choice::Edit(on) => Command::EditMode(*on), Choice::Restore => Command::RestoreWindows, Choice::Quit => Command::Quit, Choice::Mute(_) => return,
+                Choice::Repair => return start_repair(),
             });
         }
     }
@@ -243,6 +240,21 @@ impl Controller for Runtime {
         let settle = (!self.settled).then(|| self.began + SETTLED);
         let hidden = host.cx.power.covered.iter().any(|c| *c) && !host.cx.asleep();
         settle.into_iter().chain(hidden.then(|| now + Duration::from_secs(1))).min()
+    }
+}
+
+/// A program of its own: this one may have to be ended.
+fn start_repair() {
+    let started = std::env::current_exe().and_then(|exe| std::process::Command::new(exe).arg("repair").spawn());
+    if let Err(e) = started { crate::log!("repair: {e}"); }
+}
+
+/// Blocks until the process has ended, for at most ten seconds.
+pub fn wait_for_end(id: u32) {
+    unsafe {
+        let Ok(process) = OpenProcess(PROCESS_SYNCHRONIZE, false, id) else { return };
+        WaitForSingleObject(process, 10_000);
+        let _ = CloseHandle(process);
     }
 }
 

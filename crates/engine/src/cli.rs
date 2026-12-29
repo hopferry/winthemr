@@ -19,6 +19,7 @@ const HELP: &str = "winthemr-engine <command>
   preview <folder | builtin:id>     only show it
   cancel                            back to the applied theme
   restore                           undo everything WinThemr changed
+  repair                            restart Start, search and the taskbar
   edit on|off, pause on|off
   stats                             CPU, memory and frame rate as JSON
   render-thumb <folder | builtin:id> <out.png> [width height [start]]
@@ -32,7 +33,7 @@ pub fn main() -> i32 {
         let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
         let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
         // The engine has no console of its own; borrow the caller's to answer.
-        if !matches!(words[..], [] | ["run"]) { let _ = AttachConsole(ATTACH_PARENT_PROCESS); }
+        if !matches!(words[..], [] | ["run", ..]) { let _ = AttachConsole(ATTACH_PARENT_PROCESS); }
     }
     match command(&words) {
         Ok(text) => { if !text.is_empty() { println!("{text}"); } 0 }
@@ -42,6 +43,8 @@ pub fn main() -> i32 {
 
 fn command(words: &[&str]) -> Result<String> {
     match words {
+        ["run", "after", id] => { runtime::wait_for_end(id.parse().context("process")?); run().map(|()| String::new()) }
+        ["repair"] => { if runtime::repair::run()? { start_engine()?; } Ok(String::new()) }
         [] | ["run", ..] => run().map(|()| String::new()),
         ["apply", name] => { let (theme, root) = state::find(name)?; tell(Request::Apply { theme: Box::new(theme), root: root.to_string_lossy().into() }, true) }
         ["preview", name] => { let (theme, root) = state::find(name)?; tell(Request::Preview { theme: Box::new(theme), root: root.to_string_lossy().into() }, true) }

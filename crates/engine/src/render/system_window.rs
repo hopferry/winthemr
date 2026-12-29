@@ -88,6 +88,7 @@ extern "system" fn proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT
                 push(if wp.0 == DISPLAY_TIMER { SystemEvent::DisplaysChanged } else { SystemEvent::Timer(wp.0) });
             }
             WM_HOTKEY => push(SystemEvent::Hotkey(wp.0 as i32)),
+            crate::runtime::watchdog::ARE_YOU_THERE => crate::runtime::watchdog::alive(),
             WM_WTSSESSION_CHANGE => match wp.0 as u32 {
                 WTS_SESSION_LOCK => push(SystemEvent::Locked(true)),
                 WTS_SESSION_UNLOCK => push(SystemEvent::Locked(false)),

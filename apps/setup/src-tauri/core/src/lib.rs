@@ -6,7 +6,7 @@ pub mod log;
 pub mod manifest;
 pub mod payload;
 pub mod transaction;
-pub mod version;
+pub use winthemr_theme::version;
 
 #[cfg(windows)]
 mod win;

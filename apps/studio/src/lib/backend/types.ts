@@ -26,6 +26,8 @@ export interface OwnFont { family: string; asset: string }
 export type AssetKind = 'image' | 'video' | 'shader' | 'cursor' | 'icon' | 'sound' | 'font';
 export type EngineState = 'off' | 'starting' | 'on' | 'missing';
 
+export interface Update { version: string; bytes: number }
+
 export interface Engine {
   state(): Promise<EngineState>;
   preview(theme: Theme): Promise<void>;
@@ -70,6 +72,14 @@ export interface Backend {
   /** Whether the look comes back by itself after signing in to Windows. */
   autostart(): Promise<boolean>;
   setAutostart(on: boolean): Promise<void>;
+  /** The version of WinThemr that is running. */
+  version(): Promise<string>;
+  /** A newer version on GitHub, if there is one. */
+  checkUpdate(): Promise<Update | null>;
+  /** Fetches it and starts its setup, which closes this window and opens the new one. */
+  installUpdate(progress: (percent: number) => void): Promise<void>;
+  /** Starts Windows' own Start, search and taskbar afresh. */
+  repairShell(): Promise<void>;
   engine: Engine;
   window: { minimize(): void; toggleMaximize(): void; close(): Promise<void>; onMaximized(fn: (on: boolean) => void): void; onClose(fn: () => Promise<void>): void };
 }

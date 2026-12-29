@@ -1,8 +1,20 @@
-The first test version of WinThemr. It is meant for trying out, so expect rough edges and please [tell us](https://github.com/hopferry/winthemr/issues) about them.
+The second test version of WinThemr. It fixes the first bugs people ran into, and from now on WinThemr updates itself. Please keep [telling us](https://github.com/hopferry/winthemr/issues) what goes wrong.
+
+## Fixed
+
+- **Start after going back.** WinThemr no longer ends Windows' own Start when it lets go of it, does everything strictly in the order you clicked, and keeps trying if Start doesn't let go at once. If WinThemr itself ever freezes, Windows' Start opens as usual and WinThemr starts over within half a minute.
+- **Windows' own icons.** The choice now covers every icon. Folder, bin and PC icons that came with a look used to stay.
+- **Black behind a floating taskbar.** WinThemr now asks Windows itself to keep the space around the bar see-through. We couldn't reproduce this one, so tell us if you see it again.
+- **Menus in the studio** stay inside the window.
+
+## New
+
+- **Updates.** A yellow *Update* button appears when there is a new version. It is checked against its checksum, installed, and WinThemr opens again. The check asks GitHub once a day, sends nothing about you, and can be turned off under *Options*.
+- **Fix Start and taskbar**, under *Options* and in the menu of the icon by the clock, restarts them without restarting the PC.
 
 ## Install
 
-You need Windows 11, version 24H2 or newer. Download **WinThemr-Setup-x64.exe**, or **arm64** for PCs with a Snapdragon or other ARM processor. No administrator rights needed.
+You need Windows 11, version 24H2 or newer. Download **WinThemr-Setup-x64.exe**, or **arm64** for PCs with a Snapdragon or other ARM processor. No administrator rights needed. If you have 0.1.0, run the new one over it: your themes and settings stay.
 
 Downloads aren't code-signed yet, so Windows may say it "protected your PC". Choose *More info*, then *Run anyway*. `SHA256SUMS.txt` lists the checksums.
 

@@ -18,7 +18,7 @@ One app, one click to apply, one file to share, one click to go back.
 </div>
 
 > [!NOTE]
-> WinThemr is in early testing. If the download page is empty, the first test version isn't out yet. Watch this repository to hear when it is.
+> WinThemr is in early testing, so expect rough edges. It looks for new versions once a day and installs them with one click; you can turn that off under *Options*.
 
 | | |
 | --- | --- |

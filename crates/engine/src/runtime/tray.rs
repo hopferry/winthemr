@@ -7,7 +7,7 @@ const ID: u32 = 1;
 pub struct Tray { owner: HWND, icon: HICON }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub enum Choice { Studio, Pause(bool), NextTheme, Edit(bool), Mute(bool), Restore, Quit }
+pub enum Choice { Studio, Pause(bool), NextTheme, Edit(bool), Mute(bool), Repair, Restore, Quit }
 
 impl Tray {
     pub fn new(owner: HWND) -> Self {
@@ -48,6 +48,7 @@ impl Tray {
             Row::item(if muted { "Turn sounds on" } else { "Turn sounds off" }, Choice::Mute(!muted)),
             Row::item(if paused { "Resume animations" } else { "Pause animations" }, Choice::Pause(!paused)),
             Row::Line,
+            Row::item("Fix Start and taskbar", Choice::Repair),
             Row::item("Back to normal Windows", Choice::Restore),
             Row::item("Quit", Choice::Quit),
         ]);

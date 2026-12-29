@@ -41,6 +41,7 @@
     <button class="btn flat" onclick={() => app.pickImport()}><Icon name="open" />Open a file</button>
   {/if}
 
+  {#if app.update}<button class="btn main update" title="Install version {app.update.version}. Your themes and settings stay." disabled={app.updating !== null || app.working !== null} onclick={() => app.installUpdate()}><Icon name="download" /><span>{app.updating === null ? 'Update' : app.updating < 100 ? `Fetching ${app.updating}%` : 'Installing…'}</span></button>{/if}
   <button class="btn flat normal" title="Undo everything WinThemr changed in Windows" disabled={app.working !== null} onclick={() => app.restore()}><Icon name="rotate" /><span>{app.working === 'restore' ? 'Putting it back…' : 'Back to normal'}</span></button>
   {#if editing}
     <button class="btn flat square" title="Share as a file" aria-label="Share as a file" onclick={() => (sharing = true)}><Icon name="share" /></button>
@@ -50,8 +51,11 @@
     <Segment label="Colours of this window" wide options={[{ id: 'auto', label: 'Auto' }, { id: 'light', label: 'Light', icon: 'sun' }, { id: 'dark', label: 'Dark', icon: 'moon' }]} bind:value={() => app.mode, (m) => app.setMode(m)} />
     <Switch label="Show changes on my desktop" hint="While you edit. Nothing is kept until you apply." bind:checked={() => app.livePreview, (on) => app.setLive(on)} />
     <Switch label="Start WinThemr with Windows" hint="Your look comes back when you sign in." bind:checked={() => app.autostart, (on) => void app.setAutostart(on)} />
+    <Switch label="Look for updates" hint="Asks GitHub once a day. Nothing about you is sent." bind:checked={() => app.autoUpdate, (on) => app.setAutoUpdate(on)} />
+    <button class="btn flat line" disabled={app.checkingUpdate || app.updating !== null} onclick={() => app.update ? app.installUpdate() : app.checkUpdate(true)}><Icon name="download" />{app.checkingUpdate ? 'Looking…' : app.update ? `Update to ${app.update.version}` : 'Check for updates now'}</button>
+    <button class="btn flat line" title="Restarts Start, search and the taskbar, as signing out would. Open folder windows close." disabled={app.working !== null} onclick={() => { menu = false; void app.repair(); }}><Icon name="wand" />{app.working === 'repair' ? 'Restarting…' : 'Fix Start and taskbar'}</button>
     <button class="btn flat line" onclick={() => { menu = false; app.welcomed = false; void app.goHome(); }}><Icon name="help" />Show the welcome again</button>
-    <p class="hint status"><i class={{ up: app.engine === 'on' }}></i>{app.engine === 'on' ? 'Engine running' : app.engine === 'starting' ? 'Engine starting' : app.engine === 'missing' ? 'Engine not found. Reinstall WinThemr to fix this.' : 'Engine asleep. It wakes when you apply a theme.'}</p>
+    <p class="hint status"><i class={{ up: app.engine === 'on' }}></i>{app.version && `Version ${app.version}. `}{app.engine === 'on' ? 'Engine running' : app.engine === 'starting' ? 'Engine starting' : app.engine === 'missing' ? 'Engine not found. Reinstall WinThemr to fix this.' : 'Engine asleep. It wakes when you apply a theme.'}</p>
   </Popover>
 
   <div class="wins">
@@ -70,7 +74,7 @@
   .brand :global(svg) { pointer-events: none; }
   .title { width: clamp(110px, 17vw, 240px); height: 34px; padding: 0 9px; border: 0; border-radius: 8px; background: none; font: 700 15.5px var(--display); letter-spacing: -.01em; text-overflow: ellipsis; }
   .title:hover { background: var(--hover); } .title:focus { outline: none; background: var(--raise); box-shadow: inset 0 0 0 2px var(--focus); }
-  .apply { min-width: 88px; }
+  .apply { min-width: 88px; } .update { font-variant-numeric: tabular-nums; }
   .wins { display: flex; align-self: stretch; margin-left: 4px; }
   .wins button { display: grid; place-items: center; width: 44px; color: var(--ink-2); }
   .wins button:hover { background: var(--hover); color: var(--ink); } .wins .close:hover { background: #d92d20; color: #fff; }

@@ -30,7 +30,7 @@ if(WIN32)
     target_include_directories(winthemr_shell PRIVATE . dll)
     target_precompile_headers(winthemr_shell PRIVATE dll/common.h)
     set_source_files_properties(dll/dllmain.cpp dll/import_patch.cpp dll/log.cpp PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
-    target_link_libraries(winthemr_shell PRIVATE shellhook_core windowsapp d2d1 dxguid user32 gdi32 advapi32 comctl32 shell32 ole32)
+    target_link_libraries(winthemr_shell PRIVATE shellhook_core windowsapp d2d1 dxguid user32 gdi32 dwmapi advapi32 comctl32 shell32 ole32)
 
     add_executable(winthemr-hook loader/files.cpp loader/main.cpp loader/pictures.cpp loader/target.cpp)
     target_include_directories(winthemr-hook PRIVATE . loader)

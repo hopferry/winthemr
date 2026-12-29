@@ -9,8 +9,10 @@ use winthemr_theme::{iconpack, resolve_asset, resolve_color, Theme};
 fn folder() -> PathBuf { winthemr_system::data_dir().join("hook") }
 fn helper() -> Option<PathBuf> { std::env::current_exe().ok()?.parent().map(|d| d.join("winthemr-hook.exe")).filter(|p| p.is_file()) }
 
-pub fn is_active() -> bool { *ACTIVE.lock().unwrap() }
-static ACTIVE: Mutex<bool> = Mutex::new(false);
+pub fn is_active() -> bool { *ACTIVE.lock().unwrap() == Some(true) }
+/// Whether the shell has our style. `None` when nobody can say: at the start,
+/// as an engine before us may have left it, and after something failed.
+static ACTIVE: Mutex<Option<bool>> = Mutex::new(None);
 /// One helper at a time, in order.
 static TURN: Mutex<()> = Mutex::new(());
 /// What the shell should look like now, for when Explorer or Start restarts.
@@ -79,19 +81,35 @@ pub fn sync(theme: &ThemeCtx) -> Option<String> {
 
 fn show(theme: &ThemeCtx) -> Option<String> {
     let t = &theme.theme;
-    let was = is_active();
+    let was = *ACTIVE.lock().unwrap();
     *SHOWN.lock().unwrap() = wanted(t).then(|| theme.clone());
-    if !wanted(t) { return if was { run("detach") } else { None }; }
+    if !wanted(t) { return if was == Some(false) { None } else { let_go() }; }
     helper()?;
     let write = std::fs::create_dir_all(folder()).and_then(|_| std::fs::write(folder().join("style.json"), serde_json::to_vec_pretty(&style(t, &icons(theme))).unwrap_or_default()));
     if let Err(e) = write { return Some(format!("The taskbar style could not be saved: {e}")); }
-    run(if was { "reload" } else { "attach" })
+    run(if was == Some(true) { "reload" } else { "attach" })
 }
 /// Returns a sentence when the shell still has our style.
 pub fn detach() -> Option<String> {
     let _turn = TURN.lock().unwrap();
     *SHOWN.lock().unwrap() = None;
-    run("detach")
+    let_go()
+}
+
+/// Start does not answer while Windows has put it to sleep, so a failure is
+/// tried again: twice right away and then in the background.
+fn let_go() -> Option<String> {
+    for _ in 0..2 {
+        if run("detach").is_none() { return None; }
+        std::thread::sleep(Duration::from_secs(1));
+    }
+    let failed = run("detach")?;
+    std::thread::spawn(|| for wait in [3, 5, 10, 20, 30, 60, 120, 300, 600] {
+        std::thread::sleep(Duration::from_secs(wait));
+        let _turn = TURN.lock().unwrap();
+        if SHOWN.lock().unwrap().is_some() || *ACTIVE.lock().unwrap() == Some(false) || run("detach").is_none() { return; }
+    });
+    Some(failed)
 }
 
 /// Explorer and Start lose the style when they restart, so wait for that and
@@ -129,9 +147,10 @@ fn watch(answer: &[u8]) {
 
 fn run(command: &str) -> Option<String> {
     const NO_WINDOW: u32 = 0x0800_0000;
-    let result = Command::new(helper()?).arg(command).creation_flags(NO_WINDOW).output();
+    let Some(helper) = helper() else { *ACTIVE.lock().unwrap() = Some(false); return None };
+    let result = Command::new(helper).arg(command).creation_flags(NO_WINDOW).output();
     let ok = result.as_ref().is_ok_and(|o| o.status.success());
-    *ACTIVE.lock().unwrap() = ok && command != "detach";
+    *ACTIVE.lock().unwrap() = ok.then_some(command != "detach");
     if ok {
         if command != "detach" { result.iter().for_each(|o| watch(&o.stdout)); }
         return None;
@@ -139,6 +158,6 @@ fn run(command: &str) -> Option<String> {
     // The hook explains itself in this file when it switched itself off.
     let reason = std::fs::read_to_string(folder().join("disabled")).ok().map(|r| r.trim().to_string()).filter(|r| !r.is_empty());
     crate::log!("hook {command}: {:?} {}", result.as_ref().map(|o| o.status), reason.clone().unwrap_or_default());
-    if command == "detach" { return Some("The taskbar and Start menu keep their style until you sign out".into()); }
+    if command == "detach" { return Some("The taskbar or Start did not let go of its style yet. WinThemr keeps trying; Fix Start and taskbar in its menu does it at once".into()); }
     Some(reason.unwrap_or_else(|| "The taskbar and Start menu could not be restyled on this version of Windows".into()))
 }

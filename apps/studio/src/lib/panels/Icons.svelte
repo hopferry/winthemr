@@ -20,7 +20,16 @@
   // The same choice as on the desktop, so a pack without this picture shows its stand-in.
   const urlOf = (p: IconPack | null, role: string) => { const ref = p && picture(p, role); return ref ? backend.assetUrl(ref, root) : null; };
   const make = (): IconPack => ({ ...defaultOf<IconPack>('IconPack'), taskbar: true, desktop: true, dock: true });
-  function choose(id: string | null) { if (!id) { t.icons.pack = null; return; } t.icons.pack = { ...(pack ?? make()), builtin: `builtin:iconpack/${id}` }; }
+  // Windows' own means all of them, also single system icons a theme brought along.
+  const stock = $derived(!pack && !Object.keys(t.icons.system).length);
+  function choose(id: string | null) {
+    if (!id) {
+      t.icons.pack = null; t.icons.system = {};
+      // A preview only reaches the taskbar; the files on the desktop wait for Apply.
+      if (app.applied) app.toast('Desktop icons go back when you apply.', 'plain', { label: 'Apply now', run: () => void doc.settle().then(() => app.apply(doc.plain())) });
+      return;
+    }
+    t.icons.pack = { ...(pack ?? make()), builtin: `builtin:iconpack/${id}` }; }
   function put(role: string, ref: string) { t.icons.pack ??= make(); t.icons.pack.files[role] = ref; }
   async function pick(role: string) { try { const ref = await backend.pickAsset(root, 'image'); if (ref) put(role, ref); } catch (e) { app.toast(String(e instanceof Error ? e.message : e), 'bad'); } }
   onMount(() => files.take('icons', (list, at) => {
@@ -35,13 +44,14 @@
 
 <h2 class="top">Icons</h2>
 <div class="packs">
-  <button type="button" class={{ on: !pack }} aria-pressed={!pack} onclick={() => choose(null)}><b>Windows’ own</b><small class="hint">Leave the icons as they are</small></button>
+  <button type="button" class={{ on: stock }} aria-pressed={stock} onclick={() => choose(null)}><b>Windows’ own</b><small class="hint">Every icon as Windows has it</small></button>
   {#each app.content.iconPacks as p (p.id)}{const on = $derived(pack?.builtin === `builtin:iconpack/${p.id}`)}<button type="button" class={{ on }} aria-pressed={on} onclick={() => choose(p.id)}><b>{nice(p.id)}</b><span class="strip">{#each SHOWN.filter((r) => p.roles.includes(r)) as r (r)}<img src={backend.assetUrl(`builtin:iconpack/${p.id}/${r}`, '')} alt="" loading="lazy" />{/each}</span></button>{/each}
   {#if !app.content.iconPacks.length && !pack}<button type="button" onclick={() => (t.icons.pack = make())}><b>My own pictures</b><small class="hint">Start an icon pack from nothing</small></button>{/if}
 </div>
 
 {#if pack}
   <Group title="Where">
+    <p class="hint gap">The desktop follows when you press Apply.</p>
     <Switch label="Taskbar" bind:checked={pack.taskbar} /><Switch label="Desktop" hint="Put back exactly when you leave the theme" bind:checked={pack.desktop} /><Switch label="Dock and Start" bind:checked={pack.dock} />
     <Switch label="Leave other apps alone" hint="Or they all get the same picture" bind:checked={pack.keepUnknown} />
   </Group>

@@ -54,9 +54,10 @@ impl Desktop {
         }
     }
 
-    /// Makes Explorer paint the user's own picture again.
+    /// Makes Explorer paint the user's own picture again. Windows tells every
+    /// open program about it and waits for each, so not on the window thread.
     pub fn repaint_original(&self) {
-        unsafe { let _ = SystemParametersInfoW(SPI_SETDESKWALLPAPER, 0, None, SPIF_SENDCHANGE); }
+        std::thread::spawn(|| unsafe { let _ = SystemParametersInfoW(SPI_SETDESKWALLPAPER, 0, None, SPIF_SENDCHANGE); });
     }
 }
 

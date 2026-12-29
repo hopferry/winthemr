@@ -223,7 +223,7 @@ fn triggers(cx: &Cx) -> Result<Triggers> {
     Ok(Triggers {
         _key: WinKey::new(keys.0, WM_WIN_KEY),
         _keys: keys,
-        button: StartButton::new(move || clicks.to(NAME, Toggle)).ok(),
+        button: StartButton::new(move || clicks.to(NAME, Toggle)),
         _watcher: Watcher::new(move |event| events.to(NAME, event))?,
     })
 }
@@ -261,6 +261,7 @@ impl Start {
     // -------------------------------------------------------- open and close
 
     fn toggle(&mut self, cx: &mut Cx) {
+        win_key::answered();
         match &self.open {
             Some(o) if !o.closing => self.close(cx, true),
             // Clicking the Start button first takes the focus away, which has

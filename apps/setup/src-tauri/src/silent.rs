@@ -1,9 +1,10 @@
 //! `--silent`: for tests and package managers. Prints to the calling console.
-use winthemr_setup_core::{cli::Args, error::Code, install, log, looks, paths, payload::Payload, resource, system, uninstall, Fail, Outcome};
+use winthemr_setup_core::{cli::Args, error::Code, install, log, looks, manifest, paths, payload::Payload, process, resource, system, uninstall, Fail, Outcome};
 
 pub fn run(args: &Args) -> i32 {
     system::use_parent_console();
     let result = if args.uninstall { remove(args) } else { add(args).map(|notes| (notes, 0)) };
+    if args.open_studio && !args.uninstall { open_studio(); }
     match result {
         Ok((notes, code)) => { notes.iter().for_each(|n| println!("{n}")); code }
         Err(fail) => {
@@ -12,6 +13,12 @@ pub fn run(args: &Args) -> i32 {
             fail.code as i32
         }
     }
+}
+
+/// The new version, or after a failure the old one, which is still there.
+fn open_studio() {
+    let Some(current) = install::current() else { return };
+    if let Err(e) = process::start(&current.dir.join(manifest::STUDIO), &[]) { log::line(format!("studio didn't start: {e}")); }
 }
 
 fn add(args: &Args) -> Outcome<Vec<String>> {

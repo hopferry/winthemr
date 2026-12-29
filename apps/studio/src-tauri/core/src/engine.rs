@@ -127,6 +127,15 @@ impl Engine {
     }
 }
 
+/// Starts Start, search and the taskbar afresh. A program of its own does it,
+/// so it also helps when the engine is stuck.
+pub async fn repair(exe: &std::path::Path) -> Result<()> {
+    if !exe.is_file() { return Err("The WinThemr engine is missing. Run Setup again to repair it.".into()); }
+    let run = tokio::process::Command::new(exe).arg("repair").creation_flags(CREATE_NO_WINDOW).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).status();
+    let done = timeout(Duration::from_secs(60), run).await.map_err(|_| "It took too long.")?.map_err(words)?;
+    if done.success() { Ok(()) } else { Err("The taskbar did not come back. Press Ctrl+Shift+Esc, choose Run new task and type explorer.".into()) }
+}
+
 pub fn warnings(answer: Response) -> Vec<String> { if let Response::Applied { warnings } = answer { warnings } else { vec![] } }
 
 async fn listen(read: ReadHalf<NamedPipeClient>, tell: mpsc::Sender<Response>, news: News) {

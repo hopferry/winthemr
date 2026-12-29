@@ -11,6 +11,7 @@ WinThemr Setup
     --autostart            Start WinThemr with Windows
     --desktop-shortcut     Add a shortcut to the desktop
     --allow-downgrade      Replace a newer version
+    --open-studio          Open WinThemr afterwards, also when it failed
   --uninstall [--silent]   Put Windows back and remove WinThemr
     --remove-data          Also delete themes and settings
   --log <file>             Write the log there
@@ -31,6 +32,8 @@ pub struct Args {
     pub autostart: bool,
     pub desktop_shortcut: bool,
     pub allow_downgrade: bool,
+    /// For updates started from the studio, which has to close meanwhile.
+    pub open_studio: bool,
     pub remove_data: bool,
     pub log: Option<PathBuf>,
     /// Tests only: stop at a named point ("files", "registry", or "crash").
@@ -58,6 +61,7 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> Outcome<Args> {
             "--autostart" => out.autostart = true,
             "--desktop-shortcut" => out.desktop_shortcut = true,
             "--allow-downgrade" => out.allow_downgrade = true,
+            "--open-studio" => out.open_studio = true,
             "--remove-data" => out.remove_data = true,
             "--dir" => out.dir = Some(value()?.into()),
             "--theme" => out.theme = Some(value()?),

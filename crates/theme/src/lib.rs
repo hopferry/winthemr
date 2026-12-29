@@ -16,6 +16,7 @@ pub mod package;
 pub mod shader;
 pub mod stage;
 pub mod validate;
+pub mod version;
 
 pub use asset::{resolve_asset, Asset};
 pub use color::{resolve_color, try_resolve_color, Rgba};

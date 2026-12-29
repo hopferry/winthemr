@@ -1,7 +1,7 @@
 use crate::{commands, files};
 use std::{path::PathBuf, sync::Mutex, time::Duration};
 use tauri::{AppHandle, DragDropEvent, Emitter, Manager, WebviewUrl, WebviewWindowBuilder, WindowEvent};
-use winthemr_studio_core::{engine::Engine, store::Store};
+use winthemr_studio_core::{engine::Engine, store::Store, update::{self, Source}};
 
 /// Files that opened the app, until the page is ready for them.
 #[derive(Default)]
@@ -17,7 +17,13 @@ pub fn run() {
     let mut given: Vec<PathBuf> = std::env::args_os().skip(1).map(PathBuf::from).collect();
     // `--test-port 9333` lets tests/windows drive the page, on this PC only.
     let mut port = None;
-    if given.first().is_some_and(|a| a.as_os_str() == "--test-port") { port = given.get(1).and_then(|p| p.to_str()?.parse::<u16>().ok()); given.clear(); }
+    // `--test-updates <folder>` after it stands in for the releases on GitHub.
+    let mut updates = Source::GitHub;
+    if given.first().is_some_and(|a| a.as_os_str() == "--test-port") {
+        port = given.get(1).and_then(|p| p.to_str()?.parse::<u16>().ok());
+        if given.get(2).is_some_and(|a| a.as_os_str() == "--test-updates") { if let Some(folder) = given.get(3) { updates = Source::Folder(folder.clone()); } }
+        given.clear();
+    }
     tauri::Builder::default()
         // Must come first: a second start hands over its file and ends.
         .plugin(tauri_plugin_single_instance::init(|app, args, folder| {
@@ -25,6 +31,7 @@ pub fn run() {
             open(app, args.iter().skip(1).map(|a| PathBuf::from(&folder).join(a)).collect());
         }))
         .manage(store)
+        .manage(updates)
         .manage(Dropped::default())
         .manage(Waiting(Mutex::new(Some(given))))
         .register_asynchronous_uri_scheme_protocol("wt", |context, request, respond| {
@@ -34,7 +41,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             commands::content, commands::library, commands::applied, commands::save, commands::duplicate, commands::remove, commands::bring_back, commands::asset_text, commands::add_asset, commands::pick_asset, commands::keep_dropped, commands::theme_fonts,
             commands::export_theme, commands::pick_import, commands::accept_import, commands::drop_import, commands::take_launch_files,
-            commands::autostart, commands::set_autostart, commands::engine_state, commands::engine_preview, commands::engine_cancel_preview, commands::engine_apply, commands::engine_restore, commands::engine_edit_mode, commands::engine_pause, commands::engine_stats
+            commands::autostart, commands::set_autostart, commands::version, commands::check_update, commands::install_update, commands::repair_shell, commands::engine_state, commands::engine_preview, commands::engine_cancel_preview, commands::engine_apply, commands::engine_restore, commands::engine_edit_mode, commands::engine_pause, commands::engine_stats
         ])
         .setup(move |app| {
             let exe = commands::engine_path();
@@ -42,6 +49,7 @@ pub fn run() {
             app.manage(Engine::new(exe, move |event| { let _ = handle.emit("engine-event", event); })?);
             let store = app.state::<Store>();
             store.tidy_all();
+            update::tidy(&commands::updates_folder(&store));
             let mut window = WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
                 .title("WinThemr")
                 .inner_size(1280.0, 800.0).min_inner_size(1000.0, 640.0).prevent_overflow()
