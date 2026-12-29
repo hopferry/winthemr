@@ -46,6 +46,8 @@ public static class In {
   public static void Move(int x, int y) { var i = new I(); i.u.m.dx = (x * 65536 + 32768) / GetSystemMetrics(0); i.u.m.dy = (y * 65536 + 32768) / GetSystemMetrics(1); i.u.m.flags = 0x8001; Send(i); }
   public static void Glide(int x0, int y0, int x1, int y1, int ms) { int n = Math.Max(2, ms / 12); for (int k = 1; k <= n; k++) { Move(x0 + (x1 - x0) * k / n, y0 + (y1 - y0) * k / n); Thread.Sleep(12); } }
   public static void Button(uint flags) { var i = new I(); i.u.m.flags = flags; Send(i); Thread.Sleep(40); }
+  [StructLayout(LayoutKind.Sequential)] public struct P { public int X, Y; }
+  [DllImport("user32")] public static extern IntPtr WindowFromPoint(P p);
   public static void Click() { Button(2); Button(4); }
   public static void RightClick() { Button(8); Button(16); }
   public static void Wheel(int notches) { var i = new I(); i.u.m.flags = 0x800; i.u.m.data = unchecked((uint)(notches * 120)); Send(i); }
@@ -336,7 +338,7 @@ function Test-Start {
   if ($cover) {
     $r = [In]::Rect($cover); Write-Host "  button at $($r.L),$($r.T) $($r.W)x$($r.H)"
     [In]::Move(($r.L + $r.Rt) / 2, ($r.T + $r.B) / 2); Start-Sleep -Milliseconds 200; [In]::Click()
-    $opened = $null -ne (Wait-For $wins 2000); if (-not $opened) { Shot 'start-button-missing' }
+    $under = [In]::Pid([In]::WindowFromPoint((New-Object In+P -Property @{ X = [int](($r.L + $r.Rt) / 2); Y = [int](($r.T + $r.B) / 2) }))); Write-Host "  under the mouse afterwards: $((Get-Process -Id $under).ProcessName)"; $opened = $null -ne (Wait-For $wins 2000); if (-not $opened) { Shot 'start-button-missing' }
     Check 'the Start button opens it' $opened
     Start-Sleep -Milliseconds 500; [In]::Click()
     Check 'and closes it' ($opened -and $null -ne (Wait-For { -not (& $wins) } 2000))

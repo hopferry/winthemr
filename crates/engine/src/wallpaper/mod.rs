@@ -44,6 +44,8 @@ pub trait Source {
     fn is_stale(&self) -> bool { false }
     /// Whether the last `present` changed the picture.
     fn changed(&self) -> bool { true }
+    /// Still loading, so what `present` drew is not the real picture yet.
+    fn is_loading(&self) -> bool { false }
     fn wants_audio(&self) -> bool { false }
     fn set_visible(&mut self, _visible: bool) {}
 }
@@ -76,7 +78,7 @@ fn slot_for(theme: &Theme, index: usize) -> Option<(usize, &Wallpaper)> {
 struct Screen { index: usize, monitor: Monitor, window: SurfaceWindow, source: Box<dyn Source>, time: f32, last: Option<Instant>, backdrop_at: Option<Instant>, next: Next, due: Option<Instant> }
 
 #[derive(Default)]
-pub struct WallpaperPart { desktop: Option<Desktop>, screens: Vec<Screen>, /** Shown until the new ones have something to show. */ leaving: Vec<Screen>, theatre: Theatre, ear: Option<audio::Ear>, retry: Option<Instant>, shown: Option<Shown> }
+pub struct WallpaperPart { desktop: Option<Desktop>, /** New wallpapers may finish their first picture, seen or not. */ born: Option<Instant>, screens: Vec<Screen>, /** Shown until the new ones have something to show. */ leaving: Vec<Screen>, theatre: Theatre, ear: Option<audio::Ear>, retry: Option<Instant>, shown: Option<Shown> }
 
 /// What the screens were built from. Changing a widget must not restart a video.
 #[derive(PartialEq, Clone)]
@@ -84,6 +86,10 @@ struct Shown { slots: Vec<WallpaperSlot>, palette: BTreeMap<String, String>, roo
 
 /// Shader time starts over after this, so its fractions stay precise.
 const TIME_LIMIT: f32 = 4.0 * 3600.0;
+/// Scenes and shaders are well under way after this.
+const FIRST_LOOK: Duration = Duration::from_secs(4);
+/// A video that has not started by then never will.
+const GIVE_UP: Duration = Duration::from_secs(60);
 /// Software frames faster than this need no brake.
 const SOFTWARE_FRAME: Duration = Duration::from_millis(8);
 
@@ -111,6 +117,7 @@ impl WallpaperPart {
             return Ok(());
         };
         self.desktop = Some(desktop);
+        self.born = Some(cx.now);
         crate::log!("wallpaper: {}", desktop.describe());
         let theme = cx.theme.clone();
         for (index, monitor) in cx.monitors.clone().iter().enumerate() {
@@ -200,11 +207,17 @@ impl Component for WallpaperPart {
             if let Some(at) = self.retry { return Wake::At(at); }
         }
         let audio = self.ear.as_ref().map_or(0.0, |e| e.loudness());
-        let mut wake = self.theatre.frame(cx, self.ear.as_ref());
+        // A window can cover the desktop and still leave the strip around a
+        // floating taskbar in view. A wallpaper that was paused before its first
+        // picture would be black there.
+        let age = self.born.map_or(GIVE_UP, |b| cx.now.duration_since(b));
+        let settling = age < FIRST_LOOK;
+        let mut wake = self.theatre.frame(cx, self.ear.as_ref(), settling);
+        if settling { wake = wake.or(Wake::At(cx.now + FIRST_LOOK - age)); }
         let holding = self.theatre.is_holding();
         for screen in &mut self.screens {
             let first = screen.last.is_none();
-            let hidden = cx.hidden(screen.index);
+            let hidden = (cx.hidden(screen.index) || cx.saving()) && !settling && !(screen.source.is_loading() && age < GIVE_UP);
             screen.source.set_visible(!hidden);
             if hidden && !first { continue; }
             // A brake is a `due` for something that wants every frame.

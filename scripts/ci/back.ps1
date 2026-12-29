@@ -48,6 +48,7 @@ function Test-Start([string]$When) {
   Write-Host "$When (Start is process $(Get-StartPid))"
   foreach ($how in 'key', 'click') {
     if ([WtDesktop]::StartOpen()) { [Win]::Keys(0x1B); [void](Wait-Start $false 2000); Start-Sleep -Milliseconds 400 }
+    Check "$When`: Start is closed before the $how" (-not [WtDesktop]::StartOpen())
     if ($how -eq 'key') { [Win]::Move(300, 300); [Win]::Keys(0x5B) }
     else { $r = Get-StartButton; [Win]::Move([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2)); Start-Sleep -Milliseconds 200; [Win]::Mouse(2); [Win]::Mouse(4) }
     $ms = Wait-Start $true
@@ -151,7 +152,8 @@ function Test-Part-Update {
   Start-Sleep 4; Save-Screenshot "$Out\update-done.png"
   Get-Content "$env:WINTHEMR_DATA\logs\update.log" -ErrorAction SilentlyContinue | Write-Host
   Check 'the engine runs with the look' ([bool](Get-Engine))
-  Check 'the download is gone' (-not (Test-Path "$env:WINTHEMR_DATA\updates"))
+  for ($i = 0; $i -lt 30 -and (Test-Path "$env:WINTHEMR_DATA\updates"); $i++) { Start-Sleep 1 }
+  Check "the download is gone (after $i s)" (-not (Test-Path "$env:WINTHEMR_DATA\updates"))
   Get-Process WinThemr -ErrorAction SilentlyContinue | Stop-Process -Force
   Engine restore | Out-Null; Test-Free 'after updates'; Test-Start 'after updates'
 }
@@ -166,7 +168,9 @@ function Test-Part-Icons {
   $desk = [Environment]::GetFolderPath('Desktop'); $shell = New-Object -ComObject WScript.Shell
   foreach ($l in @('Notes', 'notepad.exe'), @('Paint', 'mspaint.exe'), @('Edge', "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe"), @('Terminal', 'cmd.exe')) { $s = $shell.CreateShortcut("$desk\$($l[0]).lnk"); $s.TargetPath = $l[1]; $s.Save() }
   New-Item -ItemType Directory -Force "$desk\Things" | Out-Null
-  Engine apply (New-Theme 'plain' @{ wallpapers = $paint }) | Out-Null; Start-Sleep 4; Clear-Screen; [Win]::Move(700, 300); Start-Sleep 2
+  # Windows sorts brand new files once more at the first change, so that comes first.
+  Engine apply (New-Theme 'warm' @{ wallpapers = $paint; icons = @{ pack = $pack } }) | Out-Null; Start-Sleep 4
+  Engine apply (New-Theme 'plain' @{ wallpapers = $paint }) | Out-Null; Start-Sleep 5; Clear-Screen; [Win]::Move(700, 300); Start-Sleep 2
   $before = Shot 'icons-before'; $apps = Get-Apps
   $ways = [ordered]@{ 'on the Windows taskbar' = @{}; 'on a tinted taskbar' = @{ taskbar = @{ styled = $true; mode = 'full'; background = $glass; text = '#F2EFE6FF' } } }
   foreach ($way in $ways.Keys) {
@@ -218,6 +222,14 @@ function Test-Part-Floating {
   Get-Process explorer | Stop-Process -Force; Start-Sleep 12; if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer; Start-Sleep 8 }; Clear-Desktop
   Check 'after Explorer restarted the desktop shows around the bar' ((Get-Around 'bar-after-explorer') -gt 90)
   # The studio shows every step from a full bar to a floating one and back.
+  # A maximised window pauses wallpapers. One that is new meanwhile still has to show.
+  $note = Start-Process notepad -PassThru; Start-Sleep 3
+  (New-Object -ComObject WScript.Shell).AppActivate($note.Id) | Out-Null; [Win]::Keys(0x5B, 0x26); Start-Sleep 3
+  $film = New-Theme 'film' @{ wallpapers = , @{ source = @{ type = 'video'; asset = 'assets/film.mp4'; muted = $true } }; taskbar = $bar; windows = $w }
+  New-Item -ItemType Directory -Force "$film\assets" | Out-Null; & ffmpeg -loglevel error -y -f lavfi -i 'color=c=0x2FA36B:s=640x360:r=30:d=4' -pix_fmt yuv420p "$film\assets\film.mp4"
+  Engine apply $film | Out-Null; Start-Sleep 9
+  Check 'a new video shows around the bar while a window covers the desktop' ((Get-Around 'bar-film-covered') -gt 90)
+  Get-Process notepad | Stop-Process -Force; Engine apply "$env:WINTHEMR_DATA\themes\events" | Out-Null; Start-Sleep 3
   $full = New-Theme 'full' @{ wallpapers = $paint; taskbar = @{ styled = $true; mode = 'full'; background = $glass }; windows = $w }
   1..8 | ForEach-Object { Engine preview $full | Out-Null; Start-Sleep -Milliseconds 200; Engine preview "$env:WINTHEMR_DATA\themes\events" | Out-Null; Start-Sleep -Milliseconds 200 }
   Start-Sleep 2; Check 'after quick changes the desktop shows around the bar' ((Get-Around 'bar-after-changes') -gt 90)

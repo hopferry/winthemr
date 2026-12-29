@@ -24,15 +24,12 @@ static ASKED: AtomicU64 = AtomicU64::new(0);
 
 /// Notes a press. False when an earlier one went unanswered for so long that
 /// our Start must be stuck: then Windows' own has to open.
-pub fn ask() -> bool {
+fn ask() -> bool {
     let now = unsafe { GetTickCount64() };
     let since = ASKED.compare_exchange(0, now, Ordering::Relaxed, Ordering::Relaxed).unwrap_or_else(|t| t);
     since == 0 || now - since < 1500
 }
 pub fn answered() { ASKED.store(0, Ordering::Relaxed); }
-
-/// Presses the Windows key past our own hook.
-pub fn open_windows_start() { send(&[(VK_LWIN, false), (VK_LWIN, true)]); }
 
 pub struct WinKey {
     thread_id: u32,

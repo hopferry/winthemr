@@ -2,9 +2,10 @@ The second test version of WinThemr. It fixes the first bugs people ran into, an
 
 ## Fixed
 
-- **Start after going back.** WinThemr no longer ends Windows' own Start when it lets go of it, does everything strictly in the order you clicked, and keeps trying if Start doesn't let go at once. If WinThemr itself ever freezes, Windows' Start opens as usual and WinThemr starts over within half a minute.
+- **Start after going back.** WinThemr no longer ends Windows' own Start when it lets go of it, does everything strictly in the order you clicked, and keeps trying if Start doesn't let go at once. If WinThemr itself ever freezes, the Windows key opens Windows' own Start and WinThemr starts over within half a minute.
 - **Windows' own icons.** The choice now covers every icon. Folder, bin and PC icons that came with a look used to stay.
-- **Black behind a floating taskbar.** WinThemr now asks Windows itself to keep the space around the bar see-through. We couldn't reproduce this one, so tell us if you see it again.
+- **Black behind a floating taskbar.** A wallpaper could be paused before its first picture (see below), and WinThemr now also asks Windows itself to keep that space see-through. Tell us if you see it again.
+- **Wallpapers and widgets that never appeared.** A video or scene chosen while a window covered the desktop could stay black, also around a floating taskbar. With battery saver on, new widgets didn't show and clocks stopped.
 - **Menus in the studio** stay inside the window.
 
 ## New

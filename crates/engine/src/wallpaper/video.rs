@@ -137,6 +137,8 @@ impl Source for VideoWall {
 
     fn next(&self, _: &Frame) -> Next { if self.chain.is_none() { Next::After(Duration::from_millis(60)) } else { Next::Frame } }
 
+    fn is_loading(&self) -> bool { self.chain.is_none() }
+
     fn set_visible(&mut self, visible: bool) {
         if std::mem::replace(&mut self.visible, visible) != visible { unsafe { let _ = if visible { self.engine.Play() } else { self.engine.Pause() }; } }
     }

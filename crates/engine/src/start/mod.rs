@@ -224,7 +224,7 @@ fn triggers(cx: &Cx) -> Result<Triggers> {
     Ok(Triggers {
         _key: WinKey::new(keys.0, WM_WIN_KEY),
         _keys: keys,
-        button: StartButton::new(move || clicks.to(NAME, Toggle)),
+        button: StartButton::new(move || clicks.to(NAME, Toggle)).inspect_err(|e| crate::log!("start button: {e}")).ok(),
         _watcher: Watcher::new(move |event| events.to(NAME, event))?,
     })
 }

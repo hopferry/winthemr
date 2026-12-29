@@ -1,110 +1,86 @@
 //! Makes the real Start button open our Start, without touching Explorer: an
 //! invisible window sits exactly on the button and takes its clicks.
-use super::win_key::{ask, open_windows_start, send_win_x};
+use super::win_key::send_win_x;
 use crate::apps::{message_window::MessageWindow, watch::init_com};
 use std::cell::Cell;
-use std::sync::{mpsc, Arc, Mutex};
+use std::rc::Rc;
+use std::sync::mpsc;
 use std::time::Instant;
 use windows::core::w;
 use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, LRESULT, RECT, WPARAM};
 use windows::Win32::System::Com::{CoCreateInstance, CLSCTX_INPROC_SERVER};
-use windows::Win32::System::Threading::GetCurrentThreadId;
 use windows::Win32::System::Variant::VARIANT;
 use windows::Win32::UI::Accessibility::{CUIAutomation, IUIAutomation, TreeScope_Descendants, UIA_AutomationIdPropertyId};
 use windows::Win32::UI::WindowsAndMessaging::*;
 
 const TIMER: usize = 1;
 const RAISE_TIMER: usize = 2;
-const FOLLOW: u32 = WM_APP + 31;
 /// The button was found: left and top, then right and bottom, 32 bits each.
 const PLACED: u32 = WM_APP + 32;
-const RAISE: u32 = WM_APP + 33;
 
-/// Lives on a thread of its own, so clicks still go somewhere when our window
-/// thread is stuck. Explorer is asked on yet another one: that can take long.
+/// Explorer is asked where its button is on a thread of its own: that can take
+/// long, and the window thread must never wait for Explorer.
 pub struct StartButton {
-    window: isize,
-    thread: u32,
-    place: Arc<Mutex<RECT>>,
+    window: MessageWindow,
+    place: Rc<Cell<RECT>>,
 }
 
 impl StartButton {
-    pub fn new(clicked: impl Fn() + Send + 'static) -> Option<Self> {
-        let place = Arc::new(Mutex::new(RECT::default()));
-        let (tx, rx) = mpsc::channel();
+    pub fn new(clicked: impl Fn() + 'static) -> windows::core::Result<Self> {
+        let place = Rc::new(Cell::new(RECT::default()));
+        let seeker: Cell<Option<mpsc::Sender<()>>> = Cell::new(None);
         let found = place.clone();
-        std::thread::spawn(move || {
-            init_com();
-            let window = create(clicked, found).inspect_err(|e| crate::log!("start button: {e}")).ok();
-            let _ = tx.send(window.as_ref().map(|w| (w.0 .0 as isize, unsafe { GetCurrentThreadId() })));
-            if window.is_none() { return; }
-            let mut msg = MSG::default();
-            unsafe { while GetMessageW(&mut msg, None, 0, 0).as_bool() { DispatchMessageW(&msg); } }
-        });
-        let (window, thread) = rx.recv().ok()??;
-        let button = Self { window, thread, place };
+        let window = MessageWindow::new(move |hwnd, msg, w, l| {
+            match msg {
+                // On release, like the real button, so the press cannot reach
+                // the menu that just opened.
+                WM_LBUTTONUP => clicked(),
+                WM_RBUTTONUP => send_win_x(),
+                WM_MOUSEACTIVATE => return Some(LRESULT(MA_NOACTIVATE as isize)),
+                WM_TIMER if w.0 == TIMER => {
+                    unsafe { let _ = KillTimer(Some(hwnd), TIMER); }
+                    let to = seeker.take().unwrap_or_else(|| seek(hwnd.0 as isize));
+                    let _ = to.send(());
+                    seeker.set(Some(to));
+                }
+                WM_TIMER if w.0 == RAISE_TIMER => { unsafe { let _ = KillTimer(Some(hwnd), RAISE_TIMER); } cover(hwnd, found.get()); }
+                PLACED => {
+                    found.set(RECT { left: (w.0 >> 32) as i32, top: w.0 as i32, right: (l.0 >> 32) as i32, bottom: l.0 as i32 });
+                    cover(hwnd, found.get());
+                }
+                _ => return None,
+            }
+            Some(LRESULT(0))
+        })?;
+        unsafe {
+            let style = GetWindowLongW(window.0, GWL_EXSTYLE) | (WS_EX_LAYERED | WS_EX_NOACTIVATE | WS_EX_TOPMOST).0 as i32;
+            SetWindowLongW(window.0, GWL_EXSTYLE, style);
+            // Fully invisible windows do not get clicks; this one is 0.4 % visible.
+            SetLayeredWindowAttributes(window.0, COLORREF(0), 1, LWA_ALPHA)?;
+            let _ = SetWindowTextW(window.0, w!("WinThemr Start button"));
+        }
+        let button = Self { window, place };
         button.follow();
-        Some(button)
+        Ok(button)
     }
 
     /// The button moves when apps open and close. Taskbar animations take a
     /// moment, so look once they are over; calls in between are merged.
     pub fn follow(&self) {
-        unsafe { let _ = PostMessageW(Some(HWND(self.window as _)), FOLLOW, WPARAM(0), LPARAM(0)); }
+        unsafe { SetTimer(Some(self.window.0), TIMER, 500, None) };
     }
 
     /// Another window came to the front, which can put the taskbar before this.
+    /// Explorer reacts to that a moment later, so twice.
     pub fn raise(&self) {
-        unsafe { let _ = PostMessageW(Some(HWND(self.window as _)), RAISE, WPARAM(0), LPARAM(0)); }
+        cover(self.window.0, self.place.get());
+        unsafe { SetTimer(Some(self.window.0), RAISE_TIMER, 250, None) };
     }
 
     /// Where the button is on screen, when there is one.
     pub fn place(&self) -> Option<RECT> {
-        Some(*self.place.lock().unwrap()).filter(|r| r.right > r.left)
+        Some(self.place.get()).filter(|r| r.right > r.left)
     }
-}
-
-impl Drop for StartButton {
-    /// The window goes with its thread.
-    fn drop(&mut self) { unsafe { let _ = PostThreadMessageW(self.thread, WM_QUIT, WPARAM(0), LPARAM(0)); } }
-}
-
-fn create(clicked: impl Fn() + 'static, place: Arc<Mutex<RECT>>) -> windows::core::Result<MessageWindow> {
-    let seeker: Cell<Option<mpsc::Sender<()>>> = Cell::new(None);
-    let window = MessageWindow::new(move |hwnd, msg, w, l| {
-        match msg {
-            // On release, like the real button, so the press cannot reach
-            // the menu that just opened.
-            WM_LBUTTONUP => if ask() { clicked() } else { crate::log!("start button: no reaction, opening the Windows one"); open_windows_start() },
-            WM_RBUTTONUP => send_win_x(),
-            WM_MOUSEACTIVATE => return Some(LRESULT(MA_NOACTIVATE as isize)),
-            FOLLOW => unsafe { SetTimer(Some(hwnd), TIMER, 500, None); },
-            WM_TIMER if w.0 == TIMER => {
-                unsafe { let _ = KillTimer(Some(hwnd), TIMER); }
-                let to = seeker.take().unwrap_or_else(|| seek(hwnd.0 as isize));
-                let _ = to.send(());
-                seeker.set(Some(to));
-            }
-            // Explorer reacts to a new front window a moment later, so twice.
-            RAISE => { cover(hwnd, *place.lock().unwrap()); unsafe { SetTimer(Some(hwnd), RAISE_TIMER, 250, None); } }
-            WM_TIMER if w.0 == RAISE_TIMER => { unsafe { let _ = KillTimer(Some(hwnd), RAISE_TIMER); } cover(hwnd, *place.lock().unwrap()); }
-            PLACED => {
-                let rect = RECT { left: (w.0 >> 32) as i32, top: w.0 as i32, right: (l.0 >> 32) as i32, bottom: l.0 as i32 };
-                *place.lock().unwrap() = rect;
-                cover(hwnd, rect);
-            }
-            _ => return None,
-        }
-        Some(LRESULT(0))
-    })?;
-    unsafe {
-        let style = GetWindowLongW(window.0, GWL_EXSTYLE) | (WS_EX_LAYERED | WS_EX_NOACTIVATE).0 as i32;
-        SetWindowLongW(window.0, GWL_EXSTYLE, style);
-        // Fully invisible windows do not get clicks; this one is 0.4 % visible.
-        SetLayeredWindowAttributes(window.0, COLORREF(0), 1, LWA_ALPHA)?;
-        let _ = SetWindowTextW(window.0, w!("WinThemr Start button"));
-    }
-    Ok(window)
 }
 
 /// Looks for the button whenever it is told to, until the sender is gone.

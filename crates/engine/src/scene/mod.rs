@@ -90,9 +90,9 @@ impl Theatre {
     }
 
     /// Moves every scene that can be seen on. Call before drawing.
-    pub fn frame(&mut self, cx: &mut Cx, ear: Option<&Ear>) -> Wake {
+    pub fn frame(&mut self, cx: &mut Cx, ear: Option<&Ear>, settling: bool) -> Wake {
         if self.seats.is_empty() { return Wake::Idle; }
-        for s in &mut self.seats { s.awake = !cx.hidden(s.monitor); }
+        for s in &mut self.seats { s.awake = settling || !(cx.hidden(s.monitor) || cx.saving()); }
         let playable = self.seats.iter().any(|s| s.awake && s.show.borrow().is_playable());
         let mut wake = if playable { self.hand.look(cx, &self.seats) } else { self.hand.sleep(); Wake::Idle };
         let theme = cx.theme.clone();

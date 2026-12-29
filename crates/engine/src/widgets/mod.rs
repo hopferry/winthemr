@@ -420,7 +420,14 @@ impl Component for WidgetsPart {
         let quiet = self.ear.as_ref().is_none_or(|e| e.is_silent());
         for index in 0..self.items.len() {
             let item = &self.items[index];
-            if item.gone || cx.hidden(item.monitor) { continue; }
+            if item.gone { continue; }
+            // A new one is drawn even when nobody can see it yet.
+            if !item.fresh && cx.hidden(item.monitor) { continue; }
+            // Battery saver: clocks and values once a minute, nothing in between.
+            if cx.saving() && !item.fresh && !minute && !stale && !item.hover && self.edit.is_none() {
+                wake = wake.or(Wake::At(Instant::now() + until(60_000)));
+                continue;
+            }
             if tick && item.script.as_ref().is_some_and(|s| s.has("tick")) {
                 if let Some(s) = &mut self.items[index].script { s.call("tick", ()); }
                 self.after_script(cx, index);

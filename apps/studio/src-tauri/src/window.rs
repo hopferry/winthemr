@@ -49,7 +49,13 @@ pub fn run() {
             app.manage(Engine::new(exe, move |event| { let _ = handle.emit("engine-event", event); })?);
             let store = app.state::<Store>();
             store.tidy_all();
-            update::tidy(&commands::updates_folder(&store));
+            // After an update, setup itself still runs from that folder for a moment.
+            let updates = commands::updates_folder(&store);
+            std::thread::spawn(move || for _ in 0..12 {
+                update::tidy(&updates);
+                if !updates.exists() { break; }
+                std::thread::sleep(std::time::Duration::from_secs(5));
+            });
             let mut window = WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
                 .title("WinThemr")
                 .inner_size(1280.0, 800.0).min_inner_size(1000.0, 640.0).prevent_overflow()

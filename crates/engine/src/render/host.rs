@@ -123,8 +123,10 @@ impl Cx {
     /// Nobody can see this monitor's desktop, so do not animate on it.
     pub fn hidden(&self, monitor: usize) -> bool {
         self.asleep() || self.power.covered.get(monitor).copied().unwrap_or(false)
-            || (self.power.battery_saver && self.theme.theme.performance.pause_on_battery_saver)
     }
+    /// Battery saver is on: nothing should move, but what is on screen must
+    /// still appear and clocks must still be right.
+    pub fn saving(&self) -> bool { self.power.battery_saver && self.theme.theme.performance.pause_on_battery_saver }
     pub fn asleep(&self) -> bool { self.power.locked || self.power.display_off || self.power.user_paused }
     pub fn monitor_at(&self, x: i32, y: i32) -> &Monitor { self.monitors.iter().find(|m| m.rect.contains(x, y)).unwrap_or(&self.monitors[0]) }
 }

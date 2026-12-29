@@ -24,6 +24,8 @@ jobs:
       - uses: actions/download-artifact@v4
         if: inputs.built
         with: { name: "WinThemr-Setup-${{ matrix.os == 'windows-2025' && 'x64' || 'arm64' }}", path: built }
+      - if: matrix.part == 'floating'
+        run: choco install ffmpeg -y --no-progress
       - shell: pwsh
         env: { GH_TOKEN: "${{ github.token }}", VERSION: "${{ inputs.version }}" }
         run: |

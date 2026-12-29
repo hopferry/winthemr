@@ -77,6 +77,8 @@ pub fn run(components: Vec<Box<dyn Component>>) -> Result<()> {
 impl Runtime {
     fn show(&mut self, host: &mut Host, theme: Theme, root: &Path) -> ThemeCtx {
         let context = state::context(theme, root);
+        // Paused, a new theme would not even appear.
+        host.cx.power.user_paused = false;
         host.cx.placement = Placement { flexible: !state::is_mine(root), placed: if self.previewing { vec![] } else { self.state.placed.clone() } };
         host.set_theme(context.clone());
         self.looked = None;
