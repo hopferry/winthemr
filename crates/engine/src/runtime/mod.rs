@@ -268,6 +268,9 @@ pub fn restore_offline() -> Result<String> {
     let mut state = State::load();
     (state.theme, state.root) = (None, PathBuf::new());
     state.save();
+    // An engine that crashed may have left these behind.
+    crate::dwm::undo_all();
+    crate::dock::taskbar::restore_leftover();
     let (notes, failed) = restore_windows();
     if failed { bail!(notes.join("\n")); }
     Ok(notes.join("\n"))

@@ -2,7 +2,7 @@
 //! screens, power, session lock, focus changes, hotkeys and the tray icon.
 use super::window::class_name;
 use anyhow::Result;
-use std::{cell::{Cell, RefCell}, collections::VecDeque};
+use std::{cell::{Cell, RefCell}, collections::VecDeque, sync::atomic::{AtomicU32, Ordering}};
 use windows::{
     core::{w, PCWSTR},
     Win32::{
@@ -37,6 +37,9 @@ pub enum SystemEvent {
 }
 
 pub const TRAY_MESSAGE: u32 = WM_APP + 1;
+/// From the watchdog: this thread still handles messages if it gets here.
+pub const ARE_YOU_THERE: u32 = WM_APP + 77;
+pub static UNANSWERED: AtomicU32 = AtomicU32::new(0);
 pub const WINDOW_CLASS: PCWSTR = w!("WinThemrHost");
 /// Display changes arrive in bursts; wait until they stop.
 const DISPLAY_TIMER: usize = 1;
@@ -88,7 +91,7 @@ extern "system" fn proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT
                 push(if wp.0 == DISPLAY_TIMER { SystemEvent::DisplaysChanged } else { SystemEvent::Timer(wp.0) });
             }
             WM_HOTKEY => push(SystemEvent::Hotkey(wp.0 as i32)),
-            crate::runtime::watchdog::ARE_YOU_THERE => crate::runtime::watchdog::alive(),
+            ARE_YOU_THERE => UNANSWERED.store(0, Ordering::Relaxed),
             WM_WTSSESSION_CHANGE => match wp.0 as u32 {
                 WTS_SESSION_LOCK => push(SystemEvent::Locked(true)),
                 WTS_SESSION_UNLOCK => push(SystemEvent::Locked(false)),

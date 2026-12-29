@@ -1,18 +1,13 @@
 //! Ends the engine when its window thread is stuck. Its wallpaper sits inside
 //! Explorer's desktop, and Windows ties the input of such windows together: a
 //! frozen engine could freeze the desktop, the taskbar and Start with it.
-use std::{process::Command, sync::atomic::{AtomicU32, Ordering}, time::Duration};
-use windows::Win32::{Foundation::{HWND, LPARAM, WPARAM}, System::Threading::{GetCurrentProcess, TerminateProcess}, UI::WindowsAndMessaging::{PostMessageW, WM_APP}};
+use crate::render::{ARE_YOU_THERE, UNANSWERED};
+use std::{process::Command, sync::atomic::Ordering, time::Duration};
+use windows::Win32::{Foundation::{HWND, LPARAM, WPARAM}, System::Threading::{GetCurrentProcess, TerminateProcess}, UI::WindowsAndMessaging::PostMessageW};
 
-/// The host window answers this with [`alive`].
-pub const ARE_YOU_THERE: u32 = WM_APP + 77;
 const LOOK_EVERY: Duration = Duration::from_secs(5);
 /// Loading a big theme on a slow PC takes a few seconds, never this long.
 const TOO_MANY: u32 = 5;
-
-static UNANSWERED: AtomicU32 = AtomicU32::new(0);
-
-pub fn alive() { UNANSWERED.store(0, Ordering::Relaxed); }
 
 pub fn start(window: HWND) {
     let window = window.0 as isize;
