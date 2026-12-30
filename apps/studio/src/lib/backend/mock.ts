@@ -130,9 +130,9 @@ export const backend: Backend = {
   autostart: async () => autostart,
   async setAutostart(on) { autostart = on; },
   async repairShell() { await wait(600); },
-  async version() { return '0.1.0'; },
+  async version() { return '0.2.0'; },
   // `?update` in the address shows how a new version is offered.
-  async checkUpdate() { await wait(200); return location.search.includes('update') ? { version: '0.2.0', bytes: 150e6 } : null; },
+  async checkUpdate() { await wait(200); return location.search.includes('update') ? { version: '0.3.0', bytes: 150e6 } : null; },
   async installUpdate(tell) { for (let p = 0; p <= 100; p += 20) { tell(p); await wait(60); } },
   engine: {
     state: async () => 'on',

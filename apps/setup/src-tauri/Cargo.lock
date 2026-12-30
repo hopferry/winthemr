@@ -3163,6 +3163,7 @@ dependencies = [
  "bytemuck",
  "cfg-if",
  "log",
+ "png",
  "tiny-skia-path",
 ]
 
@@ -4084,17 +4085,18 @@ dependencies = [
 
 [[package]]
 name = "winthemr-dummy"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "serde_json",
  "windows 0.62.2",
  "winthemr-setup-core",
+ "winthemr-system",
  "winthemr-theme",
 ]
 
 [[package]]
 name = "winthemr-setup"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -4106,7 +4108,7 @@ dependencies = [
 
 [[package]]
 name = "winthemr-setup-core"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "brotli 8.0.4",
  "serde",
@@ -4120,7 +4122,7 @@ dependencies = [
 
 [[package]]
 name = "winthemr-system"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "serde",
@@ -4132,7 +4134,7 @@ dependencies = [
 
 [[package]]
 name = "winthemr-theme"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "flate2",
  "serde",
