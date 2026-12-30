@@ -7,7 +7,7 @@
   let { label = 'When clicked', action = $bindable(), nothing = 'Do nothing' }: { label?: string; action: Action; nothing?: string } = $props();
   const KINDS = $derived([['none', nothing], ['open', 'Open something'], ['media', 'Control music'], ['system', 'Do a Windows thing'], ['applyTheme', 'Switch theme'], ['toggleWidget', 'Show or hide a widget']] as const);
   const MEDIA = [['playPause', 'Play or pause'], ['next', 'Next song'], ['previous', 'Previous song'], ['mute', 'Mute'], ['volumeUp', 'Louder'], ['volumeDown', 'Quieter']] as const;
-  const SYSTEM = [['startMenu', 'Open Start'], ['search', 'Open Search'], ['showDesktop', 'Show the desktop'], ['taskView', 'Task view'], ['settings', 'Windows Settings'], ['lock', 'Lock the PC'], ['studio', 'Open WinThemr']] as const;
+  const SYSTEM = [['startMenu', 'Open Start'], ['search', 'Open Search'], ['showDesktop', 'Show the desktop'], ['taskView', 'Task view'], ['settings', 'Windows Settings'], ['lock', 'Lock the PC'], ['studio', 'Open WinThemr'], ['nextLayout', 'Next window layout'], ['nextWindow', 'Go to the next window'], ['previousWindow', 'Go to the window before'], ['swapWindow', 'Swap with the next window'], ['makeMain', 'Make this the main window'], ['freeWindow', 'Let this window float, or not'], ['widerMain', 'Bigger main window'], ['narrowerMain', 'Smaller main window']] as const;
   const themes = $derived([...app.library, ...app.content.themes].map((t) => [t.meta.id, t.meta.name] as const));
   const widgets = $derived((doc.theme?.widgets ?? []).map((w) => [w.id, w.name] as const));
   function change(type: Action['type']) {

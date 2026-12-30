@@ -14,6 +14,7 @@ const cursors = import.meta.glob('../../../../../content/cursors/*.json', { eage
 const sounds = import.meta.glob('../../../../../content/sounds/*.json', { eager: true, import: 'default' });
 const ruleSets = import.meta.glob('../../../../../content/rules/*.json', { eager: true, import: 'default' }) as Record<string, unknown>;
 const shaders = import.meta.glob('../../../../../content/shaders/*.hlsl', { eager: true, query: '?raw', import: 'default' }) as Record<string, string>;
+const moveFiles = import.meta.glob('../../../../../content/moves/*.hlsl', { eager: true, query: '?raw', import: 'default' }) as Record<string, string>;
 const files = import.meta.glob('../../../../../content/{images,sounds,music,iconpacks}/**/*.{jpg,png,svg,wav,ogg}', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 
 const fontFiles = import.meta.glob('../../../../../content/fonts/**/*.{ttf,otf}', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
@@ -68,7 +69,7 @@ export const backend: Backend = {
       wallpapers: json<WallpaperPreset>(wallpapers).map((w) => ({ ...w, tags: w.tags ?? [], wallpaper: complete<Wallpaper>('Wallpaper', w.wallpaper).value })),
       launchers: json<LaunchPreset>(docks).map((d) => ({ ...d, taskbar: d.taskbar ? complete<Taskbar>('Taskbar', d.taskbar).value : null, start: d.start ? complete<StartMenu>('StartMenu', d.start).value : null, dock: d.dock ? complete<Dock>('Dock', d.dock).value : null })),
       cursors: json<CursorArt>(cursors), sounds: json<SoundPack>(sounds).map((s) => ({ ...s, silent: !!s.silent })),
-      shaders: [...shaderById].map(([id, source]) => ({ id, source })), images: names('images'), icons: [...byRef.keys()].filter((r) => r.startsWith('builtin:icon/')).map((r) => r.slice(13)),
+      shaders: [...shaderById].map(([id, source]) => ({ id, source })), moves: Object.entries(moveFiles).map(([p, source]) => ({ id: idOf(p), source })), images: names('images'), icons: [...byRef.keys()].filter((r) => r.startsWith('builtin:icon/')).map((r) => r.slice(13)),
       soundFiles: [...byRef.keys()].filter((r) => r.startsWith('builtin:sound/')).map((r) => r.slice(14)), iconPacks: packs(), music: names('music'),
       ruleSets: json<RuleSet>(ruleSets).map((r) => ({ ...r, description: r.description ?? '', category: r.category ?? '', rules: (r.rules ?? []).map((x) => complete<Rule>('Rule', x).value), music: (r.music ?? []).map((x) => complete<Playlist>('Playlist', x).value) })),
     };

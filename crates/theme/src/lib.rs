@@ -1,5 +1,6 @@
 //! The WinThemr theme model. Everything a theme can say lives here, and every
 //! other part of WinThemr (engine, system, studio, setup) reads this crate.
+pub mod arrange;
 pub mod asset;
 pub mod binding;
 pub mod builtin;
@@ -10,6 +11,7 @@ pub mod iconpack;
 pub mod audio;
 pub mod ipc;
 pub mod model;
+pub mod moves;
 pub mod rules;
 pub mod scene;
 pub mod package;

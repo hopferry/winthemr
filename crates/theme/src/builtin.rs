@@ -1,5 +1,5 @@
 //! Content that ships inside WinThemr. Everything is loaded once, on first use.
-use crate::{asset::Asset, cursor::CursorArt, shader, Dock, StartMenu, Taskbar, Theme, Wallpaper, Widget};
+use crate::{asset::Asset, cursor::CursorArt, moves, shader, Dock, StartMenu, Taskbar, Theme, Wallpaper, Widget};
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use std::sync::OnceLock;
 
@@ -103,6 +103,15 @@ pub fn shaders() -> &'static [Shader] {
         let id = name.strip_prefix("shaders/")?.strip_suffix(".hlsl")?;
         let source = std::str::from_utf8(bytes).ok()?;
         Some(Shader { id: id.into(), source, params: shader::params(source) })
+    }).collect())
+}
+
+/// Ways for a window to open and close; see `content/moves/README.md`.
+pub fn moves() -> &'static [moves::Effect] {
+    static ALL: OnceLock<Vec<moves::Effect>> = OnceLock::new();
+    ALL.get_or_init(|| files("moves").filter_map(|(name, bytes)| {
+        let id = name.strip_prefix("moves/")?.strip_suffix(".hlsl")?;
+        Some(moves::Effect::read(id, std::str::from_utf8(bytes).ok()?))
     }).collect())
 }
 

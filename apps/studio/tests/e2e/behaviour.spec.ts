@@ -421,3 +421,42 @@ test('Windows’ own icons means every icon', async ({ page, open }) => {
   await page.getByRole('button', { name: /^Windows’ own/ }).click();
   await expect.poll(async () => { const icons = (await stored(page)).library[0].theme?.icons ?? (await stored(page)).library[0].icons; return [icons.pack ?? null, Object.keys(icons.system ?? {}).length]; }).toEqual([null, 0]);
 });
+
+test('windows get a feel, a layout and keys, and the play area follows', async ({ page, open }) => {
+  await open({ calm: false });
+  await edit(page);
+  await panel(page, 'Motion');
+  const yard = page.getByRole('region', { name: 'Play area' }), windows = yard.getByRole('img', { name: /pretend windows/ });
+  await expect(windows).toHaveAccessibleName('3 pretend windows');
+  await page.getByRole('button', { name: /^Pudding/ }).click();
+  await expect(windows).toHaveAccessibleName('4 pretend windows');
+  await expect(page.getByRole('button', { name: 'Jelly', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await yard.getByRole('button', { name: 'Minimise' }).click();
+  await expect(windows).toHaveAccessibleName('3 pretend windows');
+  await yard.getByRole('button', { name: 'Bring back' }).click();
+  await expect(windows).toHaveAccessibleName('4 pretend windows');
+  await page.getByRole('radio', { name: 'Close', exact: true }).check({ force: true });
+  await expect(windows).toHaveAccessibleName('3 pretend windows');
+  await page.getByRole('button', { name: 'Burn', exact: true }).click();
+  await page.getByRole('button', { name: 'Spiral', exact: true }).click();
+  await page.getByRole('button', { name: 'Add window keys' }).click();
+  await page.getByRole('button', { name: 'Apply', exact: true }).first().click();
+  await expect.poll(async () => (await stored(page)).library?.[0]?.arrange?.layout).toBe('spiral');
+  const [t] = (await stored(page)).library;
+  expect([t.arrange.open.effect, t.arrange.close.effect, t.windows.corners]).toEqual(['jelly', 'burn', 'round']);
+  expect(t.hotkeys.some((h: any) => h.action.command === 'nextLayout')).toBe(true);
+});
+
+test('every window effect draws', async ({ page, open }) => {
+  await open({ calm: false });
+  await edit(page);
+  await panel(page, 'Motion');
+  const tiles = page.locator('.tile');
+  expect(await tiles.count()).toBeGreaterThan(12);
+  // Halfway there is something to see in each of them.
+  for (const [name, ink] of await tiles.evaluateAll((all) => all.map((b) => {
+    const c = b.querySelector('canvas')!, d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
+    let seen = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 20) seen++;
+    return [b.textContent, seen / (d.length / 4)] as const;
+  }))) expect(ink, `${name} halfway`).toBeGreaterThan(0.02);
+});

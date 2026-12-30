@@ -3,6 +3,7 @@ mod backdrop;
 pub mod curve;
 mod geometry;
 mod gfx;
+mod hlsl;
 mod host;
 pub mod image;
 mod monitor;
@@ -15,6 +16,7 @@ mod window;
 pub use backdrop::{blur, Backdrops, SHRINK};
 pub use geometry::{fit, RectF, RectI};
 pub use gfx::Gfx;
+pub use hlsl::{compile_cached, FULL_SCREEN};
 pub use host::{Command, Component, Controller, Cx, Host, Placement, Poster, Power, Wake, RUNTIME};
 #[cfg(test)]
 pub use host::test_poster;

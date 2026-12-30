@@ -6,12 +6,12 @@ WinThemr is a few small parts that share one data model.
 | --- | --- | --- |
 | Theme | `crates/theme` | Theme model, `.winthemr` files, validation, built-in content |
 | System | `crates/system` | Changes Windows settings, takes restore points, puts everything back |
-| Engine | `crates/engine` | Background process: wallpapers, widgets, dock, Start, mouse effects, hotkeys |
+| Engine | `crates/engine` | Background process: wallpapers, widgets, dock, Start, mouse effects, hotkeys, window layouts and their films |
 | Scenes | `crates/theme/src/stage`, `crates/stage-wasm` | Behaviour of living wallpapers, the same code in the engine and in the studio. [How it behaves](../crates/engine/src/scene/README.md) |
 | Shell hook | `native/shellhook` | C++ DLL that restyles the real taskbar and Start menu, plus its loader |
 | Studio | `apps/studio` | The editor (Tauri 2 + Svelte 5). Closed when not in use |
 | Setup | `apps/setup` | Branded per-user installer and uninstaller |
-| Content | `content` | Built-in themes, widgets, wallpapers, shaders, cursors, docks, sounds, music, rule sets |
+| Content | `content` | Built-in themes, widgets, wallpapers, shaders, window moves, cursors, docks, sounds, music, rule sets |
 
 `crates/theme/src/model.rs` and `ipc.rs` are the contract. Change them only additively, with a default.
 
@@ -24,7 +24,7 @@ WinThemr is a few small parts that share one data model.
 A zip: `theme.json`, `assets/...`, optional `preview.png`. Allowed assets: png jpg jpeg webp gif bmp mp4 webm mkv hlsl ttf otf wav cur ani ico svg. Anything else is rejected. Limits: 512 MB unpacked, 2,000 files, no absolute paths, `..`, links, drive letters, reserved device names or duplicate names. A theme never contains or runs a program.
 
 ## Theme crate API
-`pack(dir, out)`, `unpack(file, dest) -> Theme`, `load_dir(dir) -> Theme`, `validate(&Theme) -> Vec<Problem>`, `resolve_color(&Theme, &str) -> Rgba`, `resolve_asset(root, &str) -> Asset`, `builtin::{themes, widgets, wallpapers, shaders, cursor_sets, docks, sounds, rule_sets, asset_ids}`.
+`pack(dir, out)`, `unpack(file, dest) -> Theme`, `load_dir(dir) -> Theme`, `validate(&Theme) -> Vec<Problem>`, `resolve_color(&Theme, &str) -> Rgba`, `resolve_asset(root, &str) -> Asset`, `builtin::{themes, widgets, wallpapers, shaders, moves, cursor_sets, docks, sounds, rule_sets, asset_ids}`.
 
 ## System crate API
 `capture() -> RestorePoint`, `apply(&Theme, root) -> Vec<String>` (warnings in plain words), `restore(&RestorePoint) -> Vec<String>`. The first capture ever is kept as `restore\original.json` and never overwritten. Only per-user settings; no admin rights.

@@ -50,6 +50,7 @@ impl Checker<'_> {
         self.dock();
         self.mouse();
         self.system();
+        self.arrange();
         self.sound();
         self.count("hotkeys", t.hotkeys.len(), 64);
         for (i, hotkey) in t.hotkeys.iter().enumerate() {
@@ -348,7 +349,8 @@ impl Checker<'_> {
             Action::None => {}
             Action::Open { target } => if !target_ok(target) { self.report(at, format!("\"{target}\" cannot be opened from a theme.")); },
             Action::Media { command } => self.choice(at, command, &["playPause", "next", "previous", "mute", "volumeUp", "volumeDown"]),
-            Action::System { command } => self.choice(at, command, &["startMenu", "showDesktop", "settings", "lock", "search", "taskView", "studio"]),
+            Action::System { command } => self.choice(at, command, &["startMenu", "showDesktop", "settings", "lock", "search", "taskView", "studio",
+                "nextLayout", "nextWindow", "previousWindow", "swapWindow", "makeMain", "freeWindow", "widerMain", "narrowerMain"]),
             Action::ApplyTheme { id } => if !slug_ok(id) { self.report(at, "Choose a theme."); },
             Action::ToggleWidget { id } => if !self.theme.widgets.iter().any(|w| w.id == *id) { self.report(at, format!("There is no widget \"{id}\".")); },
         }
@@ -435,10 +437,33 @@ impl Checker<'_> {
         }
     }
 
+    fn arrange(&mut self) {
+        let a = &self.theme.arrange;
+        self.choice("arrange.layout", &a.layout, &arrange::LAYOUTS);
+        self.choice("arrange.mainSide", &a.main_side, &["left", "right", "top", "bottom"]);
+        self.choice("arrange.newWindows", &a.new_windows, &["first", "last"]);
+        self.choice("arrange.travel", &a.travel, &["snap", "smooth", "snappy", "spring", "bounce"]);
+        self.range("arrange.gap", a.gap, 0.0, 200.0);
+        self.range("arrange.margin", a.margin, 0.0, 400.0);
+        self.range("arrange.mainShare", a.main_share, 20.0, 80.0);
+        self.range("arrange.travelSeconds", a.travel_seconds, 0.05, 3.0);
+        self.count("arrange.keepFree", a.keep_free.len(), 100);
+        for (name, m) in [("open", &a.open), ("close", &a.close), ("minimise", &a.minimise), ("restore", &a.restore)] {
+            let at = format!("arrange.{name}");
+            if !["windows", "snap"].contains(&m.effect.as_str()) && !builtin::moves().iter().any(|e| e.id == m.effect) {
+                self.report(&at, format!("There is no movement called \"{}\".", m.effect));
+            }
+            self.range(&format!("{at}.seconds"), m.seconds, 0.05, 3.0);
+            self.range(&format!("{at}.strength"), m.strength, 0.0, 1.0);
+            self.choice(&format!("{at}.curve"), &m.curve, &arrange::CURVES);
+            self.choice(&format!("{at}.from"), &m.from, &["auto", "up", "down", "left", "right", "pointer"]);
+        }
+    }
+
     fn system(&mut self) {
         let t = self.theme;
         let w = &t.windows;
-        for (path, c) in [("windows.accent", &w.accent), ("windows.borderColor", &w.border_color), ("windows.titleBarColor", &w.title_bar_color),
+        for (path, c) in [("windows.accent", &w.accent), ("windows.borderColor", &w.border_color), ("windows.inactiveBorderColor", &w.inactive_border_color), ("windows.titleBarColor", &w.title_bar_color),
             ("windows.titleTextColor", &w.title_text_color)] { self.maybe_color(path, c); }
         if let Some(c) = &w.corners { self.choice("windows.corners", c, &["default", "square", "round", "roundSmall"]); }
         if let Some(b) = &w.backdrop { self.choice("windows.backdrop", b, &["default", "none", "mica", "acrylic", "tabbed"]); }

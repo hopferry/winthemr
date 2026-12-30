@@ -1,5 +1,6 @@
 // What a shared theme would do, in plain words, for the import screen.
-import type { Action, Rule, Scene, Theme, Widget } from '$lib/model';
+import type { Action, Rule, Scene, Theme, Widget, WindowMove } from '$lib/model';
+import { LAYOUT_NAMES } from './feels';
 
 export interface Change { icon: 'image' | 'widgets' | 'taskbar' | 'start' | 'dock' | 'mouse' | 'window' | 'bell' | 'lock' | 'terminal' | 'keyboard' | 'scene' | 'music' | 'star'; title: string; detail: string }
 export interface Ask { title: string; detail: string }
@@ -23,8 +24,11 @@ export function changes(t: Theme): Change[] {
   if (t.dock.enabled) out.push({ icon: 'dock', title: 'Dock', detail: `${t.dock.edge} of the screen${t.dock.replaceTaskbar ? ', instead of the taskbar' : ''}` });
   const m = t.mouse, mouse = [(m.cursors || m.size !== null) && 'new pointers', m.trail && 'a trail', m.click && 'click effects', (m.speed !== null || m.acceleration !== null || m.scrollLines !== null || m.doubleClickMs !== null) && 'speed settings', m.swapButtons !== null && 'swapped buttons'].filter(Boolean) as string[];
   if (mouse.length) out.push({ icon: 'mouse', title: 'Mouse', detail: list(mouse) });
-  const w = t.windows, win = [(w.accent || w.darkApps !== null || w.darkSystem !== null || w.accentOnTaskbar !== null || w.accentOnTitleBars !== null) && 'colours', (w.borderColor || w.titleBarColor || w.titleTextColor) && 'borders', w.corners && 'corners', w.backdrop && 'backgrounds', (w.transparency !== null || w.animations !== null) && 'effects', w.inactiveOpacity !== null && 'see-through windows'].filter(Boolean) as string[];
+  const w = t.windows, win = [(w.accent || w.darkApps !== null || w.darkSystem !== null || w.accentOnTaskbar !== null || w.accentOnTitleBars !== null) && 'colours', (w.borderColor || w.inactiveBorderColor || w.titleBarColor || w.titleTextColor) && 'borders', w.corners && 'corners', w.backdrop && 'backgrounds', (w.transparency !== null || w.animations !== null) && 'effects', w.inactiveOpacity !== null && 'see-through windows'].filter(Boolean) as string[];
   if (win.length) out.push({ icon: 'window', title: 'Windows', detail: list(win) });
+  const a = t.arrange, films = [['open', a.open], ['close', a.close], ['minimise', a.minimise], ['come back', a.restore]].filter(([, m]) => (m as WindowMove).effect !== 'windows').map(([n]) => n as string);
+  if (a.layout !== 'free') out.push({ icon: 'window', title: 'Window layout', detail: `puts your windows in order by itself (${LAYOUT_NAMES[a.layout]?.toLowerCase() ?? a.layout})` });
+  if (films.length) out.push({ icon: 'window', title: 'Window motion', detail: `new ways for windows to ${list(films)}` });
   const pack = t.icons.pack;
   if (pack && (pack.builtin || Object.keys(pack.files).length)) out.push({ icon: 'star', title: 'Icons', detail: `new ones ${list([pack.taskbar && 'on the taskbar', pack.desktop && 'on the desktop', pack.dock && 'in the dock'].filter((x) => x !== false)) || 'kept ready'}` });
   if (t.icons.showDesktopIcons !== null || t.icons.desktopSize !== null || t.icons.hideShortcutArrow !== null || Object.keys(t.icons.system).length) out.push({ icon: 'window', title: 'Desktop icons', detail: t.icons.showDesktopIcons === false ? 'hidden' : 'new look' });

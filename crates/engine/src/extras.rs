@@ -1,8 +1,10 @@
-//! Registration of the dock, Start menu, mouse effects, hotkeys and window
+//! Registration of window layouts, the dock, Start menu, mouse effects, hotkeys and window
 //! styling. Owned by the extras part; `main.rs` re-exports the modules, so
 //! `crate::dock` and the others resolve.
 #[path = "apps/mod.rs"]
 pub mod apps;
+#[path = "arrange/mod.rs"]
+pub mod arrange;
 #[path = "dock/mod.rs"]
 pub mod dock;
 #[path = "dwm/mod.rs"]
@@ -20,6 +22,7 @@ use crate::render::Component;
 pub fn components() -> Vec<Box<dyn Component>> {
     vec![
         Box::new(dwm::WindowStyles::default()),
+        Box::new(arrange::Arranger::default()),
         Box::new(hotkeys::Hotkeys::default()),
         Box::new(dock::Dock::default()),
         Box::new(start::Start::default()),

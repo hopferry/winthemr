@@ -65,6 +65,8 @@ pub enum Command {
     Run { action: Action, trusted: bool },
     /// The user wants the replacement Start menu opened or closed.
     ToggleStart,
+    /// One of the window commands of `Action::System`, such as `nextLayout`.
+    Arrange(String),
     ToggleWidget(String),
     ApplyTheme(String),
     NextTheme,

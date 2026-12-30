@@ -12,7 +12,7 @@ export interface ShaderPreset { id: string; source: string }
 /** Everything that ships inside WinThemr. */
 export interface Content {
   themes: Theme[]; widgets: WidgetPreset[]; wallpapers: WallpaperPreset[]; launchers: LaunchPreset[];
-  cursors: CursorArt[]; sounds: SoundPack[]; shaders: ShaderPreset[]; images: string[]; icons: string[];
+  cursors: CursorArt[]; sounds: SoundPack[]; shaders: ShaderPreset[]; /** Ways for windows to open and close. */ moves: ShaderPreset[]; images: string[]; icons: string[];
   /** Every built-in sound, such as `wood/ask`. */
   soundFiles: string[]; music: string[]; ruleSets: RuleSet[];
   iconPacks: { id: string; roles: string[] }[];

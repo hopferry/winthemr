@@ -1,6 +1,6 @@
 # Drives the dock, Start menu, mouse effects and window styling on a real
 # desktop with real input, takes pictures and checks what happened.
-param([ValidateSet('dock', 'explorer', 'start', 'fx', 'windows')][string]$Part, [string]$Exe = 'extras.exe', [string]$Out = 'shots')
+param([ValidateSet('dock', 'explorer', 'start', 'fx', 'windows', 'arrange')][string]$Part, [string]$Exe = 'extras.exe', [string]$Out = 'shots')
 $ErrorActionPreference = 'Stop'
 . $PSScriptRoot/desktop.ps1
 $Exe = (Resolve-Path $Exe).Path
@@ -32,6 +32,11 @@ public static class In {
   [DllImport("user32", CharSet = CharSet.Unicode)] public static extern IntPtr GetProp(IntPtr h, string n);
   [DllImport("user32")] public static extern int GetWindowLong(IntPtr h, int i);
   [DllImport("user32")] public static extern bool SetForegroundWindow(IntPtr h);
+  [DllImport("user32")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
+  [DllImport("user32")] public static extern bool ShowWindowAsync(IntPtr h, int how);
+  [DllImport("dwmapi")] static extern int DwmGetWindowAttribute(IntPtr h, int a, out R r, int size);
+  // What people see of a window, without its invisible edges.
+  public static R Frame(IntPtr h) { R r; DwmGetWindowAttribute(h, 9, out r, 16); return r; }
   [DllImport("user32")] static extern bool SystemParametersInfo(uint a, uint b, ref R r, uint f);
   [DllImport("shell32")] static extern IntPtr SHAppBarMessage(uint m, ref ABD d);
   public static R WorkArea() { var r = new R(); SystemParametersInfo(48, 0, ref r, 0); return r; }
@@ -467,6 +472,80 @@ function Test-Windows {
   $one, $two | Stop-Process -Force
 }
 
+# Layouts, gaps and films, with ordinary resizable windows.
+function Test-Arrange {
+  $form = { param($title, $colour, $x) Start-Process powershell -PassThru -ArgumentList '-NoProfile', '-Command', "Add-Type -AssemblyName System.Windows.Forms; `$f = New-Object Windows.Forms.Form; `$f.Text = '$title'; `$f.BackColor = '$colour'; `$f.StartPosition = 'Manual'; `$f.Left = $x; `$f.Top = 160; `$f.Width = 420; `$f.Height = 300; [Windows.Forms.Application]::Run(`$f)" }
+  $find = { param($title) Wait-For { [In]::Windows(0, $null) | Where-Object { [In]::Text($_) -eq $title } } 45000 }
+  $veiled = { param($h) ([In]::GetProp($h, 'WinThemr.Styled').ToInt64() -band 4) -ne 0 }
+  $layered = { param($h) ([In]::GetWindowLong($h, -20) -band 0x80000) -ne 0 }
+  $pixel = { param($h) $r = [In]::Frame($h); $b = [Drawing.Bitmap]::new(1, 1); $g = [Drawing.Graphics]::FromImage($b); $g.CopyFromScreen($r.L + $r.W / 2, $r.T + $r.H / 2, 0, 0, [Drawing.Size]::new(1, 1)); $c = $b.GetPixel(0, 0); $g.Dispose(); $b.Dispose(); $c }
+  $is = { param($h, $l, $t, $w, $hi) $r = [In]::Frame($h); $ok = [Math]::Abs($r.L - $l) -le 2 -and [Math]::Abs($r.T - $t) -le 2 -and [Math]::Abs($r.W - $w) -le 3 -and [Math]::Abs($r.H - $hi) -le 3; $script:last = "$($r.L),$($r.T) $($r.W)x$($r.H), wanted $l,$t ${w}x$hi"; $ok }
+  $at = { param($what, $h, $l, $t, $w, $hi) $ok = $null -ne (Wait-For { & $is $h $l $t $w $hi } 5000); if (-not $ok) { Write-Host "  $what`: $script:last" }; Check $what $ok }
+  $move = { param($effect, $seconds) @{ effect = $effect; seconds = $seconds; strength = 0.6; curve = 'linear' } }
+  $keys = @(@{ keys = 'Ctrl+Alt+F8'; action = @{ type = 'system'; command = 'nextLayout' } }, @{ keys = 'Ctrl+Alt+F7'; action = @{ type = 'system'; command = 'makeMain' } })
+  $look = @{ arrange = @{ layout = 'columns'; gap = 20; margin = 30; travel = 'spring'; travelSeconds = 0.5; open = (& $move 'fade' 2.5); close = (& $move 'burn' 2.5); minimise = (& $move 'genie' 2.5); restore = (& $move 'jelly' 2.5) }; hotkeys = $keys }
+  $a = & $form 'Tile one' '#20C060' 120; $one = & $find 'Tile one'
+  [void][In]::SetForegroundWindow($one); Start-Sleep -Milliseconds 1500
+  $home1 = [In]::Rect($one); $area = [In]::WorkArea()
+  $x = $area.L + 30; $y = $area.T + 30; $w = $area.W - 60; $h = $area.H - 60; $half = ($w - 20) / 2
+  Set-Theme $look
+  & $at 'a window alone fills the screen up to the margin' $one $x $y $w $h
+  Shot 'arrange-one'
+
+  $b = & $form 'Tile two' '#E04040' 300; $two = & $find 'Tile two'
+  Check 'a new window waits behind its veil' ($null -ne (Wait-For { & $veiled $two } 1500))
+  # The film shows what the window looks like while the window itself cannot be seen.
+  $seen = Wait-For { $c = & $pixel $two; if ((& $veiled $two) -and $c.R -gt 90 -and $c.R -gt $c.G + 40) { $c } } 4000
+  Check 'its picture is what fades in' ($null -ne $seen)
+  Shot 'arrange-opening'
+  Check 'the veil is lifted at the end' ($null -ne (Wait-For { -not (& $veiled $two) -and -not (& $layered $two) } 6000))
+  Check 'and the film goes away' ($null -ne (Wait-For { -not (Ours) } 2000))
+  & $at 'two windows stand side by side (left)' $one $x $y $half $h
+  & $at 'two windows stand side by side (right)' $two ($x + $half + 20) $y $half $h
+  Shot 'arrange-columns'
+
+  [In]::Press(0x11, 0x12, 0x77)
+  & $at 'a key changes to rows' $two $x ($y + ($h - 20) / 2 + 20) $w (($h - 20) / 2)
+  [void][In]::SetForegroundWindow($two); Start-Sleep -Milliseconds 300
+  [In]::Press(0x11, 0x12, 0x76)
+  & $at 'another makes this the main window' $two $x $y $w (($h - 20) / 2)
+  Shot 'arrange-rows'
+
+  Start-Sleep -Milliseconds 1200
+  [void][In]::ShowWindowAsync($two, 6)
+  Check 'minimising plays a film' ($null -ne (Wait-For { @(Ours)[0] } 1500))
+  Start-Sleep -Milliseconds 900; Shot 'arrange-minimising'
+  & $at 'the other one takes the space' $one $x $y $w $h
+  [void](Wait-For { -not (Ours) } 5000)
+  [void][In]::ShowWindowAsync($two, 9)
+  Check 'coming back plays one too' ($null -ne (Wait-For { & $veiled $two } 1500))
+  [void](Wait-For { @(Ours)[0] } 1500); Start-Sleep -Milliseconds 350; Shot 'arrange-coming-back'
+  Check 'and ends with the window itself' ($null -ne (Wait-For { -not (& $veiled $two) -and -not (& $layered $two) } 6000))
+  & $at 'in its old place' $two $x $y $w (($h - 20) / 2)
+
+  [void][In]::SetForegroundWindow($two); Start-Sleep -Milliseconds 1500
+  [void][In]::PostMessage($two, 0x10, [IntPtr]::Zero, [IntPtr]::Zero)
+  Check 'closing plays a film' ($null -ne (Wait-For { @(Ours)[0] } 1500))
+  Start-Sleep -Milliseconds 700; Shot 'arrange-closing'
+  Check 'and is over after a while' ($null -ne (Wait-For { -not (Ours) } 5000))
+  $idle = Show-Cost 'a layout with resting windows'
+  Check 'costs nothing at rest' ($idle -lt 0.5)
+  Stop-Engine
+  Check 'the window is back where it was' ($null -ne (Wait-For { $r = [In]::Rect($one); $r.L -eq $home1.L -and $r.T -eq $home1.T -and $r.W -eq $home1.W -and $r.H -eq $home1.H } 3000))
+  Check 'without a trace' ([In]::GetProp($one, 'WinThemr.Styled') -eq 0 -and -not (& $layered $one))
+
+  # Killed in the middle of a film: the next start shows the window again.
+  Start-Engine; Set-Theme $look; Start-Sleep -Milliseconds 2500
+  $c = & $form 'Tile three' '#4060E0' 300; $three = & $find 'Tile three'
+  [void](Wait-For { & $veiled $three } 1500)
+  $script:engine.Kill(); $script:engine.WaitForExit()
+  Check 'the engine was killed during a film' (& $veiled $three)
+  Start-Engine; Set-Theme @{ }
+  Check 'and the next start lifts the veil' ($null -ne (Wait-For { -not (& $veiled $three) -and -not (& $layered $three) } 5000))
+  Stop-Engine
+  $a, $b, $c | Stop-Process -Force -ErrorAction SilentlyContinue
+}
+
 # A new Windows 11 account opens Start once its welcome screens are gone, and
 # offers to install WSL.
 function Test-StockStart { (Get-Process -Id ([In]::Pid([In]::GetForegroundWindow())) -ErrorAction SilentlyContinue).ProcessName -match 'StartMenuExperienceHost|SearchHost' }
@@ -485,7 +564,7 @@ foreach ($title in 'System Properties', 'Performance Options', 'System Propertie
 Clear-Desktop
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing; Show-Backdrop
 Start-Engine
-try { switch ($Part) { 'dock' { Test-Dock } 'explorer' { Test-Explorer } 'start' { Test-Start } 'fx' { Test-Fx } 'windows' { Test-Windows } } }
+try { switch ($Part) { 'dock' { Test-Dock } 'explorer' { Test-Explorer } 'start' { Test-Start } 'fx' { Test-Fx } 'windows' { Test-Windows } 'arrange' { Test-Arrange } } }
 catch { Write-Host "::error::$Part stopped: $_"; Write-Host $_.ScriptStackTrace; Shot "$Part-stopped"; $script:failed++ }
 finally { if (-not $script:engine.HasExited) { $script:engine.Kill() } }
 Copy-Item (Join-Path $work 'logs/engine.log') (Join-Path $Out "$Part.log") -ErrorAction SilentlyContinue

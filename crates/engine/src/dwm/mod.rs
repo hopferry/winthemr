@@ -25,6 +25,10 @@ const MARK: PCWSTR = w!("WinThemr.Styled");
 const STYLED: isize = 1;
 /// We made the window layered, so we also have to take that away.
 const LAYERED: isize = 2;
+/// Nearly invisible while its opening is drawn over it.
+const VEILED: isize = 4;
+/// Windows' own animations are off for this window, because ours play.
+const STILL: isize = 8;
 
 const COLOR_DEFAULT: u32 = 0xFFFF_FFFF;
 const COLOR_NONE: u32 = 0xFFFF_FFFE;
@@ -33,6 +37,7 @@ const COLOR_NONE: u32 = 0xFFFF_FFFE;
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Look {
     pub border: Option<u32>,
+    pub inactive_border: Option<u32>,
     pub title_bar: Option<u32>,
     pub title_text: Option<u32>,
     pub corners: Option<i32>,
@@ -47,6 +52,7 @@ impl Look {
         let resolve = |c: &Option<String>| c.as_deref().map(|c| colorref(color(c)));
         Self {
             border: resolve(&style.border_color),
+            inactive_border: resolve(&style.inactive_border_color),
             title_bar: resolve(&style.title_bar_color),
             title_text: resolve(&style.title_text_color),
             corners: style.corners.as_deref().and_then(|c| Some(match c {
@@ -123,7 +129,8 @@ impl WindowStyler {
 
 impl Drop for WindowStyler {
     fn drop(&mut self) {
-        undo_all();
+        // Not what `arrange` did to a window; that part looks after itself.
+        for hwnd in all_windows() { undo(hwnd, STYLED | LAYERED); }
     }
 }
 
@@ -175,10 +182,11 @@ impl Component for WindowStyles {
 /// Puts every window we touched back, also those left by a crashed engine.
 /// Returns how many there were.
 pub fn undo_all() -> usize {
-    all_windows().into_iter().filter(|h| undo(*h)).count()
+    all_windows().into_iter().filter(|h| undo(*h, STYLED | LAYERED | VEILED | STILL)).count()
 }
 
-fn all_windows() -> Vec<HWND> {
+/// Every top-level window, front to back.
+pub fn all_windows() -> Vec<HWND> {
     unsafe extern "system" fn add(hwnd: HWND, found: LPARAM) -> BOOL {
         (*(found.0 as *mut Vec<HWND>)).push(hwnd);
         true.into()
@@ -198,17 +206,28 @@ fn set_mark(hwnd: HWND, value: isize) -> bool {
     unsafe { SetPropW(hwnd, MARK, Some(HANDLE(value as *mut _))).is_ok() }
 }
 
+/// The mark goes on before the change: if it cannot be set we could never undo.
+fn add_mark(hwnd: HWND, bit: isize) -> bool {
+    set_mark(hwnd, mark(hwnd) | bit)
+}
+
+fn remove_mark(hwnd: HWND, bits: isize) {
+    match mark(hwnd) & !bits {
+        0 => unsafe { let _ = RemovePropW(hwnd, MARK); },
+        rest => { set_mark(hwnd, rest); }
+    }
+}
+
 fn style(hwnd: HWND, look: &Look, active: bool) {
     if !is_suitable(hwnd) {
         return;
     }
-    if mark(hwnd) == 0 {
-        // The mark goes on first: if it cannot be set we could never undo.
-        if !set_mark(hwnd, STYLED) {
+    let new = mark(hwnd) & STYLED == 0;
+    if new {
+        if !add_mark(hwnd, STYLED) {
             return;
         }
         let attributes = [
-            (DWMWA_BORDER_COLOR, look.border),
             (DWMWA_CAPTION_COLOR, look.title_bar.map(|c| if c == COLOR_NONE { COLOR_DEFAULT } else { c })),
             (DWMWA_TEXT_COLOR, look.title_text.filter(|c| *c != COLOR_NONE)),
             (DWMWA_WINDOW_CORNER_PREFERENCE, look.corners.map(|c| c as u32)),
@@ -218,6 +237,14 @@ fn style(hwnd: HWND, look: &Look, active: bool) {
             if let Some(value) = value {
                 set(hwnd, attribute, value);
             }
+        }
+    }
+    // Only a colour of its own for windows without focus has to follow the focus.
+    if new || look.inactive_border.is_some() {
+        if let Some(color) = if active { look.border } else { look.inactive_border.or(look.border) } {
+            set(hwnd, DWMWA_BORDER_COLOR, color);
+        } else if !new {
+            set(hwnd, DWMWA_BORDER_COLOR, COLOR_DEFAULT);
         }
     }
     if let Some(alpha) = look.inactive_alpha {
@@ -233,6 +260,9 @@ fn set(hwnd: HWND, attribute: DWMWINDOWATTRIBUTE, value: u32) {
 
 fn set_alpha(hwnd: HWND, alpha: u8) {
     unsafe {
+        if mark(hwnd) & VEILED != 0 {
+            return;
+        }
         let ours = mark(hwnd) & LAYERED != 0;
         let style = GetWindowLongW(hwnd, GWL_EXSTYLE);
         if !ours {
@@ -240,35 +270,101 @@ fn set_alpha(hwnd: HWND, alpha: u8) {
             if alpha == 255 || style as u32 & WS_EX_LAYERED.0 != 0 {
                 return;
             }
-            set_mark(hwnd, STYLED | LAYERED);
+            add_mark(hwnd, LAYERED);
             SetWindowLongW(hwnd, GWL_EXSTYLE, style | WS_EX_LAYERED.0 as i32);
         }
         let _ = SetLayeredWindowAttributes(hwnd, COLORREF(0), alpha, LWA_ALPHA);
     }
 }
 
-fn undo(hwnd: HWND) -> bool {
-    let mark = mark(hwnd);
-    if mark == 0 {
+/// Takes back the parts named in `what`.
+fn undo(hwnd: HWND, what: isize) -> bool {
+    let what = mark(hwnd) & what;
+    if what == 0 {
         return false;
     }
-    set(hwnd, DWMWA_BORDER_COLOR, COLOR_DEFAULT);
-    set(hwnd, DWMWA_CAPTION_COLOR, COLOR_DEFAULT);
-    set(hwnd, DWMWA_TEXT_COLOR, COLOR_DEFAULT);
-    set(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_DEFAULT.0 as u32);
-    set(hwnd, DWMWA_SYSTEMBACKDROP_TYPE, DWMSBT_AUTO.0 as u32);
-    unsafe {
-        if mark & LAYERED != 0 {
-            let _ = SetLayeredWindowAttributes(hwnd, COLORREF(0), 255, LWA_ALPHA);
-            SetWindowLongW(hwnd, GWL_EXSTYLE, GetWindowLongW(hwnd, GWL_EXSTYLE) & !(WS_EX_LAYERED.0 as i32));
-            let _ = RedrawWindow(Some(hwnd), None, None, RDW_ERASE | RDW_INVALIDATE | RDW_FRAME | RDW_ALLCHILDREN);
-        }
-        let _ = RemovePropW(hwnd, MARK);
+    if what & STYLED != 0 {
+        set(hwnd, DWMWA_BORDER_COLOR, COLOR_DEFAULT);
+        set(hwnd, DWMWA_CAPTION_COLOR, COLOR_DEFAULT);
+        set(hwnd, DWMWA_TEXT_COLOR, COLOR_DEFAULT);
+        set(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_DEFAULT.0 as u32);
+        set(hwnd, DWMWA_SYSTEMBACKDROP_TYPE, DWMSBT_AUTO.0 as u32);
     }
+    if what & STILL != 0 {
+        set(hwnd, DWMWA_TRANSITIONS_FORCEDISABLED, 0);
+    }
+    if what & LAYERED != 0 {
+        stop_layering(hwnd);
+    }
+    remove_mark(hwnd, what);
     true
 }
 
-fn is_suitable(hwnd: HWND) -> bool {
+fn stop_layering(hwnd: HWND) {
+    unsafe {
+        let _ = SetLayeredWindowAttributes(hwnd, COLORREF(0), 255, LWA_ALPHA);
+        SetWindowLongW(hwnd, GWL_EXSTYLE, GetWindowLongW(hwnd, GWL_EXSTYLE) & !(WS_EX_LAYERED.0 as i32));
+        let _ = RedrawWindow(Some(hwnd), None, None, RDW_ERASE | RDW_INVALIDATE | RDW_FRAME | RDW_ALLCHILDREN);
+    }
+}
+
+/// Hides a window without closing or moving it, until dropped. It still takes
+/// clicks and keys. The mark brings it back even if the engine is ended.
+pub struct Veil {
+    hwnd: HWND,
+    /// How see-through it was, when it was already layered by us.
+    before: Option<u8>,
+}
+
+impl Veil {
+    /// `None` when this window has to stay as it is.
+    pub fn new(hwnd: HWND) -> Option<Self> {
+        unsafe {
+            let ours = mark(hwnd) & LAYERED != 0;
+            let style = GetWindowLongW(hwnd, GWL_EXSTYLE);
+            if mark(hwnd) & VEILED != 0 || (!ours && style as u32 & WS_EX_LAYERED.0 != 0) { return None; }
+            let mut before = None;
+            if ours {
+                let mut alpha = 255;
+                let _ = GetLayeredWindowAttributes(hwnd, None, Some(&mut alpha), None);
+                before = Some(alpha);
+            }
+            if !add_mark(hwnd, VEILED | LAYERED) { return None; }
+            let veil = Self { hwnd, before };
+            if !ours { SetWindowLongW(hwnd, GWL_EXSTYLE, style | WS_EX_LAYERED.0 as i32); }
+            // Not 0: Windows would send clicks to what is behind, and may stop drawing it.
+            SetLayeredWindowAttributes(hwnd, COLORREF(0), 1, LWA_ALPHA).ok()?;
+            Some(veil)
+        }
+    }
+}
+
+impl Drop for Veil {
+    fn drop(&mut self) {
+        // Someone else may have undone everything in the meantime.
+        if mark(self.hwnd) & VEILED == 0 { return; }
+        match self.before {
+            Some(alpha) => unsafe { let _ = SetLayeredWindowAttributes(self.hwnd, COLORREF(0), alpha, LWA_ALPHA); },
+            None if mark(self.hwnd) & LAYERED != 0 => {
+                stop_layering(self.hwnd);
+                remove_mark(self.hwnd, LAYERED);
+            }
+            None => {}
+        }
+        remove_mark(self.hwnd, VEILED);
+    }
+}
+
+/// Switches Windows' own opening, closing and minimising off for one window.
+pub fn keep_still(hwnd: HWND, on: bool) {
+    let was = mark(hwnd) & STILL != 0;
+    if was == on || (on && !add_mark(hwnd, STILL)) { return; }
+    set(hwnd, DWMWA_TRANSITIONS_FORCEDISABLED, on as u32);
+    if !on { remove_mark(hwnd, STILL); }
+}
+
+/// An ordinary window of another app, on the screen now, that we may touch.
+pub fn is_suitable(hwnd: HWND) -> bool {
     unsafe {
         let style = GetWindowLongW(hwnd, GWL_STYLE) as u32;
         let framed = style & (WS_CAPTION.0 | WS_THICKFRAME.0) != 0 && style & WS_CHILD.0 == 0;
@@ -351,6 +447,7 @@ mod tests {
         assert_eq!(look.corners, Some(DWMWCP_DONOTROUND.0));
         assert_eq!(look.backdrop, None);
         assert_eq!(look.inactive_alpha, Some(51), "never below 20 percent");
+        assert_eq!(look.inactive_border, None, "the same as with focus");
         assert!(Look::from_theme(&WindowStyle { inactive_opacity: Some(100), ..Default::default() }, |_| [0; 4]).is_empty());
         assert_eq!(colorref([9, 9, 9, 0]), COLOR_NONE);
     }

@@ -67,6 +67,7 @@ About 200 sounds and 14 pieces of music come built in: wood, paper, glass and ty
 - **Start menu.** Restyle the Windows one, or swap it for a grid, list, launchpad, tiles, spotlight or radial menu.
 - **Dock.** Any edge, with magnification, labels, pins and running apps.
 - **Mouse.** 16 recolourable cursor sets, a cursor maker, sizes, trails and click effects.
+- **Motion.** Windows that wobble, burn, drop, pour out of the taskbar or snap open, with 16 effects you can tune, for opening, closing, minimising and coming back. Layouts like a tiling window manager, with gaps, keys to walk and swap, and a play area to try it all.
 - **Windows.** Accent colours, window borders and corners, light and dark, sounds, desktop icons, the lock screen picture and Windows Terminal.
 
 ### Easy when you want it, deep when you don't

@@ -6,7 +6,7 @@
         m
     }} }
     defaults!(Theme, Meta, WallpaperSlot, Wallpaper, Particles, Widget, Layer, Content, Fill, TextStyle, Stroke, Shadow,
-        Animation, LaunchItem, Action, Taskbar, StyleRule, StartMenu, Dock, Mouse, CursorSet, Trail, ClickEffect, WindowStyle,
+        Animation, LaunchItem, Action, Taskbar, StyleRule, StartMenu, Dock, Mouse, CursorSet, Trail, ClickEffect, WindowStyle, Arrange, WindowMove,
         Icons, Sounds, LockScreen, TerminalScheme, Hotkey, Performance,
         IconPack, Audio, Playlist, Scene, Zone, Light, Actor, Look, Frames, Hover, Grab, Rule, Step, Do, Turn, Reveal)
 }

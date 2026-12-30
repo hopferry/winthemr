@@ -46,6 +46,25 @@ A `.winthemr` file is a zip of the folder. The rules it must follow are in [ARCH
 
 To open the browser somebody has chosen in Windows, use `{"type": "open", "target": "browser:"}`.
 
+## Windows that move
+`arrange` says how the windows of other apps stand and move. Everything is optional; without it Windows does what it always did.
+
+```json
+"arrange": {
+  "layout": "main", "gap": 12, "margin": 16, "mainShare": 60,
+  "travel": "spring", "travelSeconds": 0.5,
+  "open": { "effect": "jelly", "seconds": 0.9, "strength": 0.6, "curve": "linear" },
+  "close": { "effect": "burn", "seconds": 0.8, "from": "pointer" },
+  "keepFree": ["spotify"]
+}
+```
+
+- Layouts: `free` (as people put them), `columns`, `rows`, `grid`, `main`, `centre`, `spiral`, `single`. A layout moves the windows people have open, so only use one if your theme is about that.
+- `open`, `close`, `minimise` and `restore` each take an effect: `windows` (Windows' own), `snap` (at once) or a file in [`content/moves`](../content/moves/README.md).
+- Hotkeys can run `{"type": "system", "command": "nextLayout"}`, and `nextWindow`, `previousWindow`, `swapWindow`, `makeMain`, `freeWindow`, `widerMain` and `narrowerMain`.
+- Corners are `windows.corners`. Windows offers three shapes and no radius in between.
+- To play a closing window, the engine keeps one picture of the window in front, in memory only. Windows that forbid pictures of themselves just close. People who turned animations off in Windows see none.
+
 ## Placing widgets
 A widget holds on to an `anchor` (a corner, an edge or the centre). `x` and `y` are added to that place, so on the right and at the bottom they are usually negative. Try your theme at 1366 x 768 as well as 1920 x 1080, and leave the bottom 60 or so pixels to the taskbar.
 

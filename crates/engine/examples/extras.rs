@@ -44,8 +44,9 @@ struct Runner;
 
 #[cfg(windows)]
 impl render::Controller for Runner {
-    fn on_command(&mut self, _: &mut render::Host, command: render::Command) {
+    fn on_command(&mut self, host: &mut render::Host, command: render::Command) {
         println!("command {command:?}");
+        if let render::Command::Run { action: winthemr_theme::Action::System { command }, .. } = &command { host.cx.send(render::Command::Arrange(command.clone())); }
         if let render::Command::Run { action: winthemr_theme::Action::Open { target }, .. } = command { apps::launch::open(&target); }
     }
     fn on_message(&mut self, host: &mut render::Host, message: Box<dyn std::any::Any + Send>) {

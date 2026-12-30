@@ -187,8 +187,8 @@ impl Controller for Runtime {
                 }
                 if let Some(s) = &self.server { s.notify(&event); }
             }
-            // The widgets and the Start menu listen to these themselves.
-            Command::EditMode(_) | Command::ToggleWidget(_) | Command::ToggleStart => {}
+            // The widgets, the Start menu and the window layouts listen to these themselves.
+            Command::Arrange(_) | Command::EditMode(_) | Command::ToggleWidget(_) | Command::ToggleStart => {}
         }
     }
 

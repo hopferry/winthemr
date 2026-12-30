@@ -4,6 +4,8 @@ on:
     branches: [main]
     paths:
       - crates/engine/src/apps/**
+      - crates/engine/src/arrange/**
+      - content/moves/**
       - crates/engine/src/dock/**
       - crates/engine/src/dwm/**
       - crates/engine/src/fx/**
@@ -62,7 +64,7 @@ jobs:
     timeout-minutes: 12
     strategy:
       fail-fast: false
-      matrix: { os: [windows-2025, windows-11-arm], part: [dock, explorer, start, fx, windows] }
+      matrix: { os: [windows-2025, windows-11-arm], part: [dock, explorer, start, fx, windows, arrange] }
     steps:
       - uses: actions/checkout@v4
         with: { sparse-checkout: scripts }

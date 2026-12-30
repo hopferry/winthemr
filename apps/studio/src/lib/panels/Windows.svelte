@@ -28,10 +28,11 @@
   <Tri label="Tint titles" bind:value={w.accentOnTitleBars} /><Tri label="Tint taskbar" bind:value={w.accentOnTaskbar} /><Tri label="See-through" bind:value={w.transparency} /><Tri label="Animations" bind:value={w.animations} />
 </Group>
 <Group title="Windows of other apps">
-  <ColorField label="Border" clearable="Leave" bind:value={w.borderColor} /><ColorField label="Title bar" clearable="Leave" bind:value={w.titleBarColor} /><ColorField label="Title text" clearable="Leave" bind:value={w.titleTextColor} />
+  <ColorField label="Border" clearable="Leave" bind:value={w.borderColor} /><ColorField label="Border without focus" clearable="Same" bind:value={w.inactiveBorderColor} /><ColorField label="Title bar" clearable="Leave" bind:value={w.titleBarColor} /><ColorField label="Title text" clearable="Leave" bind:value={w.titleTextColor} />
   <Pick label="Corners" options={[[null, 'Leave'], ['default', 'Windows default'], ['round', 'Round'], ['roundSmall', 'Slightly round'], ['square', 'Square']] as [string | null, string][]} bind:value={w.corners} /><Pick label="Background" options={[[null, 'Leave'], ['default', 'Windows default'], ['none', 'Plain'], ['mica', 'Mica'], ['acrylic', 'Acrylic'], ['tabbed', 'Tinted mica']] as [string | null, string][]} bind:value={w.backdrop} />
   <Maybe label="Fade windows behind" bind:value={w.inactiveOpacity} make={() => 92}><Slider label="Strength" min={20} max={100} unit="%" bind:value={() => w.inactiveOpacity ?? 100, (v) => (w.inactiveOpacity = v)} /></Maybe>
 </Group>
+<button class="btn" onclick={() => (doc.panel = 'motion')}><Icon name="run" size={16} />Layouts, gaps and animations</button>
 <Group title="Lock screen"><AssetField label="Picture" clearable="Leave" bind:value={t.lockScreen.image} /></Group>
 <Group title="Terminal"><Maybe label="Add a colour scheme" hint="For Windows Terminal" bind:value={t.terminal} make={terminal}>
   {#if t.terminal}{@render term(t.terminal)}{/if}

@@ -3,7 +3,7 @@ import { clone, uid, wallpaperFor, type Event as EngineEvent, type Layer, type T
 import { place, moveTo, type Screen } from '$lib/render/place';
 import { History } from './history';
 
-export type Panel = 'look' | 'wallpaper' | 'scene' | 'widgets' | 'taskbar' | 'start' | 'dock' | 'mouse' | 'windows' | 'sounds' | 'icons' | 'hotkeys' | 'speed' | 'about';
+export type Panel = 'look' | 'wallpaper' | 'scene' | 'widgets' | 'taskbar' | 'start' | 'dock' | 'mouse' | 'windows' | 'motion' | 'sounds' | 'icons' | 'hotkeys' | 'speed' | 'about';
 
 const SETTLE = 350;
 

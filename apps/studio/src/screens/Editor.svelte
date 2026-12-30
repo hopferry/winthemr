@@ -6,8 +6,10 @@
   import Easy from '$lib/panels/Easy.svelte';
   import Hotkeys from '$lib/panels/Hotkeys.svelte';
   import Look from '$lib/panels/Look.svelte';
+  import Motion from '$lib/panels/Motion.svelte';
   import Mouse from '$lib/panels/Mouse.svelte';
   import Playground from '$lib/panels/Playground.svelte';
+  import Yard from '$lib/panels/Yard.svelte';
   import Speed from '$lib/panels/Speed.svelte';
   import Start from '$lib/panels/Start.svelte';
   import Taskbar from '$lib/panels/Taskbar.svelte';
@@ -26,7 +28,7 @@
 
   const PANELS: { id: Panel; label: string; icon: IconName }[] = [
     { id: 'look', label: 'Colours', icon: 'palette' }, { id: 'wallpaper', label: 'Wallpaper', icon: 'image' }, { id: 'scene', label: 'Scene', icon: 'scene' }, { id: 'widgets', label: 'Widgets', icon: 'widgets' }, { id: 'taskbar', label: 'Taskbar', icon: 'taskbar' }, { id: 'start', label: 'Start', icon: 'start' },
-    { id: 'dock', label: 'Dock', icon: 'dock' }, { id: 'mouse', label: 'Mouse', icon: 'mouse' }, { id: 'windows', label: 'Windows', icon: 'window' }, { id: 'icons', label: 'Icons', icon: 'star' }, { id: 'sounds', label: 'Sounds', icon: 'music' }, { id: 'hotkeys', label: 'Hotkeys', icon: 'keyboard' }, { id: 'speed', label: 'Speed', icon: 'gauge' }, { id: 'about', label: 'About', icon: 'info' },
+    { id: 'dock', label: 'Dock', icon: 'dock' }, { id: 'mouse', label: 'Mouse', icon: 'mouse' }, { id: 'windows', label: 'Windows', icon: 'window' }, { id: 'motion', label: 'Motion', icon: 'run' }, { id: 'icons', label: 'Icons', icon: 'star' }, { id: 'sounds', label: 'Sounds', icon: 'music' }, { id: 'hotkeys', label: 'Hotkeys', icon: 'keyboard' }, { id: 'speed', label: 'Speed', icon: 'gauge' }, { id: 'about', label: 'About', icon: 'info' },
   ];
   const inside = $derived(app.level === 'studio' && doc.panel === 'widgets' && doc.open_ !== undefined);
   // Selecting something on the desktop shows its settings.
@@ -54,9 +56,9 @@
     <aside class="panel scroll" aria-label={PANELS.find((p) => p.id === doc.panel)?.label}>
       {#if inside}<WidgetEditor />
       {:else if doc.panel === 'look'}<Look />{:else if doc.panel === 'wallpaper'}<Wallpaper />{:else if doc.panel === 'scene'}<ScenePanel />{:else if doc.panel === 'icons'}<Icons />{:else if doc.panel === 'sounds'}<Sounds />{:else if doc.panel === 'widgets'}<Widgets />{:else if doc.panel === 'taskbar'}<Taskbar />{:else if doc.panel === 'start'}<Start />
-      {:else if doc.panel === 'dock'}<Dock />{:else if doc.panel === 'mouse'}<Mouse />{:else if doc.panel === 'windows'}<Windows />{:else if doc.panel === 'hotkeys'}<Hotkeys />{:else if doc.panel === 'speed'}<Speed />{:else}<About />{/if}
+      {:else if doc.panel === 'dock'}<Dock />{:else if doc.panel === 'mouse'}<Mouse />{:else if doc.panel === 'windows'}<Windows />{:else if doc.panel === 'motion'}<Motion />{:else if doc.panel === 'hotkeys'}<Hotkeys />{:else if doc.panel === 'speed'}<Speed />{:else}<About />{/if}
     </aside>
-    {#if inside}<WidgetStage />{:else if doc.panel === 'scene' && doc.wallpaper.type === 'scene'}<SceneStage />{:else if doc.panel === 'mouse'}<Playground />{:else}<Stage />{/if}
+    {#if inside}<WidgetStage />{:else if doc.panel === 'scene' && doc.wallpaper.type === 'scene'}<SceneStage />{:else if doc.panel === 'mouse'}<Playground />{:else if doc.panel === 'motion'}<Yard />{:else}<Stage />{/if}
   </div>
 {/if}
 

@@ -1,23 +1,14 @@
 //! HLSL pixel shader wallpapers. Rendered at a capped size and stretched by the
 //! compositor, which keeps large screens cheap.
 use super::{Frame, Next, Source};
-use crate::render::{Gfx, Painter, SurfaceWindow, ThemeCtx};
-use anyhow::{bail, Context, Result};
-use std::{collections::BTreeMap, hash::{Hash, Hasher}, rc::Rc, time::{Duration, Instant}};
+use crate::render::{compile_cached, Gfx, Painter, SurfaceWindow, ThemeCtx, FULL_SCREEN};
+use anyhow::{Context, Result};
+use std::{collections::BTreeMap, rc::Rc, time::{Duration, Instant}};
 use windows::{
-    core::{s, w, Interface, PCSTR},
-    Win32::{
-        Foundation::{FreeLibrary, HMODULE},
-        Graphics::{Direct2D::ID2D1Bitmap1, Direct3D::{Fxc::*, *}, Direct3D11::*, Dxgi::*},
-        System::LibraryLoader::{GetProcAddress, LoadLibraryW},
-    },
+    core::{s, Interface},
+    Win32::Graphics::{Direct2D::ID2D1Bitmap1, Direct3D::*, Direct3D11::*, Dxgi::*},
 };
 use winthemr_theme::shader::{color_values, param_values, HEADER};
-
-/// `uv` comes first: outputs and inputs are matched by position, and wallpaper
-/// shaders take only `uv`.
-const VERTEX: &str = "struct V { float2 uv : TEXCOORD0; float4 p : SV_Position; };
-V main(uint id : SV_VertexID) { V v; v.uv = float2((id << 1) & 2, id & 2); v.p = float4(v.uv * float2(2, -2) + float2(-1, 1), 0, 1); return v; }";
 
 /// Longest side in pixels. Soft moving pictures do not need more.
 const MAX_SIDE: f32 = 1920.0;
@@ -55,7 +46,7 @@ impl ShaderWall {
         let (ps, vs) = if modern { (s!("ps_5_0"), s!("vs_5_0")) } else { (s!("ps_4_0"), s!("vs_4_0")) };
         // `#line 1` makes error messages count lines like the author does.
         let pixel_code = compile_cached(&format!("{HEADER}#line 1\n{source}"), ps)?;
-        let vertex_code = compile_cached(VERTEX, vs)?;
+        let vertex_code = compile_cached(FULL_SCREEN, vs)?;
         let values = Constants { mouse: [0.5, 0.5], colors: color_values(&theme.theme, colors).map(|c| c.to_f32()), params: param_values(source, params), ..Default::default() };
         let desc = D3D11_BUFFER_DESC { ByteWidth: size_of::<Constants>() as u32, Usage: D3D11_USAGE_DEFAULT, BindFlags: D3D11_BIND_CONSTANT_BUFFER.0 as u32, ..Default::default() };
         let (mut pixel, mut vertex, mut constants) = (None, None, None);
@@ -147,41 +138,3 @@ fn capped(w: f32, h: f32, side: f32) -> (u32, u32) {
 fn instructions(code: &[u8]) -> u32 {
     code.windows(4).position(|w| w == b"STAT").and_then(|at| code.get(at + 8..at + 12)).map_or(0, |n| u32::from_le_bytes([n[0], n[1], n[2], n[3]]))
 }
-
-/// Compiled shaders are kept on disk, so the compiler is loaded only once per
-/// shader and not at every start.
-fn compile_cached(source: &str, profile: PCSTR) -> Result<Vec<u8>> {
-    let mut hasher = std::hash::DefaultHasher::new();
-    (source, unsafe { profile.to_string().unwrap_or_default() }, 1u8).hash(&mut hasher);
-    let dir = winthemr_system::data_dir().join("cache").join("shaders");
-    let path = dir.join(format!("{:016x}.cso", hasher.finish()));
-    if let Ok(code) = std::fs::read(&path) { if code.starts_with(b"DXBC") { return Ok(code); } }
-    let code = compile(source, profile)?;
-    let _ = std::fs::create_dir_all(&dir).and_then(|_| std::fs::write(&path, &code));
-    Ok(code)
-}
-
-/// Loads the compiler only while it is needed; it is several megabytes.
-fn compile(source: &str, profile: PCSTR) -> Result<Vec<u8>> {
-    struct Library(HMODULE);
-    impl Drop for Library { fn drop(&mut self) { unsafe { let _ = FreeLibrary(self.0); } } }
-    unsafe {
-        let library = Library(LoadLibraryW(w!("d3dcompiler_47.dll")).context("the shader compiler is missing")?);
-        type Compile = unsafe extern "system" fn(*const u8, usize, PCSTR, *const D3D_SHADER_MACRO, *mut core::ffi::c_void, PCSTR, PCSTR, u32, u32, *mut Option<ID3DBlob>, *mut Option<ID3DBlob>) -> windows::core::HRESULT;
-        let entry = GetProcAddress(library.0, s!("D3DCompile")).context("the shader compiler is missing")?;
-        let compile: Compile = std::mem::transmute(entry);
-        let (mut code, mut errors) = (None, None);
-        // No include handler, so a shader cannot read files.
-        let result = compile(source.as_ptr(), source.len(), s!("shader"), std::ptr::null(), std::ptr::null_mut(), s!("main"), profile,
-            D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, &mut code, &mut errors);
-        let text = errors.map(|e| String::from_utf8_lossy(blob(&e)).trim_end_matches(['\0', '\n']).to_string()).unwrap_or_default();
-        if result.is_err() { bail!("{}", text.lines().find(|l| l.contains("error")).unwrap_or("it does not compile").replace("shader(", "line (")); }
-        // Copied and released here: the memory belongs to the library.
-        let code = code.context("no code")?;
-        let bytes = blob(&code).to_vec();
-        drop(code);
-        Ok(bytes)
-    }
-}
-unsafe fn blob(b: &ID3DBlob) -> &[u8] { unsafe { std::slice::from_raw_parts(b.GetBufferPointer().cast(), b.GetBufferSize()) } }
-

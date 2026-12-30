@@ -24,7 +24,7 @@ class App {
   level = $state<Level>(remember('level', 'easy'));
   mode = $state<Mode>(remember('mode', 'auto'));
   welcomed = $state(remember('welcomed', false));
-  content = $state.raw<Content>({ themes: [], widgets: [], wallpapers: [], launchers: [], cursors: [], sounds: [], shaders: [], images: [], icons: [], soundFiles: [], music: [], ruleSets: [], iconPacks: [] });
+  content = $state.raw<Content>({ themes: [], widgets: [], wallpapers: [], launchers: [], cursors: [], sounds: [], shaders: [], moves: [], images: [], icons: [], soundFiles: [], music: [], ruleSets: [], iconPacks: [] });
   library = $state.raw<Theme[]>([]);
   /** Id of the theme now on the real desktop. */
   applied = $state<string | null>(null);

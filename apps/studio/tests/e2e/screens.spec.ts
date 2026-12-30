@@ -5,7 +5,7 @@ import type { Page } from '@playwright/test';
 import { edit, expect, panel, some, starter, test } from './studio';
 
 const SIZES = [[1000, 640], [1440, 900], [1920, 1080]].filter(([w]) => !process.env.WIDTH || Number(process.env.WIDTH) === w);
-const PANELS = ['Colours', 'Wallpaper', 'Scene', 'Widgets', 'Taskbar', 'Start', 'Dock', 'Mouse', 'Windows', 'Icons', 'Sounds', 'Hotkeys', 'Speed', 'About'];
+const PANELS = ['Colours', 'Wallpaper', 'Scene', 'Widgets', 'Taskbar', 'Start', 'Dock', 'Mouse', 'Windows', 'Motion', 'Icons', 'Sounds', 'Hotkeys', 'Speed', 'About'];
 
 for (const [width, height] of SIZES) for (const mode of ['light', 'dark'] as const) {
   test.describe(`${width}x${height} ${mode}`, () => {

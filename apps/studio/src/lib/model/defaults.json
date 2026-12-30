@@ -33,6 +33,46 @@
     "seconds": 0.0,
     "when": ""
   },
+  "Arrange": {
+    "close": {
+      "curve": "smooth",
+      "effect": "windows",
+      "from": "auto",
+      "seconds": 0.35,
+      "strength": 0.5
+    },
+    "gap": 12.0,
+    "keepFree": [],
+    "layout": "free",
+    "mainShare": 55.0,
+    "mainSide": "left",
+    "margin": 12.0,
+    "marginWhenAlone": true,
+    "minimise": {
+      "curve": "smooth",
+      "effect": "windows",
+      "from": "auto",
+      "seconds": 0.35,
+      "strength": 0.5
+    },
+    "newWindows": "last",
+    "open": {
+      "curve": "smooth",
+      "effect": "windows",
+      "from": "auto",
+      "seconds": 0.35,
+      "strength": 0.5
+    },
+    "restore": {
+      "curve": "smooth",
+      "effect": "windows",
+      "from": "auto",
+      "seconds": 0.35,
+      "strength": 0.5
+    },
+    "travel": "spring",
+    "travelSeconds": 0.45
+  },
   "Audio": {
     "effects": 1.0,
     "music": [],
@@ -372,6 +412,46 @@
     "weight": 400
   },
   "Theme": {
+    "arrange": {
+      "close": {
+        "curve": "smooth",
+        "effect": "windows",
+        "from": "auto",
+        "seconds": 0.35,
+        "strength": 0.5
+      },
+      "gap": 12.0,
+      "keepFree": [],
+      "layout": "free",
+      "mainShare": 55.0,
+      "mainSide": "left",
+      "margin": 12.0,
+      "marginWhenAlone": true,
+      "minimise": {
+        "curve": "smooth",
+        "effect": "windows",
+        "from": "auto",
+        "seconds": 0.35,
+        "strength": 0.5
+      },
+      "newWindows": "last",
+      "open": {
+        "curve": "smooth",
+        "effect": "windows",
+        "from": "auto",
+        "seconds": 0.35,
+        "strength": 0.5
+      },
+      "restore": {
+        "curve": "smooth",
+        "effect": "windows",
+        "from": "auto",
+        "seconds": 0.35,
+        "strength": 0.5
+      },
+      "travel": "spring",
+      "travelSeconds": 0.45
+    },
     "audio": {
       "effects": 1.0,
       "music": [],
@@ -517,6 +597,7 @@
       "corners": null,
       "darkApps": null,
       "darkSystem": null,
+      "inactiveBorderColor": null,
       "inactiveOpacity": null,
       "titleBarColor": null,
       "titleTextColor": null,
@@ -568,6 +649,13 @@
     "x": 40.0,
     "y": 40.0
   },
+  "WindowMove": {
+    "curve": "smooth",
+    "effect": "windows",
+    "from": "auto",
+    "seconds": 0.35,
+    "strength": 0.5
+  },
   "WindowStyle": {
     "accent": null,
     "accentOnTaskbar": null,
@@ -578,6 +666,7 @@
     "corners": null,
     "darkApps": null,
     "darkSystem": null,
+    "inactiveBorderColor": null,
     "inactiveOpacity": null,
     "titleBarColor": null,
     "titleTextColor": null,

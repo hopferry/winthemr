@@ -23,7 +23,7 @@ export function paramValues(source: string, set: Record<string, number>): number
   return out;
 }
 
-const PRELUDE = `#version 300 es
+export const PRELUDE = `#version 300 es
 precision highp float;
 precision highp int;
 uniform vec2 Resolution; uniform float Time; uniform float Audio; uniform vec2 Mouse;
@@ -59,7 +59,7 @@ vec3 wt_pow(vec3 a, vec3 b) { return pow(a, b); }
 `;
 const TAIL = `
 void main() { wt_out = vec4(clamp(wt_main(wt_uv).rgb, 0.0, 1.0), 1.0); }`;
-const VERTEX = `#version 300 es
+export const VERTEX = `#version 300 es
 out vec2 wt_uv;
 void main() { vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); wt_uv = vec2(p.x, 1.0 - p.y); gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }`;
 

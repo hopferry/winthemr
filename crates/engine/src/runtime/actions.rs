@@ -30,6 +30,7 @@ pub fn run(host: &mut Host, action: Action, trusted: bool) {
             "settings" => launch::open("ms-settings:"),
             "lock" => unsafe { let _ = LockWorkStation(); },
             "studio" => host.cx.send(Command::OpenStudio),
+            "nextLayout" | "nextWindow" | "previousWindow" | "swapWindow" | "makeMain" | "freeWindow" | "widerMain" | "narrowerMain" => host.cx.send(Command::Arrange(command)),
             other => crate::log!("unknown system command {other}"),
         },
         Action::ApplyTheme { id } => host.cx.send(Command::ApplyTheme(id)),

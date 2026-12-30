@@ -15,6 +15,7 @@ export interface Theme {
   dock: Dock;
   mouse: Mouse;
   windows: WindowStyle;
+  arrange: Arrange;
   icons: Icons;
   sounds: Sounds;
   lockScreen: LockScreen;
@@ -291,6 +292,8 @@ export interface WindowStyle {
   animations: boolean | null;
   /** Applied live by the engine to other apps' windows through DWM only. */
   borderColor: Color | null;
+  /** For windows without focus; they share `border_color` when this is not set. */
+  inactiveBorderColor: Color | null;
   titleBarColor: Color | null;
   titleTextColor: Color | null;
   /** default | square | round | roundSmall */
@@ -299,6 +302,44 @@ export interface WindowStyle {
   backdrop: string | null;
   /** 20..100 percent, for windows without focus. */
   inactiveOpacity: number | null;
+}
+
+export interface Arrange {
+  /** free (where people put them) | columns | rows | grid | main | centre | spiral | single */
+  layout: string;
+  /** Space between windows, in DIPs. */
+  gap: number;
+  /** Space along the edges of the screen, in DIPs. */
+  margin: number;
+  /** Keep the space along the edges around a window that is alone. */
+  marginWhenAlone: boolean;
+  /** 20..80 percent of the screen for the main window. */
+  mainShare: number;
+  /** left | right | top | bottom */
+  mainSide: string;
+  /** Where a new window goes: first | last */
+  newWindows: string;
+  /** Programs that are never arranged, such as "calc.exe". */
+  keepFree: string[];
+  /** How windows go to a new place: snap | smooth | snappy | spring | bounce */
+  travel: string;
+  travelSeconds: number;
+  open: WindowMove;
+  close: WindowMove;
+  minimise: WindowMove;
+  restore: WindowMove;
+}
+
+export interface WindowMove {
+  /** windows (what Windows does) | snap (at once) | the id of a file in content/moves */
+  effect: string;
+  seconds: number;
+  /** 0..1: from a hint of it to far too much. */
+  strength: number;
+  /** smooth | snappy | spring | bounce | linear */
+  curve: string;
+  /** auto | up | down | left | right | pointer */
+  from: string;
 }
 
 export interface Icons {
@@ -723,6 +764,10 @@ export const schema: { structs: Record<string, Record<string, FieldSchema>>; enu
    "windows": {
     "t": "ref",
     "name": "WindowStyle"
+   },
+   "arrange": {
+    "t": "ref",
+    "name": "Arrange"
    },
    "icons": {
     "t": "ref",
@@ -1457,6 +1502,12 @@ export const schema: { structs: Record<string, Record<string, FieldSchema>>; enu
     "nullable": true,
     "doc": "Applied live by the engine to other apps' windows through DWM only."
    },
+   "inactiveBorderColor": {
+    "t": "string",
+    "alias": "Color",
+    "nullable": true,
+    "doc": "For windows without focus; they share `border_color` when this is not set."
+   },
    "titleBarColor": {
     "t": "string",
     "alias": "Color",
@@ -1481,6 +1532,87 @@ export const schema: { structs: Record<string, Record<string, FieldSchema>>; enu
     "t": "int",
     "nullable": true,
     "doc": "20..100 percent, for windows without focus."
+   }
+  },
+  "Arrange": {
+   "layout": {
+    "t": "string",
+    "doc": "free (where people put them) | columns | rows | grid | main | centre | spiral | single"
+   },
+   "gap": {
+    "t": "number",
+    "doc": "Space between windows, in DIPs."
+   },
+   "margin": {
+    "t": "number",
+    "doc": "Space along the edges of the screen, in DIPs."
+   },
+   "marginWhenAlone": {
+    "t": "bool",
+    "doc": "Keep the space along the edges around a window that is alone."
+   },
+   "mainShare": {
+    "t": "number",
+    "doc": "20..80 percent of the screen for the main window."
+   },
+   "mainSide": {
+    "t": "string",
+    "doc": "left | right | top | bottom"
+   },
+   "newWindows": {
+    "t": "string",
+    "doc": "Where a new window goes: first | last"
+   },
+   "keepFree": {
+    "t": "list",
+    "of": {
+     "t": "string"
+    },
+    "doc": "Programs that are never arranged, such as \"calc.exe\"."
+   },
+   "travel": {
+    "t": "string",
+    "doc": "How windows go to a new place: snap | smooth | snappy | spring | bounce"
+   },
+   "travelSeconds": {
+    "t": "number"
+   },
+   "open": {
+    "t": "ref",
+    "name": "WindowMove"
+   },
+   "close": {
+    "t": "ref",
+    "name": "WindowMove"
+   },
+   "minimise": {
+    "t": "ref",
+    "name": "WindowMove"
+   },
+   "restore": {
+    "t": "ref",
+    "name": "WindowMove"
+   }
+  },
+  "WindowMove": {
+   "effect": {
+    "t": "string",
+    "doc": "windows (what Windows does) | snap (at once) | the id of a file in content/moves"
+   },
+   "seconds": {
+    "t": "number"
+   },
+   "strength": {
+    "t": "number",
+    "doc": "0..1: from a hint of it to far too much."
+   },
+   "curve": {
+    "t": "string",
+    "doc": "smooth | snappy | spring | bounce | linear"
+   },
+   "from": {
+    "t": "string",
+    "doc": "auto | up | down | left | right | pointer"
    }
   },
   "Icons": {
@@ -2540,7 +2672,7 @@ export const schema: { structs: Record<string, Record<string, FieldSchema>>; enu
        "t": "string"
       }
      },
-     "doc": "startMenu | showDesktop | settings | lock | search | taskView | studio"
+     "doc": "startMenu | showDesktop | settings | lock | search | taskView | studio, and for windows: nextLayout | nextWindow | previousWindow | swapWindow | makeMain | freeWindow | widerMain | narrowerMain"
     },
     "applyTheme": {
      "fields": {

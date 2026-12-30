@@ -26,6 +26,7 @@ pub struct Theme {
     pub dock: Dock,
     pub mouse: Mouse,
     pub windows: WindowStyle,
+    pub arrange: Arrange,
     pub icons: Icons,
     pub sounds: Sounds,
     pub lock_screen: LockScreen,
@@ -43,7 +44,7 @@ impl Default for Theme {
             .into_iter().map(|(k, v)| (k.to_string(), v.to_string())).collect();
         Self { format: FORMAT_VERSION, meta: Meta::default(), palette, wallpapers: vec![], widgets: vec![],
             taskbar: Default::default(), start: Default::default(), dock: Default::default(),
-            mouse: Default::default(), windows: Default::default(), icons: Default::default(),
+            mouse: Default::default(), windows: Default::default(), arrange: Default::default(), icons: Default::default(),
             sounds: Default::default(), lock_screen: Default::default(), terminal: None,
             hotkeys: vec![], performance: Default::default(), rules: vec![], audio: Default::default() }
     }
@@ -304,7 +305,9 @@ pub enum Action {
     Open { target: String },
     /// playPause | next | previous | mute | volumeUp | volumeDown
     Media { command: String },
-    /// startMenu | showDesktop | settings | lock | search | taskView | studio
+    /// startMenu | showDesktop | settings | lock | search | taskView | studio,
+    /// and for windows: nextLayout | nextWindow | previousWindow | swapWindow |
+    /// makeMain | freeWindow | widerMain | narrowerMain
     System { command: String },
     ApplyTheme { id: String },
     ToggleWidget { id: String },
@@ -480,6 +483,8 @@ pub struct WindowStyle {
     pub animations: Option<bool>,
     /// Applied live by the engine to other apps' windows through DWM only.
     pub border_color: Option<Color>,
+    /// For windows without focus; they share `border_color` when this is not set.
+    pub inactive_border_color: Option<Color>,
     pub title_bar_color: Option<Color>,
     pub title_text_color: Option<Color>,
     /// default | square | round | roundSmall
@@ -488,6 +493,59 @@ pub struct WindowStyle {
     pub backdrop: Option<String>,
     /// 20..100 percent, for windows without focus.
     pub inactive_opacity: Option<u32>,
+}
+
+/// Where other apps' windows go, and how they come and leave. The engine does
+/// all of it while it runs; nothing here is a Windows setting.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Arrange {
+    /// free (where people put them) | columns | rows | grid | main | centre | spiral | single
+    pub layout: String,
+    /// Space between windows, in DIPs.
+    pub gap: f32,
+    /// Space along the edges of the screen, in DIPs.
+    pub margin: f32,
+    /// Keep the space along the edges around a window that is alone.
+    pub margin_when_alone: bool,
+    /// 20..80 percent of the screen for the main window.
+    pub main_share: f32,
+    /// left | right | top | bottom
+    pub main_side: String,
+    /// Where a new window goes: first | last
+    pub new_windows: String,
+    /// Programs that are never arranged, such as "calc.exe".
+    pub keep_free: Vec<String>,
+    /// How windows go to a new place: snap | smooth | snappy | spring | bounce
+    pub travel: String,
+    pub travel_seconds: f32,
+    pub open: WindowMove,
+    pub close: WindowMove,
+    pub minimise: WindowMove,
+    pub restore: WindowMove,
+}
+impl Default for Arrange {
+    fn default() -> Self { Self { layout: "free".into(), gap: 12.0, margin: 12.0, margin_when_alone: true, main_share: 55.0, main_side: "left".into(),
+        new_windows: "last".into(), keep_free: vec![], travel: "spring".into(), travel_seconds: 0.45,
+        open: Default::default(), close: Default::default(), minimise: Default::default(), restore: Default::default() } }
+}
+
+/// One way for a window to appear or go. Going is the same film backwards.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct WindowMove {
+    /// windows (what Windows does) | snap (at once) | the id of a file in content/moves
+    pub effect: String,
+    pub seconds: f32,
+    /// 0..1: from a hint of it to far too much.
+    pub strength: f32,
+    /// smooth | snappy | spring | bounce | linear
+    pub curve: String,
+    /// auto | up | down | left | right | pointer
+    pub from: String,
+}
+impl Default for WindowMove {
+    fn default() -> Self { Self { effect: "windows".into(), seconds: 0.35, strength: 0.5, curve: "smooth".into(), from: "auto".into() } }
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
