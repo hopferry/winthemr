@@ -60,10 +60,18 @@ impl Server {
 
 fn serve(pipe: &Pipe, poster: &Poster) {
     let mut buffer = Vec::new();
+    // What a studio tries out: a preview, and moving widgets on top of it.
+    let mut unfinished: [Option<Request>; 2] = [None, None];
     while let Ok(Some(line)) = pipe.read_line(&mut buffer) {
         let response = match serde_json::from_str::<Request>(&line) {
             Err(e) => Response::Error { message: format!("I do not understand that: {e}") },
             Ok(request) => {
+                match &request {
+                    Request::Preview { while_connected, .. } => unfinished[0] = while_connected.then_some(Request::CancelPreview),
+                    Request::Apply { .. } | Request::CancelPreview | Request::RestoreWindows => unfinished[0] = None,
+                    Request::EditMode { on } => unfinished[1] = (*on && unfinished[0].is_some()).then_some(Request::EditMode { on: false }),
+                    _ => {}
+                }
                 let (send, receive) = mpsc::channel();
                 poster.to_controller(Call { request, answer: Answerer(send) });
                 receive.recv_timeout(Duration::from_secs(90)).unwrap_or(Response::Error { message: "The engine did not answer in time".into() })
@@ -72,6 +80,8 @@ fn serve(pipe: &Pipe, poster: &Poster) {
         let Ok(text) = serde_json::to_string(&response) else { break };
         if pipe.write_line(&text).is_err() { break; }
     }
+    // Whoever was trying something out is gone.
+    for request in unfinished.into_iter().flatten() { poster.to_controller(Call { request, answer: Answerer(mpsc::channel().0) }); }
 }
 
 /// Sends one request to a running engine and waits for the answer.

@@ -50,7 +50,7 @@
   <Popover button={more} label="Options" bind:open={menu} width={280}>
     <Segment label="Colours of this window" wide options={[{ id: 'auto', label: 'Auto' }, { id: 'light', label: 'Light', icon: 'sun' }, { id: 'dark', label: 'Dark', icon: 'moon' }]} bind:value={() => app.mode, (m) => app.setMode(m)} />
     <Switch label="Show changes on my desktop" hint="While you edit. Nothing is kept until you apply." bind:checked={() => app.livePreview, (on) => app.setLive(on)} />
-    <Switch label="Start WinThemr with Windows" hint="Your look comes back when you sign in." bind:checked={() => app.autostart, (on) => void app.setAutostart(on)} />
+    <Switch label="Start WinThemr with Windows" hint={app.autostart ? 'Your look comes back when you sign in.' : 'Off: your look is gone after a restart.'} bind:checked={() => app.autostart, (on) => void app.setAutostart(on)} />
     <Switch label="Look for updates" hint="Asks GitHub once a day. Nothing about you is sent." bind:checked={() => app.autoUpdate, (on) => app.setAutoUpdate(on)} />
     <button class="btn flat line" disabled={app.checkingUpdate || app.updating !== null} onclick={() => app.update ? app.installUpdate() : app.checkUpdate(true)}><Icon name="download" />{app.checkingUpdate ? 'Looking…' : app.update ? `Update to ${app.update.version}` : 'Check for updates now'}</button>
     <button class="btn flat line" title="Restarts Start, search and the taskbar, as signing out would. Open folder windows close." disabled={app.working !== null} onclick={() => { menu = false; void app.repair(); }}><Icon name="wand" />{app.working === 'repair' ? 'Restarting…' : 'Fix Start and taskbar'}</button>

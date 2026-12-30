@@ -63,8 +63,8 @@
 <footer>
   <div class="options">
     <div class="switches">
-      <Switch bind:checked={choices.autostart} label="Start with Windows" hint="Your look comes back by itself after a restart" />
       <Switch bind:checked={choices.desktopShortcut} label="Desktop shortcut" />
+      {#if chosen}<span class="stays">WinThemr will start with Windows, so your look stays after a restart.</span>{/if}
     </div>
     <button class={['folder', { bad: problem }]} title={choices.dir} onclick={changeFolder}>{problem ?? shortDir} <u>Change</u></button>
   </div>
@@ -95,7 +95,8 @@
   .keep span { background: rgb(255 255 255 / 0.07); font-size: 13.5px; }
   footer { position: absolute; left: 40px; right: 40px; bottom: 24px; display: flex; align-items: center; gap: 6px; }
   .options { margin-right: auto; font-size: 13px; }
-  .switches { display: flex; gap: 22px; }
+  .switches { display: flex; align-items: center; gap: 22px; }
+  .stays { color: #fff; }
   .folder { margin-top: 7px; color: rgb(255 255 255 / 0.62); }
   .folder:hover { color: #fff; }
   .bad { color: #ffc9a0; }

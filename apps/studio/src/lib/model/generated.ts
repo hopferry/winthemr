@@ -686,7 +686,7 @@ export interface WidgetCost {
 
 export type Request =
   | { cmd: 'ping' }
-  | { cmd: 'preview'; theme: Theme; root: string }
+  | { cmd: 'preview'; theme: Theme; root: string; whileConnected: boolean }
   | { cmd: 'apply'; theme: Theme; root: string }
   | { cmd: 'cancelPreview' }
   | { cmd: 'restoreWindows' }
@@ -695,7 +695,8 @@ export type Request =
   | { cmd: 'stats' }
   | { cmd: 'sound'; volume: number | null; muted: boolean | null }
   | { cmd: 'trySound'; asset: string; root: string; volume: number }
-  | { cmd: 'quit' };
+  | { cmd: 'quit' }
+  | { cmd: 'leave' };
 
 export type Response =
   | { kind: 'ok' }

@@ -6,6 +6,8 @@ use windows_registry::{Key, Result, Value, CURRENT_USER};
 
 const UNINSTALL: &str = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\WinThemr";
 const RUN: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
+/// The engine's check at the next sign-in, see `runtime/whole.rs` there.
+const RUN_ONCE: &str = r"Software\Microsoft\Windows\CurrentVersion\RunOnce";
 /// Task Manager's on/off switch for the entry above.
 const STARTUP_APPROVED: &str = r"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run";
 const EXTENSION: &str = r"Software\Classes\.winthemr";
@@ -72,6 +74,13 @@ pub fn set_autostart(dir: &Path) -> Result<()> {
 pub fn remove_all(dir: &Path) {
     if existing().is_none_or(|e| paths::same(&e.dir, dir)) { let _ = CURRENT_USER.remove_tree(UNINSTALL); }
     remove_autostart(dir);
+    // A "no" to starting with Windows can be left without anything to start.
+    if run_command().is_none() {
+        if let Ok(key) = CURRENT_USER.options().read().write().open(STARTUP_APPROVED) { let _ = key.remove_value(APP); }
+    }
+    if let Ok(key) = CURRENT_USER.options().read().write().open(RUN_ONCE) {
+        if key.get_string(APP).is_ok_and(|c| starts_from(&c, dir)) { let _ = key.remove_value(APP); }
+    }
     let command = CURRENT_USER.open(format!(r"{FILE_TYPE}\shell\open\command")).and_then(|k| k.get_string("")).unwrap_or_default();
     if !command.is_empty() && !starts_from(&command, dir) { return; }
     let _ = CURRENT_USER.remove_tree(FILE_TYPE);

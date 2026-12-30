@@ -8,6 +8,7 @@ pub mod state;
 mod stats;
 mod tray;
 pub mod watchdog;
+pub mod whole;
 mod work;
 
 use crate::{ipc::{Answerer, Call, Server}, render::*, trust};
@@ -18,7 +19,7 @@ use tray::{Choice, Tray};
 use work::{Job, Worker};
 use windows::{
     core::w,
-    Win32::{Foundation::CloseHandle, System::{Recovery::{RegisterApplicationRestart, RESTART_NO_PATCH, RESTART_NO_REBOOT}, Threading::{OpenProcess, WaitForSingleObject, PROCESS_SYNCHRONIZE}}, UI::{Input::KeyboardAndMouse::*, WindowsAndMessaging::*}},
+    Win32::{Foundation::CloseHandle, System::{Recovery::{RegisterApplicationRestart, RESTART_NO_PATCH, RESTART_NO_REBOOT}, Threading::{GetExitCodeProcess, OpenProcess, WaitForSingleObject, INFINITE, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SYNCHRONIZE}}, UI::{Input::KeyboardAndMouse::*, WindowsAndMessaging::*}},
 };
 use winthemr_theme::{ipc::{Event, Request, Response, Stats, WidgetCost}, Theme};
 
@@ -37,15 +38,22 @@ pub struct Runtime {
     looked: Option<Instant>,
     /// A preview is showing instead of the applied theme.
     previewing: bool,
+    /// Changes to Windows that are still on their way.
+    pending: usize,
+    /// Quit as soon as Windows is as it was.
+    leaving: bool,
 }
 
 /// The slow part of applying or restoring finished.
 struct Done { warnings: Vec<String>, failed: bool, answer: Option<Answerer> }
 
-/// Runs the engine until it is told to quit.
-pub fn run(components: Vec<Box<dyn Component>>) -> Result<()> {
+/// Runs the engine until it is told to quit. `bring_back` puts a look on again
+/// that was put away when the engine ended.
+pub fn run(components: Vec<Box<dyn Component>>, bring_back: bool) -> Result<()> {
+    drop(whole::Turn::take());
     let mut state = State::load();
     let looping = state.begin(state::unix_now());
+    if looping { state.rest(); } else if bring_back { state.wake(); }
     state.save();
     let mut host = Host::new(components)?;
     let window = host.cx.host_window;
@@ -55,17 +63,23 @@ pub fn run(components: Vec<Box<dyn Component>>) -> Result<()> {
         let _ = RegisterApplicationRestart(w!("run"), RESTART_NO_PATCH | RESTART_NO_REBOOT);
     }
     let server = Server::start(host.cx.poster.clone()).inspect_err(|e| crate::log!("ipc: {e:#}")).ok();
-    let mut runtime = Runtime { state, tray: Tray::new(window), work: Worker::new(), server, meter: stats::Meter::new(), began: Instant::now(), settled: false, looked: None, previewing: false };
+    let mut runtime = Runtime { state, tray: Tray::new(window), work: Worker::new(), server, meter: stats::Meter::new(), began: Instant::now(), settled: false, looked: None, previewing: false, pending: 0, leaving: false };
     power::read_battery(&mut host.cx.power);
     if looping {
         crate::log!("three bad starts in a row, starting without a theme");
         runtime.tray.say("WinThemr is resting", "It stopped several times, so your theme is switched off. Open WinThemr to pick one again.");
+        runtime.put_back(&host, None);
     } else if let Some(theme) = runtime.state.theme.clone() {
         let context = state::context(theme, &runtime.state.root);
         host.cx.placement = Placement { flexible: !state::is_mine(&runtime.state.root), placed: runtime.state.placed.clone() };
         let shown = context.clone();
         host.set_theme(context);
-        runtime.work.add(Job::Style(shown));
+        whole::arm();
+        whole::watch();
+        if runtime.state.unfinished { runtime.change(&host, shown, true, None); } else { runtime.work.add(Job::Style(shown)); }
+    } else if still_changed() {
+        crate::log!("no look is on, but some of its settings are; putting them back");
+        runtime.put_back(&host, None);
     }
     watchdog::start(window);
     crate::log!("engine {} ready, {} rendering", env!("CARGO_PKG_VERSION"), if host.cx.gfx.software { "software" } else { "hardware" });
@@ -87,17 +101,48 @@ impl Runtime {
 
     /// Shows the theme at once; Windows settings follow on another thread.
     fn apply(&mut self, host: &mut Host, theme: Theme, root: PathBuf, answer: Option<Answerer>) {
-        self.previewing = false;
+        (self.previewing, self.leaving) = (false, false);
         let before = self.state.theme.clone().unwrap_or_default();
         if self.state.theme.as_ref().is_none_or(|t| t.meta.id != theme.meta.id) { self.state.placed.clear(); }
         self.state.theme = Some(theme.clone());
         self.state.root = root.clone();
+        (self.state.resting, self.state.unfinished) = (None, true);
         self.state.save();
+        whole::arm();
+        whole::watch();
         let dark = |t: &Theme| (t.windows.dark_system, t.windows.dark_apps);
         let colors_change = dark(&theme) != dark(&before);
         let context = self.show(host, theme, &root);
-        let poster = host.cx.poster.clone();
-        self.work.add(Job::Apply { theme: context, colors_change, poster, answer });
+        self.change(host, context, colors_change, answer);
+    }
+
+    fn change(&mut self, host: &Host, theme: ThemeCtx, colors_change: bool, answer: Option<Answerer>) {
+        self.pending += 1;
+        self.work.add(Job::Apply { theme, colors_change, poster: host.cx.poster.clone(), answer });
+    }
+    fn put_back(&mut self, host: &Host, answer: Option<Answerer>) {
+        self.pending += 1;
+        self.work.add(Job::Restore { poster: host.cx.poster.clone(), answer });
+    }
+    /// Windows matches the look now, or has nothing of it left.
+    fn settled(&mut self, host: &mut Host) {
+        self.pending = self.pending.saturating_sub(1);
+        if self.pending > 0 { return; }
+        if std::mem::take(&mut self.state.unfinished) { self.state.save(); }
+        if self.state.theme.is_none() && !still_changed() { whole::disarm(); }
+        if self.leaving { host.quit(); }
+    }
+
+    /// Ends the engine and takes the whole look with it. It comes back with
+    /// the next start.
+    fn leave(&mut self, host: &mut Host) {
+        self.leaving = true;
+        let had_look = self.state.rest();
+        self.state.save();
+        if !had_look && !std::mem::take(&mut self.previewing) && !still_changed() && self.pending == 0 { return host.quit(); }
+        self.previewing = false;
+        self.show(host, Theme::default(), Path::new(""));
+        self.put_back(host, None);
     }
 
     fn apply_named(&mut self, host: &mut Host, name: &str) {
@@ -115,19 +160,17 @@ impl Runtime {
 
     fn restore(&mut self, host: &mut Host, answer: Option<Answerer>) {
         self.previewing = false;
-        self.state.theme = None;
-        self.state.root = PathBuf::new();
+        self.state.forget();
         self.state.save();
         self.show(host, Theme::default(), Path::new(""));
-        let poster = host.cx.poster.clone();
-        self.work.add(Job::Restore { poster, answer });
+        self.put_back(host, answer);
     }
 
     fn request(&mut self, host: &mut Host, call: Call) {
         let answer = call.answer;
         match call.request {
             Request::Ping => answer.send(Response::Pong { version: env!("CARGO_PKG_VERSION").into() }),
-            Request::Preview { theme, root } => { self.preview(host, *theme, Path::new(&root)); answer.send(Response::Ok); }
+            Request::Preview { theme, root, .. } => { self.preview(host, *theme, Path::new(&root)); answer.send(Response::Ok); }
             Request::Apply { theme, root } => self.apply(host, *theme, root.into(), Some(answer)),
             Request::CancelPreview => {
                 if std::mem::take(&mut self.previewing) {
@@ -147,6 +190,7 @@ impl Runtime {
             }
             Request::TrySound { asset, root, volume } => { crate::rules::try_sound(root.into(), &asset, volume); answer.send(Response::Ok); }
             Request::Quit => { answer.send(Response::Ok); host.quit(); }
+            Request::Leave => { answer.send(Response::Ok); self.leave(host); }
         }
     }
 
@@ -173,7 +217,7 @@ impl Controller for Runtime {
             Command::Pause(on) => { host.cx.power.user_paused = on; host.redraw_all(); }
             Command::RestoreWindows => self.restore(host, None),
             Command::OpenStudio => open_studio(),
-            Command::Quit => host.quit(),
+            Command::Quit => self.leave(host),
             Command::Notify(event) => {
                 if let Event::WidgetMoved { id, x, y, scale, .. } = &event {
                     // Remember the new place even when no studio is open.
@@ -198,6 +242,7 @@ impl Controller for Runtime {
             Ok(done) => {
                 for w in &done.warnings { crate::log!("apply: {w}"); }
                 if let Some(answer) = done.answer { answer.send(if done.failed { Response::Error { message: done.warnings.join("\n") } } else { Response::Applied { warnings: done.warnings } }); }
+                self.settled(host);
                 return;
             }
             Err(m) => m,
@@ -259,6 +304,17 @@ pub fn wait_for_end(id: u32) {
         let _ = CloseHandle(process);
     }
 }
+/// Blocks until the process has ended and returns its exit code.
+fn wait_for(id: u32) -> Option<u32> {
+    unsafe {
+        let process = OpenProcess(PROCESS_SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION, false, id).ok()?;
+        WaitForSingleObject(process, INFINITE);
+        let mut code = 0;
+        let read = GetExitCodeProcess(process, &mut code);
+        let _ = CloseHandle(process);
+        read.ok().map(|()| code)
+    }
+}
 
 fn open_studio() {
     let beside = std::env::current_exe().ok().and_then(|p| p.parent().map(|d| d.join("WinThemr.exe"))).filter(|p| p.is_file());
@@ -268,24 +324,33 @@ fn open_studio() {
 /// Undoes everything without a running engine.
 pub fn restore_offline() -> Result<String> {
     let mut state = State::load();
-    (state.theme, state.root) = (None, PathBuf::new());
+    state.forget();
     state.save();
-    // An engine that crashed may have left these behind.
-    crate::dwm::undo_all();
-    crate::dock::taskbar::restore_leftover();
-    let (notes, failed) = restore_windows();
+    let (notes, failed) = restore_everything();
     if failed { bail!(notes.join("\n")); }
+    whole::disarm();
     Ok(notes.join("\n"))
 }
 
-/// Returns notes for the user, and whether something could not be put back.
-fn restore_windows() -> (Vec<String>, bool) {
-    let hook = hook::detach();
+/// The settings, and what an engine that crashed may have left behind.
+fn restore_everything() -> (Vec<String>, bool) {
+    crate::dwm::undo_all();
+    crate::dock::taskbar::restore_leftover();
+    restore_windows()
+}
+
+/// Only the settings, for when Explorer and Start are new and never had our style.
+fn restore_settings(hook: Option<String>) -> (Vec<String>, bool) {
     let mut notes = winthemr_system::restore_windows();
     let failed = hook.is_some() || still_changed();
     notes.extend(hook);
     if failed && notes.is_empty() { notes.push("Some Windows settings could not be put back".into()); }
     (notes, failed)
+}
+
+/// Returns notes for the user, and whether something could not be put back.
+fn restore_windows() -> (Vec<String>, bool) {
+    restore_settings(hook::detach())
 }
 
 /// Whether the undo records still list settings WinThemr changed. Notes alone

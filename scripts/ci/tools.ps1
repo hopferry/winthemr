@@ -78,11 +78,17 @@ function Engine { $said = & $Exe @args 2>&1 | ForEach-Object { "$_" } | Out-Stri
 # The dock's helpers run the same program a moment longer to tidy up.
 function Stop-Engine {
   $p = Get-Engine; Engine quit | Out-Null
-  $ended = $p.WaitForExit(5000)
-  for ($i = 0; $i -lt 20 -and (Get-Engine); $i++) { Start-Sleep -Milliseconds 250 }
-  $ended -and -not (Get-Engine)
+  $ended = $p.WaitForExit(20000) # it puts Windows' settings back first
+  for ($i = 0; $i -lt 20 -and (Get-Process winthemr-engine -ErrorAction SilentlyContinue); $i++) { Start-Sleep -Milliseconds 250 }
+  $ended -and -not (Get-Process winthemr-engine -ErrorAction SilentlyContinue)
 }
-function Get-Engine { Get-Process winthemr-engine -ErrorAction SilentlyContinue | Sort-Object StartTime | Select-Object -First 1 }
+# Its helpers are the same program, with --guard or --watch.
+function Get-Engines {
+  if (-not (Get-Process winthemr-engine -ErrorAction SilentlyContinue)) { return }
+  $ids = (Get-CimInstance Win32_Process -Filter "Name = 'winthemr-engine.exe'" | Where-Object CommandLine -notmatch ' --(guard|watch) ').ProcessId
+  if ($ids) { Get-Process -Id $ids -ErrorAction SilentlyContinue | Sort-Object StartTime }
+}
+function Get-Engine { Get-Engines | Select-Object -First 1 }
 function Read-Picture([string]$File) {
   $b = New-Object Drawing.Bitmap $File; $shot = [Shot]::new(); $shot.W = $b.Width; $shot.H = $b.Height; $shot.P = [int[]]::new($b.Width * $b.Height)
   $d = $b.LockBits([Drawing.Rectangle]::new(0, 0, $b.Width, $b.Height), 'ReadOnly', 'Format32bppArgb')

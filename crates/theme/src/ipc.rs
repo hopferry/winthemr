@@ -9,7 +9,9 @@ pub enum Request {
     Ping,
     /// Show a theme without touching Windows settings or saving it.
     /// `root` is the unpacked theme folder that asset paths resolve against.
-    Preview { theme: Box<Theme>, root: String },
+    /// With `while_connected` it ends when this connection does, so a studio
+    /// that crashes leaves no half-made look behind.
+    Preview { theme: Box<Theme>, root: String, #[serde(default)] while_connected: bool },
     /// Take a restore point, apply everything, and remember it for next start.
     Apply { theme: Box<Theme>, root: String },
     /// Go back to the last applied theme after a preview.
@@ -25,7 +27,11 @@ pub enum Request {
     Sound { #[serde(default)] volume: Option<f32>, #[serde(default)] muted: Option<bool> },
     /// Play a sound once, to hear what it is like.
     TrySound { asset: String, #[serde(default)] root: String, #[serde(default = "one")] volume: f32 },
+    /// Stop, but leave Windows' settings as they are: an update starts the
+    /// engine again right away.
     Quit,
+    /// Take the whole look off, remember it for the next start, and stop.
+    Leave,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

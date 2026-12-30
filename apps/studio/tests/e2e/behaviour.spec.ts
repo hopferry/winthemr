@@ -179,14 +179,29 @@ test('previews adapt to a slow machine', async ({ page, open }) => {
   await expect.poll(frames, { timeout: 20_000 }).toBeGreaterThan(8);
 });
 
-test('starting with Windows is off until asked for', async ({ page, open }) => {
+test('a look starts with Windows by itself, and a no is kept but not hidden', async ({ page, open }) => {
   await open();
   const boot = page.getByRole('switch', { name: /Start WinThemr with Windows/ }), options = page.getByRole('banner').getByRole('button', { name: 'Options' });
+  const warning = page.getByText('Your look will be gone after a restart.'), apply = page.getByRole('button', { name: 'Apply', exact: true });
+  const applied = () => expect(page.getByText('On your desktop', { exact: true })).toBeVisible();
+  const set = async (on: boolean) => { await options.click(); await boot.setChecked(on); await page.keyboard.press('Escape'); await expect(boot).toBeHidden(); };
   await options.click();
   await expect(boot).not.toBeChecked();
-  await boot.check();
   await page.keyboard.press('Escape');
-  await expect(boot).toBeHidden();
+  await expect(warning).toBeHidden();
+  await apply.click();
+  await applied();
+  await expect(warning).toBeHidden();
+  await options.click();
+  await expect(boot).toBeChecked();
+  await page.keyboard.press('Escape');
+  await set(false);
+  await expect(warning).toBeVisible();
+  await apply.click();
+  await expect(page.getByText(/is on your desktop$/)).toBeVisible();
+  await expect(warning).toBeVisible();
+  await page.getByRole('button', { name: 'Keep my look' }).click();
+  await expect(warning).toBeHidden();
   await options.click();
   await expect(boot).toBeChecked();
 });

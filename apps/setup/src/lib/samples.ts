@@ -34,7 +34,6 @@ export const samples: Setup = {
   install: (_, onProgress) => pretend(onProgress, ['Unpacking', 'Moving in', 'Telling Windows']),
   uninstall: (_, __, onProgress) => pretend(onProgress, ['Putting your desktop back', 'Removing WinThemr']),
   finish: async () => {},
-  setAutostart: async () => true,
   minimize: async () => {},
   assetUrl: (ref) => Object.entries(files).find(([path]) => path.includes(`/${ref.replace(/^builtin:(\w+)\//, '$1s/')}.`))?.[1] ?? null,
 }

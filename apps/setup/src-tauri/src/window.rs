@@ -33,7 +33,7 @@ pub fn run(args: Args) -> i32 {
     let port = args.port;
     let app = tauri::Builder::default()
         .manage(state)
-        .invoke_handler(tauri::generate_handler![commands::info, commands::ready, commands::check_folder, commands::pick_folder, commands::install, commands::uninstall, commands::set_autostart, commands::finish])
+        .invoke_handler(tauri::generate_handler![commands::info, commands::ready, commands::check_folder, commands::pick_folder, commands::install, commands::uninstall, commands::finish])
         .register_uri_scheme_protocol("builtin", |_, request| built_in_asset(request.uri().path()))
         .setup(move |app| {
             let mut window = WebviewWindowBuilder::new(app, "main", WebviewUrl::default())

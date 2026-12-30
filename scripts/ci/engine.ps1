@@ -55,9 +55,9 @@ function Test-Desktop {
   $icons = [Pic]::Share($shot, 0xFF00FF, 0, 0, 100, 300)
   Check "icons stay above the wallpaper ($([int]$icons)% uncovered beside them)" ($icons -gt 20 -and $icons -lt 97)
   $engine = Get-Engine
-  Check 'one engine is running' (@(Get-Process winthemr-engine).Count -eq 1)
+  Check 'one engine is running' (@(Get-Engines).Count -eq 1)
   Engine run | Out-Null
-  Check 'a second start does nothing' (@(Get-Process winthemr-engine).Count -eq 1)
+  Check 'a second start does nothing' (@(Get-Engines).Count -eq 1)
 
   foreach ($id in 'northern-lights', 'grand-hotel', 'pocket-harbour', 'rooftop-rain', 'linen') {
     Engine apply "builtin:$id" | Out-Null
@@ -66,7 +66,7 @@ function Test-Desktop {
     Check "$id changes the screen ($([int][Pic]::Diff($before, $shot))%)" ([Pic]::Diff($before, $shot) -gt 50)
   }
 
-  Write-Host "  $(@(Get-Process winthemr-engine).Count) engine processes, with the dock's helpers"
+  Write-Host "  $(@(Get-Process winthemr-engine).Count) engine processes, with its helpers"
 
   # Widgets with exact colours in exact places.
   $green = @{ id = 'box'; name = 'Box'; x = 500; y = 200; width = 200; height = 120; layers = @((Shape '#00FF00' @{ onClick = @{ type = 'open'; target = 'https://example.com' } })) }

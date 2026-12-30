@@ -5,7 +5,7 @@ use percent_encoding::percent_decode_str;
 use rfd::AsyncFileDialog;
 use std::path::Path;
 use tauri::{command, ipc::{Channel, InvokeBody, Request as Raw}, AppHandle, State, WebviewWindow};
-use winthemr_studio_core::{autostart, content::{self, Content}, engine::{self, Engine}, fonts::Font, store::{Incoming, Store}, update::{self, Source, Update}, Result};
+use winthemr_studio_core::{autostart, content::{self, Content}, engine::{self, Engine}, fonts::Font, store::{Applied, Incoming, Store}, update::{self, Source, Update}, Result};
 use winthemr_theme::{ipc::{Request, Response, Stats}, Theme};
 
 #[command(async)]
@@ -13,7 +13,7 @@ pub fn content() -> Content { content::all() }
 #[command(async)]
 pub fn library(store: State<'_, Store>) -> Vec<Theme> { store.list() }
 #[command(async)]
-pub fn applied(store: State<'_, Store>) -> Option<String> { store.applied() }
+pub fn applied(store: State<'_, Store>) -> Applied { store.applied() }
 #[command(async)]
 pub fn save(store: State<'_, Store>, theme: Theme) -> Result<()> { store.save(&theme) }
 #[command(async)]
@@ -108,12 +108,15 @@ pub fn install_update(store: State<'_, Store>, source: State<'_, Source>, progre
 #[command]
 pub async fn repair_shell() -> Result<()> { winthemr_studio_core::engine::repair(&engine_path()).await }
 
+/// A look is on, but its other half, the engine, is not. Starting it makes the look whole.
+#[command]
+pub async fn engine_wake(engine: State<'_, Engine>) -> Result<()> { engine.ask(&Request::Ping, true).await.map(drop) }
 #[command]
 pub async fn engine_state(engine: State<'_, Engine>) -> Result<engine::State> { Ok(engine.state().await) }
 #[command]
 pub async fn engine_preview(store: State<'_, Store>, engine: State<'_, Engine>, window: WebviewWindow, theme: Theme) -> Result<()> {
     let root = store.engine_root(&theme)?;
-    engine.preview(&Request::Preview { theme: Box::new(theme), root }).await?;
+    engine.preview(&Request::Preview { theme: Box::new(theme), root, while_connected: true }).await?;
     make_room(window);
     Ok(())
 }
@@ -126,10 +129,16 @@ pub async fn engine_apply(store: State<'_, Store>, engine: State<'_, Engine>, wi
     let root = store.engine_root(&theme)?;
     let done = engine.ask(&Request::Apply { theme: Box::new(theme), root }, true).await.map(engine::warnings);
     make_room(window);
+    // The page asks afterwards whether it worked, and says so if not.
+    if done.is_ok() { if let Err(e) = autostart::follow_look(autostart::NAME, &engine_path()) { eprintln!("start with Windows: {e}"); } }
     done
 }
 #[command]
-pub async fn engine_restore(engine: State<'_, Engine>) -> Result<Vec<String>> { engine.restore().await }
+pub async fn engine_restore(engine: State<'_, Engine>) -> Result<Vec<String>> {
+    let done = engine.restore().await;
+    if done.is_ok() { if let Err(e) = autostart::look_gone(autostart::NAME, &engine_path()) { eprintln!("start with Windows: {e}"); } }
+    done
+}
 #[command]
 pub async fn engine_edit_mode(engine: State<'_, Engine>, on: bool) -> Result<()> { engine.ask(&Request::EditMode { on }, true).await.map(drop) }
 #[command]

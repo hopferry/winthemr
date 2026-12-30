@@ -11,6 +11,11 @@ The third test version of WinThemr, and the one where your windows learn to move
 
 All of it is off until you choose it, under *Motion* in the editor. A layout moves the windows you have open; *Back to normal* puts them back.
 
+## Fixed: half a look after a restart
+
+- **Your look now stays after a restart.** Applying one makes WinThemr start with Windows. Before, you had to know about that switch, and without it only the colours and the mouse pointer came back.
+- **A look is all there or not at all.** If you switch automatic start off, quit WinThemr or it stops working, your colours, pointers, icons and sounds go back to normal together with the wallpaper. Your look is remembered, and the gallery tells you when it won't survive a restart.
+
 ## Install
 
 You need Windows 11, version 24H2 or newer. Download **WinThemr-Setup-x64.exe**, or **arm64** for PCs with a Snapdragon or other ARM processor. No administrator rights needed. If you have 0.2.0, press the yellow *Update* button. From 0.1.0, run the new one over it. Your themes and settings stay.

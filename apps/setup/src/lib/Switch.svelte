@@ -1,9 +1,9 @@
 <script lang="ts">
-  let { checked = $bindable(false), label, hint = '', onchange }: { checked?: boolean; label: string; hint?: string; onchange?: (on: boolean) => void } = $props()
+  let { checked = $bindable(false), label, hint = '' }: { checked?: boolean; label: string; hint?: string } = $props()
 </script>
 
 <label title={hint}>
-  <input type="checkbox" role="switch" bind:checked onchange={() => onchange?.(checked)} />
+  <input type="checkbox" role="switch" bind:checked />
   <span class="track"></span>
   <span class="text">{label}</span>
 </label>

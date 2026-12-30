@@ -38,9 +38,8 @@ function packs() {
 const shaderById = new Map(Object.entries(shaders).map(([p, s]) => [idOf(p), s]));
 
 const STORE = 'winthemr.mock';
-interface Store { library: Theme[]; applied: string | null; assets: Record<string, string> }
+interface Store { library: Theme[]; applied: string | null; resting?: string | null; autostart?: 'on' | 'refused'; assets: Record<string, string> }
 const store: Store = { library: [], applied: null, assets: {}, ...JSON.parse(localStorage.getItem(STORE) ?? '{}') };
-let autostart = false;
 let held: File[] = [];
 let droppedHere: ((at: { x: number; y: number }) => void) | null = null;
 const keep = () => { try { localStorage.setItem(STORE, JSON.stringify(store)); } catch { /* Big pictures may not fit; fine for a pretend PC. */ } };
@@ -75,7 +74,7 @@ export const backend: Backend = {
     };
   },
   library: async () => store.library.map((t) => completeTheme(t).value),
-  applied: async () => store.applied,
+  applied: async () => ({ on: store.applied, resting: store.resting ?? null }),
   async save(theme) {
     const at = store.library.findIndex((t) => t.meta.id === theme.meta.id);
     if (at < 0) store.library.unshift(clone(theme)); else store.library[at] = clone(theme);
@@ -127,8 +126,8 @@ export const backend: Backend = {
   },
   onDropped(fn) { droppedHere = fn; },
   async keepDropped(root) { const list = held; held = []; return Promise.all(list.map(async (f) => this.addAsset(root, f.name.replace(/[^\w.-]+/g, '-'), new Uint8Array(await f.arrayBuffer())))); },
-  autostart: async () => autostart,
-  async setAutostart(on) { autostart = on; },
+  autostart: async () => store.autostart === 'on',
+  async setAutostart(on) { store.autostart = on ? 'on' : 'refused'; keep(); },
   async repairShell() { await wait(600); },
   async version() { return '0.2.0'; },
   // `?update` in the address shows how a new version is offered.
@@ -136,10 +135,11 @@ export const backend: Backend = {
   async installUpdate(tell) { for (let p = 0; p <= 100; p += 20) { tell(p); await wait(60); } },
   engine: {
     state: async () => 'on',
+    async wake() {},
     async preview(theme) { current = theme; },
     async cancelPreview() { current = null; },
-    async apply(theme) { await wait(650); store.applied = theme.meta.id; current = theme; keep(); return []; },
-    async restore() { await wait(500); store.applied = null; keep(); return []; },
+    async apply(theme) { await wait(650); store.applied = theme.meta.id; store.resting = null; store.autostart ??= 'on'; current = theme; keep(); return []; },
+    async restore() { await wait(500); store.applied = store.resting = null; if (store.autostart === 'on') delete store.autostart; keep(); return []; },
     async editMode() {},
     async pause(on) { paused = on; },
     async stats(): Promise<Stats> {

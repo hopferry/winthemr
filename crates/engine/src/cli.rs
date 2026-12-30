@@ -23,11 +23,12 @@ const HELP: &str = "winthemr-engine <command>
   edit on|off, pause on|off
   stats                             CPU, memory and frame rate as JSON
   render-thumb <folder | builtin:id> <out.png> [width height [start]]
-  quit";
+  quit                              take the look off, remember it, and stop";
 
 pub fn main() -> i32 {
     if crate::run_as_guard() { return 0; }
     let args: Vec<String> = std::env::args().skip(1).collect();
+    if let [watch, id] = &args[..] { if watch == runtime::whole::WATCH_ARG { id.parse().into_iter().for_each(runtime::whole::watch_over); return 0; } }
     let words: Vec<&str> = args.iter().map(String::as_str).collect();
     unsafe {
         let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
@@ -43,11 +44,14 @@ pub fn main() -> i32 {
 
 fn command(words: &[&str]) -> Result<String> {
     match words {
-        ["run", "after", id] => { runtime::wait_for_end(id.parse().context("process")?); run().map(|()| String::new()) }
+        ["run", "after", id] => { runtime::wait_for_end(id.parse().context("process")?); run(false).map(|()| String::new()) }
+        ["signed-in"] => runtime::whole::signed_in().map(|()| String::new()),
         ["repair"] => { keep_output(); if runtime::repair::run()? { start_engine()?; } Ok(String::new()) }
-        [] | ["run", ..] => run().map(|()| String::new()),
+        // Started by Windows or by setup, not because the studio needs an engine.
+        [] => run(true).map(|()| String::new()),
+        ["run", ..] => run(false).map(|()| String::new()),
         ["apply", name] => { let (theme, root) = state::find(name)?; tell(Request::Apply { theme: Box::new(theme), root: root.to_string_lossy().into() }, true) }
-        ["preview", name] => { let (theme, root) = state::find(name)?; tell(Request::Preview { theme: Box::new(theme), root: root.to_string_lossy().into() }, true) }
+        ["preview", name] => { let (theme, root) = state::find(name)?; tell(Request::Preview { theme: Box::new(theme), root: root.to_string_lossy().into(), while_connected: false }, true) }
         ["cancel"] => tell(Request::CancelPreview, false),
         ["restore"] => match ipc::ask(&Request::RestoreWindows) {
             Ok(answer) => show(answer),
@@ -57,7 +61,7 @@ fn command(words: &[&str]) -> Result<String> {
         ["edit", on @ ("on" | "off")] => tell(Request::EditMode { on: *on == "on" }, false),
         ["pause", on @ ("on" | "off")] => tell(Request::Pause { on: *on == "on" }, false),
         ["stats"] => tell(Request::Stats, false),
-        ["quit"] => tell(Request::Quit, false),
+        ["quit"] => tell(Request::Leave, false),
         ["render-thumb", name, out] => thumb::render(name, Path::new(out), 960, 540, false).map(|()| String::new()),
         ["render-thumb", name, out, w, h, rest @ ..] if matches!(rest, [] | ["start"]) => thumb::render(name, Path::new(out), w.parse().context("width")?, h.parse().context("height")?, !rest.is_empty()).map(|()| String::new()),
         ["help" | "--help" | "-h"] => Ok(HELP.into()),
@@ -65,14 +69,14 @@ fn command(words: &[&str]) -> Result<String> {
     }
 }
 
-fn run() -> Result<()> {
+fn run(bring_back: bool) -> Result<()> {
     unsafe {
         // Kept until the process ends, which is when Windows frees it.
         let _mutex = CreateMutexW(None, true, w!("Local\\WinThemrEngine"))?;
         if GetLastError() == ERROR_ALREADY_EXISTS { return Ok(()); }
     }
     std::panic::set_hook(Box::new(|p| crate::log!("crash: {p}")));
-    runtime::run(crate::components())
+    runtime::run(crate::components(), bring_back)
 }
 
 fn tell(request: Request, start: bool) -> Result<String> {

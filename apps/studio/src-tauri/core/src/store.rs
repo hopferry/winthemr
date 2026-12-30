@@ -16,6 +16,10 @@ const MAX_ASSET: u64 = 300 << 20;
 #[derive(Clone, Serialize)]
 pub struct Incoming { pub token: String, pub file: String, pub bytes: u64, pub files: BTreeMap<&'static str, usize>, pub theme: Theme, pub problems: Vec<Problem>, pub replaces: bool }
 
+/// Ids of the look on the desktop, and of one that was put away when the engine ended.
+#[derive(Debug, Default, PartialEq, serde::Serialize)]
+pub struct Applied { pub on: Option<String>, pub resting: Option<String> }
+
 pub struct Store { data: PathBuf }
 
 impl Store {
@@ -65,10 +69,11 @@ impl Store {
         found.into_iter().map(|(_, theme)| theme).collect()
     }
 
-    /// Id of the theme the engine remembers as applied.
-    pub fn applied(&self) -> Option<String> {
-        let state: serde_json::Value = serde_json::from_slice(&fs::read(self.data.join("state.json")).ok()?).ok()?;
-        state.pointer("/theme/meta/id")?.as_str().map(str::to_owned)
+    /// What the engine remembers.
+    pub fn applied(&self) -> Applied {
+        let state: serde_json::Value = fs::read(self.data.join("state.json")).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
+        let id = |at: &str| state.pointer(at)?.as_str().map(str::to_owned);
+        Applied { on: id("/theme/meta/id"), resting: id("/resting/theme/meta/id") }
     }
 
     pub fn save(&self, theme: &Theme) -> Result<()> {
@@ -366,7 +371,9 @@ mod tests {
         fs::write(s.library().join("bad/theme.json"), "{").unwrap();
         assert_eq!(s.list().len(), 1);
         fs::write(s.data().join("state.json"), r#"{"theme":{"meta":{"id":"good"}}}"#).unwrap();
-        assert_eq!(s.applied().as_deref(), Some("good"));
+        assert_eq!(s.applied(), Applied { on: Some("good".into()), resting: None });
+        fs::write(s.data().join("state.json"), r#"{"theme":null,"resting":{"theme":{"meta":{"id":"good"}}}}"#).unwrap();
+        assert_eq!(s.applied(), Applied { on: None, resting: Some("good".into()) });
         s.remove("good").unwrap();
         assert!(s.list().is_empty());
         s.bring_back("good").unwrap();

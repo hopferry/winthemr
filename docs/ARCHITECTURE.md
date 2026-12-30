@@ -20,6 +20,21 @@ WinThemr is a few small parts that share one data model.
 - Data: `%LOCALAPPDATA%\WinThemr\` with `library\<theme id>\theme.json` + `assets\`, `state.json`, `restore\`, `hook\style.json`, `logs\`
 - `WINTHEMR_DATA` overrides the data folder (tests use this).
 
+## A look is all there or not at all
+Colours, pointers, icons and sounds are Windows settings and outlive the engine; wallpapers, widgets and the dock do not. So whenever the engine ends for good, the settings go too (`crates/engine/src/runtime/whole.rs`):
+
+| What happens | What we do |
+| --- | --- |
+| A look is applied | The studio or setup makes the engine start with Windows, unless the person switched that off |
+| Sign out, restart, power cut | A `RunOnce` entry runs `winthemr-engine.exe signed-in` at the next sign-in. It starts the engine, or puts the settings back if the engine does not start with Windows |
+| *Quit* at the clock, `quit` | Settings go back first. The look is kept as `resting` in `state.json` and returns with the next automatic start |
+| The engine crashes, or somebody ends it | `--watch`, a small second process, starts it again after a crash, and puts the settings back otherwise |
+| Three bad starts in a row | The engine starts without the look and puts the settings back |
+| Cut off while applying or putting back | The next start finishes the job |
+| The studio goes away during a preview | The engine ends the preview with the connection |
+
+`quit` over the pipe is different: setup uses it for updates, and starts the engine again itself.
+
 ## A `.winthemr` file
 A zip: `theme.json`, `assets/...`, optional `preview.png`. Allowed assets: png jpg jpeg webp gif bmp mp4 webm mkv hlsl ttf otf wav cur ani ico svg. Anything else is rejected. Limits: 512 MB unpacked, 2,000 files, no absolute paths, `..`, links, drive letters, reserved device names or duplicate names. A theme never contains or runs a program.
 

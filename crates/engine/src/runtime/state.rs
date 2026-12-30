@@ -12,9 +12,18 @@ pub struct State {
     pub root: PathBuf,
     /// Ids of the widgets the user moved on the desktop.
     pub placed: Vec<String>,
+    /// The look that was on when the engine ended. Nothing of it is on now.
+    pub resting: Option<Look>,
+    /// Windows' settings do not match `theme` yet. Still set at the start, it
+    /// means the PC went off in the middle of applying.
+    pub unfinished: bool,
     /// Unix times of recent starts that did not end well.
     pub bad_starts: Vec<u64>,
 }
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Look { pub theme: Theme, pub root: PathBuf, pub placed: Vec<String> }
 
 /// This many failed starts in a row within the window mean something is wrong.
 const LOOP: usize = 3;
@@ -34,6 +43,22 @@ impl State {
         };
         if let Err(e) = write() { crate::log!("state: {e:#}"); }
     }
+
+    /// Takes the look off but remembers it. False when there was none.
+    pub fn rest(&mut self) -> bool {
+        self.unfinished = false;
+        let Some(theme) = self.theme.take() else { return false };
+        self.resting = Some(Look { theme, root: std::mem::take(&mut self.root), placed: std::mem::take(&mut self.placed) });
+        true
+    }
+    /// Puts a resting look on again, settings included.
+    pub fn wake(&mut self) {
+        if self.theme.is_some() { return; }
+        let Some(look) = self.resting.take() else { return };
+        (self.theme, self.root, self.placed, self.unfinished) = (Some(look.theme), look.root, look.placed, true);
+    }
+    /// Back to normal: nothing is on and nothing waits.
+    pub fn forget(&mut self) { *self = Self { bad_starts: std::mem::take(&mut self.bad_starts), ..Self::default() }; }
 
     /// Notes this start. True when the last ones all ended in a crash.
     pub fn begin(&mut self, now: u64) -> bool {
@@ -81,6 +106,18 @@ pub fn next_after(id: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn a_look_rests_and_wakes_whole() {
+        let mut s = State { theme: Some(Theme::default()), root: "x".into(), placed: vec!["clock".into()], ..Default::default() };
+        assert!(s.rest() && s.theme.is_none() && s.placed.is_empty() && !s.rest(), "resting twice keeps the look");
+        s.wake();
+        assert!(s.theme.is_some() && s.resting.is_none() && s.unfinished, "its settings have to be applied again");
+        assert_eq!((s.root.clone(), s.placed.clone()), (PathBuf::from("x"), vec!["clock".to_string()]));
+        s.rest();
+        s.forget();
+        s.wake();
+        assert!(s.theme.is_none());
+    }
     #[test]
     fn three_quick_crashes_are_a_loop() {
         let mut s = State::default();

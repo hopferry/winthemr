@@ -16,7 +16,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [windows-2025, windows-11-arm]
-        part: [recoloured, brandnew, stuck, icons, floating, update]
+        part: [recoloured, brandnew, stuck, icons, floating, update, whole]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:

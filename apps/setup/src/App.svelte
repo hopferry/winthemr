@@ -20,7 +20,6 @@
   let notes = $state<string[]>([])
   let problem = $state<Problem>({ message: '', log: null })
   let keepThemes = $state(true)
-  let offerAutostart = $state(false)
 
   const look = $derived(info?.looks.find((l) => l.meta.id === choices.theme))
   const palette = $derived(look && screen !== 'welcome' ? look.palette : {})
@@ -53,17 +52,13 @@
       screen = 'failed'
     }
   }
-  const install = () => {
-    offerAutostart = !!look && !choices.autostart
-    return work('installing', 'done', async (p) => (await setup).install({ ...choices, allowDowngrade: info!.newer }, p))
-  }
+  const install = () => work('installing', 'done', async (p) => (await setup).install({ ...choices, allowDowngrade: info!.newer }, p))
   const uninstall = () => work('removing', 'removed', async (p) => (await setup).uninstall(info!.dir, !keepThemes, p))
   const finish = async (open: string | null = null) => (await setup).finish(open)
 
   /** Shows one screen with made-up content, for screenshots. */
   function show(name: Screen) {
     screen = name
-    offerAutostart = true
     progress = name === 'removing' ? { percent: 45, label: 'Putting your desktop back' } : { percent: 62, label: 'Moving in' }
     problem = { message: "There isn't enough free space on that drive.", log: 'C:\\Users\\Sam\\AppData\\Local\\WinThemr\\logs\\setup.log' }
   }
@@ -87,10 +82,7 @@
           <Working {progress} />
         {:else if screen === 'done'}
           <Confetti />
-          <Message mood="joy" title="You're all set." text={look && !notes.length ? `${look.meta.name} is on your desktop. Now make it yours.` : 'WinThemr is ready when you are.'} {notes}>
-            {#snippet extra()}
-              {#if offerAutostart}<div class="keep"><Switch bind:checked={choices.autostart} onchange={async (on) => (await setup).setAutostart(choices.dir, on)} label="Start with Windows, so your look is back after a restart" /></div>{/if}
-            {/snippet}
+          <Message mood="joy" title="You're all set." text={look && !notes.length ? `${look.meta.name} is on your desktop, and it comes back every time you start your PC.` : 'WinThemr is ready when you are.'} {notes}>
             <button class="primary" onclick={() => finish(choices.dir)}>Open WinThemr</button>
             <button class="secondary" onclick={() => finish()}>Close</button>
           </Message>

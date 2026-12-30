@@ -26,10 +26,15 @@ export interface OwnFont { family: string; asset: string }
 export type AssetKind = 'image' | 'video' | 'shader' | 'cursor' | 'icon' | 'sound' | 'font';
 export type EngineState = 'off' | 'starting' | 'on' | 'missing';
 
+/** Ids of the look that is on, and of one that was put away when the engine ended. */
+export interface Applied { on: string | null; resting: string | null }
+
 export interface Update { version: string; bytes: number }
 
 export interface Engine {
   state(): Promise<EngineState>;
+  /** Starts it, so a look that is on is whole again. */
+  wake(): Promise<void>;
   preview(theme: Theme): Promise<void>;
   cancelPreview(): Promise<void>;
   /** Returns what could not be applied, in plain words. */
@@ -45,7 +50,7 @@ export interface Backend {
   content(): Promise<Content>;
   library(): Promise<Theme[]>;
   /** Id of the theme now on the desktop. */
-  applied(): Promise<string | null>;
+  applied(): Promise<Applied>;
   save(theme: Theme): Promise<void>;
   /** Copies a theme and its files under a new id. */
   duplicate(from: string, theme: Theme): Promise<void>;
@@ -69,7 +74,7 @@ export interface Backend {
   onDropped(fn: (at: { x: number; y: number }) => void): void;
   /** Stores the files of the last drop in a theme; returns their references. */
   keepDropped(root: string): Promise<string[]>;
-  /** Whether the look comes back by itself after signing in to Windows. */
+  /** Whether the look comes back by itself after signing in to Windows. Applying a look switches it on, unless the person said no. */
   autostart(): Promise<boolean>;
   setAutostart(on: boolean): Promise<void>;
   /** The version of WinThemr that is running. */

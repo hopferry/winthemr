@@ -7,6 +7,7 @@ pub struct Options {
     pub dir: PathBuf,
     /// Look to apply afterwards; `None` leaves the desktop as it is.
     pub theme: Option<String>,
+    /// Always on with a `theme`: a look only lasts while the engine runs.
     pub autostart: bool,
     pub desktop_shortcut: bool,
     pub allow_downgrade: bool,
@@ -29,10 +30,6 @@ pub fn current() -> Option<Current> {
         desktop_shortcut: paths::desktop_shortcut().is_some_and(|p| p.exists()),
         dir: found.dir, version: found.version,
     })
-}
-
-pub fn set_autostart(dir: &Path, on: bool) -> bool {
-    if on { registry::set_autostart(dir).is_ok() } else { registry::remove_autostart(dir); true }
 }
 
 /// Why `dir` can't be used, or `None` if it can.
@@ -137,7 +134,7 @@ fn change_everything(options: &Options, payload: &Payload, old_dir: &Path, undo:
     undo.snapshot = Some(registry::Snapshot::take());
     registry::write_uninstall_entry(dir, &payload.header.version, bytes).explain(REGISTER)?;
     registry::write_file_type(dir).explain(REGISTER)?;
-    if options.autostart { registry::set_autostart(dir).explain(REGISTER)?; } else { homes(dir, old_dir).for_each(registry::remove_autostart); }
+    if options.autostart || options.theme.is_some() { registry::set_autostart(dir).explain(REGISTER)?; } else { homes(dir, old_dir).for_each(registry::remove_autostart); }
     let studio = dir.join(manifest::STUDIO);
     for (link, wanted) in [(paths::start_menu_shortcut(), true), (paths::desktop_shortcut(), options.desktop_shortcut)] {
         let Some(link) = link else { continue };

@@ -29,6 +29,8 @@ Uninstalling first detaches the hook and runs `winthemr-engine.exe restore`. If 
 WinThemr-Setup.exe --silent [--dir X] [--theme id] [--autostart] [--desktop-shortcut] [--allow-downgrade]
 uninstall.exe --uninstall --silent [--remove-data]
 ```
+With `--theme`, WinThemr always starts with Windows, because a look only lasts while the engine runs.
+
 | Exit code | Meaning |
 | --- | --- |
 | 0 | Done |

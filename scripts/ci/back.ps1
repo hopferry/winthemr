@@ -3,9 +3,10 @@
 #   recoloured, brandnew  Start opens again after each kind of look
 #   stuck      a frozen engine never takes Start with it, and the repair button works
 #   update     from the first version to this one, and the update button
+#   whole      a look is all there or not at all, however the engine ends
 #   icons    "Windows' own" icons are exactly the ones from before
 #   floating what can be seen around a floating taskbar is the desktop
-param([Parameter(Mandatory)][string]$Setup, [ValidateSet('recoloured', 'brandnew', 'stuck', 'icons', 'floating', 'update')][string]$Part = 'recoloured', [string]$Out = 'back-out', [string]$Old = 'old.exe')
+param([Parameter(Mandatory)][string]$Setup, [ValidateSet('recoloured', 'brandnew', 'stuck', 'icons', 'floating', 'update', 'whole')][string]$Part = 'recoloured', [string]$Out = 'back-out', [string]$Old = 'old.exe')
 $ErrorActionPreference = 'Stop'
 $Setup = (Resolve-Path $Setup).Path
 $Out = (New-Item -ItemType Directory -Force $Out).FullName
@@ -166,6 +167,83 @@ function Test-Part-Update {
   Check "the download is gone (after $i s)" (-not (Test-Path "$env:WINTHEMR_DATA\updates"))
   Get-Process WinThemr -ErrorAction SilentlyContinue | Stop-Process -Force
   Engine restore | Out-Null; Test-Free 'after updates'; Test-Start 'after updates'
+}
+$current = 'HKCU:\Software\Microsoft\Windows\CurrentVersion'
+# Settings that outlive the engine.
+function Get-Settings {
+  (@(@("$current\Themes\Personalize", 'AppsUseLightTheme'), @("$current\Themes\Personalize", 'SystemUsesLightTheme'), @('HKCU:\Control Panel\Cursors', 'Arrow'),
+    @('HKCU:\Control Panel\Cursors', 'Hand'), @('HKCU:\Software\Microsoft\Windows\DWM', 'AccentColor')) | ForEach-Object { "$((Get-ItemProperty $_[0] -ErrorAction SilentlyContinue).($_[1]))" }) -join ' | '
+}
+function Wait-For([scriptblock]$What, [int]$Seconds = 40) { $c = [Diagnostics.Stopwatch]::StartNew(); while ($c.Elapsed.TotalSeconds -lt $Seconds) { if (& $What) { return $true }; Start-Sleep -Milliseconds 400 }; $false }
+function Get-Once { (Get-ItemProperty "$current\RunOnce" -ErrorAction SilentlyContinue).WinThemr }
+function Test-Whole([string]$When, [bool]$On) {
+  $right = Wait-For { [bool](Get-Engine) -eq $On -and ((Get-Settings) -eq $script:lookOn) -eq $On -and ((Get-Settings) -eq $script:lookOff) -ne $On }
+  Check "$When`: the look is $(if ($On) { 'all there' } else { 'all gone' }) (engine $([bool](Get-Engine)), $(Get-Settings))" $right
+  if (-not $right) { Save-Screenshot "$Out\whole-$($When -replace '\W+', '-').png" }
+  Check "$When`: the next sign-in is $(if ($On) { '' } else { 'not ' })looked after" (Wait-For { [bool](Get-Once) -eq $On } 10)
+}
+function Set-Boot([string]$To) {
+  Remove-ItemProperty "$current\Run" WinThemr -ErrorAction SilentlyContinue; Remove-ItemProperty "$current\Explorer\StartupApproved\Run" WinThemr -ErrorAction SilentlyContinue
+  if ($To -ne 'off') { Set-ItemProperty "$current\Run" WinThemr "`"$Exe`"" }
+  if ($To -eq 'refused') { New-Item -Force "$current\Explorer\StartupApproved\Run" -ErrorAction SilentlyContinue | Out-Null; Set-ItemProperty "$current\Explorer\StartupApproved\Run" WinThemr ([byte[]](3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)) -Type Binary }
+}
+# Everything of ours ends at once, as with a power cut.
+# This test does that so often that it would count as crashing.
+function Stop-All { Get-Process winthemr-engine -ErrorAction SilentlyContinue | Stop-Process -Force; [void](Wait-For { -not (Get-Process winthemr-engine -ErrorAction SilentlyContinue) } 5); Edit-State { param($s) $s.badStarts = @() } }
+# Windows takes the entry out of RunOnce and then runs it.
+function Enter-Windows {
+  $once = Get-Once; Check 'the sign-in entry points to the installed engine' ($once -eq "`"$Exe`" signed-in")
+  Remove-ItemProperty "$current\RunOnce" WinThemr -ErrorAction SilentlyContinue
+  $p = Start-Process $Exe 'signed-in' -PassThru; Check 'the check at sign-in ends by itself' ($p.WaitForExit(60000))
+}
+function Edit-State([scriptblock]$How) { $file = "$env:WINTHEMR_DATA\state.json"; $s = Get-Content $file -Raw | ConvertFrom-Json -AsHashtable; & $How $s; $s | ConvertTo-Json -Depth 60 | Set-Content -Encoding utf8NoBOM $file }
+function Test-Part-Whole {
+  Add-Type 'using System; using System.Runtime.InteropServices; public static class End { [DllImport("kernel32")] public static extern bool TerminateProcess(IntPtr p, uint code); }'
+  $look = 'builtin:grand-hotel'
+  $script:lookOff = Get-Settings
+  Engine apply $look | Out-Null; Start-Sleep 4; $script:lookOn = Get-Settings
+  Check "the look changes settings ($lookOff -> $lookOn)" ($lookOn -ne $lookOff)
+  Test-Whole 'applied' $true
+
+  Set-Boot 'off'; Stop-All; Enter-Windows; Test-Whole 'signed in without automatic start' $false
+  & $hook detach | Out-Null
+  Check 'the look is remembered' ((Get-Content "$env:WINTHEMR_DATA\state.json" -Raw | ConvertFrom-Json).resting.theme.meta.id -eq 'grand-hotel')
+  Set-Boot 'on'; Start-Process $Exe; Test-Whole 'automatic start switched on later' $true
+  Stop-All; Enter-Windows; Test-Whole 'signed in with automatic start' $true
+  Set-Boot 'refused'; Stop-All; Enter-Windows; Test-Whole 'signed in, switched off in Task Manager' $false
+  & $hook detach | Out-Null; Set-Boot 'off'
+
+  Engine apply $look | Out-Null; Engine quit | Out-Null; Test-Whole 'quit' $false; Test-Free 'quit'
+  Start-Process $Exe; Test-Whole 'started again after quitting' $true
+  (Get-Engine).Kill(); Start-Sleep 9; Test-Whole 'engine ended by somebody' $false; Test-Free 'engine ended by somebody'
+  Engine apply $look | Out-Null; $old = Get-Engine; [void][End]::TerminateProcess($old.Handle, 3221225477)
+  [void](Wait-For { -not (Get-Process -Id $old.Id -ErrorAction SilentlyContinue) } 5); Start-Sleep 9; Test-Whole 'engine crashed' $true
+
+  # The power goes in the middle of applying, and in the middle of putting back.
+  Engine quit | Out-Null; Test-Whole 'quit once more' $false
+  Edit-State { param($s) $s.theme = $s.resting.theme; $s.root = $s.resting.root; $s.resting = $null; $s.unfinished = $true }
+  Start-Process $Exe 'run'; Test-Whole 'cut off while applying' $true
+  Stop-All; Edit-State { param($s) $s.theme = $null }
+  Start-Process $Exe 'run'; [void](Wait-For { (Get-Settings) -eq $lookOff })
+  Check "cut off while putting back: the settings are back ($(Get-Settings))" ((Get-Settings) -eq $lookOff)
+
+  # Three crashes in a row.
+  Engine apply $look | Out-Null; Stop-All; $now = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
+  Edit-State { param($s) $s.badStarts = @($now, $now, $now) }
+  Start-Process $Exe 'run'; [void](Wait-For { (Get-Settings) -eq $lookOff })
+  Check "stopped several times: the settings are back ($(Get-Settings))" ((Get-Settings) -eq $lookOff)
+
+  # A studio that goes away in the middle of trying something out.
+  $green = New-Theme 'plain' @{ wallpapers = $paint }; Engine apply $green | Out-Null; Start-Sleep 3
+  $theme = Get-Content (Join-Path (New-Theme 'tried' @{ wallpapers = , @{ source = @{ type = 'color'; color = '#C2410C' } } }) 'theme.json') -Raw | ConvertFrom-Json -AsHashtable
+  $pipe = [IO.Pipes.NamedPipeClientStream]::new('.', "winthemr-$([Security.Principal.WindowsIdentity]::GetCurrent().User.Value)", 'InOut'); $pipe.Connect(5000)
+  $line = [Text.Encoding]::UTF8.GetBytes((@{ cmd = 'preview'; theme = $theme; root = ''; whileConnected = $true } | ConvertTo-Json -Depth 30 -Compress) + "`n")
+  $pipe.Write($line, 0, $line.Length); $pipe.Flush(); Start-Sleep 3
+  Check 'a preview shows' ([Pic]::Share((Shot 'whole-preview'), 0xC2410C, 400, 100, 400, 300) -gt 90)
+  $pipe.Dispose(); Start-Sleep 3
+  Check 'and ends with the studio' ([Pic]::Share((Shot 'whole-preview-gone'), 0x2FA36B, 400, 100, 400, 300) -gt 90)
+  Engine restore | Out-Null; Test-Free 'at the end'
+  Check 'nothing is left for the next sign-in' (-not (Get-Once))
 }
 function Get-Apps {
   $found = [ordered]@{}

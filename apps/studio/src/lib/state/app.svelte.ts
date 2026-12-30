@@ -28,6 +28,8 @@ class App {
   library = $state.raw<Theme[]>([]);
   /** Id of the theme now on the real desktop. */
   applied = $state<string | null>(null);
+  /** Id of the look that was put away when WinThemr stopped. */
+  resting = $state<string | null>(null);
   engine = $state<EngineState>('off');
   working = $state<'apply' | 'restore' | 'repair' | 'export' | null>(null);
   incoming = $state.raw<Incoming | null>(null);
@@ -193,8 +195,11 @@ class App {
     try {
       const warnings = await backend.engine.apply(theme);
       this.applied = theme.meta.id;
+      this.resting = null;
       this.previewing = false;
-      if (warnings.length) this.toast(`On, except: ${warnings.join(' ')}`, 'bad'); else this.toast(`${theme.meta.name} is on your desktop`, 'good', { label: 'Back to normal', run: () => void this.restore() });
+      await this.checkAutostart();
+      if (warnings.length) this.toast(`On, except: ${warnings.join(' ')}`, 'bad');
+      else this.toast(`${theme.meta.name} is on your desktop`, 'good', { label: 'Back to normal', run: () => void this.restore() });
     } catch (e) { this.fail('Could not apply it.', e); }
     this.working = null;
     void this.checkEngine();
@@ -212,8 +217,9 @@ class App {
     this.working = 'restore';
     try {
       const warnings = await backend.engine.restore();
-      this.applied = null;
+      this.applied = this.resting = null;
       this.previewing = false;
+      await this.checkAutostart();
       if (warnings.length) this.toast(`Almost everything is back. ${warnings.join(' ')}`, 'bad'); else this.toast('Windows looks like it did before WinThemr', 'good');
     } catch (e) { this.fail('Could not put everything back.', e); }
     this.working = null;
@@ -247,7 +253,18 @@ class App {
     this.screen = 'home';
   }
 
-  async checkEngine() { this.engine = await backend.engine.state().catch(() => 'off' as const); }
+  async checkEngine() {
+    this.engine = await backend.engine.state().catch(() => 'off' as const);
+    // It can also be quit from its icon by the clock.
+    if (!this.working) try { ({ on: this.applied, resting: this.resting } = await backend.applied()); } catch (e) { console.warn(e); }
+  }
+  /** Colours and pointers without wallpaper and widgets are half a look. */
+  async makeWhole() {
+    await this.checkEngine();
+    if (!this.applied || this.engine !== 'off') return;
+    await backend.engine.wake().catch((e) => console.warn(e));
+    await this.checkEngine();
+  }
 }
 export const app = new App();
 doc.onSave = (t) => app.saved(t);
@@ -260,10 +277,13 @@ export async function start() {
   watch('(prefers-color-scheme: dark)', (on) => (app.systemDark = on));
   watch('(prefers-reduced-motion: reduce)', (on) => (app.calm = on));
   try {
-    [app.content, app.library, app.applied] = await Promise.all([backend.content(), backend.library(), backend.applied()]);
+    let now;
+    [app.content, app.library, now] = await Promise.all([backend.content(), backend.library(), backend.applied(), app.checkAutostart()]);
+    app.applied = now.on; app.resting = now.resting;
     knowPacks(app.content.iconPacks);
   } catch (e) { console.error(e); app.toast('Could not read your themes.', 'bad'); }
-  void app.checkEngine();
+  void app.makeWhole();
+  window.addEventListener('focus', () => { void app.checkEngine(); void app.checkAutostart(); });
   void app.greetVersion().then(() => app.checkUpdate(false));
   backend.onIncoming((i) => app.show(i), (m) => app.toast(m, 'bad'), (on) => { app.dragging = on; files.over(on); });
   backend.onDropped((at) => {

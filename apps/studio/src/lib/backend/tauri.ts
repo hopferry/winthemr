@@ -4,14 +4,14 @@ import { Channel, convertFileSrc, invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import type { Event as EngineEvent, Theme } from '$lib/model';
-import type { Backend, Content, EngineState, Incoming, OwnFont, Update } from './types';
+import type { Applied, Backend, Content, EngineState, Incoming, OwnFont, Update } from './types';
 
 const win = getCurrentWindow();
 
 export const backend: Backend = {
   content: () => invoke<Content>('content'),
   library: () => invoke<Theme[]>('library'),
-  applied: () => invoke<string | null>('applied'),
+  applied: () => invoke<Applied>('applied'),
   save: (theme) => invoke('save', { theme }),
   duplicate: (from, theme) => invoke('duplicate', { from, theme }),
   remove: (id) => invoke('remove', { id }),
@@ -42,6 +42,7 @@ export const backend: Backend = {
   installUpdate(tell) { const progress = new Channel<number>(); progress.onmessage = tell; return invoke('install_update', { progress }); },
   engine: {
     state: () => invoke<EngineState>('engine_state'),
+    wake: () => invoke('engine_wake'),
     preview: (theme) => invoke('engine_preview', { theme }),
     cancelPreview: () => invoke('engine_cancel_preview'),
     apply: (theme) => invoke<string[]>('engine_apply', { theme }),

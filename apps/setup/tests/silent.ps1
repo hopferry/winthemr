@@ -121,6 +121,7 @@ Part 'First look'
 $ownLook = Get-Look
 Check 'exit code 0' ((Invoke-Exe $v2 '--silent --theme northern-lights') -eq 0)
 Check 'engine was asked to show it' ((Get-Notes) -contains 'winthemr-engine: apply northern-lights')
+Check 'a look starts with Windows without asking' ([bool](Get-RunValue))
 Check 'Windows settings really changed' ((Get-Look) -ne $ownLook -and (Test-Path "$data\restore\original.json"))
 
 Part 'Uninstall with a broken engine, from Settings'

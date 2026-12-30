@@ -10,7 +10,7 @@
   import Popover from '$lib/controls/Popover.svelte';
 
   const all = $derived([...app.library, ...app.content.themes]);
-  let pickedId = $state<string | null>(app.applied);
+  let pickedId = $state<string | null>(app.applied ?? app.resting);
   /** A mix from "Surprise me", until it is kept or left. */
   let mix = $state.raw<Theme | null>(null);
   let mixes = $state.raw<Theme[]>([]);
@@ -59,9 +59,12 @@
 
 {#if shown && look}
 <div class="home scroll">
+  {#if app.applied && !app.autostart}
+    <p class="leaving" role="alert"><span><b>Your look will be gone after a restart.</b> WinThemr has to start with Windows to bring it back.</span><button class="btn" onclick={() => app.setAutostart(true)}>Keep my look</button></p>
+  {/if}
   <section class="hero" aria-label="Chosen theme" style:--bg={look.bg} style:--fg={look.ink} style:--soft={look.soft} style:--key={look.key} style:--on-key={look.onKey}>
     <div class="say">
-      <p class="by">{#if app.applied === shown.meta.id && !mix}<span class="live">On your desktop</span>{:else if mix}Surprise number {rolls}{:else if app.isMine(shown.meta.id)}Made by {shown.meta.author || 'you'}{:else}Built in{/if}</p>
+      <p class="by">{#if app.applied === shown.meta.id && !mix}<span class="live">On your desktop</span>{:else if app.resting === shown.meta.id && !mix}Put away when WinThemr stopped. Apply it to bring it back.{:else if mix}Surprise number {rolls}{:else if app.isMine(shown.meta.id)}Made by {shown.meta.author || 'you'}{:else}Built in{/if}</p>
       {#key shown.meta.name}<h1 class={{ long }}>{shown.meta.name}</h1>{/key}
       <p class="about">{shown.meta.description}</p>
       <div class="acts">
@@ -123,6 +126,8 @@
 
 <style>
   .home { height: 100%; }
+  .leaving { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 10px clamp(20px, 3.2vw, 56px); background: var(--sun); color: var(--on-sun); }
+  .leaving .btn { flex: none; background: var(--on-sun); color: var(--sun); }
   .hero { display: grid; grid-template-columns: minmax(270px, 1fr) minmax(0, 2.05fr); gap: clamp(20px, 3vw, 52px); align-items: center; padding: clamp(18px, 3.4vh, 44px) clamp(20px, 3.2vw, 56px) clamp(18px, 3vh, 34px); background: var(--bg); color: var(--fg); transition: background-color .5s var(--ease), color .3s; overflow: hidden; }
   .say { display: flex; flex-direction: column; gap: clamp(8px, 1.6vh, 18px); min-width: 0; }
   .by { font-weight: 600; color: var(--soft); }

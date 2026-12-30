@@ -21,6 +21,11 @@ const running = (name) => Number(ps(`@(Get-Process '${name}' -ErrorAction Silent
 const until = async (what, test, ms = 20_000) => { const end = Date.now() + ms; let last = ''; for (;;) { try { const v = await test(); if (v) return v; } catch (e) { last = e.message; } if (Date.now() > end) throw new Error(`Waited too long for: ${what}. ${last}`); await wait(150); } };
 const ok = (what, good) => { if (!good) throw new Error(`Failed: ${what}`); console.log(`ok  ${what}`); };
 
+// What Windows starts at sign-in, and Task Manager's switch for it.
+const CURRENT = 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion', entry = `"${join(here, 'winthemr-engine.exe')}"`;
+const run = () => ps(`(Get-ItemProperty '${CURRENT}\\Run' -ErrorAction SilentlyContinue).WinThemr`);
+const off = () => ps(`@((Get-ItemProperty '${CURRENT}\\Explorer\\StartupApproved\\Run' -ErrorAction SilentlyContinue).WinThemr)[0]`) === '3';
+
 // Runners may start with Start open, and with a prompt that comes up late.
 ps(`(New-Object -ComObject WScript.Shell).SendKeys('{ESC}'); Start-Sleep 3; . '${desktop}'; Clear-Desktop`);
 const begin = Date.now();
@@ -92,6 +97,7 @@ try {
   await until('the theme to be applied', () => JSON.parse(readFileSync(join(data, 'state.json'), 'utf8')).theme?.meta.id === ID, 60_000);
   await page.getByRole('status').getByText(/is on your desktop|On, except/).waitFor({ timeout: 60_000 });
   console.log(`said: ${await page.getByRole('status').innerText()}`);
+  ok('a look starts with Windows by itself', run() === entry);
   await page.getByRole('button', { name: 'Minimise', exact: true }).click();
   await wait(1500);
   shoot('real-4-applied');
@@ -117,14 +123,15 @@ try {
   console.log(`the open window uses ${used}`);
 
   // Options is a popover; its switch must match what Windows will do.
-  const run = () => ps(`(Get-ItemProperty 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run' -ErrorAction SilentlyContinue).WinThemr`);
   await page.getByRole('banner').getByRole('button', { name: 'Options' }).click();
   const boot = page.getByRole('switch', { name: /Start WinThemr with Windows/ });
-  ok('starting with Windows is off at first', !(await boot.isChecked()) && run() === '');
+  await until('nothing to start with Windows without a look', async () => run() === '' && !(await boot.isChecked()));
   await boot.check();
-  await until('the start entry', () => run() === `"${join(here, 'winthemr-engine.exe')}"`);
+  await until('the start entry', () => run() === entry && !off());
   await boot.uncheck();
-  await until('the start entry to go', () => run() === '');
+  await until('the start entry to be off', off);
+  await boot.check();
+  await until('the start entry to be on again', () => !off());
   await page.keyboard.press('Escape');
 
   // Setup closes the window like this, maybe right after a change.

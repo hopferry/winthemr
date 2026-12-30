@@ -10,7 +10,6 @@ export interface Setup {
   install(choices: Choices, onProgress: (p: Progress) => void): Promise<string[]>
   uninstall(dir: string, removeData: boolean, onProgress: (p: Progress) => void): Promise<string[]>
   finish(open: string | null): Promise<void>
-  setAutostart(dir: string, on: boolean): Promise<boolean>
   minimize(): Promise<void>
   /** Where the page can load `builtin:<kind>/<id>` from. */
   assetUrl(ref: string): string | null
@@ -33,7 +32,6 @@ async function connect(): Promise<Setup> {
     install: (choices, onProgress) => invoke('install', { choices, progress: channel(onProgress) }),
     uninstall: (dir, removeData, onProgress) => invoke('uninstall', { dir, removeData, progress: channel(onProgress) }),
     finish: (open) => invoke('finish', { open }),
-    setAutostart: (dir, on) => invoke('set_autostart', { dir, on }),
     minimize: () => getCurrentWindow().minimize(),
     assetUrl: (ref) => (ref.startsWith('builtin:') ? `http://builtin.localhost/${ref.slice(8)}` : null),
   }

@@ -213,7 +213,7 @@ mod tests {
     async fn only_the_newest_waiting_preview_is_sent() {
         let (engine, server, _) = setup("newest");
         let other = tokio::spawn(pretend(server, Duration::from_millis(120)));
-        let request = Arc::new(Request::Preview { theme: Box::default(), root: String::new() });
+        let request = Arc::new(Request::Preview { theme: Box::default(), root: String::new(), while_connected: true });
         let mut all = vec![];
         for _ in 0..8 { let (e, r) = (engine.clone(), request.clone()); all.push(tokio::spawn(async move { e.preview(&r).await })); sleep(Duration::from_millis(5)).await; }
         for one in all { one.await.unwrap().unwrap(); }
