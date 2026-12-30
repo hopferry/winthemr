@@ -29,6 +29,14 @@ public static class Bar {
   [DllImport("user32")] static extern uint GetWindowThreadProcessId(IntPtr h, IntPtr p);
   [DllImport("kernel32")] static extern IntPtr OpenThread(uint a, bool i, uint t);
   [DllImport("kernel32")] static extern uint SuspendThread(IntPtr t);
+  [StructLayout(LayoutKind.Sequential)] struct P { public int X, Y; }
+  [DllImport("user32")] static extern IntPtr GetForegroundWindow();
+  [DllImport("user32")] static extern bool GetCursorPos(out P p);
+  [DllImport("user32")] static extern IntPtr WindowFromPoint(P p);
+  [DllImport("user32", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, System.Text.StringBuilder s, int n);
+  [DllImport("user32", EntryPoint = "GetWindowThreadProcessId")] static extern uint Owner(IntPtr h, out uint p);
+  static string Name(IntPtr h) { var c = new System.Text.StringBuilder(99); GetClassName(h, c, 99); uint p; Owner(h, out p); return c + " of process " + p; }
+  public static string Now() { P p; GetCursorPos(out p); return "in front " + Name(GetForegroundWindow()) + ", pointer at " + p.X + "," + p.Y + " on " + Name(WindowFromPoint(p)); }
   // Stops the engine's window thread for good, as a deadlock would.
   public static bool Freeze() { var t = OpenThread(2, false, GetWindowThreadProcessId(FindWindowW("WinThemrHost", null), IntPtr.Zero)); return t != IntPtr.Zero && SuspendThread(t) != uint.MaxValue; }
 }
@@ -55,6 +63,7 @@ function Test-Start([string]$When) {
     $ms = Wait-Start $true
     $name = "$($When -replace '\W+', '-')-$how"
     if ($ms -ge 0) { Start-Sleep -Milliseconds 900 }
+    else { Write-Host "  missed: $([Bar]::Now()), the button was at $r and is at $(Get-StartButton), started lately: $((Get-Process | Where-Object { $_.StartTime -gt (Get-Date).AddSeconds(-20) } | ForEach-Object { "$($_.Name) $($_.Id)" }) -join ', ')" }
     if ($ms -lt 0 -or $how -eq 'key') { Save-Screenshot "$Out\$name.png" }
     Check "$When`: Start opens by $how ($ms ms)" ($ms -ge 0)
     [Win]::Keys(0x1B); [void](Wait-Start $false 2000); Start-Sleep -Milliseconds 500
@@ -72,7 +81,21 @@ function Test-Free([string]$When) {
   $now = & $hook status | ConvertFrom-Json
   Check "$When`: nothing of ours is left in Explorer or Start" (-not $now.explorer.attached -and -not $now.start.attached)
 }
+# A new Windows 11 installs apps of its own in the first minutes. Start and the
+# taskbar can miss a click meanwhile, whether we are there or not.
+function Wait-Settled {
+  $clock = [Diagnostics.Stopwatch]::StartNew(); $same = 0; $last = ''
+  while ($clock.Elapsed.TotalSeconds -lt 300) {
+    $age = ((Get-Date) - (Get-Process explorer | Sort-Object StartTime | Select-Object -First 1).StartTime).TotalSeconds
+    $now = "$(@(Get-StartApps).Count) apps, Start at $((Get-StartButton).X)"
+    if ($now -eq $last) { $same++ } else { Write-Host "  Windows has $now"; $same = 0; $last = $now }
+    if ($same -ge 10 -and $age -ge 240) { break }
+    Start-Sleep 3
+  }
+  Write-Host "  Windows is settled after $([int]$clock.Elapsed.TotalSeconds) s"
+}
 function Test-Looks([string]$Name) {
+  Wait-Settled
   # Windows' own first Start after a boot can take seconds. Nothing of ours runs yet.
   # It can even hold the focus without being visible, so go on until it reacts twice in a row.
   $good = 0
