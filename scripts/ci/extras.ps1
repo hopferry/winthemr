@@ -474,7 +474,12 @@ function Test-Windows {
 
 # Layouts, gaps and films, with ordinary resizable windows.
 function Test-Arrange {
-  $form = { param($title, $colour, $x) Start-Process powershell -PassThru -ArgumentList '-NoProfile', '-Command', "Add-Type -AssemblyName System.Windows.Forms; `$f = New-Object Windows.Forms.Form; `$f.Text = '$title'; `$f.BackColor = '$colour'; `$f.StartPosition = 'Manual'; `$f.Left = $x; `$f.Top = 160; `$f.Width = 420; `$f.Height = 300; [Windows.Forms.Application]::Run(`$f)" }
+  # Without a console: that would be one more window to give a place.
+  $form = { param($title, $colour, $x)
+    $info = [Diagnostics.ProcessStartInfo]::new('powershell'); $info.UseShellExecute = $false; $info.CreateNoWindow = $true
+    foreach ($arg in '-NoProfile', '-Command', "Add-Type -AssemblyName System.Windows.Forms; `$f = New-Object Windows.Forms.Form; `$f.Text = '$title'; `$f.BackColor = '$colour'; `$f.StartPosition = 'Manual'; `$f.Left = $x; `$f.Top = 160; `$f.Width = 420; `$f.Height = 300; [Windows.Forms.Application]::Run(`$f)") { $info.ArgumentList.Add($arg) }
+    [Diagnostics.Process]::Start($info)
+  }
   $find = { param($title) Wait-For { [In]::Windows(0, $null) | Where-Object { [In]::Text($_) -eq $title } } 45000 }
   $veiled = { param($h) ([In]::GetProp($h, 'WinThemr.Styled').ToInt64() -band 4) -ne 0 }
   $layered = { param($h) ([In]::GetWindowLong($h, -20) -band 0x80000) -ne 0 }
@@ -483,7 +488,8 @@ function Test-Arrange {
   $at = { param($what, $h, $l, $t, $w, $hi) $ok = $null -ne (Wait-For { & $is $h $l $t $w $hi } 5000); if (-not $ok) { Write-Host "  $what`: $script:last" }; Check $what $ok }
   $move = { param($effect, $seconds) @{ effect = $effect; seconds = $seconds; strength = 0.6; curve = 'linear' } }
   $keys = @(@{ keys = 'Ctrl+Alt+F8'; action = @{ type = 'system'; command = 'nextLayout' } }, @{ keys = 'Ctrl+Alt+F7'; action = @{ type = 'system'; command = 'makeMain' } })
-  $look = @{ arrange = @{ layout = 'columns'; gap = 20; margin = 30; travel = 'spring'; travelSeconds = 0.5; open = (& $move 'fade' 2.5); close = (& $move 'burn' 2.5); minimise = (& $move 'genie' 2.5); restore = (& $move 'jelly' 2.5) }; hotkeys = $keys }
+  # The runner may have a terminal of its own.
+  $look = @{ arrange = @{ keepFree = @('WindowsTerminal'); layout = 'columns'; gap = 20; margin = 30; travel = 'spring'; travelSeconds = 0.5; open = (& $move 'fade' 2.5); close = (& $move 'burn' 2.5); minimise = (& $move 'genie' 2.5); restore = (& $move 'jelly' 2.5) }; hotkeys = $keys }
   $a = & $form 'Tile one' '#20C060' 120; $one = & $find 'Tile one'
   [void][In]::SetForegroundWindow($one); Start-Sleep -Milliseconds 1500
   $home1 = [In]::Rect($one); $area = [In]::WorkArea()
