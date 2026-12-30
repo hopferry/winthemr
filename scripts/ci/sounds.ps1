@@ -149,7 +149,7 @@ function Test-Events {
   $e = Get-Engine; Clear-Screen
   function Click-Mute([string]$Shot) {
     [void][Desk]::Tell($e.Id, 0x8001, 500 + (400 -shl 16), 0x7B, 'WinThemrHost'); Start-Sleep 1
-    Save-Screenshot (Join-Path $Out "$Shot.png"); [Win]::Move(570, 305); [Win]::Move(580, 311); [Win]::Mouse(2); [Win]::Mouse(4); Start-Sleep 1
+    Save-Screenshot (Join-Path $Out "$Shot.png"); [Win]::Move(570, 284); [Win]::Move(580, 289); [Win]::Mouse(2); [Win]::Mouse(4); Start-Sleep 1
   }
   Click-Mute 'tray'; Mark; $fired = Fired 'often' 6; Start-Sleep 1
   $level = [Tone]::Find($env:WINTHEMR_SOUND_FILE, $script:heard, $Tones['often'])
