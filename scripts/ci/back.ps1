@@ -206,6 +206,7 @@ function Test-Part-Whole {
   Engine apply $look | Out-Null; Start-Sleep 4; $script:lookOn = Get-Settings
   Check "the look changes settings ($lookOff -> $lookOn)" ($lookOn -ne $lookOff)
   Test-Whole 'applied' $true
+  Enter-Windows; Test-Whole 'the sign-in list was used while the engine runs' $true
 
   Set-Boot 'off'; Stop-All; Enter-Windows; Test-Whole 'signed in without automatic start' $false
   & $hook detach | Out-Null
@@ -220,6 +221,10 @@ function Test-Part-Whole {
   (Get-Engine).Kill(); Start-Sleep 9; Test-Whole 'engine ended by somebody' $false; Test-Free 'engine ended by somebody'
   Engine apply $look | Out-Null; $old = Get-Engine; [void][End]::TerminateProcess($old.Handle, 3221225477)
   [void](Wait-For { -not (Get-Process -Id $old.Id -ErrorAction SilentlyContinue) } 5); Start-Sleep 9; Test-Whole 'engine crashed' $true
+  # The same, and the sign-in list is used before the engine is back. Quitting first, so it is not the third crash in a row.
+  Engine quit | Out-Null; [void](Wait-For { -not (Get-Engine) }); Engine apply $look | Out-Null
+  $old = Get-Engine; [void][End]::TerminateProcess($old.Handle, 3221225477); [void](Wait-For { -not (Get-Process -Id $old.Id -ErrorAction SilentlyContinue) } 5)
+  Enter-Windows; Start-Sleep 9; Test-Whole 'engine crashed, look put away meanwhile' $true
 
   # The power goes in the middle of applying, and in the middle of putting back.
   Engine quit | Out-Null; Test-Whole 'quit once more' $false
@@ -253,6 +258,13 @@ function Get-Apps {
   foreach ($e in $bar.FindAll('Descendants', [Windows.Automation.Condition]::TrueCondition)) { if ($e.Current.AutomationId -like 'Appid: *') { $found[$e.Current.AutomationId.Substring(7)] = $e.Current.BoundingRectangle } }
   $found
 }
+# A small piece of a screenshot: the middle of an icon.
+function Get-Cell($Shot, $Rect) {
+  $cell = [Shot]::new(); $cell.W = 20; $cell.H = 20; $cell.P = [int[]]::new(400)
+  $x = [int]($Rect.X + $Rect.Width / 2 - 10); $y = [int]($Rect.Y + $Rect.Height / 2 - 10)
+  for ($i = 0; $i -lt 20; $i++) { [Array]::Copy($Shot.P, ($y + $i) * $Shot.W + $x, $cell.P, $i * 20, 20) }
+  $cell
+}
 function Test-Part-Icons {
   # Things people have on a desktop of their own.
   $desk = [Environment]::GetFolderPath('Desktop'); $shell = New-Object -ComObject WScript.Shell
@@ -266,16 +278,18 @@ function Test-Part-Icons {
   foreach ($way in $ways.Keys) {
     $id = $way -replace '\W+', '-'
     Engine apply (New-Theme "with-$id" (@{ wallpapers = $paint; icons = @{ pack = $pack } } + $ways[$way])) | Out-Null; Start-Sleep 5; [Win]::Move(700, 300)
-    $on = Shot "icons-$id-on"
+    $on = Shot "icons-$id-on"; $onApps = Get-Apps
     # What the studio does for "Windows' own": the same look without the pack.
     Engine apply (New-Theme "without-$id" (@{ wallpapers = $paint } + $ways[$way])) | Out-Null; Start-Sleep 5; [Win]::Move(700, 300)
-    $off = Shot "icons-$id-off"
+    $off = Shot "icons-$id-off"; $offApps = Get-Apps
     $w = [int]($size.Width * 0.6); $h = $size.Height - 60
     Write-Host "  $way`: desktop differs $([math]::Round([Pic]::DiffIn($before, $on, 0, 0, $w, $h, 24), 3))% with the pack, $([math]::Round([Pic]::DiffIn($before, $off, 0, 0, $w, $h, 24), 3))% without"
     Check "$way`: the desktop's own icons are back" ([Pic]::DiffIn($before, $off, 0, 0, $w, $h, 24) -lt 0.02)
     foreach ($app in $apps.Keys) {
-      $r = $apps[$app]; $cell = [int]($r.X + $r.Width / 2 - 10), [int]($r.Y + $r.Height / 2 - 10)
-      $with = [Pic]::DiffIn($before, $on, $cell[0], $cell[1], 20, 20, 60); $without = [Pic]::DiffIn($before, $off, $cell[0], $cell[1], 20, 20, 60)
+      # Windows moves them all when an icon appears beside the clock.
+      if (-not $onApps[$app] -or -not $offApps[$app]) { Check "$way`: $app is on the taskbar" $false; continue }
+      $own = Get-Cell $before $apps[$app]
+      $with = [Pic]::DiffIn($own, (Get-Cell $on $onApps[$app]), 0, 0, 20, 20, 60); $without = [Pic]::DiffIn($own, (Get-Cell $off $offApps[$app]), 0, 0, 20, 20, 60)
       Write-Host "  $app`: $([int]$with)% other with the pack, $([int]$without)% without"
       Check "$way`: $app has its own icon" ($without -lt $(if ($ways[$way].Count) { 45 } else { 6 }))
     }
@@ -313,12 +327,13 @@ function Test-Part-Floating {
   Check 'after Explorer restarted the desktop shows around the bar' ((Get-Around 'bar-after-explorer') -gt 90)
   # The studio shows every step from a full bar to a floating one and back.
   # A maximised window pauses wallpapers. One that is new meanwhile still has to show.
-  $note = Start-Process notepad -PassThru; Start-Sleep 3
+  $note = Start-Process notepad -PassThru
+  [void](Wait-For { Get-Process notepad -ErrorAction SilentlyContinue | Where-Object MainWindowTitle }); Start-Sleep 3
   (New-Object -ComObject WScript.Shell).AppActivate($note.Id) | Out-Null; [Win]::Keys(0x5B, 0x26); Start-Sleep 3
   $film = New-Theme 'film' @{ wallpapers = , @{ source = @{ type = 'video'; asset = 'assets/film.mp4'; muted = $true } }; taskbar = $bar; windows = $w }
   New-Item -ItemType Directory -Force "$film\assets" | Out-Null; & ffmpeg -loglevel error -y -f lavfi -i 'color=c=0x2FA36B:s=640x360:r=30:d=4' -pix_fmt yuv420p "$film\assets\film.mp4"
-  Engine apply $film | Out-Null; Start-Sleep 9
-  Check 'a new video shows around the bar while a window covers the desktop' ((Get-Around 'bar-film-covered') -gt 90)
+  Engine apply $film | Out-Null; Start-Sleep 5
+  Check 'a new video shows around the bar while a window covers the desktop' (Wait-For { (Get-Around 'bar-film-covered') -gt 90 })
   Get-Process notepad | Stop-Process -Force; Engine apply "$env:WINTHEMR_DATA\themes\events" | Out-Null; Start-Sleep 3
   $full = New-Theme 'full' @{ wallpapers = $paint; taskbar = @{ styled = $true; mode = 'full'; background = $glass }; windows = $w }
   1..8 | ForEach-Object { Engine preview $full | Out-Null; Start-Sleep -Milliseconds 200; Engine preview "$env:WINTHEMR_DATA\themes\events" | Out-Null; Start-Sleep -Milliseconds 200 }

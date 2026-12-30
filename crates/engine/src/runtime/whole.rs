@@ -80,7 +80,7 @@ impl Drop for Turn { fn drop(&mut self) { unsafe { let _ = ReleaseMutex(self.0);
 
 /// Puts the settings back and remembers the look. Does nothing next to a
 /// running engine, which looks after itself.
-fn put_away(restore: fn() -> (Vec<String>, bool)) {
+fn put_away(why: &str, restore: fn() -> (Vec<String>, bool)) {
     let Some(_turn) = Turn::take() else { return };
     if engine_is_there() { return; }
     let mut state = State::load();
@@ -90,17 +90,22 @@ fn put_away(restore: fn() -> (Vec<String>, bool)) {
     // Whatever goes wrong now is tried again at the next sign-in.
     arm();
     let (notes, failed) = restore();
-    crate::log!("the engine is off, so its look is too{}", notes.iter().map(|n| format!("; {n}")).collect::<String>());
+    crate::log!("{why}, so the look is put away{}", notes.iter().map(|n| format!("; {n}")).collect::<String>());
     if !failed { disarm(); }
 }
 
 /// Windows runs this once after signing in, if a look was on before.
 pub fn signed_in() -> Result<()> {
-    if engine_is_there() { return Ok(()); }
+    if engine_is_there() {
+        // Other programs can make Windows go through that list at any time,
+        // which takes us off it.
+        if State::load().theme.is_some() { arm(); }
+        return Ok(());
+    }
     // Windows takes its time with programs that start by themselves. Going
     // first keeps the moment short in which only half of the look is there.
     if starts_with_windows() { return start(&[]).map(drop); }
-    put_away(|| restore_settings(None));
+    put_away("signed in without the engine", || restore_settings(None));
     Ok(())
 }
 
@@ -126,6 +131,7 @@ pub fn watch_over(id: u32) {
     std::thread::sleep(PATIENCE);
     if engine_is_there() || unsafe { GetSystemMetrics(SM_SHUTTINGDOWN) } != 0 { return; }
     // After three bad starts in a row the engine itself puts the look away.
-    if CRASHES.contains(&code) && start(&["run"]).is_ok() { crate::log!("the engine crashed ({code:#x}) and was started again"); return; }
-    put_away(restore_everything);
+    // Started as Windows would, so a look that was put away meanwhile comes back.
+    if CRASHES.contains(&code) && start(&[]).is_ok() { crate::log!("the engine crashed ({code:#x}) and was started again"); return; }
+    put_away(&format!("the engine was ended ({code:#x})"), restore_everything);
 }
