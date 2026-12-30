@@ -6,7 +6,7 @@ use std::{rc::Rc, time::Duration};
 use windows::{
     core::{implement, s, w, Interface, BSTR, HRESULT},
     Win32::{
-        Foundation::RECT,
+        Foundation::{RECT, S_OK},
         Graphics::{Direct2D::ID2D1Bitmap1, Direct3D11::{ID3D11Multithread, ID3D11Texture2D}, Dxgi::{Common::DXGI_FORMAT_B8G8R8A8_UNORM, IDXGISwapChain1, DXGI_PRESENT}},
         Media::MediaFoundation::*,
         System::{Com::{CoCreateInstance, CLSCTX_INPROC_SERVER}, LibraryLoader::{GetProcAddress, LoadLibraryW}},
@@ -79,6 +79,13 @@ impl VideoWall {
         unsafe { self.engine.GetNativeVideoSize(Some(&mut w), Some(&mut h)).ok()?; }
         (w > 0 && h > 0).then_some((w as f32, h as f32))
     }
+    /// Whether there is a picture that was not shown yet. Without one the call
+    /// answers S_FALSE, which the wrapper in `windows` cannot tell from S_OK.
+    fn new_picture(&self) -> bool {
+        let mut time = 0;
+        // SAFETY: the plain COM call, with a live object and out pointer.
+        unsafe { (Interface::vtable(&self.engine).OnVideoStreamTick)(self.engine.as_raw(), &mut time) == S_OK }
+    }
     fn has_picture(&self) -> bool { unsafe { self.engine.GetReadyState() >= MF_MEDIA_ENGINE_READY_HAVE_CURRENT_DATA.0 as u16 } }
 
     /// Copies the current picture, cropped or boxed the way the theme asks.
@@ -115,9 +122,11 @@ impl Source for VideoWall {
     }
 
     fn present(&mut self, f: &Frame, window: &SurfaceWindow) -> Result<()> {
-        if !self.has_picture() { return if self.chain.is_none() { window.paint(f.theme, None, |p| p.fill_color(&crate::render::Shape::Rect(f.area), f.theme.color("$bg"))) } else { Ok(()) }; }
-        // Err or S_FALSE means there is no new picture since the last call.
-        if unsafe { self.engine.OnVideoStreamTick() }.is_err() && self.chain.is_some() { return Ok(()); }
+        // The player says it has a picture a little before it can hand one out.
+        // Taking it then gives a black one, and a covered desktop would keep that.
+        if !self.has_picture() || !self.new_picture() {
+            return if self.chain.is_none() { window.paint(f.theme, None, |p| p.fill_color(&crate::render::Shape::Rect(f.area), f.theme.color("$bg"))) } else { Ok(()) };
+        }
         let r = window.rect();
         let native = self.native_size().context("no picture yet")?;
         // Never more pixels than the video or the screen has.

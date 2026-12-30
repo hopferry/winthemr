@@ -143,11 +143,14 @@ impl Screen {
         self.time = (self.time + if self.next == Next::Frame { step.min(0.5) } else { step }) % TIME_LIMIT;
         let scale = self.monitor.scale;
         let frame = Frame { gfx: &cx.gfx, theme: &cx.theme, area: RectF { x: 0.0, y: 0.0, ..self.monitor.rect.to_dips(scale) }, scale, time: self.time, mouse: mouse_on(&self.monitor), audio, preview: false };
+        let loading = self.source.is_loading();
         self.source.present(&frame, &self.window)?;
         self.next = self.source.next(&frame);
         // Glass follows a moving wallpaper slowly; blurred, that is enough.
         const SOON: Duration = Duration::from_millis(1500);
         let stale = match self.next {
+            // It may be paused right after its first picture.
+            _ if loading && !self.source.is_loading() => true,
             _ if !self.source.changed() => false,
             Next::Never => true,
             Next::After(d) if d > SOON => true,

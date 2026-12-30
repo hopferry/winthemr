@@ -15,6 +15,7 @@ All of it is off until you choose it, under *Motion* in the editor. A layout mov
 
 - **Your look now stays after a restart.** Applying one makes WinThemr start with Windows. Before, you had to know about that switch, and without it only the colours and the mouse pointer came back.
 - **A look is all there or not at all.** If you switch automatic start off, quit WinThemr or it stops working, your colours, pointers, icons and sounds go back to normal together with the wallpaper. Your look is remembered, and the gallery tells you when it won't survive a restart.
+- **A video wallpaper no longer stays black** when it starts slowly while a window covers the desktop.
 
 ## Install
 

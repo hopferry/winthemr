@@ -353,10 +353,16 @@ function Test-Part-Floating {
   $note = Start-Process notepad -PassThru
   [void](Wait-For { Get-Process notepad -ErrorAction SilentlyContinue | Where-Object MainWindowTitle }); Start-Sleep 3
   (New-Object -ComObject WScript.Shell).AppActivate($note.Id) | Out-Null; [Win]::Keys(0x5B, 0x26); Start-Sleep 3
-  $film = New-Theme 'film' @{ wallpapers = , @{ source = @{ type = 'video'; asset = 'assets/film.mp4'; muted = $true } }; taskbar = $bar; windows = $w }
-  New-Item -ItemType Directory -Force "$film\assets" | Out-Null; & ffmpeg -loglevel error -y -f lavfi -i 'color=c=0x2FA36B:s=640x360:r=30:d=4' -pix_fmt yuv420p "$film\assets\film.mp4"
-  Engine apply $film | Out-Null; Start-Sleep 5
-  Check 'a new video shows around the bar while a window covers the desktop' (Wait-For { (Get-Around 'bar-film-covered') -gt 90 })
+  # The last one while the PC is busy: a slow start must not end in a black picture.
+  foreach ($n in 1..3) {
+    $film = New-Theme "film-$n" @{ wallpapers = , @{ source = @{ type = 'video'; asset = 'assets/film.mp4'; muted = $true } }; taskbar = $bar; windows = $w }
+    New-Item -ItemType Directory -Force "$film\assets" | Out-Null; & ffmpeg -loglevel error -y -f lavfi -i "color=c=0x2FA36B:s=640x360:r=30:d=$(3 + $n)" -pix_fmt yuv420p "$film\assets\film.mp4"
+    $load = if ($n -eq 3) { 1..(2 * [Environment]::ProcessorCount) | ForEach-Object { Start-Process ffmpeg '-loglevel error -f lavfi -i testsrc2=s=1920x1080:r=60:d=600 -f null -' -PassThru -WindowStyle Hidden } }
+    Engine apply $film | Out-Null; Start-Sleep 8
+    $load | ForEach-Object { Stop-Process $_ -Force -ErrorAction SilentlyContinue }
+    Check "a new video ($n) shows around the bar while a window covers the desktop" (Wait-For { (Get-Around "bar-film-$n") -gt 90 } 25)
+    Engine apply "$env:WINTHEMR_DATA\themes\events" | Out-Null; Start-Sleep 1
+  }
   Get-Process notepad | Stop-Process -Force; Engine apply "$env:WINTHEMR_DATA\themes\events" | Out-Null; Start-Sleep 3
   $full = New-Theme 'full' @{ wallpapers = $paint; taskbar = @{ styled = $true; mode = 'full'; background = $glass }; windows = $w }
   1..8 | ForEach-Object { Engine preview $full | Out-Null; Start-Sleep -Milliseconds 200; Engine preview "$env:WINTHEMR_DATA\themes\events" | Out-Null; Start-Sleep -Milliseconds 200 }
