@@ -43,6 +43,7 @@
         <div class="dots">{#each ['accent', 'accent2', 'text', 'bg'] as key}<i style:background={css(`$${key}`, chosen.palette)}></i>{/each}</div>
         <h2>{chosen.meta.name}</h2>
         <p>{chosen.meta.description}</p>
+        <p class="stays">WinThemr will start with Windows, so your look stays after a restart.</p>
       {:else}
         <h2>Keep my desktop</h2>
         <p>Nothing changes until you pick something in WinThemr.</p>
@@ -62,10 +63,7 @@
 
 <footer>
   <div class="options">
-    <div class="switches">
-      <Switch bind:checked={choices.desktopShortcut} label="Desktop shortcut" />
-      {#if chosen}<span class="stays">WinThemr will start with Windows, so your look stays after a restart.</span>{/if}
-    </div>
+    <Switch bind:checked={choices.desktopShortcut} label="Desktop shortcut" />
     <button class={['folder', { bad: problem }]} title={choices.dir} onclick={changeFolder}>{problem ?? shortDir} <u>Change</u></button>
   </div>
   <button class="secondary" onclick={back}>Back</button>
@@ -82,6 +80,7 @@
   p { margin-top: 10px; color: var(--quiet); font-size: 14.5px; }
   .about { margin-top: auto; }
   .about p { margin-top: 4px; }
+  .about .stays { margin-top: 10px; color: #fff; }
   .dots { display: flex; gap: 6px; margin-bottom: 12px; }
   .dots i { width: 18px; height: 18px; border-radius: 50%; box-shadow: 0 0 0 1px rgb(255 255 255 / 0.25); }
   .row { grid-column: 1 / -1; display: flex; justify-content: space-between; }
@@ -95,9 +94,7 @@
   .keep span { background: rgb(255 255 255 / 0.07); font-size: 13.5px; }
   footer { position: absolute; left: 40px; right: 40px; bottom: 24px; display: flex; align-items: center; gap: 6px; }
   .options { margin-right: auto; font-size: 13px; }
-  .switches { display: flex; align-items: center; gap: 22px; }
-  .stays { color: #fff; }
-  .folder { margin-top: 7px; color: rgb(255 255 255 / 0.62); }
+  .folder { display: block; margin-top: 7px; color: rgb(255 255 255 / 0.62); }
   .folder:hover { color: #fff; }
   .bad { color: #ffc9a0; }
   .primary:disabled { opacity: 0.4; pointer-events: none; }

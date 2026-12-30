@@ -82,7 +82,7 @@
           <Working {progress} />
         {:else if screen === 'done'}
           <Confetti />
-          <Message mood="joy" title="You're all set." text={look && !notes.length ? `${look.meta.name} is on your desktop, and it comes back every time you start your PC.` : 'WinThemr is ready when you are.'} {notes}>
+          <Message mood="joy" title="You're all set." text={!look ? 'WinThemr is ready when you are.' : notes.length ? 'WinThemr is ready, and starts together with Windows.' : `${look.meta.name} is on your desktop, and it comes back every time you start your PC.`} {notes}>
             <button class="primary" onclick={() => finish(choices.dir)}>Open WinThemr</button>
             <button class="secondary" onclick={() => finish()}>Close</button>
           </Message>
