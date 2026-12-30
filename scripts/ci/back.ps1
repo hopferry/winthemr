@@ -183,9 +183,11 @@ function Test-Whole([string]$When, [bool]$On) {
   Check "$When`: the next sign-in is $(if ($On) { '' } else { 'not ' })looked after" (Wait-For { [bool](Get-Once) -eq $On } 10)
 }
 function Set-Boot([string]$To) {
+  # A fresh PC may not have these keys yet.
+  foreach ($key in "$current\Run", "$current\Explorer\StartupApproved\Run") { if (-not (Test-Path $key)) { New-Item -Force $key | Out-Null } }
   Remove-ItemProperty "$current\Run" WinThemr -ErrorAction SilentlyContinue; Remove-ItemProperty "$current\Explorer\StartupApproved\Run" WinThemr -ErrorAction SilentlyContinue
   if ($To -ne 'off') { Set-ItemProperty "$current\Run" WinThemr "`"$Exe`"" }
-  if ($To -eq 'refused') { New-Item -Force "$current\Explorer\StartupApproved\Run" -ErrorAction SilentlyContinue | Out-Null; Set-ItemProperty "$current\Explorer\StartupApproved\Run" WinThemr ([byte[]](3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)) -Type Binary }
+  if ($To -eq 'refused') { Set-ItemProperty "$current\Explorer\StartupApproved\Run" WinThemr ([byte[]](3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)) -Type Binary }
 }
 # Everything of ours ends at once, as with a power cut.
 # This test does that so often that it would count as crashing.
