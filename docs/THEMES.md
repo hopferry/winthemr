@@ -64,6 +64,9 @@ A `.winthemr` file is a zip of the folder. The rules it must follow are in [ARCH
 
 To open the browser somebody has chosen in Windows, use `{"type": "open", "target": "browser:"}`.
 
+## A taskbar that answers
+`"taskbar": { "magnify": 1.4, "wheel": "volume" }` lets icons grow under the pointer, up to 1.6 times, and turns the volume with the mouse wheel. Both also work on Windows' own taskbar, without `styled`. Icons never grow past the bar or into their neighbours, so at a large `iconSize` there is little room. Nothing grows for touch, when animations are off in Windows, or on a bar that is small or at the side of the screen. Such a bar only takes colours and icons.
+
 ## Windows that move
 `arrange` says how the windows of other apps stand and move. Everything is optional; without it Windows does what it always did.
 

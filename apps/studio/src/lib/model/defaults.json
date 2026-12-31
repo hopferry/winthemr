@@ -394,6 +394,7 @@
     "indicator": "line",
     "indicatorColor": null,
     "itemSpacing": 0.0,
+    "magnify": 1.0,
     "margin": 0.0,
     "mode": "full",
     "radius": 0.0,
@@ -402,7 +403,8 @@
     "showTaskView": null,
     "showWidgetsButton": null,
     "styled": false,
-    "text": null
+    "text": null,
+    "wheel": "none"
   },
   "TerminalScheme": {
     "ansi": [],
@@ -593,6 +595,7 @@
       "indicator": "line",
       "indicatorColor": null,
       "itemSpacing": 0.0,
+      "magnify": 1.0,
       "margin": 0.0,
       "mode": "full",
       "radius": 0.0,
@@ -601,7 +604,8 @@
       "showTaskView": null,
       "showWidgetsButton": null,
       "styled": false,
-      "text": null
+      "text": null,
+      "wheel": "none"
     },
     "terminal": null,
     "wallpapers": [],

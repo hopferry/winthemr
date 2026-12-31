@@ -29,6 +29,8 @@ public:
     void use(const std::vector<Place>& places);
     // One picture at a size in screen pixels; null if the pack has none.
     wuxm::ImageSource picture(std::string_view key, int size);
+    // Draws the picture of one button for a larger scale, or for 1 again.
+    void enlarge(const wux::FrameworkElement& image, double times);
     json::Value status() const;
 
     std::function<void()> onScale;  // a screen has another scale now
@@ -45,6 +47,7 @@ private:
     wuxm::ImageSource source(int picture, int pixels);
     void watchScale(const wux::XamlRoot& root);
     void show(Button& button);
+    void draw(Button& button);
     void lookAgain();
 
     IconPack pack_;

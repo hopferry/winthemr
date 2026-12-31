@@ -33,6 +33,12 @@
   </Group>
   <Group title="Clock"><Pick label="Time" options={[...new Map([['', 'Windows default'], ['HH:mm', '15:04'], ['h:mm tt', '3:04 PM'], ['HH:mm:ss', '15:04:05'], ['ddd HH:mm', 'Sun 15:04'], ['ddd d MMM  HH:mm', 'Sun 27 Dec 15:04'], [t.clockFormat, t.clockFormat || 'Windows default']])]} bind:value={t.clockFormat} /></Group>
 {/if}
+{#if !t.styled || t.mode !== 'hidden'}
+  <Group title="Under your hand">
+    <Slider label="Grow under the pointer" hint={t.magnify > 1 ? 'Try it in the preview' : 'Off'} min={1} max={1.6} step={0.05} unit="×" bind:value={t.magnify} />
+    <Switch label="Turn the wheel for volume" hint="Anywhere on the bar, except beside the clock" bind:checked={() => t.wheel === 'volume', (on) => (t.wheel = on ? 'volume' : 'none')} />
+  </Group>
+{/if}
 <Group title="Windows settings">
   <Field label="Icons sit"><Segment label="Icons sit" bind:value={t.alignment} options={[{ id: null, label: 'Leave' }, { id: 'left', label: 'Left' }, { id: 'center', label: 'Middle' }]} /></Field>
   <Tri label="Hide when not used" bind:value={t.autoHide} /><Tri label="Search" yes="Show" no="Hide" bind:value={t.showSearch} /><Tri label="Task view" yes="Show" no="Hide" bind:value={t.showTaskView} /><Tri label="Widgets button" yes="Show" no="Hide" bind:value={t.showWidgetsButton} />

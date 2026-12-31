@@ -37,7 +37,12 @@ struct TaskbarStyle {
     std::optional<Color> indicatorColor;
     Color accent{0x7C, 0x5C, 0xFF, 255};  // from the palette
     std::string clockFormat;
+    double magnify = 1;  // of pictures near the pointer
+    bool volumeWheel = false;
     std::vector<RawRule> rules;
+
+    // Whether it does something when the pointer is over it; also a bar that is not styled.
+    bool answers() const { return (magnify > 1 || volumeWheel) && !(styled && mode == BarMode::Hidden); }
 };
 
 struct StartStyle {
@@ -56,7 +61,7 @@ struct Style {
     IconPack icons;  // also for a taskbar or Start that is not styled
     bool iconsOnTaskbar = true, iconsInStart = false;
 
-    bool usesTaskbar() const { return taskbar.styled || taskbarIcons(); }
+    bool usesTaskbar() const { return taskbar.styled || taskbar.answers() || taskbarIcons(); }
     bool usesStart() const { return start.styled || startIcons(); }
     bool taskbarIcons() const { return iconsOnTaskbar && !icons.empty(); }
     bool startIcons() const { return iconsInStart && !icons.empty(); }

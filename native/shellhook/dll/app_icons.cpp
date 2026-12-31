@@ -58,6 +58,7 @@ struct AppIcons::Button {
     App app;
     Choice choice;
     int looks = 0;
+    double times = 1;  // how much larger than its place it is shown
 };
 
 AppIcons::AppIcons(IconPack pack, std::vector<uint8_t> pixels) : pack_(std::move(pack)), pixels_(std::move(pixels)) {
@@ -162,13 +163,29 @@ void AppIcons::show(Button& button) {
             button.choice = {found >= 0 && pixels_[found] ? found : -1, true};
         }
         if (!button.choice.sure && button.looks < kMaxLooks) lookAgain();
-        if (button.choice.picture < 0) return button.value->putBack();
-        double width = image.Width();
-        if (!(width > 0)) width = image.ActualWidth() > 0 ? image.ActualWidth() : 24;
-        auto root = image.XamlRoot();
-        double scale = root ? root.RasterizationScale() : 1;
-        button.value->set(source(button.choice.picture, std::clamp(static_cast<int>(std::lround(width * scale)), 8, kPictureSize)));
+        draw(button);
     });
+}
+
+void AppIcons::draw(Button& button) {
+    if (button.choice.picture < 0) return button.value->putBack();
+    auto image = button.value->element();
+    double width = image.Width();
+    if (!(width > 0)) width = image.ActualWidth() > 0 ? image.ActualWidth() : 24;
+    auto root = image.XamlRoot();
+    double scale = (root ? root.RasterizationScale() : 1) * button.times;
+    button.value->set(source(button.choice.picture, std::clamp(static_cast<int>(std::lround(width * scale)), 8, kPictureSize)));
+}
+
+void AppIcons::enlarge(const wux::FrameworkElement& image, double times) {
+    // Without a width of its own the image would grow with its picture.
+    if (!(image.Width() > 0)) return;
+    for (auto& button : buttons_) {
+        if (button->value->element() != image || button->times == times) continue;
+        button->times = times;
+        if (button->choice.picture >= 0) draw(*button);
+        return;
+    }
 }
 
 void AppIcons::watchScale(const wux::XamlRoot& root) {

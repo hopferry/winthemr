@@ -2,6 +2,7 @@
 // values, plan, clock and crash guard. Exit code = number of failed checks.
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <functional>
 #include <map>
@@ -14,6 +15,7 @@
 #include "plan.h"
 #include "selector.h"
 #include "style.h"
+#include "swell.h"
 #include "values.h"
 
 using namespace wt;
@@ -304,6 +306,68 @@ static void testClock() {
     CHECK(formatClock("h t", midnight, names) == "12 A");
 }
 
+static void testHover() {
+    // Style and plan.
+    auto plain = parseStyle(R"({"taskbar":{"magnify":1.4}})"), wheel = parseStyle(R"({"taskbar":{"wheel":"volume"}})");
+    CHECK(plain.usesTaskbar() && !plain.usesStart() && plain.taskbar.magnify == 1.4 && !plain.taskbar.volumeWheel);
+    CHECK(wheel.usesTaskbar() && wheel.taskbar.volumeWheel && wheel.taskbar.magnify == 1);
+    CHECK(!parseStyle(R"({"taskbar":{"magnify":1.0,"wheel":"none"}})").usesTaskbar());
+    CHECK(parseStyle(R"({"taskbar":{"magnify":9}})").taskbar.magnify == 1.6 && parseStyle(R"({"taskbar":{"magnify":0}})").taskbar.magnify == 1);
+    CHECK(!parseStyle(R"({"taskbar":{"wheel":"brightness"}})").taskbar.volumeWheel);
+    CHECK(!parseStyle(R"({"taskbar":{"styled":true,"mode":"hidden","magnify":1.5}})").taskbar.answers());
+    CHECK(planTaskbar(plain.taskbar, 26100).rules.size() == 4 && planTaskbar(wheel.taskbar, 26100).rules.size() == 1);
+    for (const auto& rule : planTaskbar(plain.taskbar, 26100).rules) CHECK(rule.setters.empty());  // only finds things
+
+    // A bar of another shape keeps colours and nothing else.
+    auto styled = parseStyle(R"({"taskbar":{"styled":true,"mode":"islands","height":40,"margin":10,"radius":12,"iconSize":30,"itemSpacing":8,"indicator":"glow","indicatorColor":"#ff0000","text":"#ffffff",
+        "border":{"color":"#ffffff","width":2},"magnify":1.5,"wheel":"volume","rules":[{"selector":"Grid#A","set":{"Width":"5"}}]}})").taskbar;
+    auto odd = withoutLayout(styled);
+    CHECK(odd.answers() && odd.volumeWheel && odd.text && odd.indicatorColor && odd.background);
+    size_t colours = 0;
+    for (const auto& rule : planTaskbar(odd, 26100, true).rules)
+        for (const auto& setter : rule.setters) {
+            const bool zero = setter.property == Property::CornerRadius;
+            CHECK(zero || setter.property == Property::Opacity || setter.property == Property::Fill || setter.property == Property::Background || setter.property == Property::BorderBrush || setter.property == Property::Foreground);
+            colours += setter.property == Property::Background;
+        }
+    CHECK(colours > 1);
+    styled.mode = BarMode::Hidden;
+    CHECK(withoutLayout(styled).mode == BarMode::Hidden);
+
+    // Never past the bar, a neighbour or the text beside it.
+    for (double magnify : {1.0, 1.2, 1.4, 1.6}) for (double size : {14.0, 20.0, 24.0, 32.0, 36.0}) for (double pitch : {30.0, 40.0, 44.0, 60.0, 200.0}) for (double top : {0.0, 4.0, 8.0}) {
+        const PictureSpot spot{100, 24 + top / 2 + size / 2, size, size, pitch / 2, top, 48};
+        const double most = mostScale(spot, magnify), foot = spot.bottom + slipOf(spot, most), head = foot - size * most;
+        CHECK(most >= 1 && most <= magnify);
+        if (most == 1) { CHECK(slipOf(spot, most) == 0); continue; }
+        CHECK(size * most <= pitch - 2 + 1e-9 && size * (most - 1) / 2 <= 8 + 1e-9);
+        CHECK(head >= top + 3 - 1e-9 && foot <= 48 - 3 + 1e-9);
+    }
+    CHECK(mostScale({}, 1.6) == 1 && mostScale({0, 0, NAN, 24, 22, 0, 48}, 1.6) == 1 && mostScale({0, 36, 24, 24, NAN, 0, 48}, 1.6) == 1);
+
+    CHECK(wantedScale(0, 1.5) == 1.5 && wantedScale(500, 1.5) == 1 && wantedScale(-500, 1.5) == 1 && wantedScale(0, 1) == 1);
+    CHECK(wantedScale(20, 1.5) > wantedScale(44, 1.5) && wantedScale(44, 1.5) == wantedScale(-44, 1.5));
+
+    // Arrives, in well under a second, from any frame rate, and then stays.
+    for (double frame : {1.0 / 240, 1.0 / 60, 1.0 / 15, 5.0}) for (auto [from, to] : {std::pair{1.0, 1.6}, {1.6, 1.0}}) {
+        double now = from, spent = 0;
+        int steps = 0;
+        while (now != to && steps < 1000) { const double next = approach(now, to, frame); CHECK(std::abs(to - next) < std::abs(to - now)); now = next; spent += std::min(frame, 0.1); ++steps; }
+        CHECK(now == to && spent < 0.9 && approach(to, to, frame) == to);
+    }
+    CHECK(approach(1, 1.5, -1) == 1 && approach(1, 1.5, 0) == 1);
+
+    WheelNotches turn;
+    CHECK(turn.add(120) == 1 && turn.add(-120) == -1 && turn.add(360) == 3 && turn.add(0) == 0);
+    int sum = 0;
+    for (int i = 0; i < 40; ++i) sum += turn.add(15);
+    CHECK(sum == 5);
+    CHECK(turn.add(110) == 0 && turn.add(-20) == 0 && turn.add(-100) == -1);  // turning around starts anew
+    CHECK(turn.add(2'000'000'000) == 10 && turn.add(-2'000'000'000) == -10);
+    turn.add(100); turn.forget();
+    CHECK(turn.add(100) == 0);
+}
+
 static void testGuard() {
     AttachRecord r{42, 133'000'000'000'000'123, 1000, 100, 0};
     auto copy = AttachRecord::decode(r.encode());
@@ -330,6 +394,7 @@ int main() {
     testPlan();
     testIcons();
     testClock();
+    testHover();
     testGuard();
     std::printf("%d checks, %d failed\n", checks, failures);
     return failures > 100 ? 100 : failures;

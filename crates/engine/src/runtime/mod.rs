@@ -281,7 +281,11 @@ impl Controller for Runtime {
             SystemEvent::Awake | SystemEvent::ClockChanged => self.clock.look_again(),
             SystemEvent::DisplayOff(off) => power.display_off = *off,
             SystemEvent::PowerChanged => { power::read_battery(power); host.redraw_all(); }
-            SystemEvent::ForegroundChanged | SystemEvent::DisplaysChanged => { self.looked = None; self.clock.new_front(); }
+            SystemEvent::ForegroundChanged | SystemEvent::DisplaysChanged => {
+                self.looked = None;
+                self.clock.new_front();
+                if *event == SystemEvent::DisplaysChanged { hook::screens_changed(); }
+            }
             SystemEvent::ExplorerRestarted => { self.tray.add(); self.looked = None; }
             SystemEvent::Hotkey(PANIC_KEY) => { self.restore(host, None); self.tray.say("Back to normal", "Everything WinThemr changed has been undone."); }
             SystemEvent::Tray { message, x, y } => match *message {

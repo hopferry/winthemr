@@ -217,6 +217,10 @@ export interface Taskbar {
   indicatorColor: Color | null;
   /** Clock format such as "HH:mm"; empty = Windows default. */
   clockFormat: string;
+  /** How much icons grow near the pointer, 1.0 = off, up to 1.6. Also without `styled`. */
+  magnify: number;
+  /** What turning the mouse wheel over the bar does: none | volume. Also without `styled`. */
+  wheel: string;
   /** Advanced: extra XAML rules, `selector -> property -> value`. */
   rules: StyleRule[];
 }
@@ -1318,6 +1322,14 @@ export const schema: { structs: Record<string, Record<string, FieldSchema>>; enu
    "clockFormat": {
     "t": "string",
     "doc": "Clock format such as \"HH:mm\"; empty = Windows default."
+   },
+   "magnify": {
+    "t": "number",
+    "doc": "How much icons grow near the pointer, 1.0 = off, up to 1.6. Also without `styled`."
+   },
+   "wheel": {
+    "t": "string",
+    "doc": "What turning the mouse wheel over the bar does: none | volume. Also without `styled`."
    },
    "rules": {
     "t": "list",

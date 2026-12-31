@@ -79,6 +79,9 @@ void applyStyle(const Request& request, std::string_view text, std::vector<uint8
     wcscpy_s(g_record, request.record);
     openLog(request.logs);
     log("apply: build %d, %zu bytes, %s", s.build, text.size(), first ? "first" : "again");
+    // Layouts are made for the usual bar. On a small one, or one at the side of
+    // the screen, colours and icons are all we change.
+    if (inExplorer() && !usualBars()) style.taskbar = withoutLayout(std::move(style.taskbar));
     Plan plan = inExplorer() ? planTaskbar(style.taskbar, s.build, style.taskbarIcons()) : planStart(style.start, s.build, style.startIcons());
     s.warnings = std::move(style.warnings);
     s.warnings.insert(s.warnings.end(), plan.warnings.begin(), plan.warnings.end());
@@ -130,7 +133,7 @@ json::Value status() {
         v.set("reloads", g_session->reloads);
         auto styler = g_session->styler.status();
         for (const auto& [key, value] : styler.members()) v.set(key, value);
-        if (g_session->taskbar) v.set("apps", g_session->taskbar->apps()).set("buttons", g_session->taskbar->buttons());
+        if (g_session->taskbar) v.set("apps", g_session->taskbar->apps()).set("buttons", g_session->taskbar->buttons()).set("hover", g_session->taskbar->hover()).set("usualBar", usualBars());
         if (g_session->startIcons) v.set("apps", g_session->startIcons->status());
         for (const auto& w : g_session->warnings) warnings.push(w);
     }

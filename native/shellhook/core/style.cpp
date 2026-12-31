@@ -176,6 +176,8 @@ Style parseStyle(std::string_view text) {
         t.indicator = r.option("indicator", Indicator::Line, {{"line", Indicator::Line}, {"dot", Indicator::Dot}, {"glow", Indicator::Glow}, {"none", Indicator::None}});
         t.indicatorColor = r.color("indicatorColor");
         t.clockFormat = r.text("clockFormat", "");
+        t.magnify = r.num("magnify", 1, 1, 1.6);
+        t.volumeWheel = r.option("wheel", false, {{"none", false}, {"volume", true}});
         if (t.clockFormat.size() > 80) r.fail("clockFormat", "is too long");
         t.rules = r.rules();
     }

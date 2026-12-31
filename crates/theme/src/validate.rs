@@ -388,6 +388,8 @@ impl Checker<'_> {
         self.choice("taskbar.indicator", &t.indicator, &["line", "dot", "glow", "none"]);
         for (path, value, max) in [("taskbar.radius", t.radius, 100.0), ("taskbar.margin", t.margin, 200.0), ("taskbar.height", t.height, 200.0),
             ("taskbar.iconSize", t.icon_size, 96.0), ("taskbar.itemSpacing", t.item_spacing, 64.0)] { self.range(path, value, 0.0, max); }
+        self.range("taskbar.magnify", t.magnify, 1.0, 1.6);
+        self.choice("taskbar.wheel", &t.wheel, &["none", "volume"]);
         self.fill("taskbar.background", &t.background);
         self.stroke("taskbar.border", &t.border);
         self.maybe_color("taskbar.text", &t.text);

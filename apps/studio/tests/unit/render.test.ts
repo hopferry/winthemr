@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { defaultOf, newWidget, type Theme } from '$lib/model';
 import { contrast, fromHsv, parseHex, paletteFrom, resolve, toHex, toHsv } from '$lib/render/color';
 import { moveTo, nearestAnchor, place, reanchor, ANCHORS } from '$lib/render/place';
-import { workArea } from '$lib/render/shell';
+import { swell, workArea } from '$lib/render/shell';
 import { paramValues, shaderParams, toGlsl } from '$lib/render/shader';
 import { encodeCur } from '$lib/render/cursors';
 import { align, angleTo, bounds, resize, snap, spread } from '$lib/canvas/geometry';
@@ -23,6 +23,18 @@ describe('colour', () => {
       const p = paletteFrom(toHex(fromHsv({ h, s: 0.8, v: 0.9 })), dark);
       expect(contrast(parseHex(p.text)!, parseHex(p.bg)!)).toBeGreaterThan(9);
       expect(contrast(parseHex(p.muted)!, parseHex(p.bg)!)).toBeGreaterThan(4.5);
+    }
+  });
+});
+
+describe('taskbar', () => {
+  it('icons grow near the pointer, but never into each other or past the bar', () => {
+    expect(swell(0, 24, 40, 48, 1)).toBe(1);
+    expect(swell(0, 24, 40, 48, 1.4)).toBe(1.4);
+    expect(swell(200, 24, 40, 48, 1.6)).toBe(1);
+    for (const size of [16, 24, 36]) for (const bar of [32, 40, 48]) for (const gap of [4, 16]) {
+      const big = size * swell(0, size, size + gap, bar, 1.6);
+      expect(big).toBeLessThanOrEqual(Math.max(size, Math.min(size + gap - 2, bar - 6)) + 1e-9);
     }
   });
 });

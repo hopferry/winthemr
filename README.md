@@ -65,7 +65,7 @@ About 200 sounds and 14 pieces of music come built in: wood, paper, glass and ty
 - **Wallpapers.** Living scenes, pictures, videos, live shaders, particles, gradients and slideshows, on each monitor.
 - **Widgets.** Clocks, weather, music, a battery made of matches, notes, calendars, launchers and a small cat. Every widget is made of layers you can open up and redraw.
 - **Icons.** Painted icon packs for the desktop, taskbar, Start and dock, down to the Start and Search buttons. Swap any single icon for your own picture.
-- **Taskbar.** Keep the normal one with a tint and painted icons, or make it floating, split into islands, glass, outlined, tiny or gone.
+- **Taskbar.** Keep the normal one with a tint and painted icons, or make it floating, split into islands, glass, outlined, tiny or gone. Its icons can grow under the pointer, and the mouse wheel can turn the volume.
 - **Start menu.** Restyle the Windows one, or swap it for a grid, list, launchpad, tiles, spotlight or radial menu.
 - **Dock.** Any edge, with magnification, labels, pins and running apps.
 - **Mouse.** 16 recolourable cursor sets, a cursor maker, sizes, trails and click effects.
@@ -93,7 +93,7 @@ A fair question for something that touches this much of Windows. Here is exactly
 - **You can always go back.** WinThemr records your original settings before it changes anything. *Back to normal* restores them, and so does uninstalling. This is tested on real Windows, including after crashes halfway through.
 - **Panic button.** <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>Shift</kbd> <kbd>Z</kbd> puts Windows back at any time.
 - **No admin rights.** It installs for you only.
-- **It does load code into Explorer.** That is the only way to restyle the real taskbar and Start menu. It goes into Explorer and Start only, never into games or other apps, and it switches itself off if Explorer keeps crashing. Only looks that restyle the taskbar or Start use it.
+- **It does load code into Explorer.** That is the only way to restyle the real taskbar and Start menu. It goes into Explorer and Start only, never into games or other apps, and it switches itself off if Explorer keeps crashing. Only looks that change the taskbar or Start use it.
 - **No tracking.** No account and no telemetry. A weather widget asks [Open-Meteo](https://open-meteo.com) about the city you typed, and nothing else. *Day and night* works out the sun on your PC; only if you type a city there is that name looked up, once. The place stays on your PC and is never part of a shared look.
 - **Windows may warn you.** Downloads aren't code-signed yet, so SmartScreen can say it "protected your PC". Every release lists SHA-256 checksums.
 

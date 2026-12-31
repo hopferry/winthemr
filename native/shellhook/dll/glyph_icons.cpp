@@ -43,6 +43,7 @@ struct GlyphIcons::Spot {
     wuxc::Border tile{nullptr};
     wuxc::Image image{nullptr};
     std::unique_ptr<HeldValue> unseen;
+    double times = 1;  // how much larger than its place it is shown
     winrt::event_token playerSize{}, tileSize{};
 
     ~Spot() {
@@ -109,7 +110,22 @@ void GlyphIcons::draw(Spot& spot) {
         spot.image.HorizontalAlignment(wux::HorizontalAlignment::Center);
         spot.image.Margin({});
     }
-    spot.image.Source(icons_.picture(spot.key, static_cast<int>(std::lround(size * (root ? root.RasterizationScale() : 1)))));
+    spot.image.Source(icons_.picture(spot.key, static_cast<int>(std::lround(size * spot.times * (root ? root.RasterizationScale() : 1)))));
+}
+
+wux::FrameworkElement GlyphIcons::imageFor(const wux::FrameworkElement& player) const {
+    for (const auto& spot : spots_)
+        if (spot->player == player) return spot->image;
+    return nullptr;
+}
+
+void GlyphIcons::enlarge(const wux::FrameworkElement& image, double times) {
+    for (auto& spot : spots_) {
+        if (spot->image != image || spot->times == times) continue;
+        spot->times = times;
+        draw(*spot);
+        return;
+    }
 }
 
 json::Value GlyphIcons::status() const {

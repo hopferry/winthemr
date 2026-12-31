@@ -44,7 +44,7 @@ jobs:
         with: { node-version: 24, cache: npm, cache-dependency-path: apps/studio/package-lock.json }
       - run: npm ci --no-audit --no-fund
       - run: npm run build
-      - run: npx playwright test ${{ matrix.width && 'screens' || 'behaviour picture daynight' }}
+      - run: npx playwright test ${{ matrix.width && 'screens' || 'behaviour picture daynight taskbar' }}
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "screens-${{ matrix.width || 'behaviour' }}", path: apps/studio/shots, if-no-files-found: ignore }

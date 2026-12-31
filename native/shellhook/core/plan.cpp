@@ -163,9 +163,21 @@ BarLayout layoutBar(const TaskbarStyle& s) {
     return l;
 }
 
+TaskbarStyle withoutLayout(TaskbarStyle s) {
+    if (s.mode != BarMode::Hidden) s.mode = BarMode::Full;
+    s.border.reset();  // only the edge towards the screen has one
+    s.radius = s.margin = s.height = s.iconSize = s.itemSpacing = 0;
+    // Both are drawn below the icon, in shapes of their own.
+    if (s.indicator == Indicator::Dot || s.indicator == Indicator::Glow) s.indicator = Indicator::Line;
+    s.magnify = 1;
+    s.rules.clear();
+    return s;
+}
+
 Plan planTaskbar(const TaskbarStyle& s, int build, bool icons) {
     Builder b(build);
-    if (icons) for (const char* part : {"task.image", "task.glyph", "widgets.image"}) b.watch(part);
+    if (s.answers()) b.watch("bar.root");
+    if (icons || (s.answers() && s.magnify > 1)) for (const char* part : {"task.image", "task.glyph", "widgets.image"}) b.watch(part);
     if (!s.styled) return std::move(b.plan);
     auto& warnings = b.plan.warnings;
     if (s.mode == BarMode::Hidden) {
@@ -211,7 +223,9 @@ Plan planTaskbar(const TaskbarStyle& s, int build, bool icons) {
         }
         return v;
     };
-    b.part("bar.surface", surface(Thickness{l.side, l.top, l.side, l.bottom}));
+    // Islands get their margins later, from where the icons are.
+    if (islands || l.side > 0 || l.top > 0 || l.bottom > 0) b.part("bar.surface", surface(Thickness{l.side, l.top, l.side, l.bottom}));
+    else b.part("bar.surface", surface({}));
     if (islands) {
         b.part("tray.surface", surface(Thickness{0, l.top, 0, l.bottom}));
         b.part("widgets.surface", surface({}));  // already inset by itself

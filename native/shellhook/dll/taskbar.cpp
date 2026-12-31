@@ -74,6 +74,14 @@ void eachBarWindow(F f) {
     }, reinterpret_cast<LPARAM>(&f));
 }
 
+bool isUsual(HWND window) {
+    RECT r;
+    const UINT dpi = GetDpiForWindow(window);
+    if (!dpi || !GetWindowRect(window, &r) || IsRectEmpty(&r)) return true;  // not there yet
+    const double width = r.right - r.left, height = r.bottom - r.top;
+    return width > height && std::abs(height * 96 / dpi - kBarHeight) <= 2;
+}
+
 bool isType(const wux::DependencyObject& o, std::wstring_view type) { return winrt::get_class_name(o) == type; }
 
 // The tray can sit among the icons on newer builds; it has an island of its own.
@@ -89,6 +97,12 @@ bool holdsTray(const wux::DependencyObject& item) {
 
 }  // namespace
 
+bool usualBars() {
+    bool usual = true;
+    eachBarWindow([&](HWND window) { usual = usual && isUsual(window); });
+    return usual;
+}
+
 Taskbar::Taskbar(Styler& styler, const TaskbarStyle& style, std::unique_ptr<AppIcons> icons)
     : styler_(styler), styled_(style.styled), mode_(style.styled ? style.mode : BarMode::Full), layout_(layoutBar(style)), padding_(std::max(4.0, std::min(style.radius, layout_.height / 2) / 2)), icons_(std::move(icons)) {
     if (styled_ && !style.clockFormat.empty() && mode_ != BarMode::Hidden) clock_ = std::make_unique<ClockText>(style.clockFormat);
@@ -96,6 +110,7 @@ Taskbar::Taskbar(Styler& styler, const TaskbarStyle& style, std::unique_ptr<AppI
         glyphs_ = std::make_unique<GlyphIcons>(*icons_);
         icons_->onScale = [this] { glyphs_->draw(); };
     }
+    if (style.answers()) hover_ = std::make_unique<Hover>(style.magnify, style.volumeWheel, layout_);
     watchWindows();
 }
 
@@ -128,6 +143,20 @@ void Taskbar::refresh() {
         glyphs_->use(styler_.elements("task.glyph"));
     });
     if (mode_ == BarMode::Islands) guarded([&] { placeIslands(); });
+    if (hover_) guarded([&] { grow(); });
+}
+
+// Which pictures there are to grow: ours where we have one, Windows' otherwise.
+void Taskbar::grow() {
+    std::vector<Hover::Picture> pictures;
+    for (const char* part : {"task.image", "widgets.image"})
+        for (const auto& image : styler_.elements(part))
+            pictures.push_back({image, icons_ ? [this, image](double times) { icons_->enlarge(image, times); } : std::function<void(double)>()});
+    for (const auto& player : styler_.elements("task.glyph")) {
+        if (auto image = glyphs_ ? glyphs_->imageFor(player) : nullptr) pictures.push_back({image, [this, image](double times) { glyphs_->enlarge(image, times); }});
+        else pictures.push_back({player, {}});
+    }
+    hover_->use(styler_.elements("bar.root"), pictures);
 }
 
 void Taskbar::placeIslands() {

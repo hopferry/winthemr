@@ -31,6 +31,8 @@
   const area = $derived<Box>({ x: 0, y: 0, ...screen });
   const things = $derived<Thing[]>(theme.widgets.filter((w) => w.monitor === doc.monitor).map((w) => ({ id: w.id, name: w.name, box: place(w, screen), turn: w.rotation, locked: w.locked })));
   const floor = $derived(taskbarHeight({ theme }));
+  // Where the pointer itself is what to look at, nothing can be dragged.
+  const pointing = $derived(trying || doc.panel === 'mouse' || doc.panel === 'dock' || (doc.panel === 'taskbar' && !simple && theme.taskbar.magnify > 1));
   const startOpen = $derived(doc.panel === 'start' && !simple);
 
   onMount(() => { const o = new ResizeObserver(() => { if (port) room = { w: port.clientWidth, h: port.clientHeight }; }); o.observe(port!); return () => o.disconnect(); });
@@ -68,8 +70,8 @@
 <section class="stage" aria-label="Desktop">
   <div class={['port scroll', { free: zoomed !== null }]} bind:this={port} onwheel={wheel}>
     <div class="desk" style="width:{screen.w * zoom}px;height:{screen.h * zoom}px">
-      <Desktop {theme} width={screen.w} height={screen.h} monitor={doc.monitor} show={{ ...show, start: startOpen }} pointer={trying || doc.panel === 'mouse' || doc.panel === 'dock'} shaderWidth={1280} fps={30} bind:painter label="Your desktop" />
-      {#if !trying && doc.panel !== 'mouse' && doc.panel !== 'dock'}
+      <Desktop {theme} width={screen.w} height={screen.h} monitor={doc.monitor} show={{ ...show, start: startOpen }} pointer={pointing} shaderWidth={1280} fps={30} bind:painter label="Your desktop" />
+      {#if !pointing}
         <!-- svelte-ignore a11y_no_static_element_interactions -->
         <div class="over" onpointerup={() => queueMicrotask(dropped)}>
           <Handles items={things} bind:selected={doc.selected} {area} {zoom} {snapping} margin={40} onmove={move} onsize={size} onturn={(id, t) => { const w = doc.widget(id); if (w) w.rotation = t; }} onopen={simple ? undefined : (id) => doc.enter(id)} onkey={key} />
@@ -79,7 +81,7 @@
     </div>
   </div>
 
-  {#if doc.selected.length && !trying && !['mouse', 'dock'].includes(doc.panel)}
+  {#if doc.selected.length && !pointing}
     <div class="bar pick" role="toolbar" aria-label="Selection">
       {#each LINE as [how, icon, label] (how)}<button class="btn flat small square" aria-label={label} title={label} onclick={() => line(how)}><Icon name={icon} size={17} /></button>{/each}
       {#if doc.selected.length > 2}<button class="btn flat small square" title="Even gaps" aria-label="Even gaps" onclick={() => even('x')}><Icon name="spread" size={17} /></button>{/if}

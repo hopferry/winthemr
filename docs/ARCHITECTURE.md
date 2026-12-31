@@ -66,5 +66,7 @@ Parameters are declared as `// @param name default min max` in P0.. order. Shade
 ## Shell hook
 `winthemr-hook.exe attach|reload|detach|status` loads `winthemr_shell.dll` into `explorer.exe` and `StartMenuExperienceHost.exe` only. Styles come from `hook\style.json`: `{ "taskbar": Taskbar, "start": StartMenu, "palette": {...} }` with colours already resolved to `#RRGGBBAA`. `detach` restores the stock look without restarting Explorer. If Explorer crashes twice within two minutes of attaching, the hook writes `hook\disabled` with the reason and refuses to attach until that file is removed.
 
+`dll/hover.cpp` lets pictures grow under the pointer and turns the wheel into volume; the sums are in `core/swell.cpp`, where they can be tested. It draws only while something moves, and every picture loses its transform as soon as it is at its normal size. Layouts are made for a bar 48 high along the top or bottom. On any other bar the hook changes colours and icons only, and the engine asks it to look again when the bar changes shape.
+
 ## Budgets
 Engine, still wallpaper and 5 widgets: under 1% CPU and 80 MB private memory. Animated wallpaper: under 200 MB. Nothing renders unless something changed; animations stop when covered, in full screen, on lock, and slow down on battery.

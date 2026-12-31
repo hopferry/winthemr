@@ -12,6 +12,11 @@ import { appIcon as drawIcon } from './widget';
 // The apps a preview pretends are installed, with WinThemr's own pictures.
 const APPS: [string, string][] = [['Files', 'files'], ['Web', 'browser'], ['Mail', 'mail'], ['Music', 'music'], ['Photos', 'photos'], ['Terminal', 'terminal'], ['Settings', 'settings'], ['Books', 'book'], ['Notes', 'notes'], ['Calendar', 'calendar'], ['Store', 'store'], ['Paint', 'paint'], ['Games', 'games'], ['Video', 'video'], ['Chat', 'chat'], ['Camera', 'camera'], ['Calculator', 'calculator'], ['Maps', 'map']];
 export const SAMPLE_APPS = APPS.map(([name, icon]): LaunchItem => ({ name, icon: `builtin:icon/${icon}`, action: { type: 'none' } }));
+/** How far a taskbar icon grows under the pointer; the same sums as native/shellhook/core/swell.cpp. */
+export function swell(distance: number, size: number, step: number, bar: number, magnify: number): number {
+  const most = Math.max(1, Math.min(magnify, (step - 2) / size, 1 + 16 / size, (bar - 6) / size)), near = Math.max(0, 1 - Math.abs(distance) / 90);
+  return 1 + (most - 1) * near * near * (3 - 2 * near);
+}
 /** In our own dock and Start; the real taskbar has a switch of its own. */
 function appIcon(ctx: Ctx, s: Scene, item: LaunchItem, x: number, y: number, size: number, place: 'dock' | 'taskbar' = 'dock') {
   const pack = s.theme.icons.pack;
@@ -114,7 +119,15 @@ export function paintTaskbar(ctx: Ctx, s: Scene, base: DOMMatrix, startOpen: boo
   }
 
   let x = x0;
-  const cell = (draw: (cx: number) => void) => { draw(x + step / 2); x += step; };
+  const over = t.magnify > 1 && s.mouse && s.mouse.y >= y && s.mouse.y <= y + h ? s.mouse.x : null;
+  const cell = (draw: (cx: number) => void) => {
+    const cx = x + step / 2, grown = over === null ? 1 : swell(over - cx, icon, step, h, t.magnify), foot = mid + icon / 2;
+    x += step;
+    if (grown === 1) { draw(cx); return; }
+    // From the middle of its lower edge, and down again as far as it must to stay inside.
+    ctx.save(); ctx.translate(cx, foot + Math.max(0, y + 3 - (foot - icon * grown))); ctx.scale(grown, grown); ctx.translate(-cx, -foot);
+    draw(cx); ctx.restore();
+  };
   cell((cx) => {
     if (startOpen) { ctx.fillStyle = paint(s, fg, 0.12); ctx.fill(roundRect({ x: cx - step / 2 + 2, y: mid - icon / 2 - 6, w: step - 4, h: icon + 12 }, 6)); }
     if (ownButton(ctx, s, 'start', cx - icon / 2, mid - icon / 2, icon)) return;
@@ -124,10 +137,14 @@ export function paintTaskbar(ctx: Ctx, s: Scene, base: DOMMatrix, startOpen: boo
     for (const [dx, dy] of [[-1, -1], [0, -1], [-1, 0], [0, 0]]) ctx.fill(roundRect({ x: cx + dx * g + (dx ? -gap / 2 : gap / 2), y: mid + dy * g + (dy ? -gap / 2 : gap / 2), w: g, h: g }, 2));
   });
   for (const e of extras) cell((cx) => ownButton(ctx, s, e === 'search' ? 'search' : 'taskView', cx - icon / 2, mid - icon / 2, icon) || paintIcon(ctx, e, cx - icon * 0.42, mid - icon * 0.42, icon * 0.84, ink));
-  apps.forEach((a, i) => cell((cx) => {
+  apps.forEach((a) => cell((cx) => {
     appIcon(ctx, s, a, cx - icon / 2, mid - icon / 2, icon, 'taskbar');
-    if (RUNNING.includes(i)) indicator(ctx, s, styled ? t.indicator : 'line', styled ? t.indicatorColor ?? '$accent' : s.theme.windows.accent ?? '$accent', cx, y + h - 3.5, i === 1, mid, icon);
   }));
+  x = x0 + (1 + extras.length) * step;
+  apps.forEach((_, i) => {
+    const cx = x + step / 2; x += step;
+    if (RUNNING.includes(i)) indicator(ctx, s, styled ? t.indicator : 'line', styled ? t.indicatorColor ?? '$accent' : s.theme.windows.accent ?? '$accent', cx, y + h - 3.5, i === 1, mid, icon);
+  });
 
   const now = s.data.at(s.time, {}).now();
   const time = styled && t.clockFormat ? t.clockFormat : 'HH:mm';

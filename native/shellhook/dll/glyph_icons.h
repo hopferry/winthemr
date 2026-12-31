@@ -20,6 +20,10 @@ public:
     // The animations of all buttons there are now.
     void use(const std::vector<wux::FrameworkElement>& players);
     void draw();
+    // Our picture in place of one animation; null if that is still shown.
+    wux::FrameworkElement imageFor(const wux::FrameworkElement& player) const;
+    // Draws one of our pictures for a larger scale, or for 1 again.
+    void enlarge(const wux::FrameworkElement& image, double times);
     json::Value status() const;
 
 private:

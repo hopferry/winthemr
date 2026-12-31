@@ -1,9 +1,9 @@
 //! Hands the taskbar and Start styles to `winthemr-hook.exe`, a separate
 //! helper. The engine works the same without it.
-use crate::{apps, render::ThemeCtx};
+use crate::{apps, render::{class_name, ThemeCtx}};
 use serde_json::json;
 use std::{collections::{BTreeMap, HashMap}, os::windows::process::CommandExt, path::PathBuf, process::Command, sync::{atomic::{AtomicBool, Ordering::Relaxed}, Mutex}, time::Duration};
-use windows::Win32::{Foundation::CloseHandle, System::Threading::{OpenProcess, WaitForSingleObject, INFINITE, PROCESS_SYNCHRONIZE}};
+use windows::Win32::{Foundation::{CloseHandle, HWND, LPARAM, RECT}, System::Threading::{OpenProcess, WaitForSingleObject, INFINITE, PROCESS_SYNCHRONIZE}, UI::{HiDpi::GetDpiForWindow, WindowsAndMessaging::{EnumWindows, GetWindowRect}}};
 use winthemr_theme::{iconpack, resolve_asset, resolve_color, Theme};
 
 fn folder() -> PathBuf { winthemr_system::data_dir().join("hook") }
@@ -22,13 +22,15 @@ static ACTIVE: Mutex<Option<bool>> = Mutex::new(None);
 static TURN: Mutex<()> = Mutex::new(());
 /// What the shell should look like now, for when Explorer or Start restarts.
 static SHOWN: Mutex<Option<ThemeCtx>> = Mutex::new(None);
+/// Whether the bars had the usual shape when the hook last looked at them.
+static USUAL: AtomicBool = AtomicBool::new(true);
 /// Styled processes that a thread is waiting for.
 static WATCHED: Mutex<Vec<u32>> = Mutex::new(Vec::new());
 
 fn icons_on_taskbar(t: &Theme) -> bool { t.icons.pack.as_ref().is_some_and(|p| p.taskbar) }
 /// Our own Start draws its pictures itself.
 fn icons_in_start(t: &Theme) -> bool { t.start.mode != "replacement" && t.icons.pack.as_ref().is_some_and(|p| p.dock) }
-fn wanted(t: &Theme) -> bool { t.taskbar.styled || t.start.mode == "styled" || icons_on_taskbar(t) || icons_in_start(t) }
+fn wanted(t: &Theme) -> bool { t.taskbar.styled || t.taskbar.answers() || t.start.mode == "styled" || icons_on_taskbar(t) || icons_in_start(t) }
 
 /// Colours in the style file are final, because the hook knows no palette.
 fn style(t: &Theme, icons: &BTreeMap<String, PathBuf>) -> serde_json::Value {
@@ -128,9 +130,40 @@ fn show(theme: &ThemeCtx) -> Option<String> {
     if icons_on_taskbar(t) { watch_pins(); }
     let write = std::fs::create_dir_all(folder()).and_then(|_| std::fs::write(folder().join("style.json"), written(theme)));
     if let Err(e) = write { return Some(format!("The taskbar style could not be saved: {e}")); }
+    USUAL.store(bars_are_usual(), Relaxed);
     run(if was == Some(true) { "reload" } else { "attach" })
 }
 fn written(theme: &ThemeCtx) -> Vec<u8> { serde_json::to_vec_pretty(&style(&theme.theme, &icons(theme))).unwrap_or_default() }
+
+/// People can make the taskbar small or move it to another edge. The hook only
+/// changes the layout of the usual bar, and finds out which it is on a reload.
+pub fn screens_changed() {
+    std::thread::spawn(|| {
+        let _turn = TURN.lock().unwrap();
+        let Some(theme) = SHOWN.lock().unwrap().clone() else { return };
+        if *ACTIVE.lock().unwrap() == Some(true) && USUAL.load(Relaxed) != bars_are_usual() { show(&theme); }
+    });
+}
+fn bars_are_usual() -> bool {
+    unsafe extern "system" fn look(window: HWND, usual: LPARAM) -> windows::core::BOOL {
+        if matches!(class_name(window).as_str(), "Shell_TrayWnd" | "Shell_SecondaryTrayWnd") {
+            let (mut r, dpi) = (RECT::default(), unsafe { GetDpiForWindow(window) });
+            if dpi > 0 && unsafe { GetWindowRect(window, &mut r) }.is_ok() && !is_usual(r.right - r.left, r.bottom - r.top, dpi) {
+                // SAFETY: points to the caller's variable, which outlives the call.
+                unsafe { *(usual.0 as *mut bool) = false; }
+            }
+        }
+        true.into()
+    }
+    let mut usual = true;
+    let _ = unsafe { EnumWindows(Some(look), LPARAM(&raw mut usual as isize)) };
+    usual
+}
+/// Along the top or bottom edge and 48 high, as `isUsual` in the hook has it.
+fn is_usual(width: i32, height: i32, dpi: u32) -> bool {
+    if width <= 0 || height <= 0 { return true; } // not there yet
+    width > height && (f64::from(height) * 96.0 / f64::from(dpi) - 48.0).abs() <= 2.0
+}
 
 /// Something new on the taskbar may need a picture nobody asked for before.
 fn watch_pins() {
@@ -236,4 +269,26 @@ fn run(command: &str) -> Option<String> {
     crate::log!("hook {command}: {:?} {}", result.as_ref().map(|o| o.status), reason.clone().unwrap_or_default());
     if command == "detach" { return Some("The taskbar or Start did not let go of its style yet. WinThemr keeps trying; Fix Start and taskbar in its menu does it at once".into()); }
     Some(reason.unwrap_or_else(|| "The taskbar and Start menu could not be restyled on this version of Windows".into()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_the_usual_bar_gets_a_layout() {
+        assert!(is_usual(1920, 48, 96) && is_usual(3840, 72, 144) && is_usual(2560, 84, 168) && is_usual(0, 0, 96));
+        assert!(!is_usual(1920, 32, 96) && !is_usual(48, 1080, 96) && !is_usual(3840, 48, 144));
+    }
+
+    #[test]
+    fn the_hook_is_needed_for_a_bar_that_answers() {
+        let mut t = Theme::default();
+        assert!(!wanted(&t));
+        t.taskbar.magnify = 1.3;
+        assert!(wanted(&t));
+        t.taskbar.magnify = 1.0;
+        t.taskbar.wheel = "volume".into();
+        assert!(wanted(&t));
+    }
 }

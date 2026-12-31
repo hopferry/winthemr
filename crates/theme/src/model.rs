@@ -388,6 +388,10 @@ pub struct Taskbar {
     pub indicator_color: Option<Color>,
     /// Clock format such as "HH:mm"; empty = Windows default.
     pub clock_format: String,
+    /// How much icons grow near the pointer, 1.0 = off, up to 1.6. Also without `styled`.
+    pub magnify: f32,
+    /// What turning the mouse wheel over the bar does: none | volume. Also without `styled`.
+    pub wheel: String,
     /// Advanced: extra XAML rules, `selector -> property -> value`.
     pub rules: Vec<StyleRule>,
 }
@@ -395,7 +399,11 @@ impl Default for Taskbar {
     fn default() -> Self { Self { alignment: None, auto_hide: None, show_search: None, show_widgets_button: None, show_task_view: None,
         styled: false, mode: "full".into(), background: Fill::Glass { blur: 20.0, tint: "$surface".into() }, border: None, radius: 0.0,
         margin: 0.0, height: 0.0, icon_size: 0.0, item_spacing: 0.0, text: None, indicator: "line".into(), indicator_color: None,
-        clock_format: String::new(), rules: vec![] } }
+        clock_format: String::new(), magnify: 1.0, wheel: "none".into(), rules: vec![] } }
+}
+impl Taskbar {
+    /// Whether it does something under the pointer that Windows' own does not.
+    pub fn answers(&self) -> bool { self.magnify > 1.0 || self.wheel != "none" }
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
