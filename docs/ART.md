@@ -47,7 +47,7 @@ Name a real medium and how it is made (gouache on rough paper, two-colour risogr
 
 ## Taskbar and icons
 - The normal, detailed Windows taskbar is a good default. Tint it to fit, and swap the app icons for the theme's icon pack. Restyle it heavily only where it is part of the idea.
-- An icon pack covers at least: files, browser, mail, music, photos, video, notes, terminal, settings, store, games, chat, code, calendar, calculator, camera, documents, downloads, folder, trash, trashFull, map, clock, paint, weather, start, other.
+- A built-in icon pack covers all of `iconpack::ROLES`: files, browser, mail, music, photos, video, notes, terminal, settings, store, games, chat, code, calendar, calculator, camera, documents, downloads, folder, trash, trashFull, map, clock, paint, weather, start, other, search, taskView, widgets, assistant, computer, network, access, snip, recorder, phone, help, news, todo, cloud, security, monitor, tools, remote.
 - Same viewing angle, light and visual weight; distinct silhouettes; nothing that imitates a company's logo.
 
 ## What the owner said about the first version

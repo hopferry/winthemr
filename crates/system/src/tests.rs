@@ -19,10 +19,10 @@ impl Folder {
         Self(path)
     }
     fn store(&self) -> Store {
-        Store::at(self.0.join("restore"))
+        Store::at(self.0.join("restore"), self.0.join("applied"))
     }
     fn apply(&self, pc: &mut Fake, theme: &Theme) -> Vec<String> {
-        apply_on(pc, &self.store(), theme, &self.0, &self.0.join("applied")).unwrap()
+        apply_on(pc, &self.store(), theme, &self.0).unwrap()
     }
     fn restore(&self, pc: &mut Fake) -> Vec<String> {
         let store = self.store();
@@ -513,7 +513,11 @@ fn folder(name: &str) -> Slot {
     Slot::Folder { path: format!(r"C:\Users\me\Desktop\{name}") }
 }
 
-/// A theme with an icon pack, and a desktop to use it on.
+fn in_start(name: &str) -> Slot {
+    Slot::Shortcut { path: format!(r"C:\Users\me\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\{name}") }
+}
+
+/// A theme with an icon pack, and a desktop and Start menu to use it on.
 fn icon_pack(dir: &Folder, pc: &mut Fake) -> Theme {
     let picture = tiny_skia::Pixmap::new(64, 64).unwrap().encode_png().unwrap();
     std::fs::write(dir.0.join("a.png"), &picture).unwrap();
@@ -521,6 +525,7 @@ fn icon_pack(dir: &Folder, pc: &mut Fake) -> Theme {
     pc.put(shortcut("Web.lnk"), Data::bytes(&link(r"C:\firefox.exe", "", "")));
     pc.put(shortcut("Songs.lnk"), Data::bytes(&link(r"C:\spotify.exe", "", "")));
     pc.put(shortcut("My tool.lnk"), Data::bytes(&link(r"C:\tool.exe", "", "")));
+    pc.put(in_start(r"Tools\Firefox.lnk"), Data::bytes(&link(r"C:\firefox.exe", "", "")));
     pc.put(folder("Stuff"), Data::folder(None, false));
     pc.put(folder("Special"), Data::folder(Some(b"mine"), true));
     Theme { icons: Icons { pack: Some(IconPack { files, ..Default::default() }), ..Default::default() }, ..Default::default() }
@@ -534,8 +539,8 @@ fn an_icon_pack_covers_the_desktop_and_goes_again() {
     let start = pc.clone();
     let warnings = dir.apply(&mut pc, &theme);
     assert!(warnings.len() == 1 && warnings[0].contains("administrator"), "{warnings:?}");
-    for name in ["Web.lnk", "Songs.lnk"] {
-        assert_ne!(pc.get(&shortcut(name)), start.get(&shortcut(name)), "{name}");
+    for slot in [shortcut("Web.lnk"), shortcut("Songs.lnk"), in_start(r"Tools\Firefox.lnk")] {
+        assert_ne!(pc.get(&slot), start.get(&slot), "{slot:?}");
     }
     assert_eq!(pc.get(&shortcut("My tool.lnk")), start.get(&shortcut("My tool.lnk")));
     assert_eq!(pc.get(&folder("Special")), start.get(&folder("Special")));
@@ -553,6 +558,99 @@ fn an_icon_pack_covers_the_desktop_and_goes_again() {
     dir.apply(&mut pc, &theme);
     assert_eq!(dir.restore(&mut pc), Vec::<String>::new());
     assert_eq!(pc, start);
+}
+
+#[test]
+fn the_desktop_and_the_start_menu_are_separate_choices() {
+    let (dir, mut pc) = (Folder::new(), pc());
+    let mut theme = icon_pack(&dir, &mut pc);
+    let start = pc.clone();
+    let (web, firefox) = (shortcut("Web.lnk"), in_start(r"Tools\Firefox.lnk"));
+    for (desktop, dock) in [(true, false), (false, true), (false, false)] {
+        let pack = theme.icons.pack.as_mut().unwrap();
+        (pack.desktop, pack.dock) = (desktop, dock);
+        dir.apply(&mut pc, &theme);
+        assert_eq!((pc.get(&web) != start.get(&web), pc.get(&firefox) != start.get(&firefox)), (desktop, dock));
+    }
+    assert_eq!(pc, start);
+}
+
+fn pin(name: &str) -> Slot {
+    Slot::Shortcut { path: format!(r"C:\Users\me\AppData\Roaming\Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar\{name}") }
+}
+
+#[test]
+fn copies_of_a_shortcut_do_not_keep_our_icon() {
+    let (dir, mut pc) = (Folder::new(), pc());
+    let theme = icon_pack(&dir, &mut pc);
+    let start = pc.clone();
+    let (web, firefox) = (shortcut("Web.lnk"), in_start(r"Tools\Firefox.lnk"));
+    let clean = start.get(&web).cloned().unwrap();
+    // On the desktop by hand, on the taskbar by Windows.
+    let copy = |pc: &mut Fake| { let themed = pc.get(&firefox).unwrap().clone(); pc.put(shortcut("Copy.lnk"), themed.clone()); pc.put(pin("Firefox.lnk"), themed); };
+    dir.apply(&mut pc, &theme);
+    copy(&mut pc);
+    assert_eq!(dir.restore(&mut pc), Vec::<String>::new());
+    for slot in [shortcut("Copy.lnk"), pin("Firefox.lnk"), web.clone(), firefox.clone()] { assert_eq!(pc.get(&slot), Some(&clean), "{slot:?}"); }
+
+    // Another look: the copy on the desktop joins in, and still knows its own icon.
+    let mut pc = start.clone();
+    dir.apply(&mut pc, &theme);
+    copy(&mut pc);
+    dir.apply(&mut pc, &theme);
+    assert_eq!((pc.get(&shortcut("Copy.lnk")) != Some(&clean), pc.get(&pin("Firefox.lnk"))), (true, Some(&clean)));
+    dir.restore(&mut pc);
+    assert_eq!(pc.get(&shortcut("Copy.lnk")), Some(&clean));
+
+    // Nobody knows any more what it was copied from: it gets the app's own picture.
+    let mut pc = start.clone();
+    dir.apply(&mut pc, &theme);
+    let themed = pc.get(&firefox).unwrap().clone();
+    dir.restore(&mut pc);
+    pc.put(shortcut("Late.lnk"), themed);
+    dir.restore(&mut pc);
+    let late = pc.get(&shortcut("Late.lnk")).unwrap().as_bytes().unwrap();
+    assert!(crate::shortcut::icon(&late).is_none() && crate::shortcut::is_whole(&late));
+}
+
+#[test]
+fn a_shortcut_damaged_while_writing_comes_back() {
+    let web = shortcut("Web.lnk");
+    for damage in [vec![], vec![0; 500], vec![0x4c, 0, 0, 0, 1]] {
+        let (dir, mut pc) = (Folder::new(), pc());
+        let theme = icon_pack(&dir, &mut pc);
+        let start = pc.clone();
+        dir.apply(&mut pc, &theme);
+        let themed = pc.clone();
+        pc.put(web.clone(), Data::bytes(&damage));
+        assert_eq!(dir.restore(&mut pc), Vec::<String>::new());
+        assert_eq!(pc, start);
+        // Applying again, as after a sign-in, heals it as well.
+        dir.apply(&mut pc, &theme);
+        pc.put(web.clone(), Data::bytes(&damage));
+        dir.apply(&mut pc, &theme);
+        assert_eq!(pc, themed);
+        dir.restore(&mut pc);
+        assert_eq!(pc, start);
+    }
+}
+
+#[test]
+fn without_notes_the_start_menu_still_gets_its_icons_back() {
+    let (dir, mut pc) = (Folder::new(), pc());
+    let theme = icon_pack(&dir, &mut pc);
+    let firefox = in_start(r"Tools\Firefox.lnk");
+    dir.apply(&mut pc, &theme);
+    // A point from a version that did not know the Start menu, and no journal.
+    let file = dir.0.join("restore").join("original.json");
+    let mut point = dir.store().original().unwrap();
+    point.values.retain(|v| v.slot != firefox);
+    std::fs::write(&file, serde_json::to_vec(&point).unwrap()).unwrap();
+    std::fs::write(dir.0.join("restore").join("journal.json"), "{").unwrap();
+    let ours = |pc: &Fake| crate::shortcut::icon(&pc.get(&firefox).unwrap().as_bytes().unwrap()).is_some_and(|i| i.contains("applied"));
+    assert!(ours(&pc));
+    dir.restore(&mut pc);
+    assert!(!ours(&pc));
 }
 
 #[test]
@@ -582,8 +680,7 @@ fn shortcuts_can_be_renamed_deleted_and_changed_meanwhile() {
     let mut touched = pc.get(&shortcut("Web.lnk")).unwrap().as_bytes().unwrap();
     touched[28] = 42;
     pc.put(shortcut("Web.lnk"), Data::bytes(&touched));
-    let notes = dir.restore(&mut pc);
-    assert!(notes.len() == 1 && notes[0].contains("an icon on your desktop"), "{notes:?}");
+    assert_eq!(dir.restore(&mut pc), Vec::<String>::new());
     assert_eq!(pc.get(&shortcut("Songs.lnk")), Some(&own));
     let mut expected = start.get(&shortcut("Web.lnk")).unwrap().as_bytes().unwrap();
     expected[28] = 42;

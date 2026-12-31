@@ -179,6 +179,16 @@ mod tests {
         assert_eq!(Node::parse(&other).unwrap().get("schemes").unwrap().items().len(), 2);
     }
 
+    /// Terminal starts whatever a `commandline` in this file says.
+    #[test]
+    fn a_hostile_scheme_cannot_add_anything_else() {
+        let font = "x\" }, \"commandline\": \"calc.exe\", \"y\": { \"z\": \"\\\n\u{0}";
+        let hostile = TerminalScheme { font: Some(font.into()), background: "#000\", \"commandline\": \"calc.exe".into(), ..Default::default() };
+        let v = Node::parse(&add_ours(FILE, &Theme::default(), &hostile).unwrap()).unwrap().value();
+        assert_eq!(v["profiles"]["defaults"], serde_json::json!({ "colorScheme": "WinThemr", "font": { "face": font } }));
+        assert!(v["schemes"][0].as_object().unwrap().iter().all(|(k, v)| k == "name" || v.as_str().is_some_and(|c| c.starts_with('#') && c.len() == 7)), "{}", v["schemes"][0]);
+    }
+
     #[test]
     fn undo_keeps_user_edits() {
         for before in [FILE, "{}", "{ \"profiles\": { \"defaults\": { \"font\": { \"size\": 11 }, \"colorScheme\": \"Mine\" } } }"] {

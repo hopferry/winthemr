@@ -19,6 +19,7 @@ pub fn run() -> Result<bool> {
     if stuck { std::thread::sleep(Duration::from_millis(500)); }
     // Only does something if nobody is left who hides the taskbar on purpose.
     if stuck || !engine_answers() { crate::dock::taskbar::restore_leftover(); }
+    super::hook::forgive();
     for name in SHELL { end_all(name); }
     let old = taskbar_owner();
     if old != 0 { end(old); }

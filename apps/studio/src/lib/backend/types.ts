@@ -19,11 +19,13 @@ export interface Content {
 }
 
 /** A shared file that has been looked at but not added yet. */
-export interface Incoming { token: string; file: string; bytes: number; /** How many of each kind: picture, sound, font… */ files: Record<string, number>; theme: Theme; problems: Problem[]; replaces: boolean }
+export interface Incoming { token: string; file: string; bytes: number; /** How many of each kind: picture, sound, font… */ files: Record<string, number>; theme: Theme; problems: Problem[]; /** What it wanted to open but may not. */ leftOut: string[]; replaces: boolean }
 
 /** A font file inside a theme, and the name texts use for it. */
 export interface OwnFont { family: string; asset: string }
-export type AssetKind = 'image' | 'video' | 'shader' | 'cursor' | 'icon' | 'sound' | 'font';
+/** One app on this PC, as the engine's catalog lists it. `key` is what an icon pack calls it. */
+export interface InstalledApp { key: string; name: string; role: string | null; icon: string | null }
+export type AssetKind = 'tile' | 'image' | 'video' | 'shader' | 'cursor' | 'icon' | 'sound' | 'font';
 export type EngineState = 'off' | 'starting' | 'on' | 'missing';
 
 /** Ids of the look that is on, and of one that was put away when the engine ended. */
@@ -83,6 +85,8 @@ export interface Backend {
   checkUpdate(): Promise<Update | null>;
   /** Fetches it and starts its setup, which closes this window and opens the new one. */
   installUpdate(progress: (percent: number) => void): Promise<void>;
+  /** Every app on this PC, by name. Takes a moment. */
+  apps(): Promise<InstalledApp[]>;
   /** Starts Windows' own Start, search and taskbar afresh. */
   repairShell(): Promise<void>;
   engine: Engine;

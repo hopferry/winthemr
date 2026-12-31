@@ -98,7 +98,10 @@ pub fn art(pin: &LaunchItem, app: Option<&App>, pack: Option<&IconPack>) -> Art 
     let stock = pin.icon.as_deref().and_then(|i| i.strip_prefix("builtin:icon/"));
     if let (Some(icon), None) = (&pin.icon, stock) { return Art::Asset(icon.clone()); }
     let role = stock.map_or("", |s| s.trim_end_matches("-light").trim_end_matches("-dark"));
-    let command = match &pin.action { Action::System { command } if command == "startMenu" => "start", Action::System { command } if command == "settings" => "settings", _ => "" };
+    let command = match &pin.action {
+        Action::System { command } => match command.as_str() { "startMenu" => "start", "showDesktop" => "computer", "lock" => "security", c @ ("settings" | "search" | "taskView") => c, _ => "" },
+        _ => "",
+    };
     let names = [target(&pin.action).unwrap_or(command), app.map_or("", |a| &a.id), app.and_then(|a| a.exe.as_deref()).unwrap_or(""), role];
     if let Some(art) = from_pack(pack, &names) { return art; }
     if let Some(icon) = &pin.icon { return Art::Asset(icon.clone()); }

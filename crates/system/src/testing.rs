@@ -8,7 +8,7 @@ pub use crate::cursors::{render, Picture};
 /// Applies a theme on a PC that "loses power" after `writes` settings.
 pub fn apply_and_die(theme: &Theme, root: &Path, writes: usize) -> anyhow::Result<()> {
     let mut machine = Dying { machine: crate::machine()?, writes };
-    crate::apply_on(&mut machine, &crate::point::Store::open(), theme, root, &crate::data_dir().join("applied"))?;
+    crate::apply_on(&mut machine, &crate::point::Store::open(), theme, root)?;
     anyhow::bail!("the theme was done before {writes} writes")
 }
 
@@ -36,6 +36,12 @@ impl Machine for Dying {
     }
     fn desktop(&self) -> Vec<Slot> {
         self.machine.desktop()
+    }
+    fn start_menu(&self) -> Vec<Slot> {
+        self.machine.start_menu()
+    }
+    fn pins(&self) -> Vec<Slot> {
+        self.machine.pins()
     }
     fn shared_shortcuts(&self) -> Vec<Vec<u8>> {
         self.machine.shared_shortcuts()

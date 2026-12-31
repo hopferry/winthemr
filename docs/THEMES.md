@@ -33,7 +33,7 @@ Put files in `assets/` and name them as `assets/picture.jpg`. Built-in things ne
 A `.winthemr` file is a zip of the folder. The rules it must follow are in [ARCHITECTURE.md](ARCHITECTURE.md#a-winthemr-file).
 
 ## Icon packs
-`icons.pack` gives apps new pictures on the taskbar, in our dock and Start, in shortcut widgets and on the desktop. Each place can be switched off.
+`icons.pack` gives apps new pictures on the taskbar, in the dock and Start (Windows' own or ours), in shortcut widgets and on the desktop. Each place can be switched off.
 
 ```json
 "icons": { "pack": { "builtin": "builtin:iconpack/<id>", "files": { "browser": "assets/web.png", "spotify.exe": "assets/record.png" } } }
@@ -41,6 +41,8 @@ A `.winthemr` file is a zip of the folder. The rules it must follow are in [ARCH
 
 - A key in `files` is a role from [ART.md](ART.md#taskbar-and-icons) or a program. Pictures are square, transparent PNG files of 256 pixels.
 - A program wins over its role, and `files` win over the built-in pack. Which app has which role is listed in [`iconpack.rs`](../crates/theme/src/iconpack.rs); missing ones are welcome.
+- The taskbar's own buttons are roles too: `start`, `search`, `taskView` and `widgets`. A pack without one of the newer pictures borrows the nearest it has, see `STAND_INS` there.
+- In the studio, **Icons** lists every place, every kind of app and every app on the PC, and turns any picture you pick into the right kind of file.
 - Apps the pack does not know keep their own icon. With `"keepUnknown": false` they get `other`.
 - On the desktop this covers shortcuts, folders, This PC and the Recycle Bin. Shortcuts to web addresses and those that belong to everybody on the PC stay as they are: Windows refreshes the first only at sign-in, and the second need an administrator. Everything goes back exactly.
 

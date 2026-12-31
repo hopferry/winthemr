@@ -170,6 +170,12 @@ pub trait Machine {
     fn terminal_files(&self) -> Vec<String>;
     /// Shortcuts and folders on the user's own desktop.
     fn desktop(&self) -> Vec<Slot>;
+    /// Shortcuts in the user's own part of the Start menu. Windows' search
+    /// shows an app with the icon of its shortcut.
+    fn start_menu(&self) -> Vec<Slot>;
+    /// Shortcuts Windows keeps for programs pinned to the taskbar. No theme
+    /// changes them, but Windows makes them by copying one that a theme may have.
+    fn pins(&self) -> Vec<Slot>;
     /// Shortcuts on the desktop everybody shares, which only administrators
     /// may change. Only their content.
     fn shared_shortcuts(&self) -> Vec<Vec<u8>>;

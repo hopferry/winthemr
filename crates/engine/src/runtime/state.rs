@@ -3,7 +3,7 @@ use crate::render::ThemeCtx;
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 use std::{path::{Path, PathBuf}, time::{SystemTime, UNIX_EPOCH}};
-use winthemr_theme::{builtin, load_dir, Theme};
+use winthemr_theme::{builtin, load_dir, safe, Theme};
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
@@ -17,6 +17,8 @@ pub struct State {
     /// Windows' settings do not match `theme` yet. Still set at the start, it
     /// means the PC went off in the middle of applying.
     pub unfinished: bool,
+    /// The version of WinThemr that ran last. A new one may do more for a look.
+    pub version: String,
     /// Unix times of recent starts that did not end well.
     pub bad_starts: Vec<u64>,
 }
@@ -58,7 +60,14 @@ impl State {
         (self.theme, self.root, self.placed, self.unfinished) = (Some(look.theme), look.root, look.placed, true);
     }
     /// Back to normal: nothing is on and nothing waits.
-    pub fn forget(&mut self) { *self = Self { bad_starts: std::mem::take(&mut self.bad_starts), ..Self::default() }; }
+    pub fn forget(&mut self) { *self = Self { bad_starts: std::mem::take(&mut self.bad_starts), version: std::mem::take(&mut self.version), ..Self::default() }; }
+
+    /// After an update the look that is on is applied once more in full.
+    pub fn meet(&mut self, version: &str) {
+        if self.version == version { return; }
+        self.unfinished |= self.theme.is_some();
+        self.version = version.into();
+    }
 
     /// Notes this start. True when the last ones all ended in a crash.
     pub fn begin(&mut self, now: u64) -> bool {
@@ -74,14 +83,29 @@ impl State {
 pub fn unix_now() -> u64 { SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs()) }
 
 /// Built-in themes, and themes made on this PC (the studio puts an empty file
-/// named `mine` into their folder), may open things without asking.
-pub fn context(theme: Theme, root: &Path) -> ThemeCtx {
-    ThemeCtx { theme, root: root.to_path_buf(), trusted: root.as_os_str().is_empty() || is_mine(root) }
+/// named `mine` into their folder), may open things without asking. Any other
+/// look loses what it may not even ask for before a part of the engine sees it:
+/// showing the icon of a file on a server already signs in to that server.
+pub fn context(mut theme: Theme, root: &Path) -> ThemeCtx {
+    let trusted = root.as_os_str().is_empty() || is_mine(root);
+    if !trusted { for gone in safe::disarm(&mut theme, safe::may_ask) { crate::log!("this look may not open {gone}"); } }
+    ThemeCtx { theme, root: root.to_path_buf(), trusted }
 }
 
 pub fn is_mine(root: &Path) -> bool { root.join("mine").is_file() }
 
+/// Finds the theme an action names: `builtin:<id>` or a library id. A path
+/// could lead to a folder that says of itself that it may be trusted.
+pub fn named(id: &str) -> Result<(Theme, PathBuf)> {
+    anyhow::ensure!(safe::theme_id(id), "There is no theme named {}", safe::one_line(id, 60));
+    let dir = library().join(id);
+    if !id.starts_with("builtin:") && dir.join("theme.json").is_file() { return Ok((load_dir(&dir)?, dir)); }
+    let theme = built_in(id.strip_prefix("builtin:").unwrap_or(id));
+    Ok((theme.with_context(|| format!("There is no theme named {id}"))?, PathBuf::new()))
+}
+
 /// Finds a theme by `builtin:<id>`, library id, folder or `theme.json` path.
+/// Only for the command line; actions use `named`.
 pub fn find(name: &str) -> Result<(Theme, PathBuf)> {
     if let Some(id) = name.strip_prefix("builtin:") { return Ok((built_in(id).with_context(|| format!("There is no built-in theme named {id}"))?, PathBuf::new())); }
     let path = Path::new(name);
@@ -117,6 +141,36 @@ mod tests {
         s.forget();
         s.wake();
         assert!(s.theme.is_none());
+    }
+    #[test]
+    fn a_shared_look_is_disarmed_and_can_only_name_looks_by_id() {
+        use winthemr_theme::{Action, LaunchItem};
+        let dir = std::env::temp_dir().join(format!("winthemr-context-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let open = |target: &str| Action::Open { target: target.into() };
+        let mut theme = Theme::default();
+        theme.dock.items = [open(r"\\evil.example\share\a.exe"), open("ms-msdt:x"), open("notepad.exe"), open(r"C:\Games")].map(|action| LaunchItem { action, ..Default::default() }).into();
+        let left = |cx: &ThemeCtx| cx.theme.dock.items.iter().filter(|i| i.action != Action::None).count();
+        let shared = context(theme.clone(), &dir);
+        assert!(!shared.trusted && left(&shared) == 2);
+        std::fs::write(dir.join("theme.json"), "{}").unwrap();
+        std::fs::write(dir.join("mine"), "").unwrap();
+        let mine = context(theme, &dir);
+        assert!(mine.trusted && left(&mine) == 4, "the person's own look stays as it is");
+        for bad in [dir.to_str().unwrap(), r"\\evil.example\share\look", "..", ""] { assert!(named(bad).is_err(), "{bad}"); }
+        assert!(named("linen").is_ok() && named("builtin:linen").is_ok());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+    #[test]
+    fn an_update_applies_the_look_again_once() {
+        let mut s = State::default();
+        s.meet("1.0.0");
+        assert!(!s.unfinished, "nothing is on");
+        s.theme = Some(Theme::default());
+        s.meet("1.0.0");
+        assert!(!s.unfinished);
+        s.meet("1.1.0");
+        assert!(s.unfinished && s.version == "1.1.0");
     }
     #[test]
     fn three_quick_crashes_are_a_loop() {

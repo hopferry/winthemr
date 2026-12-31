@@ -39,6 +39,12 @@ constexpr Part kParts[] = {
      "Taskbar.TaskListButton Image#Icon, "
      "Taskbar.ExperienceToggleButton > Taskbar.TaskListButtonPanel AnimatedVisualPlayer#Icon"},
     {"task.image", 0, kAny, "Taskbar.TaskListButton Image#Icon"},
+    // Start, the desktop switcher and the magnifier are animations.
+    {"task.glyph", 0, kAny,
+     "Taskbar.ExperienceToggleButton AnimatedVisualPlayer#Icon, "
+     "SearchUx.SearchUI.SearchButtonRootGrid AnimatedVisualPlayer#Icon"},
+    {"widgets.image", 0, kAny,
+     "Taskbar.AugmentedEntryPointButton Image#BadgeAnchorSmallTicker, Taskbar.AugmentedEntryPointButton Image#BadgeAnchorLargeTicker"},
     // Up to 24H2 the state groups sit on a panel type of its own, from 25H2 on
     // a plain Grid; both are called IconPanel.
     {"task.indicator", 0, kAny, "Taskbar.TaskListButton > *#IconPanel@RunningIndicatorStates > Rectangle#RunningIndicator"},
@@ -69,6 +75,13 @@ constexpr Part kParts[] = {
     {"start.text.soft", 0, kAny,
      "StartDocked.SearchBoxToggleButton TextBlock#PlaceholderText, StartMenu.SearchBoxToggleButton TextBlock#PlaceholderText"},
     {"start.button", 0, kAny, "StartMenu.StartInnerFrame Button#ShowAllAppsButton > ContentPresenter"},
+    {"start.image", 0, kAny,
+     "StartDocked.LauncherFrame GridViewItem Image#Logo, StartDocked.LauncherFrame ListViewItem Image, "
+     "StartMenu.StartBlendedFlexFrame GridViewItem Image#Logo, StartMenu.StartBlendedFlexFrame Image#AllAppsTileLogo, "
+     "StartMenu.StartBlendedFlexFrame ListViewItem Image"},
+    {"start.glass", 0, kAny,
+     "StartDocked.SearchBoxToggleButton Image#SearchIconOff, StartDocked.SearchBoxToggleButton Image#SearchIconOn, "
+     "StartMenu.SearchBoxToggleButton Image#SearchIconOff, StartMenu.SearchBoxToggleButton Image#SearchIconOn"},
     {"start.group", 0, kAny, "StartMenu.CategoryControl > Grid#RootGrid > Border"},
 };
 
@@ -152,7 +165,7 @@ BarLayout layoutBar(const TaskbarStyle& s) {
 
 Plan planTaskbar(const TaskbarStyle& s, int build, bool icons) {
     Builder b(build);
-    if (icons) b.watch("task.image");
+    if (icons) for (const char* part : {"task.image", "task.glyph", "widgets.image"}) b.watch(part);
     if (!s.styled) return std::move(b.plan);
     auto& warnings = b.plan.warnings;
     if (s.mode == BarMode::Hidden) {
@@ -278,8 +291,9 @@ Plan planTaskbar(const TaskbarStyle& s, int build, bool icons) {
     return std::move(b.plan);
 }
 
-Plan planStart(const StartStyle& s, int build) {
+Plan planStart(const StartStyle& s, int build, bool icons) {
     Builder b(build);
+    if (icons) for (const char* part : {"start.image", "start.glass"}) b.watch(part);
     if (!s.styled) return std::move(b.plan);
     const Corners corners{s.radius, s.radius, s.radius, s.radius};
     std::vector<Setter> surface{{Property::Background, "", s.background.value_or(Brush{.color = {0, 0, 0, 0}})}, {Property::CornerRadius, "", corners}};

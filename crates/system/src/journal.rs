@@ -5,6 +5,7 @@
 //! can be put back. A value that is neither was changed by the user.
 use crate::areas::leader;
 use crate::merge::without_ours;
+use crate::shortcut;
 use crate::slot::{missing_keys, nearly, Data, Live, Machine, Slot};
 use serde::{Deserialize, Serialize};
 
@@ -27,6 +28,13 @@ impl Entry {
         let close = current.as_ref().and_then(|now| nearly(&self.slot, now));
         self.wrote.contains(current) || (close.is_some() && self.wrote.contains(&close))
     }
+
+    /// Only a write that was cut short leaves a shortcut that is none any more.
+    /// That is not a choice of the user, and `before` is the last good copy.
+    pub fn is_damaged(&self, current: &Option<Data>) -> bool {
+        let whole = |d: &Option<Data>| d.as_ref().and_then(Data::as_bytes).map(|b| shortcut::is_whole(&b));
+        matches!(self.slot, Slot::Shortcut { .. }) && whole(current) == Some(false) && whole(&self.before) == Some(true)
+    }
 }
 
 impl Journal {
@@ -39,7 +47,7 @@ impl Journal {
         match self.entries.iter_mut().find(|e| e.slot == *slot) {
             // Still ours: only the value being replaced and the new one can
             // be found later, so older ones are dropped.
-            Some(e) if e.is_ours(current) => e.wrote = vec![current.clone(), new.clone()],
+            Some(e) if e.is_ours(current) || e.is_damaged(current) => e.wrote = vec![current.clone(), new.clone()],
             // The user changed it since: that is what to go back to now.
             Some(e) => {
                 e.before = without_ours(e, current).or_else(|| current.clone());

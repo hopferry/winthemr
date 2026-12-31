@@ -2,7 +2,7 @@
 //! in the archive is believed: sizes are counted while unpacking, names are
 //! checked against everything Windows treats specially, and a failed unpack
 //! leaves nothing behind.
-use crate::{Error, Result, Theme, FORMAT_VERSION};
+use crate::{safe, Error, Result, Theme, FORMAT_VERSION};
 use std::{collections::HashSet, fs, io::{self, Read, Seek, SeekFrom, Write}, path::{Path, PathBuf}};
 use zip::{write::SimpleFileOptions, CompressionMethod, ZipArchive, ZipWriter};
 
@@ -180,6 +180,13 @@ fn extract<R: Read + Seek>(archive: &mut ZipArchive<R>, dir: &Path, max_bytes: u
             out.write_all(&buffer[..read]).map_err(Error::io(&path))?;
         }
         left -= written;
+        drop(out);
+        // Windows' own readers get these, so the whole file has to make sense.
+        let extension = name.rsplit('.').next().unwrap_or("").to_lowercase();
+        if matches!(extension.as_str(), "cur" | "ani" | "ico") {
+            let small = written <= safe::MOST_POINTER_BYTES;
+            if !small || !safe::sound_picture(&extension, &fs::read(&path).map_err(Error::io(&path))?) { return Err(Error::ForbiddenFile(format!("{name} (it is damaged)"))); }
+        }
     }
     if !names.files.contains("theme.json") { return Err(Error::NotATheme("theme.json is missing".into())); }
     load_dir(dir)

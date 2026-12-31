@@ -9,8 +9,8 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use winthemr_theme::{iconpack, resolve_asset, IconPack};
 
-/// The role in an icon pack for each system icon. The network has none.
-const PACK_ROLES: [(&str, &str); 4] = [("thisPc", "files"), ("user", "folder"), ("recycleEmpty", "trash"), ("recycleFull", "trashFull")];
+/// The role in an icon pack for each system icon.
+const PACK_ROLES: [(&str, &str); 5] = [("thisPc", "computer"), ("network", "network"), ("user", "folder"), ("recycleEmpty", "trash"), ("recycleFull", "trashFull")];
 
 pub fn plan(cx: &Context, plan: &mut Plan) {
     let icons = &cx.theme.icons;
@@ -30,8 +30,10 @@ pub fn plan(cx: &Context, plan: &mut Plan) {
             Err(e) => plan.warn(format!("The icon \"{asset}\" could not be used: {e}.")),
         }
     }
-    if let Some(pack) = icons.pack.as_ref().filter(|p| p.desktop) {
-        Pack { cx, pack, made: HashMap::new() }.plan(plan);
+    if let Some(pack) = &icons.pack {
+        let mut pack = Pack { cx, pack, made: HashMap::new() };
+        if pack.pack.desktop { pack.desktop(plan); }
+        if pack.pack.dock { pack.start_menu(plan); }
     }
 }
 
@@ -59,7 +61,13 @@ struct Pack<'a> {
 }
 
 impl Pack<'_> {
-    fn plan(&mut self, plan: &mut Plan) {
+    fn start_menu(&mut self, plan: &mut Plan) {
+        for slot in self.cx.machine.start_menu() {
+            if let Some(changed) = self.cx.read(&slot).and_then(|now| self.shortcut(plan, &now)) { plan.set(slot, changed); }
+        }
+    }
+
+    fn desktop(&mut self, plan: &mut Plan) {
         for (name, role) in PACK_ROLES {
             if self.cx.theme.icons.system.contains_key(name) {
                 continue;

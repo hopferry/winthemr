@@ -360,7 +360,7 @@ export interface IconPack {
   taskbar: boolean;
   /** On desktop shortcuts and system icons, put back afterwards. */
   desktop: boolean;
-  /** In WinThemr's own dock and Start. */
+  /** In the dock and in Start, Windows' own or WinThemr's. The user's own Start menu shortcuts get them too, because Windows' search shows those. */
   dock: boolean;
   /** Apps without a picture keep their own icon instead of `other`. */
   keepUnknown: boolean;
@@ -1667,7 +1667,7 @@ export const schema: { structs: Record<string, Record<string, FieldSchema>>; enu
    },
    "dock": {
     "t": "bool",
-    "doc": "In WinThemr's own dock and Start."
+    "doc": "In the dock and in Start, Windows' own or WinThemr's. The user's own Start menu shortcuts get them too, because Windows' search shows those."
    },
    "keepUnknown": {
     "t": "bool",

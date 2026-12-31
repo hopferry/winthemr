@@ -3,6 +3,7 @@
 import { clone, completeTheme, complete, defaultOf, slug, type Stats, type Theme, type Event as EngineEvent, type Widget, type Wallpaper, type Dock, type StartMenu, type Taskbar, type Playlist, type Rule } from '$lib/model';
 import type { CursorArt } from '$lib/render/cursors';
 import { noise } from '$lib/render/rand';
+import { APPS } from './mockApps';
 import type { AssetKind, Backend, Content, Incoming, LaunchPreset, RuleSet, SoundPack, WallpaperPreset, WidgetPreset } from './types';
 
 const json = <T>(files: Record<string, unknown>) => Object.values(files) as T[];
@@ -51,7 +52,7 @@ function sample(file: string): Incoming {
   base.meta = { ...base.meta, id: 'rainy-window', name: 'Rainy Window', author: 'Mika', description: 'For slow Sundays. Turn the lights down.', tags: ['cosy', 'dark'], preview: null };
   base.widgets.push({ ...defaultOf<Widget>('Widget'), id: 'rain-radar', name: 'Rain radar', script: 'fn tick() { set("dry", 20); }', permissions: ['network', 'launch'], x: 60, y: 420 });
   base.hotkeys = [{ keys: 'Ctrl+Alt+R', action: { type: 'open', target: 'https://example.org/radar' } }];
-  return { token: `t${Date.now()}`, file, bytes: 4_310_000, files: { picture: 5, sound: 2, font: 1 }, theme: base, problems: [], replaces: store.library.some((t) => t.meta.id === 'rainy-window') };
+  return { token: `t${Date.now()}`, file, bytes: 4_310_000, files: { picture: 5, sound: 2, font: 1 }, theme: base, problems: [], leftOut: ['C:\\Users\\Mika\\Games\\rain.exe', '\\\\mika-pc\\music'], replaces: store.library.some((t) => t.meta.id === 'rainy-window') };
 }
 
 let cachedThemes: Theme[] | undefined;
@@ -101,7 +102,7 @@ export const backend: Backend = {
     return ref;
   },
   async pickAsset(root, kind: AssetKind) {
-    const input = Object.assign(document.createElement('input'), { type: 'file', accept: { image: 'image/*', video: 'video/*', shader: '.hlsl', cursor: '.cur,.ani', icon: '.ico', sound: '.wav,.ogg,.mp3,.m4a,.flac', font: '.ttf,.otf' }[kind] });
+    const input = Object.assign(document.createElement('input'), { type: 'file', accept: { image: 'image/*', tile: 'image/*,.ico', video: 'video/*', shader: '.hlsl', cursor: '.cur,.ani', icon: '.ico', sound: '.wav,.ogg,.mp3,.m4a,.flac', font: '.ttf,.otf' }[kind] });
     const file = await new Promise<File | null>((r) => { input.onchange = () => r(input.files?.[0] ?? null); input.oncancel = () => r(null); input.click(); });
     return file && this.addAsset(root, file.name.replace(/[^\w.-]+/g, '-'), new Uint8Array(await file.arrayBuffer()));
   },
@@ -128,10 +129,11 @@ export const backend: Backend = {
   async keepDropped(root) { const list = held; held = []; return Promise.all(list.map(async (f) => this.addAsset(root, f.name.replace(/[^\w.-]+/g, '-'), new Uint8Array(await f.arrayBuffer())))); },
   autostart: async () => store.autostart === 'on',
   async setAutostart(on) { store.autostart = on ? 'on' : 'refused'; keep(); },
+  async apps() { await wait(120); return APPS.map(([name, key, role]) => ({ key, name, role: role || null, icon: byRef.get(`builtin:iconpack/basalt/${role || 'other'}`) ?? null })); },
   async repairShell() { await wait(600); },
-  async version() { return '0.2.0'; },
+  async version() { return '0.3.0'; },
   // `?update` in the address shows how a new version is offered.
-  async checkUpdate() { await wait(200); return location.search.includes('update') ? { version: '0.3.0', bytes: 150e6 } : null; },
+  async checkUpdate() { await wait(200); return location.search.includes('update') ? { version: '0.4.0', bytes: 150e6 } : null; },
   async installUpdate(tell) { for (let p = 0; p <= 100; p += 20) { tell(p); await wait(60); } },
   engine: {
     state: async () => 'on',

@@ -560,10 +560,9 @@ pub struct Icons {
     pub pack: Option<IconPack>,
 }
 
-/// Pictures for apps. Keys of `files` are a role (files, browser, mail, music,
-/// photos, video, notes, terminal, settings, store, games, chat, code, calendar,
-/// calculator, camera, documents, downloads, folder, trash, map, clock, paint,
-/// weather, start, other) or a program such as "spotify.exe", which wins.
+/// Pictures for apps and for the parts of Windows. Keys of `files` are a role
+/// (one of `iconpack::ROLES`: files, browser, ... start, search, taskView,
+/// computer, other) or one app such as "spotify.exe", which wins.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct IconPack {
@@ -574,7 +573,8 @@ pub struct IconPack {
     pub taskbar: bool,
     /// On desktop shortcuts and system icons, put back afterwards.
     pub desktop: bool,
-    /// In WinThemr's own dock and Start.
+    /// In the dock and in Start, Windows' own or WinThemr's. The user's own
+    /// Start menu shortcuts get them too, because Windows' search shows those.
     pub dock: bool,
     /// Apps without a picture keep their own icon instead of `other`.
     pub keep_unknown: bool,

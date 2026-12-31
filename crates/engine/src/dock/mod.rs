@@ -10,7 +10,7 @@ pub mod taskbar;
 pub mod view;
 
 use crate::apps::{comfort, installed::{self, InstalledApps}, launch, menu, pins, running, App, AppEvent, IconLoaded, Icons, Watcher, Window};
-use crate::dwm;
+use crate::{dwm, trust};
 use crate::render::{curve::{ease_out, Tween}, Button, Command, Component, Cx, Cursor, Painter, RectF, RectI, SurfaceWindow, SystemEvent, ThemeCtx, Wake, WindowEvent, WindowId, WindowOptions, Z};
 use anyhow::Result;
 use appbar::{AppBar, AppBarEvent};
@@ -417,12 +417,13 @@ impl Dock {
     fn open(&mut self, cx: &mut Cx, i: usize) {
         let Some(item) = self.items.get(i) else { return };
         if item.action == Action::None { return; }
-        // Things the user pinned or already runs need no question.
-        let from_theme = item.pin.as_ref().is_some_and(|p| self.theme.theme.dock.items.contains(p));
-        cx.send(Command::Run { action: item.action.clone(), trusted: self.theme.trusted || !from_theme });
+        cx.send(Command::Run { action: item.action.clone(), trusted: self.is_trusted(item) });
         if !self.calm && matches!(item.action, Action::Open { .. }) { self.bounces.insert(item.key.clone(), cx.now); }
         cx.redraw();
     }
+
+    /// Things the user pinned or already runs need no question.
+    fn is_trusted(&self, item: &Item) -> bool { self.theme.trusted || !item.pin.as_ref().is_some_and(|p| self.theme.theme.dock.items.contains(p)) }
 
     fn show_menu(&mut self, cx: &mut Cx, i: usize) {
         use menu::Row::{Line, Title};
@@ -435,7 +436,9 @@ impl Dock {
         rows.push(Line);
         if let Action::Open { target } = &item.action {
             rows.push(menu::Row::item(if item.windows.is_empty() { "Open" } else { "New window" }, Choice::Open(item.key.clone())));
-            if installed::find(&self.apps, target).map_or(target.to_lowercase().ends_with(".exe"), |a| a.exe.is_some()) {
+            // Not before the person said yes to this app at all.
+            let known = trust::may_open(self.is_trusted(item), target);
+            if known && installed::find(&self.apps, target).map_or(target.to_lowercase().ends_with(".exe"), |a| a.exe.is_some()) {
                 rows.push(menu::Row::item("Run as administrator", Choice::Admin(target.clone())));
             }
         }

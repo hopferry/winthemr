@@ -2,11 +2,16 @@
 //! helper. The engine works the same without it.
 use crate::{apps, render::ThemeCtx};
 use serde_json::json;
-use std::{collections::{BTreeMap, HashMap}, os::windows::process::CommandExt, path::PathBuf, process::Command, sync::Mutex, time::Duration};
+use std::{collections::{BTreeMap, HashMap}, os::windows::process::CommandExt, path::PathBuf, process::Command, sync::{atomic::{AtomicBool, Ordering::Relaxed}, Mutex}, time::Duration};
 use windows::Win32::{Foundation::CloseHandle, System::Threading::{OpenProcess, WaitForSingleObject, INFINITE, PROCESS_SYNCHRONIZE}};
 use winthemr_theme::{iconpack, resolve_asset, resolve_color, Theme};
 
 fn folder() -> PathBuf { winthemr_system::data_dir().join("hook") }
+/// The hook counts the shell's sudden ends after styling it, and stays off after
+/// a few. Ends that somebody asked for do not count, and lift that.
+pub fn forgive() {
+    for file in ["attached-explorer.json", "attached-start.json", "disabled", "disabled-start"] { let _ = std::fs::remove_file(folder().join(file)); }
+}
 fn helper() -> Option<PathBuf> { std::env::current_exe().ok()?.parent().map(|d| d.join("winthemr-hook.exe")).filter(|p| p.is_file()) }
 
 pub fn is_active() -> bool { *ACTIVE.lock().unwrap() == Some(true) }
@@ -20,8 +25,10 @@ static SHOWN: Mutex<Option<ThemeCtx>> = Mutex::new(None);
 /// Styled processes that a thread is waiting for.
 static WATCHED: Mutex<Vec<u32>> = Mutex::new(Vec::new());
 
-fn has_icons(t: &Theme) -> bool { t.icons.pack.as_ref().is_some_and(|p| p.taskbar) }
-fn wanted(t: &Theme) -> bool { t.taskbar.styled || t.start.mode == "styled" || has_icons(t) }
+fn icons_on_taskbar(t: &Theme) -> bool { t.icons.pack.as_ref().is_some_and(|p| p.taskbar) }
+/// Our own Start draws its pictures itself.
+fn icons_in_start(t: &Theme) -> bool { t.start.mode != "replacement" && t.icons.pack.as_ref().is_some_and(|p| p.dock) }
+fn wanted(t: &Theme) -> bool { t.taskbar.styled || t.start.mode == "styled" || icons_on_taskbar(t) || icons_in_start(t) }
 
 /// Colours in the style file are final, because the hook knows no palette.
 fn style(t: &Theme, icons: &BTreeMap<String, PathBuf>) -> serde_json::Value {
@@ -36,24 +43,58 @@ fn style(t: &Theme, icons: &BTreeMap<String, PathBuf>) -> serde_json::Value {
     let mut style = json!({ "taskbar": t.taskbar, "start": t.start, "palette": t.palette });
     solve(t, &mut style);
     style["icons"] = json!(icons);
+    style["iconsOnTaskbar"] = json!(icons_on_taskbar(t));
+    style["iconsInStart"] = json!(icons_in_start(t));
     style
 }
+
+/// The hook refuses a list of more than 4000, and the taskbar's own buttons
+/// still have to fit.
+const MOST_NAMES: usize = 3900;
+
+/// The taskbar's own buttons, and what they are in an icon pack.
+const BUTTONS: [(&str, &str); 4] = [("wt:start", "start"), ("wt:search", "search"), ("wt:taskview", "taskView"), ("wt:widgets", "widgets")];
 
 /// The picture for every program and AppUserModelID the icon pack covers, as
 /// files in our own folder: the hook reads nothing from anywhere else.
 fn icons(theme: &ThemeCtx) -> BTreeMap<String, PathBuf> {
     let mut icons = BTreeMap::new();
-    let Some(pack) = theme.theme.icons.pack.as_ref().filter(|p| p.taskbar) else { return icons };
+    let Some(pack) = theme.theme.icons.pack.as_ref().filter(|_| icons_on_taskbar(&theme.theme) || icons_in_start(&theme.theme)) else { return icons };
     apps::watch::init_com();
     let installed = apps::installed::list().unwrap_or_default();
     let known = iconpack::APPS.iter().flat_map(|(_, names)| *names).filter(|n| !n.ends_with(':')).map(|n| vec![*n]);
     let own = pack.files.keys().filter(|k| !iconpack::ROLES.contains(&k.as_str())).map(|k| vec![k.as_str()]);
     let here = installed.iter().map(|a| [Some(a.id.as_str()), a.exe.as_deref()].into_iter().flatten().collect::<Vec<_>>());
     let mut files: HashMap<String, Option<PathBuf>> = HashMap::new();
-    for names in own.chain(here).chain(known) {
-        let Some(picture) = iconpack::find(pack, &names) else { continue };
-        let Some(file) = files.entry(picture).or_insert_with_key(|p| keep(theme, p)) else { continue };
+    let pins = apps::taskbar_pins::list();
+    let pinned = pins.iter().filter(|p| !p.starts.is_empty()).map(|p| p.starts.iter().map(String::as_str).collect());
+    let mut file_of = |picture: String| files.entry(picture).or_insert_with_key(|p| keep(theme, p)).clone();
+    for names in own.chain(here).chain(pinned).chain(known) {
+        if icons.len() + names.len() > MOST_NAMES { break; }
+        let Some(file) = iconpack::find(pack, &names).and_then(&mut file_of) else { continue };
         for name in names { icons.entry(name.to_lowercase()).or_insert_with(|| file.clone()); }
+    }
+    // Some pins only tell the taskbar a made-up id. Their name is what it shows,
+    // with more after it, so a name another app begins with says too little.
+    let is_start_of_other = |name: &str| {
+        let start = format!("{} ", name.to_lowercase());
+        pins.iter().map(|p| &p.name).chain(installed.iter().map(|a| &a.name)).any(|other| other.to_lowercase().starts_with(&start))
+    };
+    for pin in pins.iter().filter(|p| !is_start_of_other(&p.name)) {
+        if icons.len() >= MOST_NAMES { break; }
+        let names: Vec<&str> = pin.starts.iter().map(String::as_str).collect();
+        if let Some(file) = iconpack::find(pack, &names).and_then(&mut file_of) { icons.insert(format!("pin:{}", pin.name.to_ascii_lowercase()), file); }
+    }
+    // Start's list of all apps only gives their names.
+    if icons_in_start(&theme.theme) {
+        for app in &installed {
+            if icons.len() >= MOST_NAMES { break; }
+            if let Some(file) = icons.get(&app.id.to_lowercase()).cloned() { icons.insert(format!("name:{}", app.name.to_ascii_lowercase()), file); }
+        }
+    }
+    let other = (!pack.keep_unknown).then_some(("wt:other", "other"));
+    for (key, role) in BUTTONS.into_iter().chain(other) {
+        if let Some(file) = iconpack::picture(pack, role).and_then(&mut file_of) { icons.insert(key.into(), file); }
     }
     let used: Vec<_> = files.into_values().flatten().collect();
     for old in std::fs::read_dir(folder().join("icons")).into_iter().flatten().flatten() {
@@ -66,8 +107,7 @@ fn keep(theme: &ThemeCtx, picture: &str) -> Option<PathBuf> {
     let bytes = resolve_asset(&theme.root, picture).ok()?.bytes().ok()?;
     let file = folder().join("icons").join(format!("{:016x}.png", winthemr_system::data::fingerprint(&bytes)));
     if !file.exists() {
-        std::fs::create_dir_all(file.parent()?).ok()?;
-        std::fs::write(&file, &bytes).ok()?;
+        winthemr_system::data::write_atomic(&file, &bytes).ok()?;
     }
     Some(file)
 }
@@ -85,10 +125,23 @@ fn show(theme: &ThemeCtx) -> Option<String> {
     *SHOWN.lock().unwrap() = wanted(t).then(|| theme.clone());
     if !wanted(t) { return if was == Some(false) { None } else { let_go() }; }
     helper()?;
-    let write = std::fs::create_dir_all(folder()).and_then(|_| std::fs::write(folder().join("style.json"), serde_json::to_vec_pretty(&style(t, &icons(theme))).unwrap_or_default()));
+    if icons_on_taskbar(t) { watch_pins(); }
+    let write = std::fs::create_dir_all(folder()).and_then(|_| std::fs::write(folder().join("style.json"), written(theme)));
     if let Err(e) = write { return Some(format!("The taskbar style could not be saved: {e}")); }
     run(if was == Some(true) { "reload" } else { "attach" })
 }
+fn written(theme: &ThemeCtx) -> Vec<u8> { serde_json::to_vec_pretty(&style(&theme.theme, &icons(theme))).unwrap_or_default() }
+
+/// Something new on the taskbar may need a picture nobody asked for before.
+fn watch_pins() {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| apps::taskbar_pins::on_change(|| {
+        let _turn = TURN.lock().unwrap();
+        let Some(theme) = SHOWN.lock().unwrap().clone().filter(|t| icons_on_taskbar(&t.theme)) else { return };
+        if *ACTIVE.lock().unwrap() == Some(true) && std::fs::read(folder().join("style.json")).ok() != Some(written(&theme)) { show(&theme); }
+    }));
+}
+
 /// Returns a sentence when the shell still has our style.
 pub fn detach() -> Option<String> {
     let _turn = TURN.lock().unwrap();
@@ -145,6 +198,29 @@ fn watch(answer: &[u8]) {
     }
 }
 
+/// Whether Start could not be styled, or not let go of, the last time.
+static START_IS_LATE: AtomicBool = AtomicBool::new(false);
+
+/// Windows puts Start to sleep, and then it does not answer. The taskbar does
+/// not wait for it; Start gets a few more chances later.
+fn follow_up(answer: &[u8]) {
+    static TRYING: AtomicBool = AtomicBool::new(false);
+    let start = serde_json::from_slice::<serde_json::Value>(answer).map(|a| a["start"].clone()).unwrap_or_default();
+    let late = start["error"].is_string() && start["disabled"] != true;
+    START_IS_LATE.store(late, Relaxed);
+    if !late || TRYING.swap(true, Relaxed) { return; }
+    crate::log!("Start is not ready for its style: {}", start["error"]);
+    std::thread::spawn(|| {
+        for wait in [5, 20, 60, 300] {
+            std::thread::sleep(Duration::from_secs(wait));
+            let _turn = TURN.lock().unwrap();
+            let Some(theme) = SHOWN.lock().unwrap().clone().filter(|_| START_IS_LATE.load(Relaxed)) else { break };
+            show(&theme);
+        }
+        TRYING.store(false, Relaxed);
+    });
+}
+
 fn run(command: &str) -> Option<String> {
     const NO_WINDOW: u32 = 0x0800_0000;
     let Some(helper) = helper() else { *ACTIVE.lock().unwrap() = Some(false); return None };
@@ -152,7 +228,7 @@ fn run(command: &str) -> Option<String> {
     let ok = result.as_ref().is_ok_and(|o| o.status.success());
     *ACTIVE.lock().unwrap() = ok.then_some(command != "detach");
     if ok {
-        if command != "detach" { result.iter().for_each(|o| watch(&o.stdout)); }
+        if command != "detach" { result.iter().for_each(|o| { watch(&o.stdout); follow_up(&o.stdout); }); }
         return None;
     }
     // The hook explains itself in this file when it switched itself off.

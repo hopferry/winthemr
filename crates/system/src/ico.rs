@@ -16,6 +16,13 @@ pub fn from_png(png: &[u8]) -> anyhow::Result<Vec<u8>> {
     Ok(encode::ico(&small, large.as_deref()))
 }
 
+/// A picture as Windows hands it out: BGRA with premultiplied alpha.
+pub fn to_png(width: u32, height: u32, bgra: &[u8]) -> anyhow::Result<Vec<u8>> {
+    let rgba = bgra.chunks_exact(4).flat_map(|p| [p[2].min(p[3]), p[1].min(p[3]), p[0].min(p[3]), p[3]]).collect();
+    let picture = IntSize::from_wh(width, height).and_then(|size| Pixmap::from_vec(rgba, size));
+    Ok(picture.ok_or_else(|| anyhow::anyhow!("the picture has no size"))?.encode_png()?)
+}
+
 fn straight(p: &Pixmap) -> Picture {
     let rgba = p.pixels().iter().map(|p| p.demultiply()).flat_map(|c| [c.red(), c.green(), c.blue(), c.alpha()]).collect();
     Picture { size: p.width(), hotspot: [0, 0], rgba }
@@ -78,5 +85,14 @@ mod tests {
         assert_eq!((c.red(), c.green(), c.blue(), c.alpha()), (200, 100, 50, 255));
         assert!(from_png(b"no picture").is_err());
         assert!(from_png(&Pixmap::new(8, 8).unwrap().encode_png().unwrap()).is_err());
+    }
+
+    #[test]
+    fn windows_pictures_keep_their_colours() {
+        let png = to_png(2, 1, &[0, 0, 128, 128, 1, 2, 3, 255]).unwrap();
+        let back = Pixmap::decode_png(&png).unwrap();
+        let [half, full] = [0, 1].map(|x| back.pixel(x, 0).unwrap());
+        assert_eq!((half.red(), half.alpha(), full.red(), full.green(), full.blue()), (128, 128, 3, 2, 1));
+        assert!(to_png(2, 2, &[0; 4]).is_err());
     }
 }

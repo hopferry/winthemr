@@ -48,6 +48,22 @@ pub fn with_icon(file: &[u8], icon: &str) -> Option<Vec<u8>> {
     Some(link.write())
 }
 
+/// Whether this can be read as a shortcut at all.
+pub fn is_whole(file: &[u8]) -> bool { Link::read(file).is_some() }
+
+/// The file it takes its picture from, if that is not the target itself.
+pub fn icon(file: &[u8]) -> Option<String> { Link::read(file)?.text(ICON) }
+
+/// The same shortcut with the picture of whatever it starts.
+pub fn without_icon(file: &[u8]) -> Option<Vec<u8>> {
+    let mut link = Link::read(file)?;
+    link.strings[ICON] = None;
+    link.blocks.retain(|b| signature(b) != Some(ICON_BLOCK));
+    link.header[56..60].fill(0);
+    link.set_flags(link.flags() & !HAS_ICON_BLOCK);
+    Some(link.write())
+}
+
 /// `now` with the icon of `before`, if it still has the one of `ours`.
 pub fn without_ours(now: &[u8], ours: &[u8], before: &[u8]) -> Option<Vec<u8>> {
     let (mut now, ours, before) = (Link::read(now)?, Link::read(ours)?, Link::read(before)?);
@@ -271,6 +287,10 @@ pub(crate) mod tests {
         assert_eq!((read.text(ARGUMENTS).as_deref(), read.app_id().as_deref(), read.blocks.len()), (Some("-x"), Some("Some.App"), 1));
 
         assert_eq!(without_ours(&ours, &ours, &before).unwrap(), before);
+        assert_eq!(icon(&ours).as_deref(), Some(r"C:\Zoë\pack.ico"));
+        let plain = without_icon(&ours).unwrap();
+        assert!(icon(&plain).is_none() && is_whole(&plain) && starts(&plain) == starts(&before));
+        assert!(!is_whole(&[]) && !is_whole(&vec![0; before.len()]) && !is_whole(&before[..before.len() / 2]));
 
         // Windows notes a moved target in the file; only the icon goes back.
         let mut touched = ours.clone();

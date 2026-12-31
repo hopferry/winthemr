@@ -1,7 +1,7 @@
 //! Puts settings back.
 use crate::areas::{label, leader};
 use crate::commit::{note, refused};
-use crate::leftovers::{changed_by_user, follow_desktop, is_on_desktop};
+use crate::leftovers::{adopt_copies, changed_by_user, follow_files, is_own_file};
 use crate::merge::{is_layout, without_ours};
 use crate::point::{RestorePoint, Store};
 use crate::slot::{write_all, Data, Live, Machine, Slot};
@@ -21,7 +21,8 @@ pub fn undo(machine: &mut dyn Machine, store: &Store, point: &RestorePoint) -> V
     let lost = known.is_none();
     let mut journal = known.unwrap_or_default();
 
-    follow_desktop(machine, &mut journal);
+    follow_files(machine, &mut journal);
+    adopt_copies(machine, &mut journal, &store.made);
 
     let mut targets: BTreeMap<Slot, Option<Data>> = BTreeMap::new();
     if lost || !point.is_original() {
@@ -48,7 +49,7 @@ pub fn undo(machine: &mut dyn Machine, store: &Store, point: &RestorePoint) -> V
             refused(&mut notes, &slot);
             continue;
         };
-        if current.is_none() && is_on_desktop(&slot) {
+        if current.is_none() && is_own_file(&slot) {
             // The user deleted it, and it stays deleted.
             continue;
         }
@@ -57,13 +58,14 @@ pub fn undo(machine: &mut dyn Machine, store: &Store, point: &RestorePoint) -> V
         } else if !lost && theirs.contains(&leader(&slot)) {
             if let Some(merged) = entry.filter(|_| !is_layout(&slot)).and_then(|e| without_ours(e, &current)) {
                 // Windows itself keeps notes in shortcuts.
-                if !is_on_desktop(&slot) {
+                if !is_own_file(&slot) {
                     note(&mut notes, format!("You edited {} yourself, so WinThemr only took out its own part.", label(&slot)));
                 }
                 steps.push(Step { slot, target: Some(merged), done: false });
                 continue;
             }
-            if !matches!(slot, Slot::Key { .. }) {
+            // Files change for many reasons, an update of the app for example.
+            if !matches!(slot, Slot::Key { .. }) && !is_own_file(&slot) {
                 note(&mut notes, format!("You changed {} yourself, so WinThemr kept your choice.", label(&slot)));
             }
             journal.remove(&slot);

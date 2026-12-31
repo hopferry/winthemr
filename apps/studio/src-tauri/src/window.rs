@@ -15,6 +15,7 @@ pub struct Dropped(pub Mutex<Vec<PathBuf>>);
 pub fn run() {
     let store = Store::open(Store::default_folder());
     let mut given: Vec<PathBuf> = std::env::args_os().skip(1).map(PathBuf::from).collect();
+    let start = std::env::current_dir().unwrap_or_default();
     // `--test-port 9333` lets tests/windows drive the page, on this PC only.
     let mut port = None;
     // `--test-updates <folder>` after it stands in for the releases on GitHub.
@@ -33,7 +34,7 @@ pub fn run() {
         .manage(store)
         .manage(updates)
         .manage(Dropped::default())
-        .manage(Waiting(Mutex::new(Some(given))))
+        .manage(Waiting(Mutex::new(Some(given.iter().map(|g| start.join(g)).collect()))))
         .register_asynchronous_uri_scheme_protocol("wt", |context, request, respond| {
             let app = context.app_handle().clone();
             tauri::async_runtime::spawn_blocking(move || respond.respond(files::serve(&app.state::<Store>(), &request)));
@@ -41,10 +42,13 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             commands::content, commands::library, commands::applied, commands::save, commands::duplicate, commands::remove, commands::bring_back, commands::asset_text, commands::add_asset, commands::pick_asset, commands::keep_dropped, commands::theme_fonts,
             commands::export_theme, commands::pick_import, commands::accept_import, commands::drop_import, commands::take_launch_files,
-            commands::autostart, commands::set_autostart, commands::version, commands::check_update, commands::install_update, commands::repair_shell, commands::engine_state, commands::engine_wake, commands::engine_preview, commands::engine_cancel_preview, commands::engine_apply, commands::engine_restore, commands::engine_edit_mode, commands::engine_pause, commands::engine_stats
+            commands::autostart, commands::set_autostart, commands::version, commands::check_update, commands::install_update, commands::repair_shell, commands::installed_apps, commands::engine_state, commands::engine_wake, commands::engine_preview, commands::engine_cancel_preview, commands::engine_apply, commands::engine_restore, commands::engine_edit_mode, commands::engine_pause, commands::engine_stats
         ])
         .setup(move |app| {
             let exe = commands::engine_path();
+            // Not the folder a shared file was opened from: Windows would look
+            // there too for programs and libraries, here and in the engine.
+            if let Some(windows) = std::env::var_os("SystemRoot") { let _ = std::env::set_current_dir(PathBuf::from(windows).join("System32")); }
             let handle = app.handle().clone();
             app.manage(Engine::new(exe, move |event| { let _ = handle.emit("engine-event", event); })?);
             let store = app.state::<Store>();

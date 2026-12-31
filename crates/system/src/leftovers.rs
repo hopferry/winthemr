@@ -5,8 +5,10 @@ use crate::commit::Plan;
 use crate::journal::{Entry, Journal};
 use crate::merge::{is_layout, without_ours};
 use crate::point::Store;
+use crate::shortcut;
 use crate::slot::{Data, Live, Machine, Slot};
 use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
 
 /// The user's own value for everything WinThemr has changed.
 pub type Own = BTreeMap<Slot, Option<Data>>;
@@ -31,22 +33,23 @@ pub fn find(machine: &dyn Machine, store: &Store, journal: &Journal) -> Own {
 }
 
 pub fn changed_by_user(machine: &dyn Machine, journal: &Journal) -> BTreeSet<Slot> {
-    let changed = |e: &&Entry| matches!(machine.read(&e.slot), Ok(now) if now != e.before && !e.is_ours(&now));
+    let changed = |e: &&Entry| matches!(machine.read(&e.slot), Ok(now) if now != e.before && !e.is_ours(&now) && !e.is_damaged(&now));
     journal.entries.iter().filter(changed).map(|e| e.slot.clone()).collect()
 }
 
-pub fn is_on_desktop(slot: &Slot) -> bool {
+/// Files of the user's own: on the desktop and in the Start menu.
+pub fn is_own_file(slot: &Slot) -> bool {
     matches!(slot, Slot::Shortcut { .. } | Slot::Folder { .. })
 }
 
-/// The user may rename and delete things on the desktop while they have WinThemr's icon.
+/// The user may rename and delete these files while they have WinThemr's icon.
 /// Returns whether that changed the journal.
-pub fn follow_desktop(machine: &dyn Machine, journal: &mut Journal) -> bool {
-    let is_gone = |e: &Entry| is_on_desktop(&e.slot) && matches!(machine.read(&e.slot), Ok(None));
+pub fn follow_files(machine: &dyn Machine, journal: &mut Journal) -> bool {
+    let is_gone = |e: &Entry| is_own_file(&e.slot) && matches!(machine.read(&e.slot), Ok(None));
     if !journal.entries.iter().any(is_gone) {
         return false;
     }
-    for slot in machine.desktop() {
+    for slot in machine.desktop().into_iter().chain(machine.start_menu()) {
         let Ok(now @ Some(_)) = machine.read(&slot) else { continue };
         if journal.get(&slot).is_none() {
             if let Some(renamed) = journal.entries.iter_mut().find(|e| is_gone(e) && e.is_ours(&now)) {
@@ -56,6 +59,28 @@ pub fn follow_desktop(machine: &dyn Machine, journal: &mut Journal) -> bool {
     }
     journal.entries.retain(|e| !is_gone(e));
     true
+}
+
+/// Somebody copied a shortcut while it had WinThemr's icon, or Windows did, to
+/// pin the app to the taskbar. The copy gets an entry too, or it would be left
+/// with an icon that is deleted later. Returns whether there were any.
+pub fn adopt_copies(machine: &dyn Machine, journal: &mut Journal, made: &Path) -> bool {
+    let made = made.to_string_lossy().to_lowercase();
+    let mut copies = vec![];
+    for slot in machine.desktop().into_iter().chain(machine.start_menu()).chain(machine.pins()) {
+        if !matches!(slot, Slot::Shortcut { .. }) || journal.get(&slot).is_some() { continue; }
+        let Ok(now @ Some(_)) = machine.read(&slot) else { continue };
+        let Some(file) = now.as_ref().and_then(Data::as_bytes) else { continue };
+        if !shortcut::icon(&file).is_some_and(|icon| icon.to_lowercase().starts_with(&made)) { continue; }
+        let starts = shortcut::starts(&file);
+        let same_app = |e: &&Entry| matches!(e.slot, Slot::Shortcut { .. }) && e.before.as_ref().and_then(Data::as_bytes).is_some_and(|b| shortcut::starts(&b) == starts);
+        let before = journal.entries.iter().filter(same_app).find_map(|e| without_ours(e, &now));
+        let before = before.or_else(|| shortcut::without_icon(&file).map(|b| Data::bytes(&b)));
+        copies.push(Entry { slot, before, wrote: vec![now] });
+    }
+    let any = !copies.is_empty();
+    journal.entries.extend(copies);
+    any
 }
 
 /// Adds the way back for everything the new theme does not set itself.

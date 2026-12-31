@@ -26,7 +26,7 @@ mod leftovers;
 mod look;
 mod merge;
 mod point;
-mod shortcut;
+pub mod shortcut;
 mod slot;
 mod terminal;
 #[cfg(feature = "testing")]
@@ -44,6 +44,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use winthemr_theme::Theme;
 
 pub use data::data_dir;
+pub use ico::to_png;
 pub use point::{list_restore_points, original, RestorePoint, Saved};
 pub use slot::{Data, Live, Slot};
 
@@ -62,7 +63,7 @@ pub fn capture() -> anyhow::Result<RestorePoint> {
 /// nothing of the old theme stays and the stock look never flashes by. Values
 /// the user changed after WinThemr did are theirs and are left alone.
 pub fn apply(theme: &Theme, root: &Path) -> Vec<String> {
-    match machine().and_then(|mut m| apply_on(&mut *m, &Store::open(), theme, root, &data_dir().join("applied"))) {
+    match machine().and_then(|mut m| apply_on(&mut *m, &Store::open(), theme, root)) {
         Ok(warnings) => warnings,
         Err(e) => vec![e.to_string()],
     }
@@ -94,23 +95,24 @@ pub fn restore_windows() -> Vec<String> {
     }
 }
 
-fn apply_on(machine: &mut dyn Machine, store: &Store, theme: &Theme, root: &Path, made: &Path) -> anyhow::Result<Vec<String>> {
+fn apply_on(machine: &mut dyn Machine, store: &Store, theme: &Theme, root: &Path) -> anyhow::Result<Vec<String>> {
     let _lock = store.lock()?;
     let point = commit::take_point(machine, store, now())
         .map_err(|e| anyhow::anyhow!("WinThemr could not save a restore point, so it left Windows settings alone. ({e})"))?;
     let original = store.original().unwrap_or(point);
     if let Some(mut journal) = store.journal() {
-        if leftovers::follow_desktop(machine, &mut journal) {
+        let renamed = leftovers::follow_files(machine, &mut journal);
+        if leftovers::adopt_copies(machine, &mut journal, &store.made) || renamed {
             store.save_journal(&journal)?;
         }
     }
     // With a damaged journal nobody knows what is the user's own, so then the
     // old theme's leftovers stay until a full restore.
     let own = store.journal().map(|j| leftovers::find(machine, store, &j)).unwrap_or_default();
-    let mut plan = look::plan(&look::Context { machine, own: &own, theme, root, made: made.to_path_buf() });
+    let mut plan = look::plan(&look::Context { machine, own: &own, theme, root, made: store.made.clone() });
     leftovers::put_back(own, &mut plan);
     let warnings = commit::commit(machine, store, &original, plan);
-    store.tidy(made);
+    store.tidy();
     Ok(warnings)
 }
 

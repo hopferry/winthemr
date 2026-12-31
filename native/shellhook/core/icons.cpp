@@ -44,9 +44,35 @@ void IconPack::add(std::string_view app, const std::string& file) {
 
 int IconPack::find(std::string_view id) const {
     for (const auto& name : appNames(id))
-        for (const auto& [app, picture] : apps)
-            if (app == name) return static_cast<int>(picture);
+        if (int picture = exact(name); picture >= 0) return picture;
     return -1;
+}
+
+int IconPack::exact(std::string_view name) const {
+    const std::string wanted = lower(name);
+    for (const auto& [app, picture] : apps)
+        if (app == wanted) return static_cast<int>(picture);
+    return -1;
+}
+
+int IconPack::pinned(std::string_view text) const {
+    constexpr std::string_view kPin = "pin:";
+    const std::string shown = lower(text);
+    int best = -1;
+    size_t length = 0;
+    for (const auto& [app, picture] : apps) {
+        if (!app.starts_with(kPin)) continue;
+        std::string_view name = std::string_view(app).substr(kPin.size());
+        if (name.size() <= length || !shown.starts_with(name)) continue;
+        std::string_view rest = std::string_view(shown).substr(name.size());
+        if (!rest.empty() && rest.front() != ' ') continue;
+        // With more after a dash it is the title of a window, and that can
+        // start with anything.
+        if (size_t dash = rest.find(" - "); dash != rest.npos && (dash != 0 || rest.find(" - ", 3) != rest.npos)) continue;
+        best = static_cast<int>(picture);
+        length = name.size();
+    }
+    return best;
 }
 
 std::vector<uint8_t> scalePicture(const uint8_t* pixels, int from, int to) {

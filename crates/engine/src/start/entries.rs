@@ -47,7 +47,7 @@ impl Entries {
         list.extend(recent.iter().map(|r| Entry { name: r.name.clone(), kind: "File", art: Art::Shell(r.target.clone()), run: open(&r.target), app: None }));
         let recent = apps.end..list.len();
         list.extend(Power::ALL.into_iter().filter(|p| p.is_available()).map(|p| Entry { name: p.label().into(), kind: "Power", art: Art::Glyph(p.glyph()), run: Run::Power(p), app: None }));
-        list.extend(SETTINGS.iter().map(|(name, page)| Entry { name: (*name).into(), kind: "Setting", art: Art::Glyph("E713"), run: open(&format!("ms-settings:{page}")), app: None }));
+        list.extend(SETTINGS.iter().map(|(name, page)| Entry { name: (*name).into(), kind: "Setting", art: items::from_pack(pack, &["settings"]).unwrap_or(Art::Glyph("E713")), run: open(&format!("ms-settings:{page}")), app: None }));
         Self { list, pinned, apps, recent }
     }
 

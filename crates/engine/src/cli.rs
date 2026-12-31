@@ -21,6 +21,7 @@ const HELP: &str = "winthemr-engine <command>
   restore                           undo everything WinThemr changed
   repair                            restart Start, search and the taskbar
   edit on|off, pause on|off
+  apps                              installed apps with their icons as JSON
   stats                             CPU, memory and frame rate as JSON
   render-thumb <folder | builtin:id> <out.png> [width height [start]]
   quit                              take the look off, remember it, and stop";
@@ -61,6 +62,7 @@ fn command(words: &[&str]) -> Result<String> {
         ["edit", on @ ("on" | "off")] => tell(Request::EditMode { on: *on == "on" }, false),
         ["pause", on @ ("on" | "off")] => tell(Request::Pause { on: *on == "on" }, false),
         ["stats"] => tell(Request::Stats, false),
+        ["apps"] => Ok(serde_json::to_string(&crate::apps::catalog::list()?)?),
         ["quit"] => tell(Request::Leave, false),
         ["render-thumb", name, out] => thumb::render(name, Path::new(out), 960, 540, false).map(|()| String::new()),
         ["render-thumb", name, out, w, h, rest @ ..] if matches!(rest, [] | ["start"]) => thumb::render(name, Path::new(out), w.parse().context("width")?, h.parse().context("height")?, !rest.is_empty()).map(|()| String::new()),
@@ -75,6 +77,10 @@ fn run(bring_back: bool) -> Result<()> {
         let _mutex = CreateMutexW(None, true, w!("Local\\WinThemrEngine"))?;
         if GetLastError() == ERROR_ALREADY_EXISTS { return Ok(()); }
     }
+    // Windows also looks for `notepad.exe` and for its own libraries in the
+    // current folder. After a double click on a shared theme that is the folder
+    // the file is in, with whatever else was put there.
+    if let Some(windows) = std::env::var_os("SystemRoot") { std::env::set_current_dir(Path::new(&windows).join("System32"))?; }
     std::panic::set_hook(Box::new(|p| crate::log!("crash: {p}")));
     runtime::run(crate::components(), bring_back)
 }

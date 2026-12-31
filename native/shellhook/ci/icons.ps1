@@ -16,12 +16,14 @@ public static class WtScale {
 }
 '@
 
-# Where the taskbar's app buttons are, by app.
-function Get-Buttons {
+# Where the taskbar's app buttons are, by app; with -Own also those of Windows.
+function Get-Buttons([switch]$Own) {
   $bar = [Windows.Automation.AutomationElement]::FromHandle([WtShell]::FindWindowW('Shell_TrayWnd', $null))
   $found = @{}
   foreach ($e in $bar.FindAll('Descendants', [Windows.Automation.Condition]::TrueCondition)) {
-    if ($e.Current.AutomationId -like 'Appid: *') { $found[$e.Current.AutomationId.Substring(7)] = $e.Current.BoundingRectangle }
+    $id = $e.Current.AutomationId
+    if ($id -like 'Appid: *') { $found[$id.Substring(7)] = $e.Current.BoundingRectangle }
+    elseif ($Own -and $id -in 'StartButton', 'SearchButton', 'TaskViewButton', 'WidgetsButton') { $found[$id] = $e.Current.BoundingRectangle }
   }
   $found
 }
@@ -85,6 +87,38 @@ $share = Get-Share "$Out/plain.png" $now['MSEdge'] $teal
 Assert-That ($share -gt 40) "Edge has its new picture ($share%)"
 $changed = Compare-Area "$Out/stock.png" "$Out/plain.png" 0 -48 ($width - 240) 48
 Assert-That ($changed -gt 0.5 -and $changed -lt 4) "nothing else changed ($changed%)"
+
+Write-Host "== Windows' own buttons, and Start"
+$own = $icons.Clone()
+$own['wt:start'] = "$pack\late.png"; $own['wt:search'] = "$pack\web.png"; $own['wt:taskview'] = "$pack\files.png"; $own['wt:widgets'] = "$pack\late.png"
+Set-Style @{ taskbar = @{ styled = $false }; icons = $own; iconsInStart = $true }
+$r = Invoke-Hook reload
+Assert-That ($script:HookExit -eq 0 -and $r.explorer.attached -and $r.start.attached) 'attached to the taskbar and Start for icons alone'
+[void][WtShell]::SetCursorPos(5, 300); Start-Sleep 2
+Save-Screenshot "$Out/own.png"
+$at = Get-Buttons -Own
+$seen = 0
+foreach ($b in @{ id = 'StartButton'; color = $rose }, @{ id = 'SearchButton'; color = $teal }, @{ id = 'TaskViewButton'; color = $orange }) {
+  if (-not $at[$b.id]) { Write-Host "this taskbar has no $($b.id)"; continue }
+  # In a search box the picture is at the left, not in the middle.
+  $place = $at[$b.id]; if ($place.Width -gt 100) { $place = [Windows.Rect]::new($place.X, $place.Y, 42, $place.Height) }
+  $share = Get-Share "$Out/own.png" $place $b.color; $seen++
+  Assert-That ($share -gt 35) "$($b.id) has its new picture ($share%)"
+}
+Assert-That ($seen -ge 2) "Windows' own buttons are there ($seen)"
+Open-Start
+Save-Screenshot "$Out/own-start.png"
+$s = Invoke-Hook status
+$tiles = @($s.start.apps.PSObject.Properties | Where-Object { $_.Value })
+Assert-That ($tiles.Count -ge 1) "Start shows our pictures ($($tiles.Name -join ', '))"
+Close-Start
+Set-Style @{ taskbar = @{ styled = $false }; icons = $icons }
+$r = Invoke-Hook reload
+Assert-That ($script:HookExit -eq 0 -and -not (Invoke-Hook status).start.attached) 'Start is left alone again'
+Select-Notepad; [void][WtShell]::SetCursorPos(5, 300); Start-Sleep 1
+Save-Screenshot "$Out/own-gone.png"
+$changed = Compare-Area "$Out/plain.png" "$Out/own-gone.png" 0 -48 ($width - 240) 48
+Assert-That ($changed -lt 0.5) "Windows' own buttons are back ($changed%)"
 
 Write-Host '== a program that starts later, with badge, progress and flashing'
 # A hidden console would hide the window as well.

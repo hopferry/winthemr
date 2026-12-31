@@ -1,4 +1,4 @@
-//! Shortcuts and folders on the desktop.
+//! Shortcuts and folders on the desktop, and shortcuts in the Start menu.
 use crate::slot::Data;
 use anyhow::Context;
 use std::fs::Metadata;
@@ -9,7 +9,7 @@ use windows::core::{w, GUID, HSTRING, PWSTR};
 use windows::Win32::Storage::FileSystem::*;
 use windows::Win32::System::Com::CoTaskMemFree;
 use windows::Win32::UI::Shell::{
-    SHChangeNotify, SHGetKnownFolderPath, SHGetSetFolderCustomSettings, FCSM_ICONFILE, FCS_FORCEWRITE, KF_FLAG_DEFAULT, SHCNE_UPDATEITEM, SHCNF_FLUSH,
+    SHChangeNotify, SHGetKnownFolderPath, SHGetSetFolderCustomSettings, FCSM_ICONFILE, FOLDERID_Programs, FOLDERID_Startup, FOLDERID_UserPinned, FCS_FORCEWRITE, KF_FLAG_DEFAULT, SHCNE_UPDATEITEM, SHCNF_FLUSH,
     SHCNF_PATHW, SHFOLDERCUSTOMSETTINGS,
 };
 
@@ -19,16 +19,44 @@ const LARGEST: u64 = 64 * 1024;
 /// Web addresses (`.url`) are left out: Explorer only looks at their icon again
 /// at the next sign-in, so it would come late and stay late.
 pub fn shortcuts(folder: &GUID) -> Vec<String> {
-    let is_shortcut = |p: &Path| p.extension().is_some_and(|e| e.eq_ignore_ascii_case("lnk"));
-    list(folder, |path, m| m.is_file() && m.len() <= LARGEST && is_shortcut(path))
+    files(known_folder(folder).as_deref(), is_shortcut)
+}
+
+fn is_shortcut(path: &Path, m: &Metadata) -> bool {
+    m.is_file() && m.len() <= LARGEST && path.extension().is_some_and(|e| e.eq_ignore_ascii_case("lnk"))
+}
+
+/// Not hidden, and not a link to somewhere else.
+fn is_plain_folder(m: &Metadata) -> bool {
+    m.is_dir() && m.file_attributes() & (FILE_ATTRIBUTE_HIDDEN.0 | FILE_ATTRIBUTE_REPARSE_POINT.0) == 0
+}
+
+/// The user's own Start menu with its folders, without what starts at sign-in.
+pub fn start_menu() -> Vec<String> {
+    const DEEPEST: usize = 4;
+    fn look(folder: &Path, skip: Option<&Path>, depth: usize, found: &mut Vec<String>) {
+        found.extend(files(Some(folder), is_shortcut));
+        if depth == DEEPEST { return; }
+        for inside in files(Some(folder), |_, m| is_plain_folder(m)) {
+            if skip != Some(Path::new(&inside)) { look(Path::new(&inside), skip, depth + 1, found); }
+        }
+    }
+    let mut found = vec![];
+    if let Some(programs) = known_folder(&FOLDERID_Programs) { look(&programs, known_folder(&FOLDERID_Startup).as_deref(), 0, &mut found); }
+    found
+}
+
+/// What Windows made for programs on the taskbar: copies of other shortcuts.
+pub fn pins() -> Vec<String> {
+    files(known_folder(&FOLDERID_UserPinned).map(|f| f.join("TaskBar")).as_deref(), is_shortcut)
 }
 
 pub fn folders(folder: &GUID) -> Vec<String> {
-    list(folder, |_, m| m.is_dir() && m.file_attributes() & (FILE_ATTRIBUTE_HIDDEN.0 | FILE_ATTRIBUTE_REPARSE_POINT.0) == 0)
+    files(known_folder(folder).as_deref(), |_, m| is_plain_folder(m))
 }
 
-fn list(folder: &GUID, wanted: impl Fn(&Path, &Metadata) -> bool) -> Vec<String> {
-    let entries = known_folder(folder).and_then(|f| std::fs::read_dir(f).ok()).into_iter().flatten().flatten();
+fn files(folder: Option<&Path>, wanted: impl Fn(&Path, &Metadata) -> bool) -> Vec<String> {
+    let entries = folder.and_then(|f| std::fs::read_dir(f).ok()).into_iter().flatten().flatten();
     let mut paths: Vec<String> = entries
         .filter(|e| e.metadata().is_ok_and(|m| wanted(&e.path(), &m)))
         .filter_map(|e| e.path().to_str().map(String::from))
@@ -61,9 +89,14 @@ pub fn read(path: &str) -> anyhow::Result<Option<Data>> {
 pub fn write(path: &str, value: &Data) -> anyhow::Result<()> {
     let bytes = value.as_bytes().context("not a file")?;
     let changed = std::fs::metadata(path)?.modified()?;
-    std::fs::write(path, bytes)?;
+    let mut file = std::fs::File::options().write(true).open(path)?;
+    // Never empty in between: the PC could go off right then.
+    file.write_all(&bytes)?;
+    file.set_len(bytes.len() as u64)?;
+    file.sync_all()?;
     // The date is the user's, not ours; a desktop can be sorted by it.
-    let _ = std::fs::File::options().write(true).open(path).and_then(|f| f.set_modified(changed));
+    let _ = file.set_modified(changed);
+    drop(file);
     refresh(path);
     Ok(())
 }

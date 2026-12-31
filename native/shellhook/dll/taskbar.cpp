@@ -92,6 +92,10 @@ bool holdsTray(const wux::DependencyObject& item) {
 Taskbar::Taskbar(Styler& styler, const TaskbarStyle& style, std::unique_ptr<AppIcons> icons)
     : styler_(styler), styled_(style.styled), mode_(style.styled ? style.mode : BarMode::Full), layout_(layoutBar(style)), padding_(std::max(4.0, std::min(style.radius, layout_.height / 2) / 2)), icons_(std::move(icons)) {
     if (styled_ && !style.clockFormat.empty() && mode_ != BarMode::Hidden) clock_ = std::make_unique<ClockText>(style.clockFormat);
+    if (icons_) {
+        glyphs_ = std::make_unique<GlyphIcons>(*icons_);
+        icons_->onScale = [this] { glyphs_->draw(); };
+    }
     watchWindows();
 }
 
@@ -116,7 +120,13 @@ void Taskbar::watchWindows() {
 void Taskbar::refresh() {
     guarded([&] { watchWindows(); });  // a new monitor brings a new bar
     if (clock_) guarded([&] { clock_->use(styler_.elements("clock.time"), styler_.elements("clock.date")); });
-    if (icons_) guarded([&] { icons_->use(styler_.elements("task.image")); });
+    if (icons_) guarded([&] {
+        std::vector<AppIcons::Place> places;
+        for (const auto& image : styler_.elements("task.image")) places.push_back({image, ""});
+        for (const auto& image : styler_.elements("widgets.image")) places.push_back({image, "wt:widgets"});
+        icons_->use(places);
+        glyphs_->use(styler_.elements("task.glyph"));
+    });
     if (mode_ == BarMode::Islands) guarded([&] { placeIslands(); });
 }
 

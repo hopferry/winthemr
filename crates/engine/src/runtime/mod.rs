@@ -54,6 +54,7 @@ pub fn run(components: Vec<Box<dyn Component>>, bring_back: bool) -> Result<()> 
     let mut state = State::load();
     let looping = state.begin(state::unix_now());
     if looping { state.rest(); } else if bring_back { state.wake(); }
+    state.meet(env!("CARGO_PKG_VERSION"));
     state.save();
     let mut host = Host::new(components)?;
     let window = host.cx.host_window;
@@ -146,7 +147,7 @@ impl Runtime {
     }
 
     fn apply_named(&mut self, host: &mut Host, name: &str) {
-        match state::find(name) {
+        match state::named(name) {
             Ok((theme, root)) => self.apply(host, theme, root, None),
             Err(e) => self.tray.say("That theme is missing", &format!("{e:#}")),
         }

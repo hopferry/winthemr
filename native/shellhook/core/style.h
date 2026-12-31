@@ -53,7 +53,13 @@ struct StartStyle {
 struct Style {
     TaskbarStyle taskbar;
     StartStyle start;
-    IconPack icons;  // for the taskbar, also when that is not styled
+    IconPack icons;  // also for a taskbar or Start that is not styled
+    bool iconsOnTaskbar = true, iconsInStart = false;
+
+    bool usesTaskbar() const { return taskbar.styled || taskbarIcons(); }
+    bool usesStart() const { return start.styled || startIcons(); }
+    bool taskbarIcons() const { return iconsOnTaskbar && !icons.empty(); }
+    bool startIcons() const { return iconsInStart && !icons.empty(); }
     std::vector<std::string> warnings;
 };
 

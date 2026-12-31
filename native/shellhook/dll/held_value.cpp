@@ -1,6 +1,17 @@
 #include "held_value.h"
 
 namespace wt {
+namespace {
+
+bool same(const wf::IInspectable& a, const wf::IInspectable& b) {
+    if (a == b) return true;
+    // Every read of a number or a text gives a new box around it.
+    if (auto x = a.try_as<wf::IReference<double>>()) if (auto y = b.try_as<wf::IReference<double>>()) return x.Value() == y.Value();
+    if (auto x = a.try_as<wf::IReference<winrt::hstring>>()) if (auto y = b.try_as<wf::IReference<winrt::hstring>>()) return x.Value() == y.Value();
+    return false;
+}
+
+}  // namespace
 
 void HeldValue::State::write(const std::function<void()>& f) {
     writing = true;
@@ -17,7 +28,9 @@ HeldValue::HeldValue(wux::FrameworkElement element, wux::DependencyProperty prop
         guarded([&] {
             auto s = weak.lock();
             if (!s || s->writing) return;
-            s->ours = false;
+            // An animation or a visual state only lies over our value; what was
+            // there before us stays the one to put back.
+            s->ours = s->ours && same(s->element.ReadLocalValue(s->property), s->last);
             if (s->overwritten) s->overwritten();
         });
     });
@@ -36,6 +49,7 @@ void HeldValue::set(const wf::IInspectable& value) {
         s.original = s.element.ReadLocalValue(s.property);
         s.ours = true;
     }
+    s.last = value;
     s.write([&] { s.element.SetValue(s.property, value); });
 }
 
@@ -48,7 +62,7 @@ void HeldValue::putBack() {
         else if (s.original == wux::DependencyProperty::UnsetValue()) s.element.ClearValue(s.property);
         else s.element.SetValue(s.property, s.original);
     });
-    s.original = nullptr;
+    s.original = s.last = nullptr;
 }
 
 }  // namespace wt

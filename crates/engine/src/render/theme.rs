@@ -17,17 +17,19 @@ impl ThemeCtx {
     pub fn color_or(&self, color: Option<&String>, fallback: &str) -> D2D1_COLOR_F { self.color(color.map_or(fallback, |c| c.as_str())) }
     /// The bytes of an asset and its lowercase extension.
     pub fn asset(&self, reference: &str) -> anyhow::Result<(Cow<'static, [u8]>, String)> {
-        if let Some(bytes) = local_picture(reference) { return Ok((bytes?.into(), String::new())); }
+        if let Some(bytes) = self.local_picture(reference) { return Ok((bytes?.into(), String::new())); }
         let asset = resolve_asset(&self.root, reference)?;
         Ok((asset.bytes()?, asset.extension()))
     }
-}
 
-/// A binding may name a picture by its full path, such as a song's cover. Only
-/// drives of this PC: a network path would make Windows sign in to that server.
-fn local_picture(reference: &str) -> Option<std::io::Result<Vec<u8>>> {
-    let b = reference.as_bytes();
-    (b.len() > 3 && b[0].is_ascii_alphabetic() && &b[1..3] == b":\\").then(|| std::fs::read(reference))
+    /// A binding may name a picture by its full path, such as a song's cover.
+    /// Covers are all that a theme from someone else gets to see. Only drives of
+    /// this PC: a network path would make Windows sign in to that server.
+    fn local_picture(&self, reference: &str) -> Option<std::io::Result<Vec<u8>>> {
+        let (b, path) = (reference.as_bytes(), std::path::Path::new(reference));
+        let on_drive = b.len() > 3 && b[0].is_ascii_alphabetic() && &b[1..3] == b":\\";
+        (on_drive && (self.trusted || path.parent() == Some(&crate::sources::media::covers()))).then(|| std::fs::read(path))
+    }
 }
 
 pub fn to_d2d(c: Rgba) -> D2D1_COLOR_F {

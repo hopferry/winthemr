@@ -9,6 +9,7 @@ mod win_key;
 
 use crate::apps::{announce::announce, comfort, installed::{self, InstalledApps}, launch, menu, message_window::MessageWindow, pins, recent::{self, Recent}, running, App, AppEvent, IconLoaded, Icons, Watcher};
 use crate::dock::{items, PinRequest};
+use crate::trust;
 use crate::render::{curve::{back_out, ease_out, Tween}, image, Button, Command, Component, Cursor, Cx, Painter, RectF, RectI, SurfaceWindow, SystemEvent, ThemeCtx, Wake, WindowEvent, WindowId, WindowOptions, Z};
 use anyhow::Result;
 use button::StartButton;
@@ -503,17 +504,20 @@ impl Start {
         let Some(open) = &self.open else { return };
         let Some(What::Entry(i)) = open.scene.nodes.get(node).map(|n| n.what.clone()) else { return };
         let entry = &self.entries.list[i];
-        let Run::Action { action, .. } = &entry.run else { return };
+        let Run::Action { action, from_theme } = &entry.run else { return };
+        // Until the person said yes to a target of a shared theme, it gets no
+        // administrator rights and no place in the dock, which never asks.
+        let known = matches!(action, Action::Open { target } if trust::may_open(self.theme.trusted || !from_theme, target));
         let mut rows = vec![Row::Title(entry.name.clone()), Row::item("Open", Choice::Open(i))];
         if entry.kind == "App" {
             let app = self.app_of(action);
-            if app.is_some_and(|a| a.exe.is_some()) { rows.push(Row::item("Run as administrator", Choice::Admin(i))); }
+            if known && app.is_some_and(|a| a.exe.is_some()) { rows.push(Row::item("Run as administrator", Choice::Admin(i))); }
             rows.push(Row::Line);
             match self.pins.iter().position(|p| p.action == *action) {
                 Some(pin) => rows.push(Row::item("Remove from Start", Choice::Unpin(pin))),
                 None => rows.push(Row::item("Keep in Start", Choice::Pin(i))),
             }
-            if self.theme.theme.dock.enabled { rows.push(Row::item("Keep in dock", Choice::Dock(i))); }
+            if known && self.theme.theme.dock.enabled { rows.push(Row::item("Keep in dock", Choice::Dock(i))); }
             rows.extend([Row::Line, Row::item("Uninstall or change", Choice::Manage)]);
         }
         let (k, origin) = (open.window.scale(), open.window.rect());

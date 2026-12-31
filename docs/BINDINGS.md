@@ -93,5 +93,5 @@ The engine answers these through `Lookup::get`. Return `None` when a value is no
 - `text`: the rendered string.
 - `gauge.value`, `graph.value`: a number 0..100. A lone binding is used at full precision; yes/no counts as 100/0; an unknown value draws an empty gauge.
 - `icon.glyph`: must render to a hex code such as `E768`.
-- `image.asset`: only when it contains `{`. Must render to a local path or a `builtin:` reference.
+- `image.asset`: only when it contains `{`. Must render to a file of the theme, a `builtin:` reference or a local path; in a theme from someone else the only local path that works is `{media.art}`.
 - `visible`: the layer hides when the result is empty, `0` or `false`.

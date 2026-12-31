@@ -100,16 +100,20 @@ bool sameType(std::string_view full, std::string_view pattern) {
            full[full.size() - pattern.size() - 1] == '.';
 }
 
+enum class Match { Yes, No, Never };
+
 // Matches compounds [0, last] ending at `node`; `at` receives the node that
-// matched compound `want`.
-bool matchFrom(const std::vector<Compound>& cs, size_t last, const Node* node, size_t want, const Node** at) {
-    if (!node || !cs[last].matches(*node)) return false;
+// matched compound `want`. Never: a search went all the way up without finding
+// anything. One that starts further up sees even less, so every search around
+// it can stop too. Without that, "A A A A..." takes ages, and Explorer waits.
+Match matchFrom(const std::vector<Compound>& cs, size_t last, const Node* node, size_t want, const Node** at) {
+    if (!node || !cs[last].matches(*node)) return Match::No;
     if (last == want && at) *at = node;
-    if (last == 0) return true;
+    if (last == 0) return Match::Yes;
     if (cs[last].child) return matchFrom(cs, last - 1, node->parent(), want, at);
     for (const Node* up = node->parent(); up; up = up->parent())
-        if (matchFrom(cs, last - 1, up, want, at)) return true;
-    return false;
+        if (Match m = matchFrom(cs, last - 1, up, want, at); m != Match::No) return m;
+    return Match::Never;
 }
 
 }  // namespace
@@ -123,14 +127,14 @@ bool Compound::matches(const Node& node) const {
 }
 
 bool Selector::matches(const Node& node) const {
-    return matchFrom(compounds, compounds.size() - 1, &node, compounds.size(), nullptr);
+    return matchFrom(compounds, compounds.size() - 1, &node, compounds.size(), nullptr) == Match::Yes;
 }
 
 const Node* Selector::stateOwner(const Node& node, std::string& group) const {
     for (size_t i = 0; i < compounds.size(); ++i) {
         if (compounds[i].stateGroup.empty()) continue;
         const Node* at = nullptr;
-        if (!matchFrom(compounds, compounds.size() - 1, &node, i, &at)) return nullptr;
+        if (matchFrom(compounds, compounds.size() - 1, &node, i, &at) != Match::Yes) return nullptr;
         group = compounds[i].stateGroup;
         return at;
     }

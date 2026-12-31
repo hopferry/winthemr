@@ -30,7 +30,7 @@ export function changes(t: Theme): Change[] {
   if (a.layout !== 'free') out.push({ icon: 'window', title: 'Window layout', detail: `puts your windows in order by itself (${LAYOUT_NAMES[a.layout]?.toLowerCase() ?? a.layout})` });
   if (films.length) out.push({ icon: 'window', title: 'Window motion', detail: `new ways for windows to ${list(films)}` });
   const pack = t.icons.pack;
-  if (pack && (pack.builtin || Object.keys(pack.files).length)) out.push({ icon: 'star', title: 'Icons', detail: `new ones ${list([pack.taskbar && 'on the taskbar', pack.desktop && 'on the desktop', pack.dock && 'in the dock'].filter((x) => x !== false)) || 'kept ready'}` });
+  if (pack && (pack.builtin || Object.keys(pack.files).length)) out.push({ icon: 'star', title: 'Icons', detail: `new ones ${list([pack.taskbar && 'on the taskbar', pack.desktop && 'on the desktop', pack.dock && 'in the dock and Start'].filter((x) => x !== false)) || 'kept ready'}` });
   if (t.icons.showDesktopIcons !== null || t.icons.desktopSize !== null || t.icons.hideShortcutArrow !== null || Object.keys(t.icons.system).length) out.push({ icon: 'window', title: 'Desktop icons', detail: t.icons.showDesktopIcons === false ? 'hidden' : 'new look' });
   if (t.sounds.pack || Object.keys(t.sounds.events).length) out.push({ icon: 'bell', title: 'Sounds', detail: t.sounds.pack ? `${t.sounds.pack} set` : count(Object.keys(t.sounds.events).length, 'sound') });
   const noises = [...t.rules, ...scenes(t).flatMap((s) => s.rules)].filter(plays).length;

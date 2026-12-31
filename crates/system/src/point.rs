@@ -1,5 +1,5 @@
 //! Restore points and where they are kept.
-use crate::data::{restore_dir, write_atomic};
+use crate::data::{data_dir, restore_dir, write_atomic};
 use crate::journal::Journal;
 use crate::slot::{Data, Live, Slot};
 use serde::{Deserialize, Serialize};
@@ -50,14 +50,16 @@ pub fn original() -> Option<RestorePoint> {
 /// The `restore` folder.
 pub(crate) struct Store {
     dir: PathBuf,
+    /// Where themes' files for Windows are kept, such as icons.
+    pub made: PathBuf,
 }
 
 impl Store {
     pub fn open() -> Self {
-        Self::at(restore_dir())
+        Self::at(restore_dir(), data_dir().join("applied"))
     }
-    pub fn at(dir: PathBuf) -> Self {
-        Self { dir }
+    pub fn at(dir: PathBuf, made: PathBuf) -> Self {
+        Self { dir, made }
     }
 
     pub fn original(&self) -> Option<RestorePoint> {
@@ -164,11 +166,11 @@ impl Store {
 
     /// Deletes files WinThemr made for a theme that nothing refers to any more.
     /// Their names start with a fingerprint, so a plain text search is enough.
-    pub fn tidy(&self, made: &Path) {
+    pub fn tidy(&self) {
         let mut notes = self.point_files();
         notes.extend([self.dir.join("original.json"), self.dir.join("journal.json")]);
         let notes: Vec<String> = notes.iter().filter_map(|f| std::fs::read_to_string(f).ok()).collect();
-        for entry in std::fs::read_dir(made).into_iter().flatten().flatten() {
+        for entry in std::fs::read_dir(&self.made).into_iter().flatten().flatten() {
             let name = entry.file_name().to_string_lossy().into_owned();
             let [wide, narrow] = crate::slot::as_hex(&name);
             if !notes.iter().any(|n| [&name, &wide, &narrow].iter().any(|name| n.contains(*name))) {

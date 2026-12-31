@@ -31,7 +31,7 @@ pub fn watch(signals: Signals, board: Board, places: Vec<Place>) {
 
 fn fetch(place: &Place, known: &mut HashMap<String, (f64, f64, String)>) -> Result<Vec<(String, Value)>> {
     if !known.contains_key(&place.city) {
-        let text = http::get(&format!("https://geocoding-api.open-meteo.com/v1/search?count=1&language=en&format=json&name={}", http::encode(&place.city)))?;
+        let text = http::get(&format!("https://geocoding-api.open-meteo.com/v1/search?count=1&language=en&format=json&name={}", http::encode(&place.city)), false)?;
         let found: Json = serde_json::from_str(&text)?;
         let first = &found["results"][0];
         let at = (first["latitude"].as_f64().context("no such city")?, first["longitude"].as_f64().context("no such city")?);
@@ -41,7 +41,7 @@ fn fetch(place: &Place, known: &mut HashMap<String, (f64, f64, String)>) -> Resu
     let units = if place.fahrenheit { "&temperature_unit=fahrenheit&wind_speed_unit=mph" } else { "" };
     let text = http::get(&format!("https://api.open-meteo.com/v1/forecast?latitude={lat}&longitude={lon}&timezone=auto&forecast_days=6{units}\
         &current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,is_day\
-        &daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max"))?;
+        &daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max"), false)?;
     let mut values = parse(&serde_json::from_str(&text)?).context("the weather service answered something new")?;
     values.push(("weather.city".into(), Value::Text(name.clone())));
     Ok(values)

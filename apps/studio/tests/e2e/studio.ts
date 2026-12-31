@@ -62,3 +62,17 @@ export async function drop(page: Page, files: { name: string; type: string; path
     for (const type of ['dragenter', 'dragover', 'drop']) document.elementFromPoint(at.x, at.y)!.dispatchEvent(new DragEvent(type, { dataTransfer: t, bubbles: true, cancelable: true, clientX: at.x, clientY: at.y }));
   }, [list, at] as const);
 }
+
+/** Pairs of controls that lie on top of each other, also ones that only show under the pointer. A small button on the corner of a picture is meant to be there. */
+export const overlaps = (page: Page, within = 'body') => page.evaluate((within) => {
+  const all = [...document.querySelectorAll<HTMLElement>(`:is(${within}) :is(button, a[href], input:not(.sr), select, textarea)`)].filter((e) => e.checkVisibility() && !e.closest('.handles, .over'));
+  const boxes = all.map((e) => ({ e, r: e.getBoundingClientRect() })).filter(({ r }) => r.width > 1 && r.height > 1), out: string[] = [];
+  const name = (e: Element) => (e.getAttribute('aria-label') ?? e.textContent ?? '').trim().slice(0, 40);
+  for (const [i, a] of boxes.entries()) for (const b of boxes.slice(i + 1)) {
+    if (a.e.contains(b.e) || b.e.contains(a.e) || a.e.closest('[popover], dialog, [role="dialog"]') !== b.e.closest('[popover], dialog, [role="dialog"]')) continue;
+    const w = Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left), h = Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top);
+    const [small, big] = [a.r.width * a.r.height, b.r.width * b.r.height].sort((x, y) => x - y);
+    if (w > 2 && h > 2 && big < small * 5) out.push(`${name(a.e)} / ${name(b.e)}`);
+  }
+  return out;
+}, within);

@@ -1,5 +1,6 @@
 // What people do, done for real in the page.
-import { drop, edit, expect, panel, some, starter, stored, test } from './studio';
+import { fileURLToPath } from 'node:url';
+import { drop, edit, expect, panel, some, starter, stored, test, overlaps } from './studio';
 
 test('a surprise keeps locked parts, can be undone and becomes a theme of its own', async ({ page, open }) => {
   await open();
@@ -350,6 +351,36 @@ test('a sound for an event, and dropped music with a condition', async ({ page, 
   await page.screenshot({ path: 'shots/scene/music.jpg', quality: 82 });
 });
 
+test('every word and button of a long rule has its own place', async ({ page, open }) => {
+  await page.setViewportSize({ width: 1000, height: 640 });
+  await open();
+  await edit(page);
+  await page.waitForTimeout(600);
+  await page.evaluate(() => {
+    const store = JSON.parse(localStorage.getItem('winthemr.mock')!), theme = store.library[0];
+    const sound = (name: string) => ({ type: 'sound', sounds: [`builtin:sound/${name}`], volume: 0.8, vary: 0.1 });
+    theme.rules = [{ name: 'Long', off: true, when: [{ type: 'system', event: 'appOpen', app: 'notepad.exe' }, { type: 'every', seconds: 20, vary: 10 }], onlyIf: [{ type: 'season', is: 'winter' }, { type: 'any', any: [{ type: 'musicPlaying' }, { type: 'onBattery' }] }],
+      chance: 1, cooldown: 0, pickOne: false, run: [{ after: 0, do: sound('wood/ask') }, { after: 2, do: sound('wood/ask') }] }];
+    localStorage.setItem('winthemr.mock', JSON.stringify(store));
+  });
+  await page.reload();
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  await panel(page, 'Sounds');
+  const rule = page.getByRole('article', { name: 'Long' });
+  await rule.scrollIntoViewIfNeeded();
+  const text = (await rule.innerText()).replace(/\s+/g, ' ');
+  expect(text).toContain('or every 20 s');
+  expect(text).toContain('another app plays sound or it runs on battery');
+  expect(text).toContain('after 2 s play');
+  expect(text).toContain('80% loud 10% different');
+  expect(await overlaps(page, 'article')).toEqual([]);
+  await rule.screenshot({ path: 'shots/scene/rule.png' });
+  await rule.getByRole('button', { name: 'Remove this' }).first().click();
+  await expect.poll(async () => (await stored(page)).library[0].rules[0].when.length).toBe(1);
+  await rule.getByRole('button', { name: 'More about this rule' }).click();
+  await expect(page.getByLabel('Name of this rule')).toBeVisible();
+});
+
 test('a picture dropped on an icon replaces it', async ({ page, open }) => {
   await open();
   await edit(page);
@@ -359,8 +390,34 @@ test('a picture dropped on an icon replaces it', async ({ page, open }) => {
   await cell.scrollIntoViewIfNeeded();
   const box = (await cell.boundingBox())!;
   await drop(page, [{ name: 'duck.png', type: 'image/png', path: new URL('pond/duck.png', files) }], { x: box.x + 20, y: box.y + 20 });
-  await expect.poll(async () => (await stored(page)).library[0].icons.pack?.files.mail).toMatch(/^assets\/duck-/);
+  await expect.poll(async () => (await stored(page)).library[0].icons.pack?.files.mail, { timeout: 15_000 }).toMatch(/^assets\/duck-/);
   await page.screenshot({ path: 'shots/scene/icons.jpg', quality: 82 });
+});
+
+test('every app and icon can get its own picture', async ({ page, open }) => {
+  await open();
+  await edit(page);
+  await panel(page, 'Icons');
+  await page.locator('.packs button').last().click();
+  const own = async () => (await stored(page)).library[0].icons.pack?.files ?? {};
+  const pick = async (name: string, file: URL) => { const chooser = page.waitForEvent('filechooser'); await page.getByRole('button', { name: `${name}: choose a picture`, exact: true }).click(); await (await chooser).setFiles(fileURLToPath(file)); };
+  for (const name of ['Start', 'Search', 'Task View', 'Widgets', 'This PC', 'Full bin', 'Other apps', 'Spotify', 'Task Manager']) await expect(page.getByRole('button', { name: `${name}: choose a picture`, exact: true })).toHaveCount(1);
+  const find = page.getByRole('searchbox', { name: 'Find an app or icon' });
+  await find.fill('spot');
+  await expect(page.locator('.tile')).toHaveCount(1);
+  await pick('Spotify', new URL('pond/duck.png', files));
+  await expect.poll(async () => (await own())['spotify.exe'], { timeout: 15_000 }).toMatch(/^assets\/duck-.*\.png$/);
+  // Kept as a square PNG, whatever came in.
+  const ref = (await own())['spotify.exe'];
+  const size = await page.evaluate(async (end) => { const s = JSON.parse(localStorage.getItem('winthemr.mock')!), key = Object.keys(s.assets).find((k) => k.endsWith(end))!; const i = new Image(); i.src = s.assets[key]; await i.decode(); return [i.naturalWidth, i.naturalHeight]; }, ref);
+  expect(size[0]).toBe(size[1]); expect(size[0]).toBeLessThanOrEqual(256);
+  await find.fill('');
+  await page.getByRole('button', { name: 'Spotify: choose a picture' }).scrollIntoViewIfNeeded();
+  await page.screenshot({ path: 'shots/scene/icons-apps.jpg', quality: 82 });
+  await page.getByRole('button', { name: 'Spotify: undo my picture' }).click();
+  await expect.poll(own).toEqual({});
+  await find.fill('zzz');
+  await expect(page.getByText('Nothing is called “zzz”.')).toBeVisible();
 });
 
 test('the scene has its own script, with a start that names its actors', async ({ page, open }) => {

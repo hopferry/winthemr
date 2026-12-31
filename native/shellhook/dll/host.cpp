@@ -18,7 +18,15 @@ namespace {
 
 struct Session {
     Styler styler;
-    std::unique_ptr<Taskbar> taskbar;  // empty in Start
+    std::unique_ptr<Taskbar> taskbar;     // only in Explorer
+    std::unique_ptr<AppIcons> startIcons;  // only in Start
+
+    void refreshStart() {
+        std::vector<AppIcons::Place> places;
+        for (const auto& image : styler.elements("start.image")) places.push_back({image, ""});
+        for (const auto& image : styler.elements("start.glass")) places.push_back({image, "wt:search"});
+        startIcons->use(places);
+    }
     std::vector<std::string> warnings;
     int build = 0;
     unsigned reloads = 0;
@@ -71,17 +79,22 @@ void applyStyle(const Request& request, std::string_view text, std::vector<uint8
     wcscpy_s(g_record, request.record);
     openLog(request.logs);
     log("apply: build %d, %zu bytes, %s", s.build, text.size(), first ? "first" : "again");
-    Plan plan = inExplorer() ? planTaskbar(style.taskbar, s.build, !style.icons.empty()) : planStart(style.start, s.build);
+    Plan plan = inExplorer() ? planTaskbar(style.taskbar, s.build, style.taskbarIcons()) : planStart(style.start, s.build, style.startIcons());
     s.warnings = std::move(style.warnings);
     s.warnings.insert(s.warnings.end(), plan.warnings.begin(), plan.warnings.end());
     // The old one lets go of the elements before their values are put back.
     s.styler.onChange = nullptr;
     s.taskbar.reset();
+    s.startIcons.reset();
     s.styler.clear();
+    const bool wanted = inExplorer() ? style.taskbarIcons() : style.startIcons();
+    auto icons = wanted ? std::make_unique<AppIcons>(std::move(style.icons), std::move(pictures)) : nullptr;
     if (inExplorer()) {
-        auto icons = style.icons.empty() ? nullptr : std::make_unique<AppIcons>(std::move(style.icons), std::move(pictures));
         s.taskbar = std::make_unique<Taskbar>(s.styler, style.taskbar, std::move(icons));
         s.styler.onChange = [bar = s.taskbar.get()] { bar->refresh(); };
+    } else if (icons) {
+        s.startIcons = std::move(icons);
+        s.styler.onChange = [&s] { s.refreshStart(); };
     }
     s.styler.use(std::move(plan));
     if (first) startWatching(&s.styler);
@@ -93,6 +106,7 @@ void detach() {
     if (auto* s = std::exchange(g_session, nullptr)) {
         s->styler.onChange = nullptr;
         guarded([&] { s->taskbar.reset(); });
+        guarded([&] { s->startIcons.reset(); });
         guarded([&] { s->styler.clear(); });
         delete s;
     }
@@ -116,7 +130,8 @@ json::Value status() {
         v.set("reloads", g_session->reloads);
         auto styler = g_session->styler.status();
         for (const auto& [key, value] : styler.members()) v.set(key, value);
-        if (g_session->taskbar) v.set("apps", g_session->taskbar->apps());
+        if (g_session->taskbar) v.set("apps", g_session->taskbar->apps()).set("buttons", g_session->taskbar->buttons());
+        if (g_session->startIcons) v.set("apps", g_session->startIcons->status());
         for (const auto& w : g_session->warnings) warnings.push(w);
     }
     v.set("warnings", std::move(warnings));

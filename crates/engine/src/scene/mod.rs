@@ -107,7 +107,7 @@ impl Theatre {
                     Wish::Media(command) => cx.run(&Action::Media { command }),
                     Wish::Open(target) => cx.run(&Action::Open { target }),
                     Wish::Copy(text) => widgets::copy_text(cx, &text),
-                    Wish::Fetch { url, callback } => widgets::script::fetch(&cx.poster, OWNER, i.to_string(), url, callback),
+                    Wish::Fetch { url, callback } => widgets::script::fetch(&cx.poster, OWNER, i.to_string(), url, callback, cx.theme.trusted),
                 }
             }
             if let Some(at) = show.write_memory(cx.now) { wake = wake.or(Wake::At(at)); }

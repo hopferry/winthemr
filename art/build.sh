@@ -8,11 +8,21 @@ P="node art/tools/process.mjs"
 A=files,browser,mail,music,photos,video,notes,terminal,settings
 B=store,games,chat,code,calendar,calculator,camera,documents,downloads
 C=folder,trash,trashFull,map,clock,paint,weather,start,other
+D=search,taskView,widgets,assistant,computer,network,access,snip,recorder
+E=phone,help,news,todo,cloud,security,monitor,tools,remote
 icons() { # world [options]
   local w=$1; shift
   $P icons "art/raw/$w/iconsa/out.png" "content/iconpacks/$w" $A "$@"
   $P icons "art/raw/$w/iconsb/out.png" "content/iconpacks/$w" $B "$@"
   $P icons "art/raw/$w/iconsc/out.png" "content/iconpacks/$w" $C "$@"
+  windows_icons "$w"
+}
+# The parts of Windows itself, in every look.
+windows_icons() { # world
+  local w=$1; shift
+  [ "$w" = pocket-harbour ] && set -- --pixels 7 # painted in slightly larger pixels
+  $P icons "art/raw/$w/icons-4/out.png" "content/iconpacks/$w" $D "$@"
+  $P icons "art/raw/$w/icons-5/out.png" "content/iconpacks/$w" $E "$@"
 }
 
 # Shadows, moving water, night: worked out from the cut files.
@@ -88,4 +98,4 @@ rooftop-rain() {
   living rooftop-rain; rm $o/lantern.png
 }
 
-for world in "${@:-pocket-harbour tide-pool toy-shelf grand-hotel slow-train rooftop-rain}"; do for w in $world; do $w; done; done
+for world in "${@:-pocket-harbour tide-pool toy-shelf grand-hotel slow-train rooftop-rain}"; do for w in $world; do if declare -F -- "$w" >/dev/null; then "$w"; else windows_icons "$w"; fi; done; done

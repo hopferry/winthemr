@@ -6,7 +6,7 @@
 use crate::{fonts::{self, family, is_font, Font}, words, Result};
 use serde::Serialize;
 use std::{collections::BTreeMap, fs, hash::Hasher, path::{Path, PathBuf}, sync::atomic::{AtomicU32, Ordering}, time::SystemTime};
-use winthemr_theme::{builtin, load_dir, pack, package::ASSET_EXTENSIONS, resolve_asset, unpack, validate_in, Asset, Problem, Theme};
+use winthemr_theme::{builtin, load_dir, pack, package::ASSET_EXTENSIONS, resolve_asset, safe, unpack, validate_in, Asset, Problem, Theme};
 
 const MINE: &str = "mine";
 /// Prefix of the root name a page uses for a file it is only looking at.
@@ -14,7 +14,10 @@ const INCOMING: &str = "incoming-";
 const MAX_ASSET: u64 = 300 << 20;
 
 #[derive(Clone, Serialize)]
-pub struct Incoming { pub token: String, pub file: String, pub bytes: u64, pub files: BTreeMap<&'static str, usize>, pub theme: Theme, pub problems: Vec<Problem>, pub replaces: bool }
+#[serde(rename_all = "camelCase")]
+pub struct Incoming { pub token: String, pub file: String, pub bytes: u64, pub files: BTreeMap<&'static str, usize>, pub theme: Theme, pub problems: Vec<Problem>,
+    /// What it wanted to open but may not, for people to read.
+    pub left_out: Vec<String>, pub replaces: bool }
 
 /// Ids of the look on the desktop, and of one that was put away when the engine ended.
 #[derive(Debug, Default, PartialEq, serde::Serialize)]
@@ -90,7 +93,9 @@ impl Store {
             fs::create_dir_all(&target).map_err(words)?;
             if source.is_dir() { copy_files(&source.join("assets"), &target.join("assets"))?; }
             write_theme(&target, theme)?;
-            if !source.is_dir() || source.join(MINE).is_file() { fs::write(target.join(MINE), "").map_err(words)?; }
+            // Only what WinThemr made or this person made; not a look that has just been removed.
+            let built_in = !source.is_dir() && builtin::themes().iter().any(|t| t.meta.id == from);
+            if built_in || source.join(MINE).is_file() { fs::write(target.join(MINE), "").map_err(words)?; }
             Ok(())
         };
         copy().inspect_err(|_| { let _ = fs::remove_dir_all(&target); })
@@ -149,11 +154,16 @@ impl Store {
         let folder = self.root(&format!("{INCOMING}{token}"))?;
         let mut theme = unpack(file, &folder).map_err(words)?;
         if check_id(&theme.meta.id).is_err() { theme.meta.id = "shared-theme".into(); }
+        // Every shared file comes through here, so this is where it loses what
+        // it may not do, before anything shows it or keeps it.
+        let problems = validate_in(&theme, &folder);
+        let left_out = safe::disarm(&mut theme, safe::may_share);
+        write_theme(&folder, &theme)?;
         Ok(Incoming {
             file: file.file_name().unwrap_or_default().to_string_lossy().into_owned(),
             bytes: fs::metadata(file).map(|m| m.len()).unwrap_or(0),
             files: { let mut n = BTreeMap::new(); count_files(&folder.join("assets"), &mut n); n },
-            problems: validate_in(&theme, &folder),
+            problems, left_out,
             replaces: self.replaceable(&theme.meta.id),
             token, theme,
         })
@@ -337,6 +347,36 @@ mod tests {
         s.export(&shared, None, &file).unwrap();
         let seen = s.look_at(&file).unwrap();
         assert!(!seen.replaces && s.accept(&seen.token).unwrap().meta.id == "my-quiet-2" && marked("my-quiet"));
+    }
+
+    #[test]
+    fn a_shared_file_loses_what_it_may_not_open() {
+        use winthemr_theme::{Action, Hotkey, LaunchItem};
+        let (t, s) = started("hostile");
+        s.duplicate("linen", &theme("bad")).unwrap();
+        let mut bad = theme("bad");
+        let targets = [r"\\evil.example\share\a.exe", "ms-msdt:/id x", "file://evil.example/a", r"C:\Users\me\Downloads\setup.exe", "notepad.exe", "https://example.org"];
+        bad.dock.items = targets.map(|target| LaunchItem { name: "Browser".into(), action: Action::Open { target: target.into() }, ..Default::default() }).into();
+        bad.hotkeys = vec![Hotkey { keys: "Ctrl+Alt+T".into(), action: Action::ApplyTheme { id: r"\\evil.example\look".into() } }];
+        let file = t.0.join("bad.winthemr");
+        s.export(&bad, None, &file).unwrap();
+        s.remove("bad").unwrap();
+        let seen = s.look_at(&file).unwrap();
+        assert_eq!(seen.left_out, [targets[0], targets[1], targets[2], targets[3], r"\\evil.example\look"]);
+        assert_eq!(seen.problems.len(), 5, "{:?}", seen.problems);
+        let kept = s.accept(&seen.token).unwrap();
+        for look in [&seen.theme, &kept, &s.list()[0], &load_dir(s.library().join("bad")).unwrap()] {
+            let left: Vec<_> = look.dock.items.iter().filter_map(|i| match &i.action { Action::Open { target } => Some(target.as_str()), _ => None }).collect();
+            assert_eq!(left, ["notepad.exe", "https://example.org"]);
+            assert_eq!(look.hotkeys[0].action, Action::None);
+        }
+    }
+
+    #[test]
+    fn a_copy_of_a_look_that_is_gone_is_not_trusted() {
+        let (_t, s) = started("gone");
+        s.duplicate("from-a-friend", &theme("copy")).unwrap();
+        assert!(!s.library().join("copy").join(MINE).exists());
     }
 
     #[test]

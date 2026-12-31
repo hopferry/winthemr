@@ -34,8 +34,8 @@ inline constexpr double kBarHeight = 48;  // the taskbar window, fixed by Window
 struct BarLayout { double height = kBarHeight, top = 0, bottom = 0, side = 0; };
 BarLayout layoutBar(const TaskbarStyle& style);
 
-// `icons`: also find the pictures of the apps.
+// `icons`: also find the pictures of the apps and of Windows' own buttons.
 Plan planTaskbar(const TaskbarStyle& style, int build, bool icons = false);
-Plan planStart(const StartStyle& style, int build);
+Plan planStart(const StartStyle& style, int build, bool icons = false);
 
 }  // namespace wt

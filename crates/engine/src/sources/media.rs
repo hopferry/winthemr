@@ -120,6 +120,8 @@ fn now_ticks() -> i64 {
     i64::from(t.dwHighDateTime) << 32 | i64::from(t.dwLowDateTime)
 }
 
+pub fn covers() -> PathBuf { winthemr_system::data_dir().join("cache").join("covers") }
+
 /// Keeps one cover at a time in the cache folder.
 fn save_art(picture: &IRandomAccessStreamReference, song: u64) -> anyhow::Result<PathBuf> {
     let stream = picture.OpenReadAsync()?.join()?;
@@ -129,7 +131,7 @@ fn save_art(picture: &IRandomAccessStreamReference, song: u64) -> anyhow::Result
     reader.LoadAsync(size)?.join()?;
     let mut bytes = vec![0; size as usize];
     reader.ReadBytes(&mut bytes)?;
-    let dir = winthemr_system::data_dir().join("cache").join("covers");
+    let dir = covers();
     std::fs::create_dir_all(&dir)?;
     let path = dir.join(format!("{song:016x}.img"));
     std::fs::write(&path, bytes)?;

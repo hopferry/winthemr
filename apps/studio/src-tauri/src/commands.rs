@@ -41,6 +41,8 @@ pub fn add_asset(store: State<'_, Store>, request: Raw<'_>) -> Result<String> {
 pub async fn pick_asset(store: State<'_, Store>, window: WebviewWindow, root: String, kind: String) -> Result<Option<String>> {
     let (title, types): (&str, &[&str]) = match kind.as_str() {
         "image" => ("Pictures", &["png", "jpg", "jpeg", "webp", "gif", "bmp", "svg"]), "video" => ("Videos", &["mp4", "webm", "mkv"]), "shader" => ("Shaders", &["hlsl"]),
+        // What one app looks like: programs often come with an .ico.
+        "tile" => ("Pictures", &["png", "ico", "jpg", "jpeg", "webp", "gif", "bmp", "svg"]),
         "cursor" => ("Pointers", &["cur", "ani"]), "icon" => ("Icons", &["ico"]), "sound" => ("Sounds", &["wav", "ogg", "mp3", "m4a", "flac"]), "font" => ("Fonts", &["ttf", "otf"]), _ => return Err("Unknown kind of file.".into()),
     };
     let Some(file) = AsyncFileDialog::new().set_parent(&window).add_filter(title, types).pick_file().await else { return Ok(None) };
@@ -107,6 +109,10 @@ pub fn install_update(store: State<'_, Store>, source: State<'_, Source>, progre
 
 #[command]
 pub async fn repair_shell() -> Result<()> { winthemr_studio_core::engine::repair(&engine_path()).await }
+
+/// Every app on this PC with its icon, for the list of icons.
+#[command]
+pub async fn installed_apps() -> Result<serde_json::Value> { winthemr_studio_core::engine::installed_apps(&engine_path()).await }
 
 /// A look is on, but its other half, the engine, is not. Starting it makes the look whole.
 #[command]

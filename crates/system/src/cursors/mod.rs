@@ -137,6 +137,7 @@ mod tests {
             assert_eq!(image[40 + size * size * 4], 0xff);
         }
         assert_eq!(end, file.len());
+        assert!(winthemr_theme::safe::sound_picture("cur", &file), "a theme can carry it");
     }
 
     #[test]
@@ -146,5 +147,6 @@ mod tests {
         assert_eq!((&file[..4], u32_at(&file, 4), &file[8..16]), (&b"RIFF"[..], file.len() - 8, &b"ACONanih"[..]));
         assert_eq!((u32_at(&file, 16), u32_at(&file, 24), u32_at(&file, 48)), (36, 3, 3));
         assert_eq!(file.windows(4).filter(|w| w == b"icon").count(), 3);
+        assert!(winthemr_theme::safe::sound_picture("ani", &file), "a theme can carry it");
     }
 }

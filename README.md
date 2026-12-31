@@ -62,7 +62,7 @@ About 200 sounds and 14 pieces of music come built in: wood, paper, glass and ty
 
 - **Wallpapers.** Living scenes, pictures, videos, live shaders, particles, gradients and slideshows, on each monitor.
 - **Widgets.** Clocks, weather, music, a battery made of matches, notes, calendars, launchers and a small cat. Every widget is made of layers you can open up and redraw.
-- **Icons.** Painted icon packs for the desktop, taskbar and dock, or your own pictures for any app.
+- **Icons.** Painted icon packs for the desktop, taskbar, Start and dock, down to the Start and Search buttons. Swap any single icon for your own picture.
 - **Taskbar.** Keep the normal one with a tint and painted icons, or make it floating, split into islands, glass, outlined, tiny or gone.
 - **Start menu.** Restyle the Windows one, or swap it for a grid, list, launchpad, tiles, spotlight or radial menu.
 - **Dock.** Any edge, with magnification, labels, pins and running apps.

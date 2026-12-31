@@ -55,7 +55,7 @@
   {:else if slot.as === 'app'}
     <input class="input" type="text" aria-label="Program" placeholder="notepad.exe" list="{id}-apps" spellcheck="false" bind:value={() => get<string | null>() ?? '', (v) => (value[key] = v.trim() || (slot.none ? null : ''))} />
     <datalist id="{id}-apps">{#each APPS as a (a)}<option value={a}></option>{/each}</datalist>
-    <p class="hint gap">The name Task Manager shows under Details.{#if slot.none} Leave it empty for any app.{/if}</p>
+    <p class="hint gap">The name Task Manager shows under Details.{#if slot.none}{' '}Leave it empty for any app.{/if}</p>
   {:else if slot.as === 'name'}
     <input class="input" type="text" aria-label="Name" list="{id}-names" maxlength="40" spellcheck="false" bind:value={() => get<string>(), (v) => (value[key] = v.replace(/[^\p{L}\p{N}_-]/gu, ''))} />
     <datalist id="{id}-names">{#each cast.names as n (n)}<option value={n}></option>{/each}</datalist>

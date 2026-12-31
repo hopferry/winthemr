@@ -77,9 +77,7 @@ impl Context<'_> {
 fn looks_like(extension: &str, bytes: &[u8]) -> bool {
     let riff = |kind: &[u8]| bytes.starts_with(b"RIFF") && bytes.get(8..12) == Some(kind);
     match extension {
-        "cur" => bytes.starts_with(&[0, 0, 2, 0]),
-        "ico" => bytes.starts_with(&[0, 0, 1, 0]),
-        "ani" => riff(b"ACON"),
+        "cur" | "ico" | "ani" => winthemr_theme::safe::sound_picture(extension, bytes),
         "wav" => riff(b"WAVE"),
         "png" => bytes.starts_with(b"\x89PNG"),
         "jpg" | "jpeg" => bytes.starts_with(&[0xff, 0xd8]),

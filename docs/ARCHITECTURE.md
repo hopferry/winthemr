@@ -38,6 +38,8 @@ Colours, pointers, icons and sounds are Windows settings and outlive the engine;
 ## A `.winthemr` file
 A zip: `theme.json`, `assets/...`, optional `preview.png`. Allowed assets: png jpg jpeg webp gif bmp mp4 webm mkv hlsl ttf otf wav cur ani ico svg. Anything else is rejected. Limits: 512 MB unpacked, 2,000 files, no absolute paths, `..`, links, drive letters, reserved device names or duplicate names. A theme never contains or runs a program.
 
+What a theme from someone else may do is decided in one place, `crates/theme/src/safe.rs`, by lists of what is fine: open apps by name or app id, known folders, settings pages and web addresses, and switch to a theme by its id. `Store::look_at` takes everything else out of a shared file before anything shows it. The engine does the same again in `state::context` for every theme without the `mine` marker, and `actions::run` checks once more before it asks the person. A new kind of action, or a new place for one, belongs in `safe::actions`. Pointers and icons are checked part by part (`safe::sound_picture`), because Windows itself reads those.
+
 ## Theme crate API
 `pack(dir, out)`, `unpack(file, dest) -> Theme`, `load_dir(dir) -> Theme`, `validate(&Theme) -> Vec<Problem>`, `resolve_color(&Theme, &str) -> Rgba`, `resolve_asset(root, &str) -> Asset`, `builtin::{themes, widgets, wallpapers, shaders, moves, cursor_sets, docks, sounds, rule_sets, asset_ids}`.
 

@@ -193,6 +193,9 @@ Style parseStyle(std::string_view text) {
         s.showRecent = r.flag("showRecent", true);
         s.rules = r.rules();
     }
+    Reader top(root, palette, "style", style.warnings);
+    style.iconsOnTaskbar = top.flag("iconsOnTaskbar", true);
+    style.iconsInStart = top.flag("iconsInStart", false);
     if (const auto* v = section("icons")) {
         if (v->members().size() > kMaxIconNames) throw Error("icons has too many entries");
         for (const auto& [app, file] : v->members()) {

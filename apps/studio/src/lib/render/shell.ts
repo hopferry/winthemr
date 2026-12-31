@@ -6,7 +6,7 @@ import { render } from './bindings';
 import { mix, resolve, css } from './color';
 import { fillPath, paint, roundRect, type Box, type Ctx, type Scene } from './scene';
 import { ellipsis, fontOf } from './text';
-import { dressed } from './packs';
+import { dressed, picture } from './packs';
 import { appIcon as drawIcon } from './widget';
 
 // The apps a preview pretends are installed, with WinThemr's own pictures.
@@ -18,6 +18,12 @@ function appIcon(ctx: Ctx, s: Scene, item: LaunchItem, x: number, y: number, siz
   drawIcon(ctx, s, dressed(pack?.[place] ? pack : null, item), x, y, size);
 }
 const RUNNING = [0, 1, 3];
+/** One of the taskbar's own buttons with the pack's picture. False if it has none. */
+function ownButton(ctx: Ctx, s: Scene, role: string, x: number, y: number, size: number): boolean {
+  const pack = s.theme.icons.pack, icon = pack?.taskbar ? picture(pack, role) : null;
+  if (icon) drawIcon(ctx, s, { name: '', icon, action: { type: 'none' } }, x, y, size);
+  return !!icon;
+}
 
 function label(ctx: Ctx, s: Scene, text: string, x: number, y: number, size: number, color: string, align: CanvasTextAlign = 'left', weight = 400, max = 9999) {
   ctx.font = fontOf({ font: 'Segoe UI Variable Text', size, weight, italic: false });
@@ -102,7 +108,7 @@ export function paintTaskbar(ctx: Ctx, s: Scene, base: DOMMatrix, startOpen: boo
 
   if (widgetsButton && !left) {
     const look = s.data.at(s.time, {});
-    paintIcon(ctx, 'cloud', m + 14, mid - 11, 22, paint(s, '#FFC83D'));
+    if (!ownButton(ctx, s, 'widgets', m + 13, mid - 12, 24)) paintIcon(ctx, 'cloud', m + 14, mid - 11, 22, paint(s, '#FFC83D'));
     label(ctx, s, render('{weather.temp:0}°', look), m + 44, mid - 8, 12, ink, 'left', 500);
     label(ctx, s, render('{weather.text}', look), m + 44, mid + 8, 11, ink, 'left', 400, 76);
   }
@@ -111,12 +117,13 @@ export function paintTaskbar(ctx: Ctx, s: Scene, base: DOMMatrix, startOpen: boo
   const cell = (draw: (cx: number) => void) => { draw(x + step / 2); x += step; };
   cell((cx) => {
     if (startOpen) { ctx.fillStyle = paint(s, fg, 0.12); ctx.fill(roundRect({ x: cx - step / 2 + 2, y: mid - icon / 2 - 6, w: step - 4, h: icon + 12 }, 6)); }
+    if (ownButton(ctx, s, 'start', cx - icon / 2, mid - icon / 2, icon)) return;
     // Four squares: enough to read as "Start" without copying a logo.
     const g = icon * 0.4, gap = icon * 0.09;
     ctx.fillStyle = paint(s, s.theme.windows.accent ?? '$accent');
     for (const [dx, dy] of [[-1, -1], [0, -1], [-1, 0], [0, 0]]) ctx.fill(roundRect({ x: cx + dx * g + (dx ? -gap / 2 : gap / 2), y: mid + dy * g + (dy ? -gap / 2 : gap / 2), w: g, h: g }, 2));
   });
-  for (const e of extras) cell((cx) => paintIcon(ctx, e, cx - icon * 0.42, mid - icon * 0.42, icon * 0.84, ink));
+  for (const e of extras) cell((cx) => ownButton(ctx, s, e === 'search' ? 'search' : 'taskView', cx - icon / 2, mid - icon / 2, icon) || paintIcon(ctx, e, cx - icon * 0.42, mid - icon * 0.42, icon * 0.84, ink));
   apps.forEach((a, i) => cell((cx) => {
     appIcon(ctx, s, a, cx - icon / 2, mid - icon / 2, icon, 'taskbar');
     if (RUNNING.includes(i)) indicator(ctx, s, styled ? t.indicator : 'line', styled ? t.indicatorColor ?? '$accent' : s.theme.windows.accent ?? '$accent', cx, y + h - 3.5, i === 1, mid, icon);

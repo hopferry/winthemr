@@ -6,7 +6,7 @@ use super::values::prop;
 use crate::{render::{Cx, Poster}, sources::{self, weather::Place, Sources}, trust};
 use rhai::{packages::{Package, StandardPackage}, CallFnOptions, Dynamic, Engine, EvalAltResult, ImmutableString, Scope, AST};
 use std::{cell::{Cell, RefCell}, collections::BTreeMap, rc::Rc, time::{Duration, Instant}};
-use winthemr_theme::binding::{DateTime, Lookup, Template, Value};
+use winthemr_theme::{binding::{DateTime, Lookup, Template, Value}, safe};
 
 const TIME_LIMIT: Duration = Duration::from_millis(40);
 const OPERATIONS: u64 = 300_000;
@@ -134,17 +134,17 @@ pub fn granted(cx: &Cx, component: &'static str, what: &str, source: &str, wante
     std::hash::Hash::hash(&(source, wanted), &mut hash);
     let key = format!("script:{:016x}", std::hash::Hasher::finish(&hash));
     if trust::is_allowed(&key) { return wanted.to_vec(); }
-    let wants: Vec<_> = wanted.iter().map(|p| match p.as_str() { "network" => "use the internet", "media" => "control your music", "launch" => "open things", "clipboard" => "copy text to the clipboard", other => other }).collect();
-    trust::ask(&cx.poster, Some(component), key, format!("{what} in the theme \"{}\" wants to {}.\n\nAllow this?", cx.theme.theme.meta.name, wants.join(", ")));
+    let wants: Vec<_> = wanted.iter().map(|p| match p.as_str() { "network" => "use the internet", "media" => "control your music", "launch" => "open things", "clipboard" => "copy text to the clipboard", _ => "do something this WinThemr does not know" }).collect();
+    trust::ask(&cx.poster, Some(component), key, format!("{} in the theme \"{}\" wants to {}.\n\nAllow this?", safe::one_line(what, 60), safe::one_line(&cx.theme.theme.meta.name, 60), wants.join(", ")));
     vec![]
 }
 
 /// Sent back when a download is there. `owner` is the widget's id.
 pub struct Fetched { pub owner: String, pub callback: String, pub body: String }
-pub fn fetch(poster: &Poster, component: &'static str, owner: String, url: String, callback: String) {
+pub fn fetch(poster: &Poster, component: &'static str, owner: String, url: String, callback: String, trusted: bool) {
     let poster = poster.clone();
     let _ = std::thread::Builder::new().stack_size(256 << 10).spawn(move || {
-        let body = sources::http::get(&url).unwrap_or_else(|e| { crate::log!("fetch: {e:#}"); String::new() });
+        let body = sources::http::get(&url, trusted).unwrap_or_else(|e| { crate::log!("fetch: {e:#}"); String::new() });
         poster.to(component, Fetched { owner, callback, body });
     });
 }

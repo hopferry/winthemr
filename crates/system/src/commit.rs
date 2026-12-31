@@ -59,7 +59,12 @@ pub fn take_point(machine: &dyn Machine, store: &Store, now: std::time::Duration
 pub fn commit(machine: &mut dyn Machine, store: &Store, original: &RestorePoint, plan: Plan) -> Vec<String> {
     let Plan { changes, mut warnings } = plan;
     let seen = read_all(machine);
-    let mut journal = store.journal().unwrap_or_else(|| rebuild_journal(original, &seen));
+    let mut journal = store.journal().unwrap_or_else(|| {
+        let mut journal = rebuild_journal(original, &seen);
+        // A point from an older version knows nothing about the Start menu.
+        leftovers::adopt_copies(machine, &mut journal, &store.made);
+        journal
+    });
 
     let mut todo = vec![];
     for (slot, value) in changes {
@@ -113,7 +118,8 @@ pub fn commit(machine: &mut dyn Machine, store: &Store, original: &RestorePoint,
         }
     }
     for Saved { slot, value, .. } in &seen {
-        if todo.iter().any(|(s, ..)| s == slot) {
+        // Windows does not change files in answer to a setting, others do.
+        if todo.iter().any(|(s, ..)| s == slot) || leftovers::is_own_file(slot) {
             continue;
         }
         match machine.read(slot) {

@@ -127,6 +127,15 @@ impl Engine {
     }
 }
 
+/// The engine lists the apps on this PC as JSON; it needs no running engine.
+pub async fn installed_apps(exe: &std::path::Path) -> Result<serde_json::Value> {
+    if !exe.is_file() { return Err("The WinThemr engine is missing. Run Setup again to repair it.".into()); }
+    let run = tokio::process::Command::new(exe).arg("apps").creation_flags(CREATE_NO_WINDOW).stdin(Stdio::null()).stderr(Stdio::null()).kill_on_drop(true).output();
+    let out = timeout(Duration::from_secs(60), run).await.map_err(|_| "Looking for your apps took too long.")?.map_err(words)?;
+    if !out.status.success() { return Err("Your apps could not be listed.".into()); }
+    serde_json::from_slice(&out.stdout).map_err(words)
+}
+
 /// Starts Start, search and the taskbar afresh. A program of its own does it,
 /// so it also helps when the engine is stuck.
 pub async fn repair(exe: &std::path::Path) -> Result<()> {

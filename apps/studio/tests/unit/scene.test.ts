@@ -11,7 +11,8 @@ import pond from '../../src/starters/pond/scene.json';
 import shelf from '../../src/starters/shelf/scene.json';
 import roofs from '../../src/starters/window/scene.json';
 import { complete } from '$lib/model';
-import { dressed, knowPacks, roleOf } from '$lib/render/packs';
+import { appPicture, dressed, knowPacks, picture, roleOf, ROLES } from '$lib/render/packs';
+import { PLACES } from '$lib/theme/places';
 import { SampleData } from '$lib/render/data';
 import { resting } from '$lib/render/stage';
 
@@ -82,6 +83,22 @@ describe('icon packs', () => {
   // The same cases as in crates/theme/src/iconpack.rs.
   it('knows what an app is', () => {
     for (const [app, role] of [['C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe', 'browser'], ['Chrome.Profile 1', 'browser'], ['OUTLOOK.EXE', 'mail'], ['Microsoft.Office.WINWORD.EXE.15', 'documents'], ['SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify', 'music'], ['ms-settings:display', 'settings'], ['https://example.org/a.exe', 'browser'], ['Browser', 'browser'], ['trashFull', 'trashFull'], ['', null], ['steam://rungameid/400', null], ['my-tool.exe', null]] as const) expect(roleOf(app), app).toBe(role);
+  });
+  it('has a place for every picture, once', () => {
+    const all = PLACES.flatMap((g) => g.places);
+    expect(all.map((p) => p.role).sort()).toEqual([...ROLES].sort());
+    expect(new Set(all.map((p) => p.name)).size).toBe(all.length);
+  });
+  it('gives one app its own picture, or that of its kind', () => {
+    knowPacks([{ id: 'y', roles: ['music', 'files', 'other', 'weather'] }]);
+    const pack = { ...defaultOf<IconPack>('IconPack'), builtin: 'builtin:iconpack/y', files: { 'spotify.exe': 'assets/s.png' } };
+    expect(appPicture(pack, 'spotify.exe', 'music')).toBe('assets/s.png');
+    expect(appPicture(pack, 'vlc.exe', 'music')).toBe('builtin:iconpack/y/music');
+    expect(appPicture(pack, 'my-tool.exe', null)).toBeNull();
+    expect(appPicture({ ...pack, keepUnknown: false }, 'my-tool.exe', null)).toBe('builtin:iconpack/y/other');
+    // Older packs borrow the nearest picture they have.
+    expect(picture(pack, 'widgets')).toBe('builtin:iconpack/y/weather');
+    expect(picture(pack, 'computer')).toBe('builtin:iconpack/y/files');
   });
   it('dresses apps, but not pictures the theme chose', () => {
     knowPacks([{ id: 'x', roles: ['files', 'mail'] }]);

@@ -25,7 +25,7 @@ add_test(NAME shellhook_tests COMMAND shellhook_tests)
 
 if(WIN32)
     add_library(winthemr_shell SHARED
-        dll/app_icons.cpp dll/brushes.cpp dll/clock_text.cpp dll/diagnostics.cpp dll/dllmain.cpp dll/held_value.cpp dll/host.cpp dll/import_patch.cpp dll/log.cpp dll/properties.cpp
+        dll/app_icons.cpp dll/brushes.cpp dll/clock_text.cpp dll/diagnostics.cpp dll/dllmain.cpp dll/glyph_icons.cpp dll/held_value.cpp dll/host.cpp dll/import_patch.cpp dll/log.cpp dll/properties.cpp
         dll/styler.cpp dll/taskbar.cpp dll/themed_value.cpp dll/tree.cpp dll/xaml_node.cpp dll/winthemr_shell.def)
     target_include_directories(winthemr_shell PRIVATE . dll)
     target_precompile_headers(winthemr_shell PRIVATE dll/common.h)

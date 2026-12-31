@@ -2,6 +2,7 @@
 //! recent files. Nothing here polls; `watch` turns shell messages into events.
 mod alias;
 pub mod announce;
+pub mod catalog;
 pub mod comfort;
 pub mod icon;
 pub mod icons;
@@ -13,6 +14,7 @@ pub mod pins;
 pub mod recent;
 pub mod running;
 pub mod search;
+pub mod taskbar_pins;
 pub mod watch;
 
 pub use icons::{Icon, IconLoaded, Icons};

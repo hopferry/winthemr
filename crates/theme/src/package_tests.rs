@@ -110,12 +110,29 @@ fn names_that_escape_or_confuse_windows_are_refused() {
 
 #[test]
 fn only_media_is_allowed() {
-    for name in ["assets/a.exe", "assets/a.dll", "assets/a.png.lnk", "assets/a", "assets/a.html", "readme.png", "other/a.png", "Theme.json", "assets/theme.json"] {
+    for name in ["assets/a.exe", "assets/a.dll", "assets/a.png.lnk", "assets/a", "assets/a.html", "readme.png", "other/a.png", "Theme.json", "assets/theme.json",
+        "mine", "assets/mine", "desktop.ini", "assets/desktop.ini", "assets/a.lnk", "assets/a.url", "assets/a.scr", "assets/a.theme", "assets/a.msstyles", "assets/a.png.bat", "assets/a.wasm", "assets/a.rhai", "assets/a.js", "autorun.inf"] {
         assert!(matches!(with(&[entry(name, PNG)]), Err(Error::ForbiddenFile(_))), "{name}");
     }
     assert!(matches!(with(&[entry("assets/a.png", b"MZ\x90\0 program")]), Err(Error::ForbiddenFile(_))));
     assert!(matches!(with(&[entry("assets/a.hlsl", b"MZ\x90 program")]), Err(Error::ForbiddenFile(_))));
     assert!(with(&[entry("assets/A.PNG", PNG), entry("preview.png", PNG)]).is_ok());
+}
+
+#[test]
+fn pointers_and_icons_have_to_be_whole() {
+    // The right start, but the picture it promises is not in the file.
+    for (name, start) in [("assets/a.cur", [0, 0, 2, 0]), ("assets/a.ICO", [0, 0, 1, 0])] {
+        let mut file = start.to_vec();
+        file.extend([1, 0, 32, 32, 0, 0, 0, 0, 0, 0, 0xff, 0xff, 0xff, 0x7f, 22, 0, 0, 0]);
+        assert!(matches!(with(&[entry(name, &file)]), Err(Error::ForbiddenFile(_))), "{name}");
+    }
+    // An `anih` longer than it can be, as in CVE-2007-0038.
+    let mut long = b"RIFF\x5c\0\0\0ACONanih\x50\0\0\0".to_vec();
+    long.extend([0x41; 80]);
+    assert!(matches!(with(&[entry("assets/a.ani", &long)]), Err(Error::ForbiddenFile(_))));
+    let icon = fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/brand/theme-file.ico")).unwrap();
+    assert!(with(&[entry("assets/a.ico", &icon)]).is_ok());
 }
 
 #[test]

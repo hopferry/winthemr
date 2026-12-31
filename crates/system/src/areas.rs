@@ -99,9 +99,12 @@ pub fn all(machine: &dyn Machine) -> Vec<Slot> {
         .map(Slot::live),
     );
     slots.extend(machine.desktop());
+    slots.extend(machine.start_menu());
     slots.extend(machine.terminal_files().into_iter().map(|path| Slot::File { path }));
     slots
 }
+
+fn is_in_start(path: &str) -> bool { path.to_lowercase().contains("\\start menu\\") }
 
 /// Names a setting in a sentence: "Windows did not let WinThemr change ...".
 pub fn label(slot: &Slot) -> &'static str {
@@ -109,6 +112,8 @@ pub fn label(slot: &Slot) -> &'static str {
         Slot::Key { key } => label_reg(key, ""),
         Slot::Reg { key, name } => label_reg(key, name),
         Slot::File { .. } => "the Windows Terminal colours",
+        Slot::Shortcut { path } if is_in_start(path) => "an icon in your Start menu",
+        Slot::Shortcut { path } if path.contains(r"\User Pinned\") => "an icon on your taskbar",
         Slot::Shortcut { .. } | Slot::Folder { .. } => "an icon on your desktop",
         Slot::Live { what } => match what {
             Live::PointerSpeed => "the pointer speed",

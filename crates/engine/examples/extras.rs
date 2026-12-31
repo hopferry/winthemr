@@ -13,6 +13,11 @@ mod log;
 mod extras;
 /// No rules here; the dock and Start only tell them what was clicked.
 mod rules { pub fn announce(_event: &str, _app: Option<&str>) {} }
+/// Pictures of songs, which nothing here plays.
+mod sources { pub mod media { pub fn covers() -> std::path::PathBuf { std::path::PathBuf::new() } } }
+#[cfg(windows)]
+#[path = "../src/trust.rs"]
+mod trust;
 #[cfg(windows)]
 #[path = "../src/render/mod.rs"]
 mod render;

@@ -13,6 +13,7 @@ pub mod ipc;
 pub mod model;
 pub mod moves;
 pub mod rules;
+pub mod safe;
 pub mod scene;
 pub mod package;
 pub mod shader;

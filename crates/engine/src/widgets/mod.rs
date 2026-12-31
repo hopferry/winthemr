@@ -153,7 +153,7 @@ impl WidgetsPart {
                 Wish::Fetch { .. } if item.fetched.is_some_and(|t| t.elapsed() < FETCH_PAUSE) => crate::log!("script of {}: only one fetch every 10 seconds", item.widget.name),
                 Wish::Fetch { url, callback } => {
                     item.fetched = Some(Instant::now());
-                    script::fetch(&cx.poster, "widgets", widget.clone(), url, callback);
+                    script::fetch(&cx.poster, "widgets", widget.clone(), url, callback, cx.theme.trusted);
                 }
             }
         }

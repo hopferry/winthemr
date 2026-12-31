@@ -2,7 +2,7 @@
 // everything can be read and reached.
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
-import { edit, expect, panel, some, starter, test } from './studio';
+import { edit, expect, overlaps, panel, some, starter, test } from './studio';
 
 const SIZES = [[1000, 640], [1440, 900], [1920, 1080]].filter(([w]) => !process.env.WIDTH || Number(process.env.WIDTH) === w);
 const PANELS = ['Colours', 'Wallpaper', 'Scene', 'Widgets', 'Taskbar', 'Start', 'Dock', 'Mouse', 'Windows', 'Motion', 'Icons', 'Sounds', 'Hotkeys', 'Speed', 'About'];
@@ -26,6 +26,7 @@ for (const [width, height] of SIZES) for (const mode of ['light', 'dark'] as con
         return out;
       });
       expect.soft(wide, `${name} fits`).toEqual([]);
+      expect.soft(await overlaps(page, '.panel'), `${name}: nothing lies over something else`).toEqual([]);
       if (width === 1440) {
         const { violations } = await new AxeBuilder({ page }).disableRules(['region', 'page-has-heading-one', 'heading-order']).analyze();
         expect.soft(violations.map((v) => `${v.id}: ${v.nodes.slice(0, 4).map((n) => `${n.target} ${n.any[0]?.message ?? n.failureSummary}`).join(' | ')}`), `${name} is accessible`).toEqual([]);

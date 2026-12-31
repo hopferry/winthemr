@@ -125,7 +125,7 @@ impl Checker<'_> {
 
     fn meta(&mut self) {
         let meta = &self.theme.meta;
-        if !slug_ok(&meta.id) { self.report("meta.id", "Use lowercase letters, numbers and dashes."); }
+        if !safe::slug(&meta.id) { self.report("meta.id", "Use lowercase letters, numbers and dashes."); }
         if meta.name.trim().is_empty() { self.report("meta.name", "Give the theme a name."); }
         for (path, text, max) in [("meta.name", &meta.name, 60), ("meta.author", &meta.author, 60), ("meta.description", &meta.description, 500)] {
             if text.chars().count() > max { self.report(path, format!("Keep this under {max} characters.")); }
@@ -248,7 +248,7 @@ impl Checker<'_> {
     }
 
     fn widget(&mut self, at: &str, w: &Widget) {
-        if !slug_ok(&w.id) { self.report(&format!("{at}.id"), "Use lowercase letters, numbers and dashes."); }
+        if !safe::slug(&w.id) { self.report(&format!("{at}.id"), "Use lowercase letters, numbers and dashes."); }
         for (name, value, min, max) in [("x", w.x, -16_384.0, 16_384.0), ("y", w.y, -16_384.0, 16_384.0), ("width", w.width, 1.0, 8192.0),
             ("height", w.height, 1.0, 8192.0), ("scale", w.scale, 0.1, 10.0), ("rotation", w.rotation, -360.0, 360.0), ("opacity", w.opacity, 0.0, 1.0)] {
             self.range(&format!("{at}.{name}"), value, min, max);
@@ -347,11 +347,11 @@ impl Checker<'_> {
     fn action(&mut self, at: &str, action: &Action) {
         match action {
             Action::None => {}
-            Action::Open { target } => if !target_ok(target) { self.report(at, format!("\"{target}\" cannot be opened from a theme.")); },
+            Action::Open { target } => if !safe::may_share(target) { self.report(at, format!("\"{target}\" cannot be opened from a theme.")); },
             Action::Media { command } => self.choice(at, command, &["playPause", "next", "previous", "mute", "volumeUp", "volumeDown"]),
             Action::System { command } => self.choice(at, command, &["startMenu", "showDesktop", "settings", "lock", "search", "taskView", "studio",
                 "nextLayout", "nextWindow", "previousWindow", "swapWindow", "makeMain", "freeWindow", "widerMain", "narrowerMain"]),
-            Action::ApplyTheme { id } => if !slug_ok(id) { self.report(at, "Choose a theme."); },
+            Action::ApplyTheme { id } => if !safe::slug(id) { self.report(at, "Choose a theme."); },
             Action::ToggleWidget { id } => if !self.theme.widgets.iter().any(|w| w.id == *id) { self.report(at, format!("There is no widget \"{id}\".")); },
         }
     }
@@ -498,11 +498,6 @@ impl Checker<'_> {
     }
 }
 
-fn slug_ok(id: &str) -> bool {
-    !id.is_empty() && id.len() <= 64 && check_name(id).is_ok()
-        && id.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
-}
-
 fn glyph_ok(glyph: &str) -> bool {
     (4..=5).contains(&glyph.len()) && u32::from_str_radix(glyph, 16).is_ok_and(|n| char::from_u32(n).is_some())
 }
@@ -515,14 +510,4 @@ fn hotkey_ok(keys: &str) -> bool {
     let function = key.strip_prefix('F').and_then(|n| n.parse::<u32>().ok()).is_some_and(|n| (1..=24).contains(&n));
     let single = key.len() == 1 && key.as_bytes()[0].is_ascii_alphanumeric();
     !parts.is_empty() && unique.len() == parts.len() && parts.iter().all(|p| matches!(*p, "Ctrl" | "Alt" | "Shift" | "Win")) && (named || function || single)
-}
-
-/// Themes may open apps, folders and web pages by name. They may not pass
-/// arguments, reach network shares, or name script files.
-fn target_ok(target: &str) -> bool {
-    let lower = target.to_lowercase();
-    let network = lower.starts_with("\\\\") || lower.starts_with("//") || lower.starts_with("file:");
-    let script = ["bat", "cmd", "ps1", "vbs", "js", "jse", "wsf", "hta", "scr", "msi", "reg", "lnk", "pif", "com"].iter()
-        .any(|e| lower.rsplit(['/', '\\']).next().unwrap_or("").ends_with(&format!(".{e}")) && !lower.starts_with("https://"));
-    !target.trim().is_empty() && target.len() <= 1024 && !network && !script && !target.chars().any(|c| c.is_control() || c == '"')
 }

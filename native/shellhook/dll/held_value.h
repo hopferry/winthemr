@@ -27,7 +27,7 @@ private:
         wux::FrameworkElement element{nullptr};
         wux::DependencyProperty property{nullptr};
         std::function<void()> overwritten;
-        wf::IInspectable original{nullptr};
+        wf::IInspectable original{nullptr}, last{nullptr};
         wux::Data::Binding binding{nullptr};
         bool ours = false, writing = false;
         void write(const std::function<void()>& f);

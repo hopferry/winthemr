@@ -94,7 +94,13 @@ impl Machine for Fake {
         self.terminals.clone()
     }
     fn desktop(&self) -> Vec<Slot> {
-        self.values.keys().filter(|s| crate::leftovers::is_on_desktop(s)).cloned().collect()
+        self.values.keys().filter(|s| crate::leftovers::is_own_file(s) && !in_start(s) && !is_pin(s)).cloned().collect()
+    }
+    fn start_menu(&self) -> Vec<Slot> {
+        self.values.keys().filter(|s| in_start(s)).cloned().collect()
+    }
+    fn pins(&self) -> Vec<Slot> {
+        self.values.keys().filter(|s| is_pin(s)).cloned().collect()
     }
     fn shared_shortcuts(&self) -> Vec<Vec<u8>> {
         self.shared.clone()
@@ -106,3 +112,8 @@ impl Machine for Fake {
         }
     }
 }
+
+fn is_pin(slot: &Slot) -> bool {
+    matches!(slot, Slot::Shortcut { path } if path.contains(r"\User Pinned\"))
+}
+fn in_start(slot: &Slot) -> bool { matches!(slot, Slot::Shortcut { path } if path.contains(r"\Start Menu\")) }

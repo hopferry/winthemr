@@ -1,16 +1,19 @@
 //! What clicks and hotkeys do.
 use crate::{apps::launch, render::{Command, Host}, sources::media, trust};
 use windows::Win32::{System::Shutdown::LockWorkStation, UI::Input::KeyboardAndMouse::*};
-use winthemr_theme::Action;
+use winthemr_theme::{safe, Action};
 
 pub fn run(host: &mut Host, action: Action, trusted: bool) {
     match action {
         Action::None => {}
         Action::Open { target } => {
             let key = format!("open:{target}");
-            if trusted || trust::is_allowed(&key) { launch::open(&target); } else {
-                let theme = &host.cx.theme.theme.meta.name;
-                trust::ask(&host.cx.poster, None, key, format!("The theme \"{theme}\" wants to open:\n\n{}\n\nAllow this? You will not be asked again.", if target == launch::BROWSER { "your browser" } else { &target }));
+            // Scripts make up targets while they run, so this is checked here too.
+            if !trusted && !safe::may_ask(&target) { crate::log!("this look may not open {}", safe::one_line(&target, 80)); }
+            else if trust::may_open(trusted, &target) { launch::open(&target); } else {
+                let theme = safe::one_line(&host.cx.theme.theme.meta.name, 60);
+                let what = if target == launch::BROWSER { "your browser".into() } else { safe::one_line(&target, 300) };
+                trust::ask(&host.cx.poster, None, key, format!("The theme \"{theme}\" wants to open:\n\n{what}\n\nAllow this? You will not be asked again."));
             }
         }
         Action::Media { command } => match command.as_str() {

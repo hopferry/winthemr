@@ -17,7 +17,7 @@ pub(crate) fn restore_dir() -> PathBuf {
 
 /// Writes next to the target and renames, so a crash leaves either the old or
 /// the new file, never half of one.
-pub(crate) fn write_atomic(path: &Path, bytes: &[u8]) -> io::Result<()> {
+pub fn write_atomic(path: &Path, bytes: &[u8]) -> io::Result<()> {
     let dir = path.parent().ok_or_else(|| io::Error::other("no parent folder"))?;
     std::fs::create_dir_all(dir)?;
     let mut name = path.file_name().unwrap_or_default().to_os_string();

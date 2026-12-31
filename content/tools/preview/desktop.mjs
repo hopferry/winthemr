@@ -3,6 +3,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { apps } from '../../../apps/studio/vite.apps.ts';
 import { CONTENT } from './chrome.mjs';
 
 const STUDIO = join(CONTENT, '../apps/studio/');
@@ -14,16 +15,6 @@ const raw = {
   resolveId: (id, from) => (/\?(raw|url)$/.test(id) ? join(dirname(from), id) : null),
   load: (id) => (id.endsWith('?raw') ? `export default ${JSON.stringify(readFileSync(id.slice(0, -4), 'utf8'))}`
     : id.endsWith('.wasm?url') ? `export default "data:application/wasm;base64,${readFileSync(id.slice(0, -4)).toString('base64')}"` : null),
-};
-
-/** The engine's table of apps, as in the studio's vite.config.ts. */
-const apps = {
-  name: 'apps', resolveId: (id) => (id === 'virtual:apps' ? '\0apps' : null),
-  load(id) {
-    if (id !== '\0apps') return null;
-    const all = readFileSync(join(CONTENT, '../crates/theme/src/iconpack.rs'), 'utf8'), from = all.indexOf('pub const APPS'), table = all.slice(from, all.indexOf('\n];', from));
-    return `export default ${JSON.stringify([...table.matchAll(/\("(\w+)", &\[([^\]]*)\]\)/g)].map(([, role, names]) => [role, [...names.matchAll(/"([^"]*)"/g)].map((m) => m[1])]))}`;
-  },
 };
 
 /** `used`: text that names the built-in files the page needs; without it, all are sent. */

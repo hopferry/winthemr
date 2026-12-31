@@ -153,10 +153,12 @@ int apply(json::Value& out) {
     std::vector<std::string> warnings;
     auto pictures = loadPictures(style.icons, hookFolder().parent_path(), warnings);
     for (App app : kApps) {
-        bool wanted = app == App::Explorer ? style.taskbar.styled || !style.icons.empty() : style.start.styled;
-        if (wanted) {
-            parcel.pictures = app == App::Explorer ? std::move(pictures) : std::vector<uint8_t>{};
-            out.set(appName(app), attachTo(app, parcel, exit));
+        if (app == App::Explorer ? style.usesTaskbar() : style.usesStart()) {
+            const bool icons = app == App::Explorer ? style.taskbarIcons() : style.startIcons();
+            parcel.pictures = icons ? pictures : std::vector<uint8_t>{};
+            // Icons in Start are an extra; the rest of the look stands without.
+            int extra = kDone;
+            out.set(appName(app), attachTo(app, parcel, app == App::Start && !style.start.styled ? extra : exit));
             continue;
         }
         std::string why;

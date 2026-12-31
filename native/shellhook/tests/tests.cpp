@@ -1,9 +1,11 @@
 // Tests for everything that does not need Windows: the style file, selectors,
 // values, plan, clock and crash guard. Exit code = number of failed checks.
 #include <algorithm>
+#include <chrono>
 #include <cstdio>
 #include <functional>
 #include <map>
+#include <memory>
 #include <string>
 
 #include "clock.h"
@@ -150,6 +152,46 @@ static void testSelectors() {
     CHECK(badSelector(deep));
 }
 
+// The plain way to match: try everything. Right, but far too slow for a selector
+// that was made to be slow.
+static bool tryAll(const std::vector<Compound>& cs, size_t last, const Node* node) {
+    if (!node || !cs[last].matches(*node)) return false;
+    if (last == 0) return true;
+    if (cs[last].child) return tryAll(cs, last - 1, node->parent());
+    for (const Node* up = node->parent(); up; up = up->parent())
+        if (tryAll(cs, last - 1, up)) return true;
+    return false;
+}
+
+static void testSelectorsFromStrangers() {
+    // A long chain of elements, and selectors that nearly match in a huge number of ways.
+    std::vector<std::unique_ptr<FakeNode>> chain;
+    for (int i = 0; i < 80; ++i) chain.push_back(std::make_unique<FakeNode>("Grid", "", i ? chain.back().get() : nullptr));
+    std::string slow = "Border", child = "Border";
+    for (int i = 0; i < 22; ++i) { slow += " Grid"; child += i % 2 ? " > Grid" : " Grid"; }
+    auto begin = std::chrono::steady_clock::now();
+    CHECK(!hits(slow, *chain.back()) && !hits(child, *chain.back()));
+    CHECK(std::chrono::steady_clock::now() - begin < std::chrono::seconds(1));
+
+    // The quick way finds exactly what the plain way finds.
+    unsigned seed = 7;
+    auto roll = [&](unsigned n) { seed = seed * 1103515245 + 12345; return (seed >> 16) % n; };
+    int matched = 0;
+    for (int round = 0; round < 20000; ++round) {
+        std::vector<std::unique_ptr<FakeNode>> tree;
+        for (unsigned i = 0, n = 1 + roll(8); i < n; ++i) tree.push_back(std::make_unique<FakeNode>(std::string(1, char('A' + roll(3))), "", i ? tree.back().get() : nullptr));
+        std::string text(1, char('A' + roll(3)));
+        for (unsigned i = 0, n = roll(5); i < n; ++i) { text += roll(2) ? " > " : " "; text += roll(4) ? char('A' + roll(3)) : '*'; }
+        std::string error;
+        auto selectors = parseSelectors(text, error);
+        CHECK(selectors.size() == 1);
+        bool plain = tryAll(selectors[0].compounds, selectors[0].compounds.size() - 1, tree.back().get());
+        matched += plain;
+        if (selectors[0].matches(*tree.back()) != plain) CHECK(!"the two ways differ");
+    }
+    CHECK(matched > 1000 && matched < 19000);
+}
+
 static void testStyle() {
     auto s = parseStyle(R"({"palette":{"accent":"#ff0000"},"taskbar":{"styled":true,"mode":"islands","background":{"type":"linear","stops":["$accent","#00ff0080","#0000ff"],"angle":90},
         "border":{"color":"#ffffff40","width":1},"radius":14,"margin":9999,"indicator":"dot","unknownField":[1],"clockFormat":"HH:mm"},
@@ -213,7 +255,17 @@ static void testIcons() {
     CHECK(icons.find("") == -1 && icons.find("!") == -1 && icons.find("unknown.exe") == -1 && icons.find(R"(C:\explorer.exe\other.exe)") == -1);
     CHECK(parseStyle("{}").icons.empty());
     CHECK(styleError(R"({"icons":{"a":1}})") != "" && styleError(R"({"icons":["a"]})") != "");
-    CHECK(planTaskbar({}, 26100, true).rules.size() == 1);  // icons without any other styling
+    CHECK(planTaskbar({}, 26100, true).rules.size() == 3 && planStart({}, 26100, true).rules.size() == 2);  // icons without any other styling
+    CHECK(planTaskbar({}, 26100, true).warnings.empty() && planStart({}, 26100, true).warnings.empty());
+
+    auto own = parseStyle(R"({"iconsInStart":true,"iconsOnTaskbar":false,"icons":{"wt:start":"s.png","pin:paint":"p.png","pin:paint 3d":"3.png","name:Rechner":"c.png"}})");
+    CHECK(own.usesStart() && !own.usesTaskbar() && own.startIcons());
+    CHECK(own.icons.exact("wt:start") == 0 && own.icons.exact("name:rechner") == 3 && own.icons.exact("wt:search") == -1);
+    CHECK(own.icons.pinned("Paint pinned") == 1 && own.icons.pinned("Paint 3D pinned") == 2 && own.icons.pinned("Paint") == 1);
+    CHECK(own.icons.pinned("Paint - 1 running window") == 1);
+    CHECK(own.icons.pinned("Painter") == -1 && own.icons.pinned("Paint tips - Browser - 1 running window") == -1 && own.icons.pinned("") == -1);
+    CHECK(parseStyle(R"({"icons":{"a":"a.png"}})").usesTaskbar() && !parseStyle(R"({"icons":{"a":"a.png"}})").usesStart());
+    CHECK(!parseStyle(R"({"iconsInStart":true})").usesStart() && styleError(R"({"iconsInStart":1})") != "");
 
     std::vector<uint8_t> flat(96 * 96 * 4, 200);
     for (int size : {24, 30, 36, 42, 48, 96}) {
@@ -273,6 +325,7 @@ int main() {
     testJson();
     testValues();
     testSelectors();
+    testSelectorsFromStrangers();
     testStyle();
     testPlan();
     testIcons();
