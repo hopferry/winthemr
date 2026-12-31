@@ -520,7 +520,7 @@ dependencies = [
 
 [[package]]
 name = "stage-wasm"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -924,7 +924,7 @@ dependencies = [
 
 [[package]]
 name = "winthemr-engine"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "anyhow",
  "rhai",
@@ -940,7 +940,7 @@ dependencies = [
 
 [[package]]
 name = "winthemr-system"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "anyhow",
  "serde",
@@ -952,7 +952,7 @@ dependencies = [
 
 [[package]]
 name = "winthemr-theme"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "flate2",
  "serde",

@@ -145,9 +145,9 @@ export const backend: Backend = {
   async setAutostart(on) { store.autostart = on ? 'on' : 'refused'; keep(); },
   async apps() { await wait(120); return APPS.map(([name, key, role]) => ({ key, name, role: role || null, icon: byRef.get(`builtin:iconpack/basalt/${role || 'other'}`) ?? null })); },
   async repairShell() { await wait(600); },
-  async version() { return '0.3.0'; },
+  async version() { return '0.4.0'; },
   // `?update` in the address shows how a new version is offered.
-  async checkUpdate() { await wait(200); return location.search.includes('update') ? { version: '0.4.0', bytes: 150e6 } : null; },
+  async checkUpdate() { await wait(200); return location.search.includes('update') ? { version: '0.5.0', bytes: 150e6 } : null; },
   async installUpdate(tell) { for (let p = 0; p <= 100; p += 20) { tell(p); await wait(60); } },
   engine: {
     state: async () => 'on',

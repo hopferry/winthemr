@@ -1,23 +1,27 @@
-The fourth test version of WinThemr, and the one where every icon joins in. Please keep [telling us](https://github.com/hopferry/winthemr/issues) what goes wrong.
+The fifth test version of WinThemr, and the one that starts from your own picture. Please keep [telling us](https://github.com/hopferry/winthemr/issues) what goes wrong.
 
-## New: every icon
+## New: a look from your picture
 
-- **The whole taskbar is painted now.** Start, Search, Task View and Widgets get a picture from your theme too, and so do the apps you pin.
-- **Start as well.** Your theme's icons show up in the Windows Start menu, and in search for the shortcuts that are yours.
-- **234 new pictures.** All 13 worlds now cover the apps that come with Windows, 45 pictures each.
-- **Change any of them.** *Icons* lists every button, every kind of app and every app on your PC. Click one to give it your own picture. It travels with the theme when you share it.
+Drop a photo on the home screen, or press *From a picture*. You get a finished look with up to four sets of matching colours to choose from. Nothing on your PC changes until you press *Apply*. In the editor, *Colours* has *From your wallpaper*.
 
-## Safer to share
+## New: day and night
 
-- A theme from someone else can only open apps by name, known folders, settings pages and web addresses, and never without asking you first. Anything else is taken out when you add the file, and you see what. In themes you added earlier, a few such shortcuts may stop working.
-- Pointers and icons in a shared file are checked from start to end before Windows gets to see them.
+- **One look with two sides.** Colours, wallpaper, taskbar and Windows' own dark mode change together in the evening and back in the morning.
+- **With the sun or at set times.** The sun's times are worked out on your PC from your Windows region. If they are off, type a city near you.
+- **It waits for a good moment.** Nothing changes in the middle of a full-screen game or film. If you switch dark mode by hand, that holds until the next change.
 
-## Fixed
+Off until you choose it, under *Colours* in the editor.
 
-- **Pinned apps** get their themed icon, whichever way you pin them.
-- **The rule editor under *Sounds*:** the X no longer sits on top of the three dots, and words keep their spaces.
-- **Your shortcuts are safer.** If the PC goes off in the middle of a change, WinThemr puts the damaged shortcut back. Copies you make of a themed shortcut get their own icon back too.
-- ***Fix Start and taskbar*** used twice in a row no longer switches the taskbar's look off.
+## New: a taskbar that answers your hand
+
+- **Icons grow under the pointer**, on the normal Windows taskbar too.
+- **Turn the mouse wheel over the taskbar** to change the volume.
+
+Both are off until you choose them, under *Taskbar*.
+
+## Changed
+
+- On a small taskbar, or one at the side of the screen, WinThemr now changes only colours and icons, not the shape.
 
 ## Install
 
@@ -45,7 +49,7 @@ Downloads aren't code-signed yet, so Windows may say it "protected your PC". Cho
 - Some apps refuse to get as small as a crowded layout asks, and overlap their neighbour.
 - Windows offers three corner shapes, so there is no slider for roundness.
 - With *Animation effects* off in Windows, windows don't animate here either.
-- Not tested yet: several monitors, touch and pen, and most display scales other than 100% and 125%.
+- Not tested yet: several monitors, touch and pen, and most display scales other than 100% and 125%. Nor a taskbar that is small or at the side of the screen, and the soft change from day to night on a PC with a graphics card.
 - The sounds were measured, not listened to. If one is annoying, say so.
 - Shortcuts shared by all users of a PC (often browsers) keep their own icons on the desktop, because changing them needs an administrator. They do change on the taskbar.
 - On squarer screens, such as 3:2 laptops, the sides of a scene are cut off. In Grand Hotel that hides part of the last column of pigeonholes.
