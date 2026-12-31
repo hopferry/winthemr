@@ -67,7 +67,12 @@ function Tone([string]$Name) {
 # The rule fired, and its own pitch is in the mix.
 function Check-Rule([string]$Name, [int]$Seconds = 8) {
   $fired = Fired $Name $Seconds; Start-Sleep -Milliseconds 900
-  $level = if (Test-Path $env:WINTHEMR_SOUND_FILE) { [Tone]::Find($env:WINTHEMR_SOUND_FILE, $script:heard, $Tones[$Name]) } else { 0 }
+  # Windows takes its time to open the first mp3 or m4a after a start.
+  for ($i = 0; $i -lt 12; $i++) {
+    $level = if (Test-Path $env:WINTHEMR_SOUND_FILE) { [Tone]::Find($env:WINTHEMR_SOUND_FILE, $script:heard, $Tones[$Name]) } else { 0 }
+    if (-not $fired -or $level -gt 0.01) { break }
+    Start-Sleep -Milliseconds 400
+  }
   Check "$Name fires and is heard (level $([Math]::Round($level, 3)))" ($fired -and $level -gt 0.01)
 }
 

@@ -59,6 +59,16 @@ test('odd pictures work too', async ({ page, open }) => {
   }
 });
 
+/** Colour sets whose text or main colour does not stand out from the background. */
+const unreadable = (page: Page) => sets(page).getByRole('radio').evaluateAll((radios) => radios.flatMap((r) => {
+  const [bg, accent, , text] = [...r.querySelectorAll('i')].map((i) => {
+    const [r, g, b] = getComputedStyle(i).backgroundColor.match(/[\d.]+/g)!.map((v) => { const x = Number(v) / 255; return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  });
+  const contrast = (a: number, b: number) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+  return contrast(text, bg) < 4.5 || contrast(accent, bg) < 2.95 ? [`${r.textContent}: ${contrast(text, bg)} ${contrast(accent, bg)}`] : [];
+}));
+
 test('colours from every built-in picture can be read', async ({ page, open }) => {
   test.setTimeout(150_000);
   await open();
@@ -67,16 +77,10 @@ test('colours from every built-in picture can be read', async ({ page, open }) =
   for (const f of all) {
     const name = f.replace(/\W+/g, ' ').replace(/ jpg$/, '');
     await drop(page, [jpg(f, `${name}.jpg`)]);
-    await expect(page.getByRole('heading', { name: name[0].toUpperCase() + name.slice(1, 32), exact: true })).toBeVisible();
-    const bad = await sets(page).getByRole('radio').evaluateAll((radios) => radios.flatMap((r) => {
-      const [bg, accent, , text] = [...r.querySelectorAll('i')].map((i) => {
-        const [r, g, b] = getComputedStyle(i).backgroundColor.match(/[\d.]+/g)!.map((v) => { const x = Number(v) / 255; return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; });
-        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-      });
-      const contrast = (a: number, b: number) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
-      return contrast(text, bg) < 4.5 || contrast(accent, bg) < 2.95 ? [`${r.textContent}: ${contrast(text, bg)} ${contrast(accent, bg)}`] : [];
-    }));
-    expect.soft(bad, f).toEqual([]);
+    await expect(page.getByRole('heading', { name: name[0].toUpperCase() + name.slice(1, 32), exact: true })).toBeVisible({ timeout: 15_000 });
+    // Swatches that stay from the last picture change over in a moment, and can
+    // be read halfway. What counts is the colours they end up with.
+    await expect.soft.poll(() => unreadable(page), { message: f }).toEqual([]);
     if (process.env.SHOTS) await page.screenshot({ path: `shots/picture/${name}.jpg`, quality: 80, clip: { x: 0, y: 50, width: 1440, height: 560 } });
   }
 });
