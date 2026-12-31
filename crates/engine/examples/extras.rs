@@ -60,7 +60,7 @@ impl render::Controller for Runner {
             ("theme", file) => {
                 let theme = std::fs::read(file).ok().and_then(|b| serde_json::from_slice(&b).ok()).expect("a theme file");
                 let root = std::path::Path::new(file).parent().map(Into::into).unwrap_or_default();
-                host.set_theme(render::ThemeCtx { theme, root, trusted: true });
+                host.set_theme(render::ThemeCtx { theme, root, trusted: true, turn: Default::default() });
                 println!("theme {file}");
             }
             ("stats", _) => println!("  since the last look: {} frames, {} wake-ups, ms {:?}", std::mem::take(&mut host.frames), std::mem::take(&mut host.wakeups), host.take_costs()),

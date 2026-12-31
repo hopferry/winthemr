@@ -16,7 +16,7 @@ public static class WtHand {
   // Real movement, so that windows hear about it.
   public static void To(int x, int y) { SetCursorPos(x, y); mouse_event(1, 1, 0, 0, UIntPtr.Zero); mouse_event(1, -1, 0, 0, UIntPtr.Zero); }
   public static void Wheel(int delta) { mouse_event(0x800, 0, 0, delta, UIntPtr.Zero); }
-  public static void Animations(bool on) { SystemParametersInfoW(0x1043, 0, (IntPtr)(on ? 1 : 0), 2); }
+  public static void Animations(bool on) { SystemParametersInfoW(0x1043, 0, (IntPtr)(on ? 1 : 0), 3); }
 }
 '@
 function Get-Hover { (Invoke-Hook status).explorer.hover }
@@ -32,6 +32,7 @@ $files = Get-Button 'Appid: Microsoft.Windows.Explorer'; if (-not $files) { $fil
 $x = [int]($files.X + $files.Width / 2); $y = [int]($files.Y + $files.Height / 2)
 function Measure-Idle { $p = Get-Process -Id $explorer; $a = $p.TotalProcessorTime.TotalMilliseconds; Start-Sleep 5; $p.Refresh(); [Math]::Round(($p.TotalProcessorTime.TotalMilliseconds - $a) / 50, 2) }
 $quiet = Measure-Idle
+[WtHand]::Animations($true); Start-Sleep 1  # off on servers, and the hook respects that
 
 Write-Host '== growing, on the taskbar of Windows itself'
 Set-Style @{ taskbar = @{ styled = $false; magnify = 1.5; wheel = 'volume' } }

@@ -168,7 +168,7 @@ function Test-Desktop {
 
 # Windows' own light mode for apps and for the taskbar.
 function Get-Light { $p = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'; "$($p.AppsUseLightTheme)$($p.SystemUsesLightTheme)" }
-function Set-Clock([string]$Time) { Set-Content -NoNewline $env:WINTHEMR_TEST_CLOCK "2026-06-01T$Time" }
+function Set-Clock([string]$Time) { [IO.File]::WriteAllText($env:WINTHEMR_TEST_CLOCK, "2026-06-01T$Time") }
 function Get-Share([string]$Name, [int]$Rgb) { [Pic]::Share((Shot $Name), $Rgb, 400, 100, 500, 400) }
 
 function Test-DayNight {
