@@ -90,7 +90,7 @@ impl Checker<'_> {
         }
     }
 
-    fn time(&mut self, at: &str, time: &str) { if minutes(time).is_none() { self.report(at, "Write the time like 21:30."); } }
+    pub(super) fn time(&mut self, at: &str, time: &str) { if minutes(time).is_none() { self.report(at, "Write the time like 21:30."); } }
 
     /// `cpu.percent`, or a whole `{text}`.
     fn source(&mut self, at: &str, value: &str) {

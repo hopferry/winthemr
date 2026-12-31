@@ -6,6 +6,7 @@
   import { doc } from '$lib/state/doc.svelte';
   import { isDark, legible, PALETTES, recolour, setPalette } from '$lib/theme/mix';
   import Icon from '$lib/ui/Icon.svelte';
+  import DayNight from './DayNight.svelte';
   import PictureColours from './PictureColours.svelte';
   import SetLine from './SetLine.svelte';
   const theme = $derived(doc.theme!);
@@ -19,6 +20,7 @@
 
 <h2 class="top">Colours</h2>
 <p class="hint">Everything in the theme follows these.</p>
+<DayNight />
 <Group title="Palette">
   {#each NAMES as [k, label] (k)}<ColorField {label} raw bind:value={() => theme.palette[k] ?? '#808080', (v) => (theme.palette[k] = v ?? '#808080')} />{/each}
   {#if ratio < 4.5}<p class="warn"><Icon name="warning" size={16} /><span>Text will be hard to read.</span><button class="btn small" onclick={() => legible(theme)}>Fix it</button></p>{/if}

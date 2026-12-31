@@ -4,6 +4,7 @@ mod gpu;
 pub mod http;
 pub mod media;
 pub mod meters;
+pub mod place;
 mod volume;
 pub mod weather;
 pub mod worker;

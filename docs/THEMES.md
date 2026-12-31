@@ -18,6 +18,22 @@ Anything about Windows that you leave out stays as it is on the user's PC.
 ## Colours
 Write `#RRGGBB`, `#RRGGBBAA`, or `$name` for a colour from the palette. Use the names `accent`, `accent2`, `bg`, `surface`, `text` and `muted`, and widgets from other people will fit right in. Add your own names if you need more. `bg` should be close to the main colour of the wallpaper, because text without a card is checked against it.
 
+## Day and night
+One look can have two sides. The theme itself is one of them, and `dayNight.other` holds only what is different on the other.
+
+```json
+"dayNight": {
+  "on": true, "when": "sun", "dayFrom": "07:00", "nightFrom": "20:00", "main": "day", "windows": true,
+  "other": { "palette": { "bg": "#0D1117", "text": "#F2F7FA" }, "wallpapers": [], "dim": 0.35 }
+}
+```
+
+- `when` is `sun` or `times`. With `sun`, the set times are used on a PC that doesn't know where it is. A theme never says where: that belongs to the PC.
+- `main` says which side the theme itself is. An older WinThemr shows only that one.
+- An empty `wallpapers` keeps the same ones. `dim` puts black over them, from 0 to 1. Each wallpaper also has a `dim` of its own.
+- With `windows`, Windows' light and dark mode follows `bg` on each side.
+- Only colours and wallpapers can differ. If a panel needs two colours, give its colour a name in both palettes.
+
 ## Files
 Put files in `assets/` and name them as `assets/picture.jpg`. Built-in things need no file:
 

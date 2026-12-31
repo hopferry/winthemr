@@ -96,7 +96,7 @@ fn built_in_looks_lose_nothing() {
     t.rules = builtin::rule_sets().iter().flat_map(|r| r.rules.clone()).collect();
     t.dock.items = builtin::docks().iter().flat_map(|d| d.dock.iter().flat_map(|d| d.items.clone())).collect();
     t.start.pinned = builtin::docks().iter().flat_map(|d| d.start.iter().flat_map(|s| s.pinned.clone())).collect();
-    t.wallpapers = builtin::wallpapers().iter().map(|w| crate::WallpaperSlot { monitor: None, source: w.wallpaper.clone() }).collect();
+    t.wallpapers = builtin::wallpapers().iter().map(|w| crate::WallpaperSlot { source: w.wallpaper.clone(), ..Default::default() }).collect();
     assert_eq!(disarm(&mut t, may_share), Vec::<String>::new());
 }
 

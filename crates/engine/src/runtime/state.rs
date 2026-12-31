@@ -1,5 +1,5 @@
 //! What survives a restart: the applied theme, and signs of a crash loop.
-use crate::render::ThemeCtx;
+use crate::render::{ThemeCtx, Turn};
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 use std::{path::{Path, PathBuf}, time::{SystemTime, UNIX_EPOCH}};
@@ -14,6 +14,8 @@ pub struct State {
     pub placed: Vec<String>,
     /// The look that was on when the engine ended. Nothing of it is on now.
     pub resting: Option<Look>,
+    /// Which side of a look with a day and a night Windows' settings show.
+    pub night: Option<bool>,
     /// Windows' settings do not match `theme` yet. Still set at the start, it
     /// means the PC went off in the middle of applying.
     pub unfinished: bool,
@@ -46,9 +48,12 @@ impl State {
         if let Err(e) = write() { crate::log!("state: {e:#}"); }
     }
 
+    /// The look as it is on the side Windows shows now.
+    pub fn side(&self) -> Theme { self.theme.as_ref().map(|t| t.side(self.night == Some(true))).unwrap_or_default() }
+
     /// Takes the look off but remembers it. False when there was none.
     pub fn rest(&mut self) -> bool {
-        self.unfinished = false;
+        (self.unfinished, self.night) = (false, None);
         let Some(theme) = self.theme.take() else { return false };
         self.resting = Some(Look { theme, root: std::mem::take(&mut self.root), placed: std::mem::take(&mut self.placed) });
         true
@@ -89,7 +94,7 @@ pub fn unix_now() -> u64 { SystemTime::now().duration_since(UNIX_EPOCH).map_or(0
 pub fn context(mut theme: Theme, root: &Path) -> ThemeCtx {
     let trusted = root.as_os_str().is_empty() || is_mine(root);
     if !trusted { for gone in safe::disarm(&mut theme, safe::may_ask) { crate::log!("this look may not open {gone}"); } }
-    ThemeCtx { theme, root: root.to_path_buf(), trusted }
+    ThemeCtx { theme, root: root.to_path_buf(), trusted, turn: Turn::default() }
 }
 
 pub fn is_mine(root: &Path) -> bool { root.join("mine").is_file() }
@@ -141,6 +146,22 @@ mod tests {
         s.forget();
         s.wake();
         assert!(s.theme.is_none());
+    }
+    #[test]
+    fn the_side_goes_with_the_look() {
+        let mut theme = Theme::default();
+        theme.day_night = Some(winthemr_theme::DayNight { on: true, ..Default::default() });
+        theme.day_night.as_mut().unwrap().other.palette.insert("bg".into(), "#000000".into());
+        let mut s = State { theme: Some(theme), night: Some(true), ..Default::default() };
+        assert_eq!(s.side().palette["bg"], "#000000");
+        s.night = Some(false);
+        assert_ne!(s.side().palette["bg"], "#000000");
+        s.rest();
+        assert!(s.night.is_none(), "nothing of it is on, so no side is");
+        s.wake();
+        assert!(s.theme.as_ref().unwrap().day_night.is_some(), "it keeps both sides");
+        s.forget();
+        assert_eq!(s.side(), Theme::default());
     }
     #[test]
     fn a_shared_look_is_disarmed_and_can_only_name_looks_by_id() {

@@ -176,13 +176,13 @@ class App {
     this.previewTimer = window.setTimeout(() => {
       if (!doc.theme) return;
       this.previewing = true;
-      backend.engine.preview(doc.plain()).then(() => this.checkEngine(), (e) => { console.warn('Live preview', e); void this.checkEngine(); });
+      backend.engine.preview(doc.whole(), doc.night).then(() => this.checkEngine(), (e) => { console.warn('Live preview', e); void this.checkEngine(); });
     }, 180);
   }
   /** Widgets are being dragged on the real desktop. Moves come back as events. */
   async arrange(on: boolean) {
     try {
-      if (on) { this.previewing = true; await backend.engine.preview(doc.plain()); }
+      if (on) { this.previewing = true; await backend.engine.preview(doc.whole(), doc.night); }
       await backend.engine.editMode(on);
       this.arranging = on;
       if (on) this.toast('Drag widgets on your desktop. Moves show up here too.');

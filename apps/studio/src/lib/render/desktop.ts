@@ -1,6 +1,6 @@
 // One live picture of a desktop on one canvas. Redraws only when something
 // changed or moves; everything on screen shares a single animation frame.
-import { wallpaperFor, type Scene as Living, type Theme, type Wallpaper, type Widget } from '$lib/model';
+import { slotFor, wallpaperFor, type Scene as Living, type Theme, type Wallpaper, type Widget } from '$lib/model';
 import { Player, ready } from '$lib/scene/runner';
 import type { DataSource } from './data';
 import { assets } from './images';
@@ -107,7 +107,11 @@ export class DesktopPainter {
     const wctx = this.wall.getContext('2d', { alpha: false })!;
     if (this.wallDirty || (this.playing && wallMoves)) {
       wctx.setTransform(s.px, 0, 0, s.px, 0, 0);
-      if (this.show.wallpaper) paintWallpaper(wctx, s, wallpaperFor(s.theme, this.monitor)); else { wctx.fillStyle = '#1b1c1f'; wctx.fillRect(0, 0, s.w, s.h); }
+      if (this.show.wallpaper) {
+        const slot = slotFor(s.theme, this.monitor);
+        paintWallpaper(wctx, s, slot.source);
+        if (slot.dim > 0) { wctx.setTransform(s.px, 0, 0, s.px, 0, 0); wctx.fillStyle = `rgba(0, 0, 0, ${Math.min(1, slot.dim)})`; wctx.fillRect(0, 0, s.w, s.h); }
+      } else { wctx.fillStyle = '#1b1c1f'; wctx.fillRect(0, 0, s.w, s.h); }
       // Blurring is the dear part, and nobody can tell a tenth of a second.
       if (this.wallDirty || now - this.lastGlass > 0.1) { this.backdrop.refresh(this.wall, this.w, this.h); this.lastGlass = now; }
       this.wallDirty = false;

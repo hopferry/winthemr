@@ -1,7 +1,7 @@
 <script lang="ts">
   // One widget, big, with its layers movable.
   import { onMount } from 'svelte';
-  import type { Theme } from '$lib/model';
+  import { slotFor, type Theme } from '$lib/model';
   import Desktop from '$lib/render/Desktop.svelte';
   import { round } from '$lib/render/place';
   import { doc } from '$lib/state/doc.svelte';
@@ -18,7 +18,7 @@
   const PAD = 60;
   const zoom = $derived(Math.max(0.2, Math.min(4, (room.w - 40) / (w.width + PAD * 2), (room.h - 90) / (w.height + PAD * 2))));
   const area = $derived({ x: 0, y: 0, w: w.width, h: w.height });
-  const scene = $derived<Theme>({ ...doc.theme!, widgets: [{ ...w, anchor: 'topLeft', x: PAD, y: PAD, scale: 1, rotation: 0, monitor: 0 }], wallpapers: [{ monitor: null, source: doc.wallpaper }] });
+  const scene = $derived<Theme>({ ...doc.theme!, widgets: [{ ...w, anchor: 'topLeft', x: PAD, y: PAD, scale: 1, rotation: 0, monitor: 0 }], wallpapers: [slotFor(doc.theme!, doc.monitor)].map((s) => ({ ...s, monitor: null })) });
   const items = $derived<Thing[]>(w.layers.map((l, i) => ({ id: l.id, name: l.content.type === 'text' ? `Text ${l.content.text}` : `${l.content.type} ${i + 1}`, box: { x: l.x, y: l.y, w: l.width, h: l.height }, turn: l.rotation })));
   const at = (id: string) => w.layers.find((l) => l.id === id);
   const move = (id: string, x: number, y: number) => { const l = at(id); if (l) { l.x = round(x); l.y = round(y); } };

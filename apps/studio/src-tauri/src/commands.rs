@@ -6,7 +6,7 @@ use rfd::AsyncFileDialog;
 use std::path::Path;
 use tauri::{command, ipc::{Channel, InvokeBody, Request as Raw}, AppHandle, State, WebviewWindow};
 use winthemr_studio_core::{autostart, content::{self, Content}, engine::{self, Engine}, fonts::Font, store::{Applied, Held, Incoming, Store, PICTURES}, update::{self, Source, Update}, Result};
-use winthemr_theme::{ipc::{Request, Response, Stats}, Theme};
+use winthemr_theme::{ipc::{Request, Response, Stats, SunTimes}, Theme};
 
 #[command(async)]
 pub fn content() -> Content { content::all() }
@@ -130,9 +130,9 @@ pub async fn engine_wake(engine: State<'_, Engine>) -> Result<()> { engine.ask(&
 #[command]
 pub async fn engine_state(engine: State<'_, Engine>) -> Result<engine::State> { Ok(engine.state().await) }
 #[command]
-pub async fn engine_preview(store: State<'_, Store>, engine: State<'_, Engine>, window: WebviewWindow, theme: Theme) -> Result<()> {
+pub async fn engine_preview(store: State<'_, Store>, engine: State<'_, Engine>, window: WebviewWindow, theme: Theme, night: Option<bool>) -> Result<()> {
     let root = store.engine_root(&theme)?;
-    engine.preview(&Request::Preview { theme: Box::new(theme), root, while_connected: true }).await?;
+    engine.preview(&Request::Preview { theme: Box::new(theme), root, while_connected: true, night }).await?;
     make_room(window);
     Ok(())
 }
@@ -159,6 +159,10 @@ pub async fn engine_restore(engine: State<'_, Engine>) -> Result<Vec<String>> {
 pub async fn engine_edit_mode(engine: State<'_, Engine>, on: bool) -> Result<()> { engine.ask(&Request::EditMode { on }, true).await.map(drop) }
 #[command]
 pub async fn engine_pause(engine: State<'_, Engine>, on: bool) -> Result<()> { engine.ask(&Request::Pause { on }, false).await.map(drop) }
+#[command]
+pub async fn engine_sun(engine: State<'_, Engine>, city: Option<String>) -> Result<SunTimes> {
+    match engine.ask(&Request::Sun { city }, true).await? { Response::Sun(sun) => Ok(sun), _ => Err("The engine did not understand that.".into()) }
+}
 #[command]
 pub async fn engine_stats(engine: State<'_, Engine>) -> Result<Option<Stats>> {
     Ok(match engine.ask(&Request::Stats, false).await { Ok(Response::Stats(stats)) => Some(stats), _ => None })

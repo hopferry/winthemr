@@ -191,7 +191,7 @@ fn widget_presets_are_valid_and_stay_inside_their_box() {
 fn wallpapers_shaders_docks_and_sounds_are_valid() {
     assert!(unique(builtin::wallpapers().iter().map(|w| w.id.as_str())) >= 25);
     for w in builtin::wallpapers() {
-        assert_eq!(alone(|t| t.wallpapers.push(WallpaperSlot { monitor: None, source: w.wallpaper.clone() })), [], "{}", w.id);
+        assert_eq!(alone(|t| t.wallpapers.push(WallpaperSlot { source: w.wallpaper.clone(), ..Default::default() })), [], "{}", w.id);
         assert!(!w.name.is_empty() && !w.description.is_empty() && !w.tags.is_empty(), "{}", w.id);
     }
     for s in builtin::shaders() {

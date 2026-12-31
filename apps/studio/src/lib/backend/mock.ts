@@ -1,6 +1,7 @@
 // A pretend PC, so the whole studio runs in a plain browser with `npm run dev`
 // and in the browser tests. Reads the real built-in content from disk.
 import { clone, completeTheme, complete, defaultOf, slug, type Stats, type Theme, type Event as EngineEvent, type Widget, type Wallpaper, type Dock, type StartMenu, type Taskbar, type Playlist, type Rule } from '$lib/model';
+import { sideOf } from '$lib/theme/daynight';
 import type { CursorArt } from '$lib/render/cursors';
 import { noise } from '$lib/render/rand';
 import { APPS } from './mockApps';
@@ -39,7 +40,7 @@ function packs() {
 const shaderById = new Map(Object.entries(shaders).map(([p, s]) => [idOf(p), s]));
 
 const STORE = 'winthemr.mock';
-interface Store { library: Theme[]; applied: string | null; resting?: string | null; autostart?: 'on' | 'refused'; assets: Record<string, string> }
+interface Store { library: Theme[]; applied: string | null; resting?: string | null; autostart?: 'on' | 'refused'; city?: string; assets: Record<string, string> }
 const store: Store = { library: [], applied: null, assets: {}, ...JSON.parse(localStorage.getItem(STORE) ?? '{}') };
 let held: File[] = [];
 let droppedHere: ((at: { x: number; y: number }) => void) | null = null;
@@ -151,12 +152,22 @@ export const backend: Backend = {
   engine: {
     state: async () => 'on',
     async wake() {},
-    async preview(theme) { current = theme; },
+    async preview(theme, night) { current = sideOf(theme, night ?? false); },
     async cancelPreview() { current = null; },
     async apply(theme) { await wait(650); store.applied = theme.meta.id; store.resting = null; store.autostart ??= 'on'; current = theme; keep(); return []; },
     async restore() { await wait(500); store.applied = store.resting = null; if (store.autostart === 'on') delete store.autostart; keep(); return []; },
     async editMode() {},
     async pause(on) { paused = on; },
+    // Knows two places; `?nowhere` in the address is a PC without a region.
+    async sun(city) {
+      await wait(150);
+      if (city && /^atlantis$/i.test(city)) throw new Error('WinThemr couldn’t find that city. Check the spelling and your internet connection.');
+      if (city !== null) { store.city = city; keep(); }
+      const here = store.city ?? '';
+      if (/^troms/i.test(here)) return { known: true, city: 'Tromsø', rise: null, set: null, up: true };
+      if (!here && location.search.includes('nowhere')) return { known: false, city: '', rise: null, set: null, up: false };
+      return { known: true, city: here, rise: '05:12', set: '21:33', up: false };
+    },
     async stats(): Promise<Stats> {
       const t = performance.now() / 1000, list = (current ?? store.library[0])?.widgets ?? [];
       return {

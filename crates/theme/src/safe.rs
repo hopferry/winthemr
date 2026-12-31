@@ -118,7 +118,8 @@ pub fn disarm(theme: &mut Theme, may_open: fn(&str) -> bool) -> Vec<String> {
 fn actions(theme: &mut Theme) -> Vec<&mut Action> {
     let mut all: Vec<&mut Action> = vec![];
     for widget in &mut theme.widgets { in_layers(&mut widget.layers, &mut all); }
-    for slot in &mut theme.wallpapers {
+    // Both sides of a look that changes with the day.
+    for slot in theme.wallpapers.iter_mut().chain(theme.day_night.iter_mut().flat_map(|d| &mut d.other.wallpapers)) {
         let Wallpaper::Scene(scene) = &mut slot.source else { continue };
         let scene = &mut **scene;
         for actor in &mut scene.actors { if let Look::Layers { layers } = &mut actor.look { in_layers(layers, &mut all); } }

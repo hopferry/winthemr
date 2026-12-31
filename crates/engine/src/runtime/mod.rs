@@ -1,6 +1,7 @@
 //! Holds everything together: the studio's requests, the tray icon, hotkeys,
 //! saved state and going back to normal Windows.
 mod actions;
+mod daynight;
 mod hook;
 mod power;
 pub mod repair;
@@ -38,6 +39,7 @@ pub struct Runtime {
     looked: Option<Instant>,
     /// A preview is showing instead of the applied theme.
     previewing: bool,
+    clock: daynight::Clock,
     /// Changes to Windows that are still on their way.
     pending: usize,
     /// Quit as soon as Windows is as it was.
@@ -64,14 +66,17 @@ pub fn run(components: Vec<Box<dyn Component>>, bring_back: bool) -> Result<()> 
         let _ = RegisterApplicationRestart(w!("run"), RESTART_NO_PATCH | RESTART_NO_REBOOT);
     }
     let server = Server::start(host.cx.poster.clone()).inspect_err(|e| crate::log!("ipc: {e:#}")).ok();
-    let mut runtime = Runtime { state, tray: Tray::new(window), work: Worker::new(), server, meter: stats::Meter::new(), began: Instant::now(), settled: false, looked: None, previewing: false, pending: 0, leaving: false };
+    let mut runtime = Runtime { state, tray: Tray::new(window), work: Worker::new(), server, meter: stats::Meter::new(), began: Instant::now(), settled: false, looked: None, previewing: false, clock: daynight::Clock::new(), pending: 0, leaving: false };
     power::read_battery(&mut host.cx.power);
     if looping {
         crate::log!("three bad starts in a row, starting without a theme");
         runtime.tray.say("WinThemr is resting", "It stopped several times, so your theme is switched off. Open WinThemr to pick one again.");
         runtime.put_back(&host, None);
     } else if let Some(theme) = runtime.state.theme.clone() {
-        let context = state::context(theme, &runtime.state.root);
+        // The PC may have been off when the other side was due.
+        let side = runtime.clock.side(&theme);
+        if side != runtime.state.night { (runtime.state.night, runtime.state.unfinished) = (side, true); runtime.state.save(); }
+        let context = runtime.look(side, false);
         host.cx.placement = Placement { flexible: !state::is_mine(&runtime.state.root), placed: runtime.state.placed.clone() };
         let shown = context.clone();
         host.set_theme(context);
@@ -90,11 +95,17 @@ pub fn run(components: Vec<Box<dyn Component>>, bring_back: bool) -> Result<()> 
 }
 
 impl Runtime {
-    fn show(&mut self, host: &mut Host, theme: Theme, root: &Path) -> ThemeCtx {
-        let context = state::context(theme, root);
+    /// The applied theme as it is by day or by night. `soft` when it is there
+    /// already and only the time is new.
+    fn look(&self, night: Option<bool>, soft: bool) -> ThemeCtx {
+        let theme = self.state.theme.clone().unwrap_or_default();
+        side_of(&theme, &self.state.root, night, soft)
+    }
+
+    fn show(&mut self, host: &mut Host, context: ThemeCtx) -> ThemeCtx {
         // Paused, a new theme would not even appear.
         host.cx.power.user_paused = false;
-        host.cx.placement = Placement { flexible: !state::is_mine(root), placed: if self.previewing { vec![] } else { self.state.placed.clone() } };
+        host.cx.placement = Placement { flexible: !state::is_mine(&context.root), placed: if self.previewing { vec![] } else { self.state.placed.clone() } };
         host.set_theme(context.clone());
         self.looked = None;
         context
@@ -103,17 +114,19 @@ impl Runtime {
     /// Shows the theme at once; Windows settings follow on another thread.
     fn apply(&mut self, host: &mut Host, theme: Theme, root: PathBuf, answer: Option<Answerer>) {
         (self.previewing, self.leaving) = (false, false);
-        let before = self.state.theme.clone().unwrap_or_default();
+        let before = dark_mode(&self.state.side());
         if self.state.theme.as_ref().is_none_or(|t| t.meta.id != theme.meta.id) { self.state.placed.clear(); }
         self.state.theme = Some(theme.clone());
         self.state.root = root.clone();
+        self.state.night = self.clock.side(&theme);
+        self.clock.look_again();
         (self.state.resting, self.state.unfinished) = (None, true);
         self.state.save();
         whole::arm();
         whole::watch();
-        let dark = |t: &Theme| (t.windows.dark_system, t.windows.dark_apps);
-        let colors_change = dark(&theme) != dark(&before);
-        let context = self.show(host, theme, &root);
+        let context = self.look(self.state.night, false);
+        let colors_change = dark_mode(&context.theme) != before;
+        let context = self.show(host, context);
         self.change(host, context, colors_change, answer);
     }
 
@@ -142,7 +155,7 @@ impl Runtime {
         self.state.save();
         if !had_look && !std::mem::take(&mut self.previewing) && !still_changed() && self.pending == 0 { return host.quit(); }
         self.previewing = false;
-        self.show(host, Theme::default(), Path::new(""));
+        self.show(host, state::context(Theme::default(), Path::new("")));
         self.put_back(host, None);
     }
 
@@ -153,9 +166,10 @@ impl Runtime {
         }
     }
 
-    fn preview(&mut self, host: &mut Host, theme: Theme, root: &Path) {
+    fn preview(&mut self, host: &mut Host, theme: &Theme, root: &Path, night: Option<bool>) {
         self.previewing = true;
-        let context = self.show(host, theme, root);
+        let night = night.or_else(|| self.clock.side(theme));
+        let context = self.show(host, side_of(theme, root, night, false));
         self.work.add(Job::Style(context));
     }
 
@@ -163,7 +177,7 @@ impl Runtime {
         self.previewing = false;
         self.state.forget();
         self.state.save();
-        self.show(host, Theme::default(), Path::new(""));
+        self.show(host, state::context(Theme::default(), Path::new("")));
         self.put_back(host, answer);
     }
 
@@ -171,12 +185,11 @@ impl Runtime {
         let answer = call.answer;
         match call.request {
             Request::Ping => answer.send(Response::Pong { version: env!("CARGO_PKG_VERSION").into() }),
-            Request::Preview { theme, root, .. } => { self.preview(host, *theme, Path::new(&root)); answer.send(Response::Ok); }
+            Request::Preview { theme, root, night, .. } => { self.preview(host, &theme, Path::new(&root), night); answer.send(Response::Ok); }
             Request::Apply { theme, root } => self.apply(host, *theme, root.into(), Some(answer)),
             Request::CancelPreview => {
                 if std::mem::take(&mut self.previewing) {
-                    let (theme, root) = (self.state.theme.clone().unwrap_or_default(), self.state.root.clone());
-                    let context = self.show(host, theme, &root);
+                    let context = self.show(host, self.look(self.state.night, false));
                     self.work.add(Job::Style(context));
                 }
                 answer.send(Response::Ok);
@@ -190,6 +203,7 @@ impl Runtime {
                 answer.send(Response::Sound { volume: now.volume, muted: now.muted });
             }
             Request::TrySound { asset, root, volume } => { crate::rules::try_sound(root.into(), &asset, volume); answer.send(Response::Ok); }
+            Request::Sun { city } => self.sun(host, city, answer),
             Request::Quit => { answer.send(Response::Ok); host.quit(); }
             Request::Leave => { answer.send(Response::Ok); self.leave(host); }
         }
@@ -248,6 +262,7 @@ impl Controller for Runtime {
             }
             Err(m) => m,
         };
+        let message = match message.downcast::<daynight::Found>() { Ok(found) => return self.found(*found), Err(m) => m };
         if let Some(a) = message.downcast_ref::<trust::Answer>() { return actions::allowed(a); }
         if let Some(crate::apps::menu::Picked(Some(choice))) = message.downcast_ref::<crate::apps::menu::Picked<Choice>>() {
             if let Choice::Mute(on) = choice { crate::rules::set_person(|p| p.muted = *on); return; }
@@ -262,10 +277,11 @@ impl Controller for Runtime {
     fn on_system(&mut self, host: &mut Host, event: &SystemEvent) {
         let power = &mut host.cx.power;
         match event {
-            SystemEvent::Locked(on) => power.locked = *on,
+            SystemEvent::Locked(on) => { power.locked = *on; self.clock.look_again(); }
+            SystemEvent::Awake | SystemEvent::ClockChanged => self.clock.look_again(),
             SystemEvent::DisplayOff(off) => power.display_off = *off,
             SystemEvent::PowerChanged => { power::read_battery(power); host.redraw_all(); }
-            SystemEvent::ForegroundChanged | SystemEvent::DisplaysChanged => self.looked = None,
+            SystemEvent::ForegroundChanged | SystemEvent::DisplaysChanged => { self.looked = None; self.clock.new_front(); }
             SystemEvent::ExplorerRestarted => { self.tray.add(); self.looked = None; }
             SystemEvent::Hotkey(PANIC_KEY) => { self.restore(host, None); self.tray.say("Back to normal", "Everything WinThemr changed has been undone."); }
             SystemEvent::Tray { message, x, y } => match *message {
@@ -285,11 +301,19 @@ impl Controller for Runtime {
         // loop is awake anyway, and once a second while something is hidden.
         if self.looked.is_none_or(|t| now - t >= Duration::from_secs(1)) { self.look_for_cover(host); }
         if !self.settled && self.began.elapsed() >= SETTLED { self.settled = true; self.state.is_fine(); host.cx.gfx.trim(); }
+        let turn = self.keep_time(host);
         let settle = (!self.settled).then(|| self.began + SETTLED);
         let hidden = host.cx.power.covered.iter().any(|c| *c) && !host.cx.asleep();
-        settle.into_iter().chain(hidden.then(|| now + Duration::from_secs(1))).min()
+        settle.into_iter().chain(turn).chain(hidden.then(|| now + Duration::from_secs(1))).min()
     }
 }
+
+/// One side of a theme, safe to show.
+fn side_of(theme: &Theme, root: &Path, night: Option<bool>, soft: bool) -> ThemeCtx {
+    let other_walls = theme.sides().is_some_and(|d| !d.other.wallpapers.is_empty() && (night == Some(true)) != (d.main == winthemr_theme::MainSide::Night));
+    ThemeCtx { turn: Turn { other_walls, soft }, ..state::context(theme.side(night == Some(true)), root) }
+}
+fn dark_mode(t: &Theme) -> (Option<bool>, Option<bool>) { (t.windows.dark_system, t.windows.dark_apps) }
 
 /// A program of its own: this one may have to be ended.
 fn start_repair() {

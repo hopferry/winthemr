@@ -13,6 +13,8 @@
   import Editor from './Editor.svelte';
   import { posOf } from './locate';
 
+  // The file as it is, not as it looks from its other side.
+  doc.openSide(doc.home);
   const theme = $derived(doc.theme!);
   type Tab = 'theme' | 'shader' | 'script' | 'rules';
   const scene = $derived(theme.wallpapers.map((w) => w.source).find((s) => s.type === 'scene'));

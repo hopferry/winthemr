@@ -30,6 +30,7 @@
 //! theme in the first ten seconds of a theme, so no theme can trap anybody.
 mod watch;
 
+pub use watch::full_screen;
 use crate::{apps::message_window::WinEvent, render::Wake as Next};
 use crate::{render::*, runtime, sound::{others::{Others, OthersPlay}, output::MusicNews, Mood, Person, Sound}, sources::{self, weather::Place, Sources}};
 use anyhow::Result;

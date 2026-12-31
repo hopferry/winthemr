@@ -33,7 +33,7 @@
     if (!id) {
       t.icons.pack = null; t.icons.system = {};
       // A preview only reaches the taskbar; the files on the desktop wait for Apply.
-      if (app.applied) app.toast('Desktop icons go back when you apply.', 'plain', { label: 'Apply now', run: () => void doc.settle().then(() => app.apply(doc.plain())) });
+      if (app.applied) app.toast('Desktop icons go back when you apply.', 'plain', { label: 'Apply now', run: () => void doc.settle().then(() => app.apply(doc.whole())) });
       return;
     }
     t.icons.pack = { ...(pack ?? make()), builtin: `builtin:iconpack/${id}` }; }

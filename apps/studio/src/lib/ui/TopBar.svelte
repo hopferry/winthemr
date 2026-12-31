@@ -45,7 +45,7 @@
   <button class="btn flat normal" title="Undo everything WinThemr changed in Windows" disabled={app.working !== null} onclick={() => app.restore()}><Icon name="rotate" /><span>{app.working === 'restore' ? 'Putting it back…' : 'Back to normal'}</span></button>
   {#if editing}
     <button class="btn flat square" title="Share as a file" aria-label="Share as a file" onclick={() => (sharing = true)}><Icon name="share" /></button>
-    <button class="btn main apply" disabled={app.working !== null} onclick={() => doc.settle().then(() => app.apply(doc.plain()))}>{app.working === 'apply' ? 'Applying…' : 'Apply'}</button>
+    <button class="btn main apply" disabled={app.working !== null} onclick={() => doc.settle().then(() => app.apply(doc.whole()))}>{app.working === 'apply' ? 'Applying…' : 'Apply'}</button>
   {/if}
   <Popover button={more} label="Options" bind:open={menu} width={280}>
     <Segment label="Colours of this window" wide options={[{ id: 'auto', label: 'Auto' }, { id: 'light', label: 'Light', icon: 'sun' }, { id: 'dark', label: 'Dark', icon: 'moon' }]} bind:value={() => app.mode, (m) => app.setMode(m)} />

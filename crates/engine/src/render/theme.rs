@@ -9,6 +9,16 @@ pub struct ThemeCtx {
     pub root: PathBuf,
     /// Made or already trusted by this user, so `Open` actions need no question.
     pub trusted: bool,
+    pub turn: Turn,
+}
+
+/// Where a look with a day and a night side is.
+#[derive(Default, Clone, Copy, PartialEq)]
+pub struct Turn {
+    /// Its wallpapers are the other side's own. They remember for themselves.
+    pub other_walls: bool,
+    /// It got here because of the time, so it comes in softly and quietly.
+    pub soft: bool,
 }
 
 impl ThemeCtx {

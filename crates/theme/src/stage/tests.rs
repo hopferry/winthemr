@@ -395,7 +395,7 @@ fn a_scene_from_the_docs_plays() {
     assert_eq!(p.take_memory().unwrap().state["eggs"], 2);
     assert!(p.take_memory().is_none());
     assert!(matches!(p.advance(STEP, &noon(), 2.5, &Here)[0].what, Do::Sound { .. }), "sounds are for somebody else");
-    let problems = |edit: &dyn Fn(&mut Scene)| { let mut s = one.clone(); edit(&mut s); let t = crate::Theme { wallpapers: vec![crate::WallpaperSlot { monitor: None, source: crate::Wallpaper::Scene(Box::new(s)) }], ..Default::default() }; crate::validate(&t).into_iter().filter(|p| p.path.starts_with("wallpapers")).map(|p| p.message).collect::<Vec<_>>() };
+    let problems = |edit: &dyn Fn(&mut Scene)| { let mut s = one.clone(); edit(&mut s); let t = crate::Theme { wallpapers: vec![crate::WallpaperSlot { source: crate::Wallpaper::Scene(Box::new(s)), ..Default::default() }], ..Default::default() }; crate::validate(&t).into_iter().filter(|p| p.path.starts_with("wallpapers")).map(|p| p.message).collect::<Vec<_>>() };
     assert_eq!(problems(&|_| {}), Vec::<String>::new());
     assert_eq!(problems(&|s| s.actors[0].id = "cock".into()).len(), 3);
 }

@@ -22,6 +22,7 @@ const HELP: &str = "winthemr-engine <command>
   repair                            restart Start, search and the taskbar
   edit on|off, pause on|off
   apps                              installed apps with their icons as JSON
+  sun [city]                        when the sun rises and sets here as JSON
   stats                             CPU, memory and frame rate as JSON
   render-thumb <folder | builtin:id> <out.png> [width height [start]]
   quit                              take the look off, remember it, and stop";
@@ -52,7 +53,7 @@ fn command(words: &[&str]) -> Result<String> {
         [] => run(true).map(|()| String::new()),
         ["run", ..] => run(false).map(|()| String::new()),
         ["apply", name] => { let (theme, root) = state::find(name)?; tell(Request::Apply { theme: Box::new(theme), root: root.to_string_lossy().into() }, true) }
-        ["preview", name] => { let (theme, root) = state::find(name)?; tell(Request::Preview { theme: Box::new(theme), root: root.to_string_lossy().into(), while_connected: false }, true) }
+        ["preview", name] => { let (theme, root) = state::find(name)?; tell(Request::Preview { theme: Box::new(theme), root: root.to_string_lossy().into(), while_connected: false, night: None }, true) }
         ["cancel"] => tell(Request::CancelPreview, false),
         ["restore"] => match ipc::ask(&Request::RestoreWindows) {
             Ok(answer) => show(answer),
@@ -61,6 +62,8 @@ fn command(words: &[&str]) -> Result<String> {
         },
         ["edit", on @ ("on" | "off")] => tell(Request::EditMode { on: *on == "on" }, false),
         ["pause", on @ ("on" | "off")] => tell(Request::Pause { on: *on == "on" }, false),
+        ["sun"] => tell(Request::Sun { city: None }, true),
+        ["sun", city] => tell(Request::Sun { city: Some((*city).into()) }, true),
         ["stats"] => tell(Request::Stats, false),
         ["apps"] => Ok(serde_json::to_string(&crate::apps::catalog::list()?)?),
         ["quit"] => tell(Request::Leave, false),
@@ -117,6 +120,7 @@ fn show(answer: Response) -> Result<String> {
     match answer {
         Response::Error { message } => bail!(message),
         Response::Applied { warnings } => Ok(warnings.join("\n")),
+        Response::Sun(s) => Ok(serde_json::to_string_pretty(&s)?),
         Response::Stats(s) => Ok(serde_json::to_string_pretty(&s)?),
         _ => Ok(String::new()),
     }

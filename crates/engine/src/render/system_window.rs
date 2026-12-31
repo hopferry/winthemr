@@ -25,6 +25,8 @@ pub enum SystemEvent {
     /// The PC is about to sleep; there are about two seconds.
     Sleeping,
     Awake,
+    /// Somebody set the clock or the time zone.
+    ClockChanged,
     /// Another window has focus, or one was moved, minimised or restored.
     ForegroundChanged,
     /// Accent colour or light/dark mode changed in Windows.
@@ -90,6 +92,7 @@ extern "system" fn proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT
                 let _ = KillTimer(Some(hwnd), wp.0);
                 push(if wp.0 == DISPLAY_TIMER { SystemEvent::DisplaysChanged } else { SystemEvent::Timer(wp.0) });
             }
+            WM_TIMECHANGE => push(SystemEvent::ClockChanged),
             WM_HOTKEY => push(SystemEvent::Hotkey(wp.0 as i32)),
             ARE_YOU_THERE => UNANSWERED.store(0, Ordering::Relaxed),
             WM_WTSSESSION_CHANGE => match wp.0 as u32 {

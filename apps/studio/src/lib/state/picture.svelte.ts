@@ -1,7 +1,7 @@
 // A look made from one picture. It belongs to nobody until it is applied or
 // edited, so looking at pictures leaves no themes behind.
 import { backend, type Held } from '$lib/backend';
-import { defaultOf, type Theme } from '$lib/model';
+import { defaultOf, newSlot, type Theme } from '$lib/model';
 import { setPalette } from '$lib/theme/mix';
 import { nameOf, setsFrom, type ColourSet } from '$lib/theme/picture';
 import { pixelsOf } from '$lib/theme/pixels';
@@ -10,7 +10,7 @@ import { pixelsOf } from '$lib/theme/pixels';
 export function lookFrom(held: Pick<Held, 'root' | 'asset' | 'name'>): Theme {
   const t = defaultOf<Theme>('Theme');
   Object.assign(t.meta, { id: held.root, name: nameOf(held.name), description: 'Your picture, with colours to match.', tags: ['picture'] });
-  t.wallpapers = [{ monitor: null, source: { type: 'image', asset: held.asset, fit: 'cover', parallax: 0, blur: 0, dim: 0 } }];
+  t.wallpapers = [newSlot({ type: 'image', asset: held.asset, fit: 'cover', parallax: 0, blur: 0, dim: 0 })];
   t.windows.accent = '$accent';
   return t;
 }

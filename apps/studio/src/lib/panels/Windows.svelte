@@ -10,7 +10,7 @@
   import { css, mix, resolve, toHex, type Rgba } from '$lib/render/color';
   import { doc } from '$lib/state/doc.svelte';
   import Icon from '$lib/ui/Icon.svelte';
-  const t = $derived(doc.theme!), w = $derived(t.windows);
+  const t = $derived(doc.theme!), w = $derived(t.windows), goesAlong = $derived(!!t.dayNight?.on && t.dayNight.windows);
   /** Sixteen terminal colours that belong to the palette. */
   function terminal() {
     const c = (k: string): Rgba => ({ ...resolve(t.palette, k), a: 1 }), a = c('$accent'), b = c('$accent2'), bg = c('$bg'), text = c('$text');
@@ -24,7 +24,9 @@
 <h2 class="top">Windows</h2>
 <p class="hint">Real Windows settings. “Leave” keeps what people already have.</p>
 <Group title="Colours">
-  <ColorField label="Accent" clearable="Leave" bind:value={w.accent} /><Tri label="Apps" yes="Dark" no="Light" bind:value={w.darkApps} /><Tri label="Taskbar" yes="Dark" no="Light" bind:value={w.darkSystem} />
+  <ColorField label="Accent" clearable="Leave" bind:value={w.accent} />
+  {#if goesAlong && doc.side !== doc.home}<p class="hint">Light and dark follow the colours on this side. You can change that under Colours, Day and night.</p>
+  {:else}<Tri label="Apps" yes="Dark" no="Light" bind:value={w.darkApps} /><Tri label="Taskbar" yes="Dark" no="Light" bind:value={w.darkSystem} />{/if}
   <Tri label="Tint titles" bind:value={w.accentOnTitleBars} /><Tri label="Tint taskbar" bind:value={w.accentOnTaskbar} /><Tri label="See-through" bind:value={w.transparency} /><Tri label="Animations" bind:value={w.animations} />
 </Group>
 <Group title="Windows of other apps">

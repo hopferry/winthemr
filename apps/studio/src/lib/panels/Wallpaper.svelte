@@ -1,6 +1,6 @@
 <script lang="ts">
   import { backend } from '$lib/backend';
-  import { variant, type Fit, type Theme, type Wallpaper } from '$lib/model';
+  import { newSlot, slotFor, variant, type Fit, type Theme, type Wallpaper } from '$lib/model';
   import AssetField from '$lib/controls/AssetField.svelte';
   import ColorField from '$lib/controls/ColorField.svelte';
   import ColorList from '$lib/controls/ColorList.svelte';
@@ -14,6 +14,7 @@
   import { app } from '$lib/state/app.svelte';
   import { doc } from '$lib/state/doc.svelte';
   import Icon from '$lib/ui/Icon.svelte';
+  import SideChoice from './SideChoice.svelte';
 
   const theme = $derived(doc.theme!), w = $derived(doc.wallpaper);
   const KINDS: [Wallpaper['type'], string][] = [['shader', 'Moving light'], ['particles', 'Particles'], ['gradient', 'Gradient'], ['color', 'One colour'], ['image', 'Picture'], ['slideshow', 'Slideshow'], ['video', 'Video'], ['scene', 'Scene with actors']];
@@ -30,13 +31,14 @@
   }
   const own = $derived(theme.wallpapers.some((s) => s.monitor === doc.monitor));
   const show = { widgets: false, taskbar: false, dock: false };
-  const preview = (x: Wallpaper): Theme => ({ ...doc.plain(), widgets: [], wallpapers: [{ monitor: null, source: x }] });
+  const preview = (x: Wallpaper): Theme => ({ ...doc.plain(), widgets: [], wallpapers: [newSlot(x)] });
   async function addSlide() { try { const ref = await backend.pickAsset(theme.meta.id, 'image'); if (ref && w.type === 'slideshow') w.assets.push(ref); } catch (e) { app.toast(String(e), 'bad'); } }
   const nice = (s: string) => { const t = s.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/[_-]/g, ' ').toLowerCase(); return t[0].toUpperCase() + t.slice(1); };
 </script>
 
 <h2 class="top">Wallpaper</h2>
-{#if doc.monitor > 0 || own}<Switch label="Only on screen {doc.monitor + 1}" bind:checked={() => own, (on) => { if (on) theme.wallpapers.push({ monitor: doc.monitor, source: JSON.parse(JSON.stringify(w)) }); else theme.wallpapers = theme.wallpapers.filter((s) => s.monitor !== doc.monitor); }} />{/if}
+<SideChoice />
+{#if doc.monitor > 0 || own}<Switch label="Only on screen {doc.monitor + 1}" bind:checked={() => own, (on) => { if (on) theme.wallpapers.push({ ...JSON.parse(JSON.stringify(slotFor(theme, doc.monitor))), monitor: doc.monitor }); else theme.wallpapers = theme.wallpapers.filter((s) => s.monitor !== doc.monitor); }} />{/if}
 <Pick label="Kind" options={KINDS} bind:value={() => w.type, change} />
 
 <Group title="Settings">

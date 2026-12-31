@@ -87,6 +87,8 @@ pub struct SurfaceWindow {
     canvas: Cell<Option<(i32, i32)>>,
     /// False until the whole surface has been painted once.
     painted: Cell<bool>,
+    /// Black over everything, once it was wanted.
+    veil: RefCell<Option<IDCompositionVisual3>>,
 }
 
 impl SurfaceWindow {
@@ -111,7 +113,7 @@ impl SurfaceWindow {
             };
             let (target, root) = match build() { Ok(b) => b, Err(e) => { destroy(hwnd, &state); return Err(e); } };
             gfx.commit_later();
-            Ok(Self { hwnd, gfx, state, _target: target, root, surface: RefCell::default(), rect: Cell::new(o.rect), canvas: Cell::new(None), painted: Cell::new(false) })
+            Ok(Self { hwnd, gfx, state, _target: target, root, surface: RefCell::default(), rect: Cell::new(o.rect), canvas: Cell::new(None), painted: Cell::new(false), veil: RefCell::default() })
         }
     }
 
@@ -160,6 +162,35 @@ impl SurfaceWindow {
     pub fn set_opacity(&self, opacity: f32) {
         unsafe { let _ = self.root.SetOpacity2(opacity.clamp(0.0, 1.0)); }
         self.gfx.commit_later();
+    }
+    /// Makes the picture darker, 0..1. Cheap, whatever draws the picture.
+    pub fn set_veil(&self, dark: f32) -> Result<()> {
+        const SIDE: i32 = 8;
+        let mut veil = self.veil.borrow_mut();
+        if veil.is_none() && dark > 0.0 {
+            unsafe {
+                // A few black pixels, stretched over the window.
+                let black: IDCompositionSurface = self.gfx.dcomp.CreateSurface(SIDE as u32, SIDE as u32, PIXEL_FORMAT.format, DXGI_ALPHA_MODE_PREMULTIPLIED)?;
+                let mut at = POINT::default();
+                let dc: ID2D1DeviceContext = black.BeginDraw(None, &mut at)?;
+                dc.SetTransform(&Matrix3x2::translation(at.x as f32, at.y as f32));
+                dc.PushAxisAlignedClip(&RectF::new(0.0, 0.0, SIDE as f32, SIDE as f32).d2d(), D2D1_ANTIALIAS_MODE_ALIASED);
+                dc.Clear(Some(&super::ColorF { r: 0.0, g: 0.0, b: 0.0, a: 1.0 }));
+                dc.PopAxisAlignedClip();
+                black.EndDraw()?;
+                let v: IDCompositionVisual3 = self.gfx.dcomp.CreateVisual()?.cast()?;
+                let RectI { w, h, .. } = self.rect.get();
+                v.SetContent(&black)?;
+                let plain: &IDCompositionVisual = &v;
+                plain.SetBitmapInterpolationMode(DCOMPOSITION_BITMAP_INTERPOLATION_MODE_NEAREST_NEIGHBOR)?;
+                plain.SetTransform2(&Matrix3x2 { m11: w as f32 / SIDE as f32, m12: 0.0, m21: 0.0, m22: h as f32 / SIDE as f32, m31: 0.0, m32: 0.0 })?;
+                self.root.AddVisual(&v, true, None::<&IDCompositionVisual>)?;
+                *veil = Some(v);
+            }
+        }
+        if let Some(v) = &*veil { unsafe { v.SetOpacity2(dark.clamp(0.0, 1.0))?; } }
+        self.gfx.commit_later();
+        Ok(())
     }
     /// Cheap: moves the picture inside the window, in DIPs.
     pub fn set_offset(&self, x: f32, y: f32) {

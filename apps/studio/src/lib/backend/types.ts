@@ -1,4 +1,4 @@
-import type { Playlist, Rule, Dock, Event as EngineEvent, StartMenu, Stats, Taskbar, Theme, Wallpaper, Widget, Problem } from '$lib/model';
+import type { Playlist, Rule, Dock, Event as EngineEvent, StartMenu, Stats, SunTimes, Taskbar, Theme, Wallpaper, Widget, Problem } from '$lib/model';
 import type { CursorArt } from '$lib/render/cursors';
 
 export interface WidgetPreset { id: string; name: string; category: string; description: string; widget: Widget }
@@ -40,13 +40,16 @@ export interface Engine {
   state(): Promise<EngineState>;
   /** Starts it, so a look that is on is whole again. */
   wake(): Promise<void>;
-  preview(theme: Theme): Promise<void>;
+  /** `night` is the side to show of a look that has two. */
+  preview(theme: Theme, night: boolean | null): Promise<void>;
   cancelPreview(): Promise<void>;
   /** Returns what could not be applied, in plain words. */
   apply(theme: Theme): Promise<string[]>;
   restore(): Promise<string[]>;
   editMode(on: boolean): Promise<void>;
   pause(on: boolean): Promise<void>;
+  /** What the sun does here today. A city is looked up and kept, an empty one forgotten. */
+  sun(city: string | null): Promise<SunTimes>;
   stats(): Promise<Stats | null>;
   onEvent(fn: (e: EngineEvent) => void): void;
 }

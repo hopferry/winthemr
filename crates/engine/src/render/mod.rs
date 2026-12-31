@@ -24,5 +24,5 @@ pub use monitor::{monitors, Monitor};
 pub use paint::{ColorF, Painter, Shape};
 pub use text::share_with_gdi;
 pub use system_window::{SystemEvent, ARE_YOU_THERE, TRAY_MESSAGE, UNANSWERED};
-pub use theme::{mix, with_alpha, ThemeCtx};
+pub use theme::{mix, with_alpha, ThemeCtx, Turn};
 pub use window::{class_name, Button, Cursor, SurfaceWindow, WindowEvent, WindowId, WindowOptions, Z};

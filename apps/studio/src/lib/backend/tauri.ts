@@ -3,7 +3,7 @@
 import { Channel, convertFileSrc, invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { getCurrentWindow } from '@tauri-apps/api/window';
-import type { Event as EngineEvent, Theme } from '$lib/model';
+import type { Event as EngineEvent, SunTimes, Theme } from '$lib/model';
 import type { Applied, Backend, Content, EngineState, Held, Incoming, InstalledApp, OwnFont, Update } from './types';
 
 const win = getCurrentWindow();
@@ -45,12 +45,13 @@ export const backend: Backend = {
   engine: {
     state: () => invoke<EngineState>('engine_state'),
     wake: () => invoke('engine_wake'),
-    preview: (theme) => invoke('engine_preview', { theme }),
+    preview: (theme, night) => invoke('engine_preview', { theme, night }),
     cancelPreview: () => invoke('engine_cancel_preview'),
     apply: (theme) => invoke<string[]>('engine_apply', { theme }),
     restore: () => invoke<string[]>('engine_restore'),
     editMode: (on) => invoke('engine_edit_mode', { on }),
     pause: (on) => invoke('engine_pause', { on }),
+    sun: (city) => invoke<SunTimes>('engine_sun', { city }),
     stats: () => invoke('engine_stats'),
     onEvent: (fn) => void listen<EngineEvent>('engine-event', (e) => fn(e.payload)),
   },

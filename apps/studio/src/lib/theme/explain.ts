@@ -2,21 +2,25 @@
 import type { Action, Rule, Scene, Theme, Widget, WindowMove } from '$lib/model';
 import { LAYOUT_NAMES } from './feels';
 
-export interface Change { icon: 'image' | 'widgets' | 'taskbar' | 'start' | 'dock' | 'mouse' | 'window' | 'bell' | 'lock' | 'terminal' | 'keyboard' | 'scene' | 'music' | 'star'; title: string; detail: string }
+export interface Change { icon: 'image' | 'moon' | 'widgets' | 'taskbar' | 'start' | 'dock' | 'mouse' | 'window' | 'bell' | 'lock' | 'terminal' | 'keyboard' | 'scene' | 'music' | 'star'; title: string; detail: string }
 export interface Ask { title: string; detail: string }
 
 const PERMISSION: Record<string, string> = { network: 'go online', media: 'control your music', launch: 'open apps and links', clipboard: 'read what you copy' };
 const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const list = (items: string[]) => (items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`);
 
-const scenes = (t: Theme): Scene[] => t.wallpapers.flatMap((w) => (w.source.type === 'scene' ? [w.source] : []));
+/** Also those of the other half of the day. While that is switched off it changes nothing yet, but one click shows it. */
+const walls = (t: Theme, all = true) => [...t.wallpapers, ...(t.dayNight && (all || t.dayNight.on) ? t.dayNight.other.wallpapers : [])];
+const scenes = (t: Theme, all = true): Scene[] => walls(t, all).flatMap((w) => (w.source.type === 'scene' ? [w.source] : []));
 const plays = (r: Rule) => r.run.some((s) => s.do.type === 'sound');
 
 export function changes(t: Theme): Change[] {
   const out: Change[] = [];
   const kinds: Record<string, string> = { color: 'a plain colour', gradient: 'a gradient', image: 'a picture', video: 'a video', shader: 'moving light', particles: 'moving particles', slideshow: 'a slideshow' };
-  if (t.wallpapers.some((w) => w.source.type !== 'scene')) out.push({ icon: 'image', title: 'Wallpaper', detail: list([...new Set(t.wallpapers.filter((w) => w.source.type !== 'scene').map((w) => kinds[w.source.type] ?? 'something new'))]) });
-  for (const s of scenes(t)) out.push({ icon: 'scene', title: 'Living wallpaper', detail: `${count(s.actors.length, 'actor')}${s.pages.length > 1 ? ` on ${s.pages.length} pages` : ''}, ${s.animated ? (s.interactive ? 'moves, and you can play with it' : 'moves by itself') : s.interactive ? 'waits for your clicks' : 'a still picture'}` });
+  const shown = walls(t, false), d = t.dayNight;
+  if (shown.some((w) => w.source.type !== 'scene')) out.push({ icon: 'image', title: 'Wallpaper', detail: list([...new Set(shown.filter((w) => w.source.type !== 'scene').map((w) => kinds[w.source.type] ?? 'something new'))]) });
+  for (const s of scenes(t, false)) out.push({ icon: 'scene', title: 'Living wallpaper', detail: `${count(s.actors.length, 'actor')}${s.pages.length > 1 ? ` on ${s.pages.length} pages` : ''}, ${s.animated ? (s.interactive ? 'moves, and you can play with it' : 'moves by itself') : s.interactive ? 'waits for your clicks' : 'a still picture'}` });
+  if (d?.on) out.push({ icon: 'moon', title: 'Day and night', detail: `${d.other.wallpapers.length ? 'other colours and wallpapers' : 'other colours'} ${d.main === 'day' ? 'at night' : 'by day'}, ${d.when === 'sun' ? 'with the sun where you are' : `from ${d.main === 'day' ? d.nightFrom : d.dayFrom}`}${d.windows ? '. Windows goes light and dark with it' : ''}` });
   if (t.widgets.length) out.push({ icon: 'widgets', title: count(t.widgets.length, 'widget'), detail: list(t.widgets.slice(0, 4).map((w) => w.name).concat(t.widgets.length > 4 ? [`${t.widgets.length - 4} more`] : [])) });
   const bar = t.taskbar;
   if (bar.styled || bar.alignment !== null || bar.autoHide !== null || bar.showSearch !== null || bar.showTaskView !== null || bar.showWidgetsButton !== null) out.push({ icon: 'taskbar', title: 'Taskbar', detail: bar.styled ? (bar.mode === 'hidden' ? 'hidden' : `new look, ${bar.mode}`) : 'a few settings' });

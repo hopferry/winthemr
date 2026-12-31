@@ -11,7 +11,8 @@ pub enum Request {
     /// `root` is the unpacked theme folder that asset paths resolve against.
     /// With `while_connected` it ends when this connection does, so a studio
     /// that crashes leaves no half-made look behind.
-    Preview { theme: Box<Theme>, root: String, #[serde(default)] while_connected: bool },
+    /// Of a look with two sides it shows the one that is due, or the one `night` names.
+    Preview { theme: Box<Theme>, root: String, #[serde(default)] while_connected: bool, #[serde(default)] night: Option<bool> },
     /// Take a restore point, apply everything, and remember it for next start.
     Apply { theme: Box<Theme>, root: String },
     /// Go back to the last applied theme after a preview.
@@ -27,6 +28,9 @@ pub enum Request {
     Sound { #[serde(default)] volume: Option<f32>, #[serde(default)] muted: Option<bool> },
     /// Play a sound once, to hear what it is like.
     TrySound { asset: String, #[serde(default)] root: String, #[serde(default = "one")] volume: f32 },
+    /// What the sun does here today. Answers with `Response::Sun`. With a `city`
+    /// it is looked up first and kept; an empty one goes back to Windows' region.
+    Sun { #[serde(default)] city: Option<String> },
     /// Stop, but leave Windows' settings as they are: an update starts the
     /// engine again right away.
     Quit,
@@ -44,6 +48,20 @@ pub enum Response {
     Applied { warnings: Vec<String> },
     Stats(Stats),
     Sound { volume: f32, muted: bool },
+    Sun(SunTimes),
+}
+
+/// Local times as "HH:mm". Without either of them, `up` tells what the sun does all day.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct SunTimes {
+    /// False when nobody knows where this PC is; then the set times count.
+    pub known: bool,
+    /// The city somebody typed, or empty for the region set in Windows.
+    pub city: String,
+    pub rise: Option<String>,
+    pub set: Option<String>,
+    pub up: bool,
 }
 
 /// Pushed to a connected studio without being asked.

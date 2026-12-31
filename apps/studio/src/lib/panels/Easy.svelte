@@ -1,21 +1,32 @@
 <script lang="ts">
-  import type { Theme } from '$lib/model';
+  import { newSlot, type Theme } from '$lib/model';
   import Group from '$lib/controls/Group.svelte';
   import Segment from '$lib/controls/Segment.svelte';
   import Slider from '$lib/controls/Slider.svelte';
+  import Switch from '$lib/controls/Switch.svelte';
   import ColorField from '$lib/controls/ColorField.svelte';
   import Thumb from '$lib/controls/Thumb.svelte';
   import { app } from '$lib/state/app.svelte';
   import { doc } from '$lib/state/doc.svelte';
   import { applyFeel, isDark, NEUTRAL, PALETTES, recolour, setLaunch, setPalette, setWallpaper, surprise, type Feel } from '$lib/theme/mix';
+  import { giveSides } from '$lib/theme/daynight';
   import Icon from '$lib/ui/Icon.svelte';
   import AddWidgets from './AddWidgets.svelte';
   import CursorFace from './CursorFace.svelte';
 
+  // Only Studio can open the other side.
+  doc.openSide(doc.home);
   const theme = $derived(doc.theme!);
   let feel = $state<Feel>({ ...NEUTRAL });
   let base = $state.raw<Theme>(doc.plain());
   function tune(key: keyof Feel, v: number) { feel[key] = v; applyFeel(theme, base, feel); }
+  function mix() {
+    const made = surprise(doc.plain(), app.content, new Set());
+    made.meta = doc.plain().meta;
+    if (theme.dayNight?.on) giveSides(made);
+    doc.theme = made;
+    rebase();
+  }
   // Anything else that changes shapes becomes the new starting point.
   function rebase() { base = doc.plain(); feel = { ...NEUTRAL }; }
   const with_ = (over: Partial<Theme>): Theme => ({ ...doc.plain(), widgets: [], ...over });
@@ -23,7 +34,7 @@
   const FEEL: [keyof Feel, string, number, number][] = [['round', 'Roundness', 0, 2], ['glass', 'Frost', 0, 2], ['size', 'Size of things', 0.7, 1.5], ['motion', 'Movement', 0.2, 2], ['quiet', 'Widget strength', 0.3, 1]];
 </script>
 
-<div class="row top-row"><h2 class="top">Make it yours</h2><button class="btn main small" title="Mix everything up" onclick={() => { const made = surprise(doc.plain(), app.content, new Set()); made.meta = doc.plain().meta; doc.theme = made; rebase(); }}><Icon name="dice" size={16} />Mix it up</button></div>
+<div class="row top-row"><h2 class="top">Make it yours</h2><button class="btn main small" title="Mix everything up" onclick={mix}><Icon name="dice" size={16} />Mix it up</button></div>
 
 <Group title="Colours">
   <div class="pals">
@@ -33,10 +44,11 @@
   </div>
   <div class="row between"><ColorField label="Main colour" raw bind:value={() => theme.palette.accent, (v) => { if (v) recolour(theme, v, isDark(theme)); }} /></div>
   <Segment label="Light or dark" wide options={[{ id: false, label: 'Light' }, { id: true, label: 'Dark' }]} bind:value={() => isDark(theme), (d) => recolour(theme, theme.palette.accent, d)} />
+  <Switch label="Day and night" hint="A darker side that comes with the evening" bind:checked={() => !!theme.dayNight?.on, (on) => { if (on) giveSides(theme); else theme.dayNight!.on = false; }} />
 </Group>
 
 <Group title="Wallpaper">
-  <div class="papers">{#each app.content.wallpapers as w (w.id)}<Thumb name={w.name} caption={false} show={quiet} theme={with_({ wallpapers: [{ monitor: null, source: w.wallpaper }] })} on={JSON.stringify(doc.wallpaper) === JSON.stringify(w.wallpaper)} onpick={() => setWallpaper(theme, w.wallpaper)} />{/each}</div>
+  <div class="papers">{#each app.content.wallpapers as w (w.id)}<Thumb name={w.name} caption={false} show={quiet} theme={with_({ wallpapers: [newSlot(w.wallpaper)] })} on={JSON.stringify(doc.wallpaper) === JSON.stringify(w.wallpaper)} onpick={() => setWallpaper(theme, w.wallpaper)} />{/each}</div>
 </Group>
 
 <Group title="Feel">

@@ -18,14 +18,14 @@
 
   onMount(() => { void draw(); return () => { if (picture) URL.revokeObjectURL(picture.url); }; });
   async function draw() {
-    try { const blob = await snapshot(doc.plain(), theme.meta.id, sample, 1280, 720); picture = { url: URL.createObjectURL(blob), bytes: new Uint8Array(await blob.arrayBuffer()) }; } catch (e) { console.error(e); }
+    try { const blob = await snapshot(doc.whole(), theme.meta.id, sample, 1280, 720); picture = { url: URL.createObjectURL(blob), bytes: new Uint8Array(await blob.arrayBuffer()) }; } catch (e) { console.error(e); }
   }
   async function send() {
     working = true;
     theme.meta.tags = tags.split(',').map((t) => t.trim().toLowerCase()).filter(Boolean).slice(0, 12);
     theme.meta.version ||= '1.0';
     await doc.settle();
-    try { const where = await backend.exportTheme(doc.plain(), picture?.bytes ?? null); if (where) { app.toast(`Saved to ${where}`, 'good'); onclose(); } } catch (e) { app.toast(`Could not save it. ${e instanceof Error ? e.message : e}`, 'bad'); }
+    try { const where = await backend.exportTheme(doc.whole(), picture?.bytes ?? null); if (where) { app.toast(`Saved to ${where}`, 'good'); onclose(); } } catch (e) { app.toast(`Could not save it. ${e instanceof Error ? e.message : e}`, 'bad'); }
     working = false;
   }
 </script>

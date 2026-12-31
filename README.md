@@ -61,6 +61,7 @@ About 200 sounds and 14 pieces of music come built in: wood, paper, glass and ty
 ## What you can change
 
 - **A look from your picture.** Drop a photo on the window and get a finished look with up to four sets of matching colours.
+- **Day and night.** Give one look two sides, with its own colours and wallpaper for the evening. They change with the sun where you are, or at times you set, and Windows' light and dark mode goes along.
 - **Wallpapers.** Living scenes, pictures, videos, live shaders, particles, gradients and slideshows, on each monitor.
 - **Widgets.** Clocks, weather, music, a battery made of matches, notes, calendars, launchers and a small cat. Every widget is made of layers you can open up and redraw.
 - **Icons.** Painted icon packs for the desktop, taskbar, Start and dock, down to the Start and Search buttons. Swap any single icon for your own picture.
@@ -93,7 +94,7 @@ A fair question for something that touches this much of Windows. Here is exactly
 - **Panic button.** <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>Shift</kbd> <kbd>Z</kbd> puts Windows back at any time.
 - **No admin rights.** It installs for you only.
 - **It does load code into Explorer.** That is the only way to restyle the real taskbar and Start menu. It goes into Explorer and Start only, never into games or other apps, and it switches itself off if Explorer keeps crashing. Only looks that restyle the taskbar or Start use it.
-- **No tracking.** No account and no telemetry. A weather widget asks [Open-Meteo](https://open-meteo.com) about the city you typed, and nothing else.
+- **No tracking.** No account and no telemetry. A weather widget asks [Open-Meteo](https://open-meteo.com) about the city you typed, and nothing else. *Day and night* works out the sun on your PC; only if you type a city there is that name looked up, once. The place stays on your PC and is never part of a shared look.
 - **Windows may warn you.** Downloads aren't code-signed yet, so SmartScreen can say it "protected your PC". Every release lists SHA-256 checksums.
 
 What it can't do: restyle the sign-in screen beyond its picture, or the inside of other people's apps. Hiding shortcut arrows needs admin rights, so WinThemr leaves them alone.

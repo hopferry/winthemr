@@ -1,5 +1,5 @@
 import defaultsJson from './defaults.json';
-import { schema, type FieldSchema, type Theme, type Widget, type Layer, type Content, type Fill, type Wallpaper } from './generated';
+import { schema, type FieldSchema, type Theme, type Widget, type Layer, type Content, type Fill, type Wallpaper, type WallpaperSlot } from './generated';
 
 export * from './generated';
 export type { Problem };
@@ -137,8 +137,7 @@ export function slug(name: string): string {
   return name.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48) || 'theme';
 }
 
-/** The wallpaper a given monitor shows. */
-export function wallpaperFor(theme: Theme, monitor: number): Wallpaper {
-  return (theme.wallpapers.find((w) => w.monitor === monitor) ?? theme.wallpapers.find((w) => w.monitor === null) ?? theme.wallpapers[0])?.source
-    ?? { type: 'color', color: '$bg' };
-}
+export const newSlot = (source: Wallpaper, monitor: number | null = null): WallpaperSlot => ({ monitor, source, dim: 0 });
+/** The wallpaper a given monitor shows, and how dark. */
+export const slotFor = (theme: Theme, monitor: number): WallpaperSlot => theme.wallpapers.find((w) => w.monitor === monitor) ?? theme.wallpapers.find((w) => w.monitor === null) ?? theme.wallpapers[0] ?? newSlot({ type: 'color', color: '$bg' });
+export const wallpaperFor = (theme: Theme, monitor: number): Wallpaper => slotFor(theme, monitor).source;

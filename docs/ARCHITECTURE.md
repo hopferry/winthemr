@@ -35,6 +35,11 @@ Colours, pointers, icons and sounds are Windows settings and outlive the engine;
 
 `quit` over the pipe is different: setup uses it for updates, and starts the engine again itself.
 
+## Day and night
+A look with two sides is kept whole in `state.json`, next to the side that is on (`night`). `Theme::side` in `crates/theme/src/daynight.rs` makes the theme that is shown and applied, and `sun.rs` works out sunrise and sunset without a network. Whoever goes through `theme.wallpapers` to check or pack a theme must also go through `dayNight.other.wallpapers`, even when it is switched off.
+
+`crates/engine/src/runtime/daynight.rs` waits for the next change and looks again after sleep, unlocking and a clock change. It never changes sides during a full-screen app, an edit or another apply. Somebody who switches light and dark by hand keeps that until the next change. The place comes from Windows' region and time zone, or from a city in `place.json` in the data folder. `WINTHEMR_TEST_CLOCK` names a file with a pretend time, for tests only.
+
 ## A `.winthemr` file
 A zip: `theme.json`, `assets/...`, optional `preview.png`. Allowed assets: png jpg jpeg webp gif bmp mp4 webm mkv hlsl ttf otf wav cur ani ico svg. Anything else is rejected. Limits: 512 MB unpacked, 2,000 files, no absolute paths, `..`, links, drive letters, reserved device names or duplicate names. A theme never contains or runs a program.
 

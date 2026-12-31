@@ -122,10 +122,12 @@ function Measure-Cost([string]$Name, [int]$Seconds) {
   $row
 }
 
-# A white window over the whole desktop. Returns its process once it is there.
-function Start-Cover {
+# A white window over the whole desktop, with -Full also over the taskbar, as
+# games are. Returns its process once it is there.
+function Start-Cover([switch]$Full) {
   $file = Join-Path $env:WINTHEMR_DATA 'cover.ps1'
-  'Add-Type -AssemblyName System.Windows.Forms; $f = New-Object Windows.Forms.Form; $f.WindowState = "Maximized"; $f.BackColor = "White"; [Windows.Forms.Application]::Run($f)' | Set-Content $file
+  $bare = if ($Full) { '$f.FormBorderStyle = "None"; $f.TopMost = $true; $f.Add_Shown({ $f.Activate() });' } else { '' }
+  'Add-Type -AssemblyName System.Windows.Forms; $f = New-Object Windows.Forms.Form; ' + $bare + ' $f.WindowState = "Maximized"; $f.BackColor = "White"; [Windows.Forms.Application]::Run($f)' | Set-Content $file
   $cover = Start-Process pwsh -PassThru -WindowStyle Hidden -ArgumentList '-NoProfile', '-File', $file
   $share = 0; for ($i = 0; $i -lt 30 -and $share -lt 98; $i++) { Start-Sleep 1; $share = [Pic]::Share((Shot 'covered' -AsIs), 0xFFFFFF, 10, 60, 1000, 600) }
   Check 'covered: the test window really covers the desktop' ($share -ge 98)

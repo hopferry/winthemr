@@ -1,6 +1,6 @@
 // Whole-theme moves: palettes, "Surprise me", and the Easy sliders.
 import type { Content, LaunchPreset } from '$lib/backend';
-import { clone, type Fill, type Theme, type Wallpaper, type Widget } from '$lib/model';
+import { clone, newSlot, type Fill, type Theme, type Wallpaper, type Widget } from '$lib/model';
 import { contrast, mix as mixed, parseHex, paletteFrom, resolve, toHex, toHsv, fromHsv } from '$lib/render/color';
 
 export const PALETTES: { name: string; dark: boolean; colors: Record<string, string> }[] = [
@@ -20,12 +20,13 @@ export const PARTS: { id: Part; label: string }[] = [{ id: 'wallpaper', label: '
 const pickFrom = <T>(list: T[], rnd: () => number): T | undefined => list[Math.floor(rnd() * list.length)];
 const isScene = (w: Wallpaper) => w.type === 'shader' || w.type === 'particles' || w.type === 'gradient';
 
-export function setWallpaper(t: Theme, w: Wallpaper) { t.wallpapers = [{ monitor: null, source: clone(w) }]; }
+export function setWallpaper(t: Theme, w: Wallpaper) { t.wallpapers = [newSlot(clone(w))]; }
 export function setLaunch(t: Theme, p: LaunchPreset) { if (p.taskbar) t.taskbar = clone(p.taskbar); if (p.start) t.start = clone(p.start); if (p.dock) t.dock = clone(p.dock); }
 export function setPalette(t: Theme, colors: Record<string, string>, dark: boolean) {
   Object.assign(t.palette, colors);
   if (t.windows.accent !== null) t.windows.accent = '$accent';
-  t.windows.darkApps = t.windows.darkSystem = dark;
+  // With two sides these would be for both, unless Windows goes along.
+  if (!t.dayNight?.on || t.dayNight.windows) t.windows.darkApps = t.windows.darkSystem = dark;
 }
 
 /**
@@ -35,6 +36,8 @@ export function setPalette(t: Theme, colors: Record<string, string>, dark: boole
  */
 export function surprise(from: Theme, content: Content, locked: Set<Part>, rnd: () => number = Math.random): Theme {
   const t = clone(from);
+  // Its night side belonged to what it was before.
+  t.dayNight = null;
   if (!locked.has('colours')) {
     const theme = rnd() < 0.5 ? pickFrom(content.themes, rnd) : undefined;
     if (theme) setPalette(t, theme.palette, isDark(theme)); else { const p = pickFrom(PALETTES, rnd)!; setPalette(t, p.colors, p.dark); }

@@ -45,6 +45,10 @@ impl Desktop {
         RectI::new(p[0].x, p[0].y, rect.w, rect.h)
     }
 
+    /// Whether a window put behind the icons is in front of the ones that are
+    /// there already.
+    pub fn new_is_in_front(&self) -> bool { self.icons.is_some() }
+
     /// Explorer reorders its windows now and then, so this is repeated.
     pub fn put_behind_icons(&self, window: HWND) {
         let after = self.icons.unwrap_or(HWND_BOTTOM);

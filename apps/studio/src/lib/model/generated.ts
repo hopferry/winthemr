@@ -25,6 +25,8 @@ export interface Theme {
   /** Sounds and other reactions to things that happen on the PC. */
   rules: Rule[];
   audio: Audio;
+  /** A second side for the other half of the day. */
+  dayNight: DayNight | null;
 }
 
 export interface Meta {
@@ -38,10 +40,34 @@ export interface Meta {
   preview: AssetRef | null;
 }
 
+export interface DayNight {
+  on: boolean;
+  when: SideTimes;
+  /** "HH:mm", used for `times`, and for `sun` while nobody knows where this PC is. */
+  dayFrom: string;
+  nightFrom: string;
+  /** Which side the theme itself is. */
+  main: MainSide;
+  /** Windows' own light and dark mode goes along with the colours. */
+  windows: boolean;
+  other: OtherSide;
+}
+
+export interface OtherSide {
+  /** Only the colours that differ. */
+  palette: Record<string, Color>;
+  /** Empty = the same wallpapers. */
+  wallpapers: WallpaperSlot[];
+  /** 0..1: how much darker the wallpaper is on this side. */
+  dim: number;
+}
+
 export interface WallpaperSlot {
   /** `None` = every monitor without its own slot; otherwise a 0-based index. */
   monitor: number | null;
   source: Wallpaper;
+  /** 0..1: how much darker it is shown, whatever kind it is. */
+  dim: number;
 }
 
 export interface Particles {
@@ -402,6 +428,10 @@ export interface Performance {
   pauseOnBatterySaver: boolean;
 }
 
+export type SideTimes = 'sun' | 'times';
+
+export type MainSide = 'day' | 'night';
+
 export type Fit = 'cover' | 'contain' | 'stretch' | 'center' | 'tile';
 
 export type Anchor = 'topLeft' | 'top' | 'topRight' | 'left' | 'center' | 'right' | 'bottomLeft' | 'bottom' | 'bottomRight';
@@ -670,6 +700,16 @@ export type Do =
   | { type: 'signal'; name: string }
   | { type: 'act'; action: Action };
 
+export interface SunTimes {
+  /** False when nobody knows where this PC is; then the set times count. */
+  known: boolean;
+  /** The city somebody typed, or empty for the region set in Windows. */
+  city: string;
+  rise: string | null;
+  set: string | null;
+  up: boolean;
+}
+
 export interface Stats {
   cpuPercent: number;
   memoryMb: number;
@@ -686,7 +726,7 @@ export interface WidgetCost {
 
 export type Request =
   | { cmd: 'ping' }
-  | { cmd: 'preview'; theme: Theme; root: string; whileConnected: boolean }
+  | { cmd: 'preview'; theme: Theme; root: string; whileConnected: boolean; night: boolean | null }
   | { cmd: 'apply'; theme: Theme; root: string }
   | { cmd: 'cancelPreview' }
   | { cmd: 'restoreWindows' }
@@ -695,6 +735,7 @@ export type Request =
   | { cmd: 'stats' }
   | { cmd: 'sound'; volume: number | null; muted: boolean | null }
   | { cmd: 'trySound'; asset: string; root: string; volume: number }
+  | { cmd: 'sun'; city: string | null }
   | { cmd: 'quit' }
   | { cmd: 'leave' };
 
@@ -704,7 +745,8 @@ export type Response =
   | { kind: 'error'; message: string }
   | { kind: 'applied'; warnings: string[] }
   | ({ kind: 'stats' } & Stats)
-  | { kind: 'sound'; volume: number; muted: boolean };
+  | { kind: 'sound'; volume: number; muted: boolean }
+  | ({ kind: 'sun' } & SunTimes);
 
 export type Event =
   | { event: 'widgetMoved'; id: string; x: number; y: number; width: number; height: number; monitor: number; scale: number }
@@ -809,6 +851,12 @@ export const schema: { structs: Record<string, Record<string, FieldSchema>>; enu
    "audio": {
     "t": "ref",
     "name": "Audio"
+   },
+   "dayNight": {
+    "t": "ref",
+    "name": "DayNight",
+    "nullable": true,
+    "doc": "A second side for the other half of the day."
    }
   },
   "Meta": {
@@ -840,6 +888,57 @@ export const schema: { structs: Record<string, Record<string, FieldSchema>>; enu
     "nullable": true
    }
   },
+  "DayNight": {
+   "on": {
+    "t": "bool"
+   },
+   "when": {
+    "t": "ref",
+    "name": "SideTimes"
+   },
+   "dayFrom": {
+    "t": "string",
+    "doc": "\"HH:mm\", used for `times`, and for `sun` while nobody knows where this PC is."
+   },
+   "nightFrom": {
+    "t": "string"
+   },
+   "main": {
+    "t": "ref",
+    "name": "MainSide",
+    "doc": "Which side the theme itself is."
+   },
+   "windows": {
+    "t": "bool",
+    "doc": "Windows' own light and dark mode goes along with the colours."
+   },
+   "other": {
+    "t": "ref",
+    "name": "OtherSide"
+   }
+  },
+  "OtherSide": {
+   "palette": {
+    "t": "map",
+    "of": {
+     "t": "string",
+     "alias": "Color"
+    },
+    "doc": "Only the colours that differ."
+   },
+   "wallpapers": {
+    "t": "list",
+    "of": {
+     "t": "ref",
+     "name": "WallpaperSlot"
+    },
+    "doc": "Empty = the same wallpapers."
+   },
+   "dim": {
+    "t": "number",
+    "doc": "0..1: how much darker the wallpaper is on this side."
+   }
+  },
   "WallpaperSlot": {
    "monitor": {
     "t": "int",
@@ -849,6 +948,10 @@ export const schema: { structs: Record<string, Record<string, FieldSchema>>; enu
    "source": {
     "t": "ref",
     "name": "Wallpaper"
+   },
+   "dim": {
+    "t": "number",
+    "doc": "0..1: how much darker it is shown, whatever kind it is."
    }
   },
   "Particles": {
@@ -2170,6 +2273,14 @@ export const schema: { structs: Record<string, Record<string, FieldSchema>>; enu
   }
  },
  "enums": {
+  "SideTimes": [
+   "sun",
+   "times"
+  ],
+  "MainSide": [
+   "day",
+   "night"
+  ],
   "Fit": [
    "cover",
    "contain",

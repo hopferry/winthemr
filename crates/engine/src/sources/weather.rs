@@ -30,13 +30,7 @@ pub fn watch(signals: Signals, board: Board, places: Vec<Place>) {
 }
 
 fn fetch(place: &Place, known: &mut HashMap<String, (f64, f64, String)>) -> Result<Vec<(String, Value)>> {
-    if !known.contains_key(&place.city) {
-        let text = http::get(&format!("https://geocoding-api.open-meteo.com/v1/search?count=1&language=en&format=json&name={}", http::encode(&place.city)), false)?;
-        let found: Json = serde_json::from_str(&text)?;
-        let first = &found["results"][0];
-        let at = (first["latitude"].as_f64().context("no such city")?, first["longitude"].as_f64().context("no such city")?);
-        known.insert(place.city.clone(), (at.0, at.1, first["name"].as_str().unwrap_or(&place.city).to_string()));
-    }
+    if !known.contains_key(&place.city) { known.insert(place.city.clone(), find_city(&place.city)?); }
     let (lat, lon, name) = &known[&place.city];
     let units = if place.fahrenheit { "&temperature_unit=fahrenheit&wind_speed_unit=mph" } else { "" };
     let text = http::get(&format!("https://api.open-meteo.com/v1/forecast?latitude={lat}&longitude={lon}&timezone=auto&forecast_days=6{units}\
@@ -45,6 +39,14 @@ fn fetch(place: &Place, known: &mut HashMap<String, (f64, f64, String)>) -> Resu
     let mut values = parse(&serde_json::from_str(&text)?).context("the weather service answered something new")?;
     values.push(("weather.city".into(), Value::Text(name.clone())));
     Ok(values)
+}
+
+/// Where a city is, and its full name.
+pub fn find_city(city: &str) -> Result<(f64, f64, String)> {
+    let text = http::get(&format!("https://geocoding-api.open-meteo.com/v1/search?count=1&language=en&format=json&name={}", http::encode(city)), false)?;
+    let found: Json = serde_json::from_str(&text)?;
+    let first = &found["results"][0];
+    Ok((first["latitude"].as_f64().context("no such city")?, first["longitude"].as_f64().context("no such city")?, first["name"].as_str().unwrap_or(city).to_string()))
 }
 
 fn parse(j: &Json) -> Option<Vec<(String, Value)>> {

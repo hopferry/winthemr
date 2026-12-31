@@ -39,7 +39,7 @@ pub fn contrast_theme(theme: &ThemeCtx) -> ThemeCtx {
     let edge = Some(Stroke { color: "$text".into(), width: 2.0 });
     (t.dock.background, t.dock.border) = (solid.clone(), edge.clone());
     (t.start.background, t.start.border, t.start.text) = (solid, edge, None);
-    ThemeCtx { theme: t, root: theme.root.clone(), trusted: theme.trusted }
+    ThemeCtx { theme: t, ..theme.clone() }
 }
 
 fn system_color(index: SYS_COLOR_INDEX) -> String {

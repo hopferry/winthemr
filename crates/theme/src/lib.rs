@@ -6,6 +6,7 @@ pub mod binding;
 pub mod builtin;
 pub mod color;
 pub mod cursor;
+pub mod daynight;
 pub mod error;
 pub mod iconpack;
 pub mod audio;
@@ -18,6 +19,7 @@ pub mod scene;
 pub mod package;
 pub mod shader;
 pub mod stage;
+pub mod sun;
 pub mod validate;
 pub mod version;
 

@@ -36,6 +36,8 @@ pub struct Theme {
     /// Sounds and other reactions to things that happen on the PC.
     pub rules: Vec<crate::scene::Rule>,
     pub audio: crate::audio::Audio,
+    /// A second side for the other half of the day.
+    pub day_night: Option<DayNight>,
 }
 impl Default for Theme {
     fn default() -> Self {
@@ -46,7 +48,7 @@ impl Default for Theme {
             taskbar: Default::default(), start: Default::default(), dock: Default::default(),
             mouse: Default::default(), windows: Default::default(), arrange: Default::default(), icons: Default::default(),
             sounds: Default::default(), lock_screen: Default::default(), terminal: None,
-            hotkeys: vec![], performance: Default::default(), rules: vec![], audio: Default::default() }
+            hotkeys: vec![], performance: Default::default(), rules: vec![], audio: Default::default(), day_night: None }
     }
 }
 
@@ -63,6 +65,47 @@ pub struct Meta {
     pub preview: Option<AssetRef>,
 }
 
+// ------------------------------------------------------------ day and night
+
+/// One look with two sides. The theme itself is one of them; `other` only holds
+/// what is different on the other one. See `Theme::side`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct DayNight {
+    pub on: bool,
+    pub when: SideTimes,
+    /// "HH:mm", used for `times`, and for `sun` while nobody knows where this PC is.
+    pub day_from: String,
+    pub night_from: String,
+    /// Which side the theme itself is.
+    pub main: MainSide,
+    /// Windows' own light and dark mode goes along with the colours.
+    pub windows: bool,
+    pub other: OtherSide,
+}
+impl Default for DayNight {
+    fn default() -> Self { Self { on: false, when: SideTimes::Sun, day_from: "07:00".into(), night_from: "20:00".into(), main: MainSide::Day, windows: true, other: OtherSide::default() } }
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum SideTimes { #[default] Sun, Times }
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum MainSide { #[default] Day, Night }
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct OtherSide {
+    /// Only the colours that differ.
+    pub palette: BTreeMap<String, Color>,
+    /// Empty = the same wallpapers.
+    pub wallpapers: Vec<WallpaperSlot>,
+    /// 0..1: how much darker the wallpaper is on this side.
+    pub dim: f32,
+}
+
 // ---------------------------------------------------------------- wallpaper
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -71,6 +114,8 @@ pub struct WallpaperSlot {
     /// `None` = every monitor without its own slot; otherwise a 0-based index.
     pub monitor: Option<u32>,
     pub source: Wallpaper,
+    /// 0..1: how much darker it is shown, whatever kind it is.
+    pub dim: f32,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

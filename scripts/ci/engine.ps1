@@ -1,9 +1,10 @@
 # Runs the engine on a real desktop and checks what a person would see.
 #   themes  every built-in theme as a picture, without touching the desktop
 #   desktop apply, widgets, editing, Explorer restart, restore
+#   daynight one look with two sides, by a clock of our own
 #   video   a film as wallpaper
 #   cost    CPU, memory and wakeups
-param([ValidateSet('themes', 'desktop', 'video', 'cost')][string]$Part, [string]$Exe = 'winthemr-engine.exe', [string]$Out = 'shots')
+param([ValidateSet('themes', 'desktop', 'daynight', 'video', 'cost')][string]$Part, [string]$Exe = 'winthemr-engine.exe', [string]$Out = 'shots')
 $ErrorActionPreference = 'Stop'
 $Exe = (Resolve-Path $Exe).Path
 $Out = (New-Item -ItemType Directory -Force $Out).FullName
@@ -165,6 +166,61 @@ function Test-Desktop {
   Engine restore | Out-Null
 }
 
+# Windows' own light mode for apps and for the taskbar.
+function Get-Light { $p = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'; "$($p.AppsUseLightTheme)$($p.SystemUsesLightTheme)" }
+function Set-Clock([string]$Time) { Set-Content -NoNewline $env:WINTHEMR_TEST_CLOCK "2026-06-01T$Time" }
+function Get-Share([string]$Name, [int]$Rgb) { [Pic]::Share((Shot $Name), $Rgb, 400, 100, 500, 400) }
+
+function Test-DayNight {
+  $env:WINTHEMR_TEST_CLOCK = Join-Path $env:WINTHEMR_DATA 'clock.txt'
+  $light = Get-Light
+  $two = @{ on = $true; when = 'times'; dayFrom = '07:00'; nightFrom = '20:00'; other = @{ palette = @{ bg = '#102040' } } }
+  $theme = New-Theme 'two-sides' @{ palette = @{ bg = '#F0E0A0' }; wallpapers = @(Color '$bg'); dayNight = $two }
+  Set-Clock '12:00'; Clear-Screen
+  Engine apply $theme | Out-Null; Start-Sleep 3
+  Check 'at noon the day side shows' ((Get-Share '01-noon' 0xF0E0A0) -gt 97)
+  Check "and Windows is light ($(Get-Light))" ((Get-Light) -eq '11')
+  $engine = Get-Engine
+  Set-Clock '20:00'; Start-Sleep 6
+  Check 'at eight the night side comes by itself' ((Get-Share '02-eight' 0x102040) -gt 97)
+  Check "and Windows is dark ($(Get-Light))" ((Get-Light) -eq '00')
+  Check 'the saved look keeps both sides' ((Get-Content (Join-Path $env:WINTHEMR_DATA 'state.json') -Raw | ConvertFrom-Json).theme.palette.bg -eq '#F0E0A0')
+
+  # What somebody changes by hand stays until the next change.
+  Set-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize' AppsUseLightTheme 1
+  Set-Clock '23:30'; Start-Sleep 4
+  Check "light mode chosen at night stays ($(Get-Light))" ((Get-Light) -eq '10')
+  Set-Clock '07:00'; Start-Sleep 6
+  Check 'in the morning the day side is back' ((Get-Share '03-morning' 0xF0E0A0) -gt 97)
+  Check "with all of Windows light again ($(Get-Light))" ((Get-Light) -eq '11')
+
+  # Not in the middle of a game.
+  $cover = Start-Cover -Full
+  Set-Clock '21:00'; Start-Sleep 5
+  Check "nothing changes behind a full-screen window ($(Get-Light))" ((Get-Light) -eq '11')
+  Stop-Process -Id $cover.Id -Force; Start-Sleep 7
+  Check 'it changes as soon as that is closed' ((Get-Share '04-after-game' 0x102040) -gt 97)
+  Check 'one engine did all of it' ((Get-Engine).Id -eq $engine.Id)
+
+  # Off while the time came, and a side that is only darker.
+  Check 'quit ends the engine' (Stop-Engine)
+  Check "and puts light and dark back ($light, now $(Get-Light))" ((Get-Light) -eq $light)
+  Set-Clock '12:00'; Start-Process $Exe; Start-Sleep 7
+  Check 'started at noon it shows the day' ((Get-Share '05-started' 0xF0E0A0) -gt 97)
+  $two.other = @{ dim = 0.5 }
+  Set-Clock '22:00'
+  Engine apply (New-Theme 'darker' @{ palette = @{ bg = '#F0E0A0' }; wallpapers = @(Color '$bg'); dayNight = $two }) | Out-Null; Start-Sleep 4
+  Check 'the same wallpaper is half as bright at night' ((Get-Share '06-darker' 0x787050) -gt 97)
+  Check 'nothing went wrong on the way' (-not (Select-String -Path (Join-Path $env:WINTHEMR_DATA 'logs\engine.log') -Pattern 'crash|wallpaper: 0x' -Quiet))
+  Write-Host "  the sun here: $(Engine sun)"
+
+  Engine restore | Out-Null; Start-Sleep 3
+  Check "back to normal, light and dark too ($light, now $(Get-Light))" ((Get-Light) -eq $light)
+  Set-Clock '12:00'; Start-Sleep 4
+  Check 'and the clock changes nothing any more' ((Get-Light) -eq $light)
+  $env:WINTHEMR_TEST_CLOCK = $null
+}
+
 function Test-Video {
   $dir = New-Theme 'film' @{ wallpapers = @(@{ source = @{ type = 'video'; asset = 'assets/film.mp4'; muted = $true } }) }
   New-Item -ItemType Directory -Force "$dir\assets" | Out-Null
@@ -227,7 +283,7 @@ function Test-Cost {
 }
 
 try {
-  switch ($Part) { 'themes' { Test-Themes } 'desktop' { Test-Desktop } 'video' { Test-Video } 'cost' { Test-Cost } }
+  switch ($Part) { 'themes' { Test-Themes } 'desktop' { Test-Desktop } 'daynight' { Test-DayNight } 'video' { Test-Video } 'cost' { Test-Cost } }
 } catch { Write-Host "::error::$Part`: $_ $($_.ScriptStackTrace)"; $script:failed++; Shot 'error' | Out-Null }
 finally {
   if (Get-Engine) { Engine quit | Out-Null }

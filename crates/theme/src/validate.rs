@@ -29,15 +29,8 @@ impl Checker<'_> {
         let t = self.theme;
         if t.format > FORMAT_VERSION { self.report("format", "This theme needs a newer version of WinThemr."); }
         self.meta();
-        self.count("palette", t.palette.len(), 64);
-        for (name, value) in &t.palette { self.color(&format!("palette.{name}"), value); }
-        self.count("wallpapers", t.wallpapers.len(), 16);
-        let mut monitors = HashSet::new();
-        for (i, slot) in t.wallpapers.iter().enumerate() {
-            let at = format!("wallpapers[{i}]");
-            if !monitors.insert(slot.monitor) { self.report(&at, "Two wallpapers are set for the same monitor."); }
-            self.wallpaper(&at, &slot.source);
-        }
+        self.look("", &t.palette, &t.wallpapers);
+        if let Some(d) = &t.day_night { self.day_night(d); }
         self.count("widgets", t.widgets.len(), 100);
         let mut ids = HashSet::new();
         for (i, widget) in t.widgets.iter().enumerate() {
@@ -61,6 +54,33 @@ impl Checker<'_> {
         self.range("performance.maxFps", t.performance.max_fps as f32, 1.0, 240.0);
         self.range("performance.batteryFps", t.performance.battery_fps as f32, 1.0, 240.0);
         self.problems
+    }
+
+    /// The colours and wallpapers of one side of the theme.
+    fn look(&mut self, at: &str, palette: &BTreeMap<String, Color>, wallpapers: &[WallpaperSlot]) {
+        self.count(&format!("{at}palette"), palette.len(), 64);
+        for (name, value) in palette { self.color(&format!("{at}palette.{name}"), value); }
+        self.count(&format!("{at}wallpapers"), wallpapers.len(), 16);
+        let mut monitors = HashSet::new();
+        for (i, slot) in wallpapers.iter().enumerate() {
+            let at = format!("{at}wallpapers[{i}]");
+            if !monitors.insert(slot.monitor) { self.report(&at, "Two wallpapers are set for the same monitor."); }
+            self.range(&format!("{at}.dim"), slot.dim, 0.0, 1.0);
+            self.wallpaper(&at, &slot.source);
+        }
+    }
+
+    /// The other side is checked with its own colours, also while it is off:
+    /// one click turns it on.
+    fn day_night(&mut self, d: &DayNight) {
+        self.time("dayNight.dayFrom", &d.day_from);
+        self.time("dayNight.nightFrom", &d.night_from);
+        self.range("dayNight.other.dim", d.other.dim, 0.0, 1.0);
+        let mut other = self.theme.clone();
+        other.palette.extend(d.other.palette.clone());
+        let mut side = Checker { theme: &other, root: self.root, problems: vec![] };
+        side.look("dayNight.other.", &d.other.palette, &d.other.wallpapers);
+        self.problems.append(&mut side.problems);
     }
 
     fn report(&mut self, path: &str, message: impl Into<String>) { self.problems.push(Problem { path: path.into(), message: message.into() }); }

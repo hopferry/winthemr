@@ -1,6 +1,7 @@
 // The theme being edited, what is selected in it, and undo.
-import { clone, uid, wallpaperFor, type Event as EngineEvent, type Layer, type Theme, type Wallpaper, type Widget } from '$lib/model';
+import { clone, newSlot, uid, wallpaperFor, type Event as EngineEvent, type Layer, type MainSide, type Theme, type Wallpaper, type Widget } from '$lib/model';
 import { place, moveTo, type Screen } from '$lib/render/place';
+import { closedAt, openedAt, opposite } from '$lib/theme/daynight';
 import { History } from './history';
 
 export type Panel = 'look' | 'wallpaper' | 'scene' | 'widgets' | 'taskbar' | 'start' | 'dock' | 'mouse' | 'windows' | 'motion' | 'sounds' | 'icons' | 'hotkeys' | 'speed' | 'about';
@@ -29,6 +30,12 @@ class Doc {
   private lastSaved = '';
   /** A finger or button is down: one drag becomes one undo step. */
   private held = false;
+  /**
+   * Set while the other side of a look with a day and a night is open. `theme`
+   * is then told from that side, so every panel changes it without knowing.
+   * What is saved, applied and undone is always `whole()`.
+   */
+  private away: { view: string; home: Theme } | null = null;
 
   open(theme: Theme) {
     this.stop?.();
@@ -36,6 +43,7 @@ class Doc {
     // Hand-made files may leave ids out; selection and undo need them.
     for (const w of copy.widgets) { w.id ||= uid('widget'); for (const l of w.layers) l.id ||= uid('layer'); }
     this.theme = copy;
+    this.away = null;
     this.selected = []; this.layers = []; this.inside = null; this.monitor = 0; this.panel = 'look';
     const first = JSON.stringify(this.theme);
     this.history = new History(first);
@@ -65,7 +73,7 @@ class Doc {
   async settle() {
     clearTimeout(this.timer);
     if (!this.theme) return;
-    const now = JSON.stringify(this.theme);
+    const now = JSON.stringify(this.whole());
     this.history.commit(now);
     this.flags();
     if (now !== this.lastSaved) { this.lastSaved = now; await this.onSave(JSON.parse(now) as Theme); }
@@ -74,13 +82,45 @@ class Doc {
 
   async close() { await this.settle(); this.stop?.(); this.stop = null; this.theme = null; }
 
+  /** What is on screen: one side of it. */
   plain(): Theme { return JSON.parse(JSON.stringify(this.theme)) as Theme; }
+  /** What belongs in the file, whichever side is open. */
+  whole(): Theme {
+    const t = this.plain(), away = this.away;
+    if (!away) return t;
+    // Untouched, it is exactly what it was.
+    return JSON.stringify(t) === away.view ? clone(away.home) : closedAt(t, away.home);
+  }
+
+  /** The side that is open, and what a preview has to show. */
+  get side(): MainSide { return this.theme?.dayNight?.main ?? 'day'; }
+  get night(): boolean | null { return this.theme?.dayNight?.on ? this.side === 'night' : null; }
+  /** The side that the theme itself is. */
+  get home(): MainSide { return this.away ? opposite(this.side) : this.side; }
+  openSide(side: MainSide) {
+    if (!this.theme?.dayNight?.on || side === this.side) return;
+    const home = this.whole();
+    if (this.away) { this.away = null; this.theme = home; return; }
+    const view = openedAt(home);
+    this.away = { view: JSON.stringify(view), home };
+    this.theme = view;
+  }
+  /** For changes to the two sides themselves. */
+  atHome(change: (t: Theme) => void) {
+    const side = this.side;
+    this.openSide(this.home);
+    if (this.theme) change(this.theme);
+    this.openSide(side);
+  }
 
   undo() { void this.settle().then(() => this.restoreTo(this.history.undo())); }
   redo() { void this.settle().then(() => this.restoreTo(this.history.redo())); }
   private restoreTo(state: string | null) {
     if (state === null) return;
+    const side = this.side;
+    this.away = null;
     this.theme = JSON.parse(state) as Theme;
+    this.openSide(side);
     this.selected = this.selected.filter((id) => this.widget(id));
     if (this.inside && !this.widget(this.inside)) this.inside = null;
     this.flags();
@@ -98,7 +138,8 @@ class Doc {
     if (!t) return;
     const own = t.wallpapers.find((s) => s.monitor === this.monitor);
     const all = t.wallpapers.find((s) => s.monitor === null);
-    if (own) own.source = w; else if (all) all.source = w; else t.wallpapers.push({ monitor: null, source: w });
+    // How dark it is was meant for the one before.
+    if (own ?? all) Object.assign((own ?? all)!, { source: w, dim: 0 }); else t.wallpapers.push(newSlot(w));
   }
 
   add(w: Widget) {

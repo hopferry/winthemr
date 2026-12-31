@@ -56,7 +56,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [windows-2025, windows-11-arm]
-        part: [themes, desktop, video, cost]
+        part: [themes, desktop, daynight, video, cost]
         # Windows Server has no video decoder.
         exclude: [{ os: windows-2025, part: video }, { os: windows-11-arm, part: themes }]
     runs-on: ${{ matrix.os }}
