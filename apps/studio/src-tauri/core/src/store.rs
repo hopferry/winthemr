@@ -11,13 +11,23 @@ use winthemr_theme::{builtin, load_dir, pack, package::ASSET_EXTENSIONS, resolve
 const MINE: &str = "mine";
 /// Prefix of the root name a page uses for a file it is only looking at.
 const INCOMING: &str = "incoming-";
+/// Prefix of the root name of a picture that a look is being made from. The dot
+/// keeps it apart from every theme, whose ids have none.
+const HELD: &str = "held.";
+/// Pictures the page and the engine can both show.
+pub const PICTURES: &[&str] = &["png", "jpg", "jpeg", "webp", "gif", "bmp", "svg"];
 const MAX_ASSET: u64 = 300 << 20;
+const TOO_BIG: &str = "That file is over 300 MB.";
 
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Incoming { pub token: String, pub file: String, pub bytes: u64, pub files: BTreeMap<&'static str, usize>, pub theme: Theme, pub problems: Vec<Problem>,
     /// What it wanted to open but may not, for people to read.
     pub left_out: Vec<String>, pub replaces: bool }
+
+/// A picture of this PC that has been looked at but belongs to no look yet.
+#[derive(Debug, Serialize)]
+pub struct Held { /** Where the page finds it. */ pub root: String, pub asset: String, /** What the file was called. */ pub name: String, /** How many came along and were left alone. */ pub others: usize }
 
 /// Ids of the look on the desktop, and of one that was put away when the engine ended.
 #[derive(Debug, Default, PartialEq, serde::Serialize)]
@@ -43,6 +53,7 @@ impl Store {
     /// The folder that asset paths of `root` start from. It need not exist:
     /// built-in themes have none and only use `builtin:` assets.
     pub fn root(&self, root: &str) -> Result<PathBuf> {
+        if let Some(number) = root.strip_prefix(HELD) { check_id(number)?; return Ok(self.data.join("incoming").join(format!("held-{number}"))); }
         match root.strip_prefix(INCOMING) {
             Some(token) => { check_id(token)?; Ok(self.data.join("incoming").join(token)) }
             None if root == "-" || root.is_empty() => Ok(self.data.join("none")),
@@ -85,9 +96,12 @@ impl Store {
         write_theme(&folder, theme)
     }
 
-    /// Copies a theme and its files; `theme` already carries the new id.
+    /// Copies a theme and its files; `theme` already carries the new id. A look
+    /// from a picture comes from where `hold` put that picture.
     pub fn duplicate(&self, from: &str, theme: &Theme) -> Result<()> {
-        let (source, target) = (self.folder(from)?, self.folder(&theme.meta.id)?);
+        let held = from.starts_with(HELD);
+        let (source, target) = (if held { self.root(from)? } else { self.folder(from)? }, self.folder(&theme.meta.id)?);
+        if held && !source.is_dir() { return Err("That picture is no longer there. Please choose it again.".into()); }
         if target.exists() { return Err("There is already a theme with that name.".into()); }
         let copy = || -> Result<()> {
             fs::create_dir_all(&target).map_err(words)?;
@@ -95,7 +109,7 @@ impl Store {
             write_theme(&target, theme)?;
             // Only what WinThemr made or this person made; not a look that has just been removed.
             let built_in = !source.is_dir() && builtin::themes().iter().any(|t| t.meta.id == from);
-            if built_in || source.join(MINE).is_file() { fs::write(target.join(MINE), "").map_err(words)?; }
+            if built_in || held || source.join(MINE).is_file() { fs::write(target.join(MINE), "").map_err(words)?; }
             Ok(())
         };
         copy().inspect_err(|_| { let _ = fs::remove_dir_all(&target); })
@@ -127,24 +141,26 @@ impl Store {
     pub fn add_asset(&self, root: &str, name: &str, bytes: &[u8]) -> Result<String> {
         let folder = self.folder(root)?;
         if !folder.is_dir() { return Err("That theme is no longer in your library.".into()); }
-        if bytes.len() as u64 > MAX_ASSET { return Err("That file is over 300 MB.".into()); }
-        let reference = format!("assets/{}", hashed_name(name, bytes)?);
-        let path = folder.join(&reference);
-        if !path.is_file() {
-            fs::create_dir_all(folder.join("assets")).map_err(words)?;
-            write_whole(&path, bytes)?;
-        }
-        Ok(reference)
+        put(&folder, name, bytes)
+    }
+
+    /// Copies the first picture of `paths` to where the page can look at it.
+    /// Nothing is added to the library before somebody wants that look.
+    pub fn hold(&self, paths: &[PathBuf]) -> Result<Held> {
+        static NEXT: AtomicU32 = AtomicU32::new(0);
+        let kind = |p: &Path| p.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
+        let path = paths.iter().find(|p| PICTURES.contains(&kind(p).as_str())).ok_or("WinThemr makes looks from JPG, PNG, WebP, GIF, BMP and SVG pictures.")?;
+        let bytes = read(path)?;
+        let root = format!("{HELD}{}", NEXT.fetch_add(1, Ordering::Relaxed));
+        let asset = put(&self.root(&root)?, &path.file_name().unwrap_or_default().to_string_lossy(), &bytes)?;
+        Ok(Held { root, asset, name: path.file_stem().unwrap_or_default().to_string_lossy().into_owned(), others: paths.len() - 1 })
     }
 
     /// Copies a file from this PC into a theme.
     pub fn add_file(&self, root: &str, path: &Path) -> Result<String> {
         let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
         hashed_name(&name, &[])?; // Says so before reading a file it can't use.
-        let info = fs::metadata(path).map_err(words)?;
-        if !info.is_file() { return Err("Drop files, not folders.".into()); }
-        if info.len() > MAX_ASSET { return Err("That file is over 300 MB.".into()); }
-        self.add_asset(root, &name, &fs::read(path).map_err(words)?)
+        self.add_asset(root, &name, &read(path)?)
     }
 
     /// Unpacks a shared file beside the library to look at it.
@@ -227,6 +243,26 @@ fn check_id(id: &str) -> Result<()> {
     let plain = !id.is_empty() && id.len() <= 64 && id.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-');
     let device = ["con", "prn", "aux", "nul"].contains(&id) || id.len() == 4 && (id.starts_with("com") || id.starts_with("lpt")) && id.as_bytes()[3].is_ascii_digit();
     if plain && !device { Ok(()) } else { Err("That theme has an unusable id.".into()) }
+}
+
+/// Stores a file in a folder's `assets` and returns its reference.
+fn put(folder: &Path, name: &str, bytes: &[u8]) -> Result<String> {
+    if bytes.len() as u64 > MAX_ASSET { return Err(TOO_BIG.into()); }
+    let reference = format!("assets/{}", hashed_name(name, bytes)?);
+    let path = folder.join(&reference);
+    if !path.is_file() {
+        fs::create_dir_all(folder.join("assets")).map_err(words)?;
+        write_whole(&path, bytes)?;
+    }
+    Ok(reference)
+}
+
+/// Reads a file of this PC, unless it is more than a theme can hold.
+fn read(path: &Path) -> Result<Vec<u8>> {
+    let info = fs::metadata(path).map_err(words)?;
+    if !info.is_file() { return Err("Drop files, not folders.".into()); }
+    if info.len() > MAX_ASSET { return Err(TOO_BIG.into()); }
+    fs::read(path).map_err(words)
 }
 
 fn hashed_name(name: &str, bytes: &[u8]) -> Result<String> {
@@ -322,6 +358,20 @@ mod tests {
         s.tidy_all();
         assert!(s.asset_text("mine", &one).is_err() && s.asset_text("mine", &two).is_ok());
         assert!(s.add_asset("mine", "run.exe", b"MZ").is_err() && s.add_asset("mine", "none", b"").is_err() && s.add_asset("gone", "a.png", b"").is_err());
+    }
+
+    #[test]
+    fn a_picture_is_only_kept_with_the_look_made_from_it() {
+        let (t, s) = started("held");
+        let file = |name: &str| { let p = t.0.join(name); fs::write(&p, b"\x89PNG\r\n\x1a\nsky").unwrap(); p };
+        let (song, sky, sea) = (file("song.mp3"), file("Blue Sky.PNG"), file("sea.png"));
+        let held = s.hold(&[song.clone(), sky, sea]).unwrap();
+        assert!(held.root.starts_with(HELD) && held.asset.starts_with("assets/blue-sky-") && held.name == "Blue Sky" && held.others == 2, "{held:?}");
+        assert!(s.asset(&held.root, &held.asset).is_ok() && s.list().is_empty());
+        s.duplicate(&held.root, &theme("blue-sky")).unwrap();
+        assert!(s.asset("blue-sky", &held.asset).is_ok() && s.library().join("blue-sky").join(MINE).is_file());
+        assert!(s.hold(&[song]).is_err() && s.hold(&[t.0.clone()]).is_err() && s.hold(&[]).is_err());
+        assert!(s.root("held.../x").is_err() && s.duplicate("held.none", &theme("other")).is_err() && !s.library().join("other").exists());
     }
 
     #[test]

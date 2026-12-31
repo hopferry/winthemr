@@ -6,6 +6,8 @@
   import { doc } from '$lib/state/doc.svelte';
   import { isDark, legible, PALETTES, recolour, setPalette } from '$lib/theme/mix';
   import Icon from '$lib/ui/Icon.svelte';
+  import PictureColours from './PictureColours.svelte';
+  import SetLine from './SetLine.svelte';
   const theme = $derived(doc.theme!);
   const NAMES: [string, string][] = [['accent', 'Main'], ['accent2', 'Second'], ['bg', 'Background'], ['surface', 'Surfaces'], ['text', 'Text'], ['muted', 'Quiet text']];
   const extra = $derived(Object.keys(theme.palette).filter((k) => !NAMES.some(([n]) => n === k)));
@@ -23,8 +25,9 @@
   <p class="hint build">Or build the whole set from the main colour:</p>
   <Segment label="Build from the main colour" wide options={[{ id: false, label: 'Light set' }, { id: true, label: 'Dark set' }]} bind:value={() => isDark(theme), (d) => recolour(theme, theme.palette.accent, d)} />
 </Group>
+<PictureColours />
 <Group title="Ready-made">
-  {#each PALETTES as p (p.name)}<button class="line" onclick={() => setPalette(theme, p.colors, p.dark)}><span>{p.name}</span><span class="bar">{#each ['bg', 'surface', 'accent', 'accent2', 'text'] as c (c)}<i style:background={p.colors[c]}></i>{/each}</span></button>{/each}
+  {#each PALETTES as p (p.name)}<SetLine name={p.name} colors={p.colors} onpick={() => setPalette(theme, p.colors, p.dark)} />{/each}
 </Group>
 <Group title="Your own colours" open={extra.length > 0}>
   {#each extra as k (k)}<ColorField label={k} raw bind:value={() => theme.palette[k], (v) => { if (v) theme.palette[k] = v; }} onremove={() => { delete theme.palette[k]; }} />{/each}
@@ -34,6 +37,5 @@
 <style>
   .build { margin: 10px 0 6px; }
   .warn { display: flex; align-items: center; gap: 8px; margin: 6px 0 10px; padding: 7px 8px 7px 12px; border-radius: 10px; background: var(--bad-bg); color: var(--bad); font-weight: 600; } .warn span { flex: 1; } .warn .btn { color: var(--ink); }
-  .line { display: flex; width: calc(100% + 16px); margin-inline: -8px; align-items: center; justify-content: space-between; padding: 6px 8px; border-radius: 9px; font-weight: 550; } .line:hover { background: var(--hover); }
-  .bar { display: flex; width: 130px; height: 24px; border-radius: 7px; overflow: hidden; box-shadow: 0 0 0 1px var(--line-2); } .bar i { flex: 1; } form { margin-top: 8px; }
+  form { margin-top: 8px; }
 </style>

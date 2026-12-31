@@ -40,7 +40,7 @@ pub fn run() {
             tauri::async_runtime::spawn_blocking(move || respond.respond(files::serve(&app.state::<Store>(), &request)));
         })
         .invoke_handler(tauri::generate_handler![
-            commands::content, commands::library, commands::applied, commands::save, commands::duplicate, commands::remove, commands::bring_back, commands::asset_text, commands::add_asset, commands::pick_asset, commands::keep_dropped, commands::theme_fonts,
+            commands::content, commands::library, commands::applied, commands::save, commands::duplicate, commands::remove, commands::bring_back, commands::asset_text, commands::add_asset, commands::pick_asset, commands::keep_dropped, commands::hold_picture, commands::theme_fonts,
             commands::export_theme, commands::pick_import, commands::accept_import, commands::drop_import, commands::take_launch_files,
             commands::autostart, commands::set_autostart, commands::version, commands::check_update, commands::install_update, commands::repair_shell, commands::installed_apps, commands::engine_state, commands::engine_wake, commands::engine_preview, commands::engine_cancel_preview, commands::engine_apply, commands::engine_restore, commands::engine_edit_mode, commands::engine_pause, commands::engine_stats
         ])

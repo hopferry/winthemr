@@ -4,7 +4,7 @@ import { Channel, convertFileSrc, invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import type { Event as EngineEvent, Theme } from '$lib/model';
-import type { Applied, Backend, Content, EngineState, Incoming, InstalledApp, OwnFont, Update } from './types';
+import type { Applied, Backend, Content, EngineState, Held, Incoming, InstalledApp, OwnFont, Update } from './types';
 
 const win = getCurrentWindow();
 
@@ -34,6 +34,7 @@ export const backend: Backend = {
   },
   onDropped: (fn) => void listen<[number, number]>('dropped', (e) => fn({ x: e.payload[0], y: e.payload[1] })),
   keepDropped: (root) => invoke<string[]>('keep_dropped', { root }),
+  holdPicture: (pick) => invoke<Held | null>('hold_picture', { pick }),
   autostart: () => invoke<boolean>('autostart'),
   setAutostart: (on) => invoke('set_autostart', { on }),
   apps: () => invoke<InstalledApp[]>('installed_apps'),

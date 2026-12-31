@@ -12,7 +12,7 @@ export const PALETTES: { name: string; dark: boolean; colors: Record<string, str
   ['Cobalt', false, '#2F4BFF', '#FF5C39', '#ECEEF7', '#FFFFFFD9', '#121734', '#555C7D'], ['Slate', false, '#30363B', '#7A858C', '#E6E9EA', '#FFFFFFD9', '#15191C', '#59636A'],
 ].map(([name, dark, accent, accent2, bg, surface, text, muted]) => ({ name, dark, colors: { accent, accent2, bg, surface, text, muted } })) as never;
 
-export const isDark = (t: Theme) => toHsv(resolve(t.palette, '$bg')).v < 0.5;
+export const isDark = (t: Pick<Theme, 'palette'>) => toHsv(resolve(t.palette, '$bg')).v < 0.5;
 
 export type Part = 'wallpaper' | 'colours' | 'widgets' | 'pointer' | 'launch';
 export const PARTS: { id: Part; label: string }[] = [{ id: 'wallpaper', label: 'Wallpaper' }, { id: 'colours', label: 'Colours' }, { id: 'widgets', label: 'Widgets' }, { id: 'launch', label: 'Dock and taskbar' }, { id: 'pointer', label: 'Pointer' }];
@@ -60,7 +60,7 @@ function recoloured(w: Wallpaper): Wallpaper {
 }
 
 /** Text must stay readable on the palette's own surfaces. */
-export function legible(t: Theme): Theme {
+export function legible<T extends Pick<Theme, 'palette'>>(t: T): T {
   const text = resolve(t.palette, '$text');
   if (Math.min(contrast(text, resolve(t.palette, '$bg')), contrast(text, { ...resolve(t.palette, '$surface'), a: 1 })) < 4.5) t.palette.text = isDark(t) ? '#FFFFFF' : '#14171A';
   return t;

@@ -5,7 +5,7 @@ use percent_encoding::percent_decode_str;
 use rfd::AsyncFileDialog;
 use std::path::Path;
 use tauri::{command, ipc::{Channel, InvokeBody, Request as Raw}, AppHandle, State, WebviewWindow};
-use winthemr_studio_core::{autostart, content::{self, Content}, engine::{self, Engine}, fonts::Font, store::{Applied, Incoming, Store}, update::{self, Source, Update}, Result};
+use winthemr_studio_core::{autostart, content::{self, Content}, engine::{self, Engine}, fonts::Font, store::{Applied, Held, Incoming, Store, PICTURES}, update::{self, Source, Update}, Result};
 use winthemr_theme::{ipc::{Request, Response, Stats}, Theme};
 
 #[command(async)]
@@ -40,7 +40,7 @@ pub fn add_asset(store: State<'_, Store>, request: Raw<'_>) -> Result<String> {
 #[command]
 pub async fn pick_asset(store: State<'_, Store>, window: WebviewWindow, root: String, kind: String) -> Result<Option<String>> {
     let (title, types): (&str, &[&str]) = match kind.as_str() {
-        "image" => ("Pictures", &["png", "jpg", "jpeg", "webp", "gif", "bmp", "svg"]), "video" => ("Videos", &["mp4", "webm", "mkv"]), "shader" => ("Shaders", &["hlsl"]),
+        "image" => ("Pictures", PICTURES), "video" => ("Videos", &["mp4", "webm", "mkv"]), "shader" => ("Shaders", &["hlsl"]),
         // What one app looks like: programs often come with an .ico.
         "tile" => ("Pictures", &["png", "ico", "jpg", "jpeg", "webp", "gif", "bmp", "svg"]),
         "cursor" => ("Pointers", &["cur", "ani"]), "icon" => ("Icons", &["ico"]), "sound" => ("Sounds", &["wav", "ogg", "mp3", "m4a", "flac"]), "font" => ("Fonts", &["ttf", "otf"]), _ => return Err("Unknown kind of file.".into()),
@@ -55,6 +55,16 @@ pub fn keep_dropped(store: State<'_, Store>, dropped: State<'_, Dropped>, root: 
     let paths = std::mem::take(&mut *dropped.0.lock().unwrap());
     if paths.len() > 100 { return Err("That is more than 100 files at once.".into()); }
     paths.iter().map(|p| store.add_file(&root, p)).collect()
+}
+
+/// A picture to make a look from: what was just dropped, or one the person picks.
+#[command]
+pub async fn hold_picture(store: State<'_, Store>, dropped: State<'_, Dropped>, window: WebviewWindow, pick: bool) -> Result<Option<Held>> {
+    let paths = if pick {
+        let Some(file) = AsyncFileDialog::new().set_parent(&window).add_filter("Pictures", PICTURES).pick_file().await else { return Ok(None) };
+        vec![file.path().to_path_buf()]
+    } else { std::mem::take(&mut *dropped.0.lock().unwrap()) };
+    store.hold(&paths).map(Some)
 }
 
 #[command]

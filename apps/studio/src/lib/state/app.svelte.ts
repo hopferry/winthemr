@@ -6,6 +6,7 @@ import { assets } from '$lib/render/images';
 import { doc } from './doc.svelte';
 import { knowPacks } from '$lib/render/packs';
 import { files } from './files.svelte';
+import { fromPicture } from './picture.svelte';
 
 export type Screen = 'home' | 'edit' | 'incoming';
 export type Level = 'easy' | 'studio' | 'code';
@@ -129,6 +130,14 @@ class App {
 
   /** Keeps a mix, which carries the id of the theme it was mixed from. */
   async keep(mix: Theme) { try { return await this.copyOf(mix, mix.meta.name); } catch (e) { this.fail('Could not keep that mix.', e); return null; } }
+
+  /** Shows a look made from a picture on the home screen. Nothing on the PC changes. */
+  async fromPicture(pick: boolean) {
+    try {
+      const held = await fromPicture.make(pick);
+      if (held?.others) this.toast(`Made from “${held.name}”. One picture at a time is enough.`);
+    } catch (e) { this.toast(e instanceof Error ? e.message : String(e), 'bad'); }
+  }
 
   /** Opens a theme for editing. Built-in ones are copied first. */
   async edit(theme: Theme) {
@@ -287,7 +296,8 @@ export async function start() {
   void app.greetVersion().then(() => app.checkUpdate(false));
   backend.onIncoming((i) => app.show(i), (m) => app.toast(m, 'bad'), (on) => { app.dragging = on; files.over(on); });
   backend.onDropped((at) => {
-    if (!files.wanted || !doc.theme) { app.toast('Open a theme first, or drop a .winthemr file.', 'bad'); return; }
+    if (app.screen === 'home') { void app.fromPicture(false); return; }
+    if (!files.wanted || !doc.theme) { app.toast(doc.theme ? 'This page has no place for that. Icons, Sounds and Scene do.' : 'Decide about this theme first, then drop your file.', 'bad'); return; }
     files.drop(doc.theme.meta.id, at).catch((e) => app.toast(String(e instanceof Error ? e.message : e), 'bad'));
   });
   backend.window.onMaximized((on) => (app.maximized = on));

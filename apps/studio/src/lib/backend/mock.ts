@@ -46,6 +46,11 @@ let droppedHere: ((at: { x: number; y: number }) => void) | null = null;
 const keep = () => { try { localStorage.setItem(STORE, JSON.stringify(store)); } catch { /* Big pictures may not fit; fine for a pretend PC. */ } };
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+async function choose(accept: string) {
+  const input = Object.assign(document.createElement('input'), { type: 'file', accept });
+  return new Promise<File | null>((r) => { input.onchange = () => r(input.files?.[0] ?? null); input.oncancel = () => r(null); input.click(); });
+}
+
 /** A theme "from a friend" with everything the import screen has to explain. */
 function sample(file: string): Incoming {
   const base = clone(allThemes()[2 % Math.max(1, allThemes().length)] ?? defaultOf<Theme>('Theme'));
@@ -102,8 +107,7 @@ export const backend: Backend = {
     return ref;
   },
   async pickAsset(root, kind: AssetKind) {
-    const input = Object.assign(document.createElement('input'), { type: 'file', accept: { image: 'image/*', tile: 'image/*,.ico', video: 'video/*', shader: '.hlsl', cursor: '.cur,.ani', icon: '.ico', sound: '.wav,.ogg,.mp3,.m4a,.flac', font: '.ttf,.otf' }[kind] });
-    const file = await new Promise<File | null>((r) => { input.onchange = () => r(input.files?.[0] ?? null); input.oncancel = () => r(null); input.click(); });
+    const file = await choose({ image: 'image/*', tile: 'image/*,.ico', video: 'video/*', shader: '.hlsl', cursor: '.cur,.ani', icon: '.ico', sound: '.wav,.ogg,.mp3,.m4a,.flac', font: '.ttf,.otf' }[kind]);
     return file && this.addAsset(root, file.name.replace(/[^\w.-]+/g, '-'), new Uint8Array(await file.arrayBuffer()));
   },
   themeFonts: async (root) => Object.keys(store.assets).filter((k) => k.startsWith(`${root}/`) && /\.(ttf|otf|woff2)$/.test(k)).map((k) => { const asset = k.slice(root.length + 1); return { asset, family: asset.slice(7).replace(/(-[0-9a-f]{8})?\.\w+$/, '').replace(/-/g, ' ') }; }),
@@ -127,6 +131,15 @@ export const backend: Backend = {
   },
   onDropped(fn) { droppedHere = fn; },
   async keepDropped(root) { const list = held; held = []; return Promise.all(list.map(async (f) => this.addAsset(root, f.name.replace(/[^\w.-]+/g, '-'), new Uint8Array(await f.arrayBuffer())))); },
+  async holdPicture(pick) {
+    const picked = pick ? await choose('image/*') : null, list = pick ? (picked ? [picked] : []) : held;
+    held = [];
+    if (pick && !picked) return null;
+    const file = list.find((f) => /\.(png|jpe?g|webp|gif|bmp|svg)$/i.test(f.name));
+    if (!file) throw new Error('WinThemr makes looks from JPG, PNG, WebP, GIF, BMP and SVG pictures.');
+    const root = `held.${Date.now()}`;
+    return { root, asset: await this.addAsset(root, file.name.replace(/[^\w.-]+/g, '-'), new Uint8Array(await file.arrayBuffer())), name: file.name.replace(/\.\w+$/, ''), others: list.length - 1 };
+  },
   autostart: async () => store.autostart === 'on',
   async setAutostart(on) { store.autostart = on ? 'on' : 'refused'; keep(); },
   async apps() { await wait(120); return APPS.map(([name, key, role]) => ({ key, name, role: role || null, icon: byRef.get(`builtin:iconpack/basalt/${role || 'other'}`) ?? null })); },

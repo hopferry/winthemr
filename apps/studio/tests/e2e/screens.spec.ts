@@ -2,7 +2,7 @@
 // everything can be read and reached.
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
-import { edit, expect, overlaps, panel, some, starter, test } from './studio';
+import { drop, edit, expect, overlaps, panel, some, starter, test } from './studio';
 
 const SIZES = [[1000, 640], [1440, 900], [1920, 1080]].filter(([w]) => !process.env.WIDTH || Number(process.env.WIDTH) === w);
 const PANELS = ['Colours', 'Wallpaper', 'Scene', 'Widgets', 'Taskbar', 'Start', 'Dock', 'Mouse', 'Windows', 'Motion', 'Icons', 'Sounds', 'Hotkeys', 'Speed', 'About'];
@@ -53,6 +53,9 @@ for (const [width, height] of SIZES) for (const mode of ['light', 'dark'] as con
       await page.locator('.home').evaluate((el) => el.scrollTo(0, 0));
       await page.getByRole('button', { name: 'Surprise me' }).click();
       await shoot(page, '13-home-surprise');
+      await drop(page, [{ name: 'fern and foxglove.jpg', type: 'image/jpeg', path: new URL('../../../../content/images/paper-garden/wallpaper.jpg', import.meta.url) }], { x: 500, y: 300 });
+      await expect(page.getByRole('radiogroup', { name: 'Colours from the picture' })).toBeVisible();
+      await shoot(page, '13-home-picture');
       await page.getByRole('button', { name: 'Open a file' }).click();
       await expect(page.getByRole('heading', { name: 'Rainy Window' })).toBeVisible();
       await shoot(page, '14-incoming');

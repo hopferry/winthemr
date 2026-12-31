@@ -5,6 +5,7 @@
   import Thumb from '$lib/controls/Thumb.svelte';
   import Desktop from '$lib/render/Desktop.svelte';
   import { app } from '$lib/state/app.svelte';
+  import { fromPicture } from '$lib/state/picture.svelte';
   import { dress, PARTS, surprise, type Part } from '$lib/theme/mix';
   import Icon from '$lib/ui/Icon.svelte';
   import Popover from '$lib/controls/Popover.svelte';
@@ -22,7 +23,8 @@
   let strip = $state<HTMLElement>();
 
   const base = $derived(all.find((t) => t.meta.id === pickedId) ?? app.content.themes[0] ?? all[0]);
-  const shown = $derived(mix ?? base);
+  const shown = $derived(mix ?? fromPicture.theme ?? base);
+  const pictured = $derived(!mix && fromPicture.theme !== null);
   const look = $derived(shown ? dress(shown) : null);
   const tags = $derived.by(() => { const n = new Map<string, number>(); for (const t of all) for (const g of t.meta.tags) n.set(g, (n.get(g) ?? 0) + 1); return [...n].sort((a, b) => b[1] - a[1]).slice(0, 12).map(([g]) => g); });
   const fits = (t: Theme) => (!tag || t.meta.tags.includes(tag)) && `${t.meta.name} ${t.meta.author} ${t.meta.description} ${t.meta.tags.join(' ')}`.toLowerCase().includes(find.trim().toLowerCase());
@@ -31,7 +33,7 @@
 
   /** Drawing every built-in look at start would take seconds on a PC without a graphics card. */
   const picture = (t: Theme) => (app.content.themes.includes(t) ? backend.assetUrl(`builtin:preview/theme/${t.meta.id}`, '') : null);
-  function choose(t: Theme) { mix = null; mixes = []; pickedId = t.meta.id; startOpen = false; }
+  function choose(t: Theme) { if (fromPicture.theme) locked = locked.filter((p) => p !== 'wallpaper'); mix = null; mixes = []; fromPicture.clear(); pickedId = t.meta.id; startOpen = false; }
   function step(d: number) { const i = all.findIndex((t) => t.meta.id === base?.meta.id); choose(all[(i + d + all.length) % all.length]); }
   function roll() {
     const from = shown;
@@ -44,10 +46,13 @@
   }
   const A = ['Velvet', 'Lucky', 'Salted', 'Midnight', 'Paper', 'Electric', 'Quiet', 'Golden', 'Wild', 'Sunday', 'Neon', 'Soft'], B = ['Mango', 'Harbour', 'Static', 'Garden', 'Comet', 'Arcade', 'Lagoon', 'Parade', 'Thunder', 'Biscuit', 'Orbit', 'Jungle'];
   const mixName = () => `${A[Math.floor(Math.random() * A.length)]} ${B[Math.floor(Math.random() * B.length)]}`;
-  /** A mix becomes a theme of its own the moment it is used. */
-  async function settled() { if (!mix) return shown; const made = await app.keep(mix); if (made) { choose(made); } return made; }
+  /** A mix or a look from a picture becomes a theme of its own the moment it is used. */
+  async function settled() { const made = mix ?? fromPicture.theme; if (!made) return shown; const kept = await app.keep(made); if (kept) choose(kept); return kept; }
   async function apply() { const t = await settled(); if (t) await app.apply(t); }
   async function edit() { const t = await settled(); if (t) await app.edit(t); }
+  // A new picture is what somebody wants to see now, not the mix from before,
+  // and a surprise should not take it away again.
+  $effect(() => { if (fromPicture.sets.length) untrack(() => { mix = null; mixes = []; locked = ['wallpaper']; startOpen = false; document.querySelector('.home')?.scrollTo({ top: 0 }); }); });
   const back = () => { mix = mixes.at(-1) ?? null; mixes = mixes.slice(0, -1); };
   const toggle = (p: Part) => (locked = locked.includes(p) ? locked.filter((x) => x !== p) : [...locked, p]);
 
@@ -64,9 +69,16 @@
   {/if}
   <section class="hero" aria-label="Chosen theme" style:--bg={look.bg} style:--fg={look.ink} style:--soft={look.soft} style:--key={look.key} style:--on-key={look.onKey}>
     <div class="say">
-      <p class="by">{#if app.applied === shown.meta.id && !mix}<span class="live">On your desktop</span>{:else if app.resting === shown.meta.id && !mix}Put away when WinThemr stopped. Apply it to bring it back.{:else if mix}Surprise number {rolls}{:else if app.isMine(shown.meta.id)}Made by {shown.meta.author || 'you'}{:else}Built in{/if}</p>
+      <p class="by">{#if pictured}From your picture{:else if app.applied === shown.meta.id && !mix}<span class="live">On your desktop</span>{:else if app.resting === shown.meta.id && !mix}Put away when WinThemr stopped. Apply it to bring it back.{:else if mix}Surprise number {rolls}{:else if app.isMine(shown.meta.id)}Made by {shown.meta.author || 'you'}{:else}Built in{/if}</p>
       {#key shown.meta.name}<h1 class={{ long }}>{shown.meta.name}</h1>{/key}
       <p class="about">{shown.meta.description}</p>
+      {#if pictured && fromPicture.sets.length > 1}
+        <div class="sets" role="radiogroup" aria-label="Colours from the picture">
+          {#each fromPicture.sets as s, i (s.name)}
+            <button role="radio" aria-checked={fromPicture.chosen === i} onclick={() => fromPicture.choose(i)}><span class="swatch" aria-hidden="true">{#each ['bg', 'accent', 'accent2', 'text'] as c (c)}<i style:background={s.colors[c]}></i>{/each}</span>{s.name}</button>
+          {/each}
+        </div>
+      {/if}
       <div class="acts">
         <button class="btn big paint" disabled={app.working !== null} onclick={apply}>{app.working === 'apply' ? 'Applying…' : 'Apply'}</button>
         <button class="btn big ghost" onclick={edit}><Icon name="brush" />Make it mine</button>
@@ -80,6 +92,7 @@
 
   <section class="mixer" aria-label="Surprise me">
     <button class="dice" onclick={roll}><span class="die" style:--turn="{rolls * 360}deg"><Icon name="dice" size={26} /></span>Surprise me</button>
+    <button class="pic" disabled={fromPicture.reading} onclick={() => app.fromPicture(true)}><Icon name="image" size={20} />{fromPicture.reading ? 'Looking…' : 'From a picture'}</button>
     <div class="reels">
       {#each PARTS as p (p.id)}
         <button class={['reel', { on: locked.includes(p.id) }]} aria-pressed={locked.includes(p.id)} title={locked.includes(p.id) ? 'Let it change' : 'Keep this part'} onclick={() => toggle(p.id)}><Icon name={locked.includes(p.id) ? 'lock' : 'unlock'} size={15} />{p.label}</button>
@@ -90,7 +103,7 @@
 
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
   <section class="strip scroll" aria-label="All themes" bind:this={strip} onkeydown={arrows}>
-    {#each all as t (t.meta.id)}<div class="cell" data-id={t.meta.id}><Thumb theme={t} still={picture(t)} name={t.meta.name} on={!mix && base?.meta.id === t.meta.id} onpick={() => choose(t)} /></div>{/each}
+    {#each all as t (t.meta.id)}<div class="cell" data-id={t.meta.id}><Thumb theme={t} still={picture(t)} name={t.meta.name} on={shown === t} onpick={() => choose(t)} /></div>{/each}
   </section>
 
   <section class="shelf">
@@ -102,7 +115,7 @@
     {#if mine.length}
       <h3>Yours</h3>
       <ul class="wall">{#each mine as t (t.meta.id)}
-        <li><Thumb theme={t} still={picture(t)} name={t.meta.name} caption={false} on={base?.meta.id === t.meta.id} onpick={() => { choose(t); document.querySelector('.home')?.scrollTo({ top: 0, behavior: app.calm ? 'auto' : 'smooth' }); }} />
+        <li><Thumb theme={t} still={picture(t)} name={t.meta.name} caption={false} on={shown === t} onpick={() => { choose(t); document.querySelector('.home')?.scrollTo({ top: 0, behavior: app.calm ? 'auto' : 'smooth' }); }} />
           <div class="row foot"><span class="grow cut name">{t.meta.name}</span>
             <button class="btn small" onclick={() => app.edit(t)}>Edit</button>
             <Popover button={dots} label="More for {t.meta.name}" width={180}>
@@ -113,7 +126,7 @@
     {#if theirs.length}
       <h3>Built in</h3>
       <ul class="wall">{#each theirs as t (t.meta.id)}
-        <li><Thumb theme={t} still={picture(t)} name={t.meta.name} caption={false} on={base?.meta.id === t.meta.id} onpick={() => { choose(t); document.querySelector('.home')?.scrollTo({ top: 0, behavior: app.calm ? 'auto' : 'smooth' }); }} />
+        <li><Thumb theme={t} still={picture(t)} name={t.meta.name} caption={false} on={shown === t} onpick={() => { choose(t); document.querySelector('.home')?.scrollTo({ top: 0, behavior: app.calm ? 'auto' : 'smooth' }); }} />
           <div class="row foot"><span class="grow cut name">{t.meta.name}</span><span class="chips" aria-hidden="true">{#each ['accent', 'accent2', 'bg', 'text'] as c (c)}<i style:background={t.palette[c]}></i>{/each}</span></div></li>
       {/each}</ul>
     {/if}
@@ -142,6 +155,10 @@
   .ghost { background: transparent; color: inherit; box-shadow: inset 0 0 0 2px color-mix(in srgb, currentColor 45%, transparent); padding-bottom: 0; }
   .ghost:hover:not(:disabled) { background: color-mix(in srgb, currentColor 12%, transparent); }
   .hero :focus-visible { outline-color: currentColor; }
+  .sets { display: grid; grid-template-columns: repeat(4, minmax(0, 76px)); gap: 12px; }
+  .sets button { display: grid; gap: 5px; justify-items: start; min-width: 0; font-weight: 600; font-size: 12.5px; color: var(--soft); border-radius: 9px; }
+  .swatch { display: flex; width: 100%; height: 30px; border-radius: 9px; overflow: hidden; box-shadow: 0 0 0 1px color-mix(in srgb, currentColor 40%, transparent); transition: transform .2s var(--spring); } .swatch i { flex: 1; } .swatch i:first-child { flex: 1.6; }
+  .sets button:hover .swatch { transform: translateY(-2px); } .sets [aria-checked='true'] { color: var(--fg); } .sets [aria-checked='true'] .swatch { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4.5px var(--fg); }
   .screen { position: relative; max-width: calc((100vh - var(--bar) - 250px) * 1.78); min-width: min(100%, 520px); width: 100%; justify-self: end; }
   .glass { border-radius: 14px; overflow: hidden; box-shadow: 0 0 0 6px #14171a, 0 0 0 7.5px color-mix(in srgb, var(--fg) 30%, transparent), 0 30px 70px -20px #000b; }
   .peek { position: absolute; right: 12px; top: 12px; display: flex; align-items: center; gap: 6px; padding: 6px 11px; border-radius: 9px; background: #14171ad9; color: #fff; font-weight: 600; font-size: 12.5px; opacity: 0; transition: opacity .15s; }
@@ -150,6 +167,8 @@
   .mixer { display: flex; align-items: center; gap: 14px; padding: 10px clamp(20px, 3.2vw, 56px); background: #14171a; color: #f4f6f0; }
   .dice { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 18px 3px 12px; border-radius: 13px; background: var(--sun); color: var(--on-sun); font: 800 16px var(--display); letter-spacing: -.01em; white-space: nowrap; box-shadow: inset 0 -4px 0 #7a5c0066; transition: transform .1s; }
   .dice:hover { background: #ffdc4d; } .dice:active { transform: translateY(2px); box-shadow: inset 0 -1px 0 #7a5c0066; }
+  .pic { display: flex; align-items: center; gap: 9px; min-height: 44px; padding: 0 16px 0 13px; border-radius: 13px; background: #f4f6f0; color: #14171a; font: 800 16px var(--display); letter-spacing: -.01em; white-space: nowrap; transition: transform .1s; }
+  .pic:hover { background: #fff; } .pic:active { transform: translateY(2px); }
   .die { display: block; transform: rotate(var(--turn)); transition: transform .7s var(--spring); }
   .reels { display: flex; gap: 6px; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; padding: 3px; }
   .reel { display: flex; align-items: center; gap: 7px; min-height: 36px; padding: 0 12px; border-radius: 10px; font-weight: 600; white-space: nowrap; color: #c6cdc9; box-shadow: inset 0 0 0 1px #ffffff2e; transition: background-color .15s; }

@@ -140,14 +140,19 @@ const RANK: Record<string, number> = { desktop: 0, normal: 1, top: 2 };
 /** Paint order: by layer, then as listed. */
 export const layered = (widgets: Widget[]) => widgets.map((w, i) => ({ w, i })).sort((a, b) => (RANK[a.w.layer] ?? 0) - (RANK[b.w.layer] ?? 0) || a.i - b.i).map((x) => x.w);
 
-/** Everything in one still picture, for exports. Waits for its pictures. */
-export async function snapshot(theme: Theme, root: string, data: DataSource, width: number, height: number): Promise<Blob> {
+/** A desktop that is not on the page and does not move. Waits for its pictures. */
+export async function still(theme: Theme, root: string, data: DataSource, width: number, height: number, over: Partial<Pick<DesktopPainter, 'show' | 'monitor'>> = {}): Promise<HTMLCanvasElement> {
   const canvas = document.createElement('canvas');
   const p = new DesktopPainter(canvas, data);
-  Object.assign(p, { theme, root, playing: false, shaderWidth: width });
+  Object.assign(p, { theme, root, playing: false, shaderWidth: width, ...over });
   p.resize(width, height);
   for (let i = 0; i < 12; i++) { p.changed(true); p.tick(performance.now() / 1000); await new Promise((r) => setTimeout(r, i ? 60 : 250)); }
   p.destroy();
+  return canvas;
+}
+/** Everything in one still picture, for exports. */
+export async function snapshot(theme: Theme, root: string, data: DataSource, width: number, height: number): Promise<Blob> {
+  const canvas = await still(theme, root, data, width, height);
   return new Promise((ok, bad) => canvas.toBlob((b) => (b ? ok(b) : bad(new Error('Could not make a picture'))), 'image/png'));
 }
 

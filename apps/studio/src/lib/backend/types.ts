@@ -21,6 +21,9 @@ export interface Content {
 /** A shared file that has been looked at but not added yet. */
 export interface Incoming { token: string; file: string; bytes: number; /** How many of each kind: picture, sound, font… */ files: Record<string, number>; theme: Theme; problems: Problem[]; /** What it wanted to open but may not. */ leftOut: string[]; replaces: boolean }
 
+/** A picture that a look is being made from. `root` stands in for the id of that look until it is kept. */
+export interface Held { root: string; asset: string; name: string; /** How many files came along and were left alone. */ others: number }
+
 /** A font file inside a theme, and the name texts use for it. */
 export interface OwnFont { family: string; asset: string }
 /** One app on this PC, as the engine's catalog lists it. `key` is what an icon pack calls it. */
@@ -76,6 +79,8 @@ export interface Backend {
   onDropped(fn: (at: { x: number; y: number }) => void): void;
   /** Stores the files of the last drop in a theme; returns their references. */
   keepDropped(root: string): Promise<string[]>;
+  /** Looks at the first picture of the last drop, or at one the person picks, without adding it to anything. `duplicate` takes it along. */
+  holdPicture(pick: boolean): Promise<Held | null>;
   /** Whether the look comes back by itself after signing in to Windows. Applying a look switches it on, unless the person said no. */
   autostart(): Promise<boolean>;
   setAutostart(on: boolean): Promise<void>;

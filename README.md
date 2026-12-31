@@ -60,6 +60,7 @@ About 200 sounds and 14 pieces of music come built in: wood, paper, glass and ty
 
 ## What you can change
 
+- **A look from your picture.** Drop a photo on the window and get a finished look with up to four sets of matching colours.
 - **Wallpapers.** Living scenes, pictures, videos, live shaders, particles, gradients and slideshows, on each monitor.
 - **Widgets.** Clocks, weather, music, a battery made of matches, notes, calendars, launchers and a small cat. Every widget is made of layers you can open up and redraw.
 - **Icons.** Painted icon packs for the desktop, taskbar, Start and dock, down to the Start and Search buttons. Swap any single icon for your own picture.
