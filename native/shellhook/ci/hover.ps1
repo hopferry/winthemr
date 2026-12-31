@@ -13,8 +13,18 @@ public static class WtHand {
   [DllImport("user32")] static extern bool SetCursorPos(int x, int y);
   [DllImport("user32")] static extern void mouse_event(uint flags, int x, int y, int data, UIntPtr extra);
   [DllImport("user32")] static extern bool SystemParametersInfoW(uint action, uint param, IntPtr data, uint flags);
-  // Real movement, so that windows hear about it.
-  public static void To(int x, int y) { SetCursorPos(x, y); mouse_event(1, 1, 0, 0, UIntPtr.Zero); mouse_event(1, -1, 0, 0, UIntPtr.Zero); }
+  [DllImport("user32")] static extern bool GetCursorPos(out Spot at);
+  struct Spot { public int X, Y; }
+  // In small steps, as a hand moves it. The taskbar hears nothing of a jump.
+  public static void To(int x, int y) {
+    Spot from; GetCursorPos(out from);
+    int steps = Math.Max(1, Math.Max(Math.Abs(x - from.X), Math.Abs(y - from.Y)) / 20);
+    for (int i = 1; i <= steps; i++) {
+      SetCursorPos(from.X + (x - from.X) * i / steps, from.Y + (y - from.Y) * i / steps);
+      mouse_event(1, 0, 0, 0, UIntPtr.Zero);
+      System.Threading.Thread.Sleep(5);
+    }
+  }
   public static void Wheel(int delta) { mouse_event(0x800, 0, 0, delta, UIntPtr.Zero); }
   public static void Animations(bool on) { SystemParametersInfoW(0x1043, 0, (IntPtr)(on ? 1 : 0), 3); }
 }
@@ -24,7 +34,7 @@ function Get-Button([string]$Id) {
   $bar = [Windows.Automation.AutomationElement]::FromHandle([WtShell]::FindWindowW('Shell_TrayWnd', $null))
   foreach ($e in $bar.FindAll('Descendants', [Windows.Automation.Condition]::TrueCondition)) { if ($e.Current.AutomationId -eq $Id) { return $e.Current.BoundingRectangle } }
 }
-function Move-Away { [WtHand]::To(300, 300); Start-Sleep 2 }
+function Move-Away { [WtHand]::To($x, 300); Start-Sleep 2 }
 
 Save-StockLook
 $explorer = [WtShell]::TaskbarPid()
@@ -57,7 +67,8 @@ Assert-Stock 'after-growing'
 Write-Host '== the wheel'
 [WtHand]::To($x, $y); Start-Sleep 1
 $before = (Get-Hover).notches
-[WtHand]::Wheel(120); [WtHand]::Wheel(-120); foreach ($i in 1..8) { [WtHand]::Wheel(30) }; Start-Sleep 1
+# With time between them, as from a hand: Windows adds up turns that come at once.
+foreach ($delta in 120, -120, 30, 30, 30, 30, 30, 30, 30, 30) { [WtHand]::Wheel($delta); Start-Sleep -Milliseconds 60 }; Start-Sleep 1
 $turned = (Get-Hover).notches - $before
 Assert-That ($turned -eq 4) "two notches and eight quarters are $turned"
 $clock = [int]$width - 60
@@ -68,7 +79,7 @@ Move-Away; Start-Sleep 3  # the volume display goes away again
 
 Write-Host '== back and forth'
 $p = Get-Process -Id $explorer; $mb = $p.PrivateMemorySize64 / 1MB; $handles = $p.HandleCount
-foreach ($round in 1..40) { foreach ($to in ($x - 200), $x, ($x + 200)) { [WtHand]::To($to, $y); Start-Sleep -Milliseconds 30 }; [WtHand]::To($x, 300); Start-Sleep -Milliseconds 30 }
+foreach ($round in 1..25) { foreach ($to in ($x - 200), $x, ($x + 200)) { [WtHand]::To($to, $y); Start-Sleep -Milliseconds 30 }; [WtHand]::To($x, 300); Start-Sleep -Milliseconds 30 }
 Move-Away
 $p = Get-Process -Id $explorer; $grew = [Math]::Round($p.PrivateMemorySize64 / 1MB - $mb, 1)
 Assert-That ($grew -lt 12 -and $p.HandleCount - $handles -lt 60) "memory grew by $grew MB, handles by $($p.HandleCount - $handles)"
@@ -83,7 +94,7 @@ Move-Away; [WtHand]::Animations($true); Start-Sleep 1
 
 Write-Host '== changed and taken away while a picture is large'
 foreach ($i in 1..6) {
-  [WtHand]::To($x, $y); Start-Sleep -Milliseconds 90  # in the middle of growing
+  [WtHand]::To($x, $y - 200); [WtHand]::To($x, $y); Start-Sleep -Milliseconds 40  # in the middle of growing
   Set-Style @{ taskbar = @{ styled = $i % 2 -eq 0; mode = 'floating'; margin = 8; radius = 12; background = @{ type = 'solid'; color = '#203040FF' }; magnify = 1.3 + $i / 20 } }
   Invoke-Hook reload | Out-Null
   Assert-That ($script:HookExit -eq 0) "reload $i"

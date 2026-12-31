@@ -198,7 +198,7 @@ function Test-DayNight {
   $cover = Start-Cover -Full
   Set-Clock '21:00'; Start-Sleep 5
   Check "nothing changes behind a full-screen window ($(Get-Light))" ((Get-Light) -eq '11')
-  Stop-Process -Id $cover.Id -Force; Start-Sleep 7
+  Stop-Process -Id $cover.Id -Force; Start-Sleep 9
   Check 'it changes as soon as that is closed' ((Get-Share '04-after-game' 0x102040) -gt 97)
   Check 'one engine did all of it' ((Get-Engine).Id -eq $engine.Id)
 

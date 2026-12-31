@@ -6,8 +6,9 @@ use winthemr_theme::{binding::DateTime, ipc::{Response, SunTimes}, sun::{self, P
 
 /// Even with nothing due it looks again after this long. Clocks get corrected.
 const AT_MOST: Duration = Duration::from_secs(3600);
-/// How soon to look again when it is a bad moment.
-const BAD_MOMENT: Duration = Duration::from_secs(30);
+/// How soon to look again when it is a bad moment. Windows does not always say
+/// when a game has closed, for example when nothing else comes to the front.
+const BAD_MOMENT: Duration = Duration::from_secs(4);
 
 /// When to look at the time again, and where the sun is asked for.
 pub struct Clock { due: Option<Instant>, place: Option<Place>, waits: bool }
