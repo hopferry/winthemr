@@ -10,19 +10,20 @@ Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
 Add-Type @'
 using System; using System.Runtime.InteropServices;
 public static class WtHand {
-  [DllImport("user32")] static extern bool SetCursorPos(int x, int y);
   [DllImport("user32")] static extern void mouse_event(uint flags, int x, int y, int data, UIntPtr extra);
   [DllImport("user32")] static extern bool SystemParametersInfoW(uint action, uint param, IntPtr data, uint flags);
   [DllImport("user32")] static extern bool GetCursorPos(out Spot at);
   struct Spot { public int X, Y; }
-  // In small steps, as a hand moves it. The taskbar hears nothing of a jump.
+  // Small steps of real mouse input. The taskbar hears next to nothing of
+  // SetCursorPos. Pointer speed can bend a step, so each starts from where it is.
   public static void To(int x, int y) {
-    Spot from; GetCursorPos(out from);
-    int steps = Math.Max(1, Math.Max(Math.Abs(x - from.X), Math.Abs(y - from.Y)) / 20);
-    for (int i = 1; i <= steps; i++) {
-      SetCursorPos(from.X + (x - from.X) * i / steps, from.Y + (y - from.Y) * i / steps);
-      mouse_event(1, 0, 0, 0, UIntPtr.Zero);
-      System.Threading.Thread.Sleep(5);
+    Spot at; GetCursorPos(out at);
+    int fromX = at.X, fromY = at.Y, steps = Math.Max(1, Math.Max(Math.Abs(x - fromX), Math.Abs(y - fromY)) / 12);
+    for (int i = 1; i <= steps + 4; i++) {
+      int n = Math.Min(i, steps);
+      GetCursorPos(out at);
+      mouse_event(1, fromX + (x - fromX) * n / steps - at.X, fromY + (y - fromY) * n / steps - at.Y, 0, UIntPtr.Zero);
+      System.Threading.Thread.Sleep(8);
     }
   }
   public static void Wheel(int delta) { mouse_event(0x800, 0, 0, delta, UIntPtr.Zero); }
