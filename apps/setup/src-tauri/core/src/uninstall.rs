@@ -50,6 +50,7 @@ pub fn run(options: &Options, progress: OnProgress) -> Outcome<Removed> {
         let _ = retry(|| fs::remove_file(&link));
     }
     registry::remove_all(dir);
+    process::forget_sign_in();
     let clean = remove_program_files(dir);
     system::refresh_file_types();
 

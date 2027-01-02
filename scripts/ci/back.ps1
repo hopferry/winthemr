@@ -4,9 +4,10 @@
 #   stuck      a frozen engine never takes Start with it, and the repair button works
 #   update     from the first version to this one, and the update button
 #   whole      a look is all there or not at all, however the engine ends
+#   signin     the look is there as soon as the desktop is
 #   icons    "Windows' own" icons are exactly the ones from before
 #   floating what can be seen around a floating taskbar is the desktop
-param([Parameter(Mandatory)][string]$Setup, [ValidateSet('recoloured', 'brandnew', 'stuck', 'icons', 'floating', 'update', 'whole')][string]$Part = 'recoloured', [string]$Out = 'back-out', [string]$Old = 'old.exe')
+param([Parameter(Mandatory)][string]$Setup, [ValidateSet('recoloured', 'brandnew', 'stuck', 'icons', 'floating', 'update', 'whole', 'signin')][string]$Part = 'recoloured', [string]$Out = 'back-out', [string]$Old = 'old.exe')
 $ErrorActionPreference = 'Stop'
 $Setup = (Resolve-Path $Setup).Path
 $Out = (New-Item -ItemType Directory -Force $Out).FullName
@@ -274,6 +275,77 @@ function Test-Part-Whole {
   Check 'and ends with the studio' ([Pic]::Share((Shot 'whole-preview-gone'), 0x2FA36B, 400, 100, 400, 300) -gt 90)
   Engine restore | Out-Null; Test-Free 'at the end'
   Check 'nothing is left for the next sign-in' (-not (Get-Once))
+}
+function Get-SignInTask { Get-ScheduledTask "WinThemr $([Security.Principal.WindowsIdentity]::GetCurrent().User.Value)" -ErrorAction SilentlyContinue }
+function Test-Task([string]$When, [bool]$There) { Check "$When`: the task for signing in is $(if ($There) { 'there' } else { 'gone' })" (Wait-For { [bool](Get-SignInTask) -eq $There } 15) }
+# Nobody can sign in again on a runner. What counts can be played, though: our
+# task runs while there is no Explorer yet, and nothing under Run has its turn.
+function Test-Part-Signin {
+  Add-Type @'
+using System; using System.Runtime.InteropServices;
+public static class Boot {
+  [DllImport("kernel32")] static extern bool TerminateProcess(IntPtr p, uint code);
+  [DllImport("user32")] public static extern IntPtr GetShellWindow();
+  [DllImport("user32")] static extern IntPtr GetDC(IntPtr h);
+  [DllImport("user32")] static extern int ReleaseDC(IntPtr h, IntPtr dc);
+  [DllImport("gdi32")] static extern uint GetPixel(IntPtr dc, int x, int y);
+  // With 0, Windows does not start it again.
+  public static void End(IntPtr process) { TerminateProcess(process, 0); }
+  // Whether the screen has this colour (0xBBGGRR) in four places.
+  public static bool Shows(uint color) {
+    var dc = GetDC(IntPtr.Zero); bool all = true;
+    foreach (var x in new[] { 420, 560, 700, 840 }) { uint c = GetPixel(dc, x, 320); for (int s = 0; s < 24; s += 8) if (Math.Abs((int)(c >> s & 255) - (int)(color >> s & 255)) > 6) all = false; }
+    ReleaseDC(IntPtr.Zero, dc); return all;
+  }
+}
+'@
+  $green = 0x6BA32F
+  $look = New-Look 'morning' $true @{ wallpapers = $paint; taskbar = @{ styled = $true; mode = 'full'; background = $flat; text = '#FFFFFFFF' } }
+  Engine apply $look | Out-Null; Test-Task 'applied' $true; Set-Boot 'on'
+  $does = (Get-SignInTask).Actions[0]
+  Check "the task starts the installed engine ($($does.Execute) $($does.Arguments))" ($does.Execute -eq $Exe -and $does.Arguments -eq 'signing-in')
+  Check 'the taskbar has its style' (Wait-For { (& $hook status | ConvertFrom-Json).explorer.attached } 30)
+
+  # The second time Explorer takes longer than the hook waits for a taskbar.
+  foreach ($late in 3, 14) {
+    Stop-All; Hide-Others
+    Get-Process explorer | ForEach-Object { [Boot]::End($_.Handle) }; Start-Sleep 2
+    Check "$late s: there is no desktop" (-not (Get-Process explorer -ErrorAction SilentlyContinue))
+    Start-ScheduledTask -InputObject (Get-SignInTask)
+    Check "$late s: the engine starts without a desktop" (Wait-For { [bool](Get-Engine) } 10)
+    Start-Sleep $late; $engine = (Get-Engine).Id
+    $clock = [Diagnostics.Stopwatch]::StartNew(); Start-Process explorer; $desk = $wall = -1
+    while ($clock.Elapsed.TotalSeconds -lt 40 -and $wall -lt 0) {
+      if ($desk -lt 0 -and [Boot]::GetShellWindow() -ne [IntPtr]::Zero) { $desk = $clock.ElapsedMilliseconds }
+      if ([Boot]::Shows($green)) { $wall = $clock.ElapsedMilliseconds } else { Start-Sleep -Milliseconds 30 }
+    }
+    Save-Screenshot "$Out\signin-$late-first.png"
+    Check "$late s: the wallpaper comes with the desktop (desktop after $desk ms, ours after $wall ms)" ($wall -ge 0 -and $wall - $desk -lt 2500)
+    $styled = Wait-For { (& $hook status | ConvertFrom-Json).explorer.attached } 40
+    Check "$late s: the taskbar gets its style (after $([int]$clock.Elapsed.TotalSeconds) s)" $styled
+    Start-Sleep 3; Clear-Desktop; Save-Screenshot "$Out\signin-$late-done.png"
+    Check "$late s: it is still the same engine, and its wallpaper is still there" ((Get-Engine).Id -eq $engine -and [Boot]::Shows($green))
+  }
+  $log = Get-Content "$env:WINTHEMR_DATA\logs\engine.log" -Raw
+  Check 'the engine says that it was early' ($log -match "started before Windows' desktop")
+
+  # Later Windows gets to its own lists, where we are as well.
+  $once = (Get-Engine).Id; Start-Process $Exe -Wait; Enter-Windows; Check 'Windows'' own start changes nothing' ((Get-Engine).Id -eq $once)
+  foreach ($no in 'refused', 'off') {
+    Set-Boot $no; Stop-All; Start-ScheduledTask -InputObject (Get-SignInTask); Start-Sleep 5
+    Check "start with Windows is $no`: the task starts nothing" (-not (Get-Engine))
+  }
+  Set-Boot 'on'; Start-Process $Exe; [void](Wait-For { [bool](Get-Engine) })
+  Engine quit | Out-Null; [void](Wait-For { -not (Get-Engine) }); Test-Task 'quit, so the look rests' $true
+  Start-ScheduledTask -InputObject (Get-SignInTask); Check 'a resting look comes back' (Wait-For { [Boot]::Shows($green) } 20)
+  Engine restore | Out-Null; Test-Task 'back to normal' $false
+
+  # People do not have the rights this test has.
+  Engine apply $look | Out-Null; Test-Task 'applied again' $true; Stop-All; Unregister-ScheduledTask -InputObject (Get-SignInTask) -Confirm:$false
+  runas /trustlevel:0x20000 "$Exe"; Test-Task 'an engine without administrator rights' $true
+  $gone = (Get-ItemProperty "$current\Uninstall\WinThemr").QuietUninstallString
+  $file, $rest = [regex]::Match($gone, '^"(.+?)" (.+)$').Groups[1, 2].Value
+  $p = Start-Process $file $rest -PassThru; Check 'uninstalling ends' ($p.WaitForExit(90000)); Test-Task 'uninstalled' $false
 }
 function Get-Apps {
   $found = [ordered]@{}

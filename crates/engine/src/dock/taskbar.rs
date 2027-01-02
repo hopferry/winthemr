@@ -33,7 +33,9 @@ impl HiddenTaskbar {
     pub fn new() -> Self {
         // Written first: from here on somebody can always undo this.
         // An older marker still knows the state before WinThemr.
-        let before = std::fs::read_to_string(marker()).map_or_else(|_| state(), |n| Note::parse(&n).state);
+        // Without a taskbar, as early at sign-in, only the registry knows.
+        let now = || if taskbars().is_empty() { if saved_auto_hide() == Some(true) { ABS_AUTOHIDE } else { 0 } } else { state() };
+        let before = std::fs::read_to_string(marker()).map_or_else(|_| now(), |n| Note::parse(&n).state);
         Note { state: before, engine: unsafe { GetCurrentProcessId() } }.write();
         start_guard();
         let mut hidden = Self { on_show: None };

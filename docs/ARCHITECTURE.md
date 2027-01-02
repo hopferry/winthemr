@@ -26,6 +26,7 @@ Colours, pointers, icons and sounds are Windows settings and outlive the engine;
 | What happens | What we do |
 | --- | --- |
 | A look is applied | The studio or setup makes the engine start with Windows, unless the person switched that off |
+| Somebody signs in | A scheduled task of that person runs `winthemr-engine.exe signing-in` at once (`runtime/early.rs`). Programs under `Run` have to wait until the PC is quiet, which takes minutes on a slow one. The engine may be there before Explorer and waits for it. The task is there while a look is on or rests |
 | Sign out, restart, power cut | A `RunOnce` entry runs `winthemr-engine.exe signed-in` at the next sign-in. It starts the engine, or puts the settings back if the engine does not start with Windows |
 | *Quit* at the clock, `quit` | Settings go back first. The look is kept as `resting` in `state.json` and returns with the next automatic start |
 | The engine crashes, or somebody ends it | `--watch`, a small second process, starts it again after a crash, and puts the settings back otherwise |

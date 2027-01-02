@@ -48,6 +48,10 @@ pub use ico::to_png;
 pub use point::{list_restore_points, original, RestorePoint, Saved};
 pub use slot::{Data, Live, Slot};
 
+/// Whether Explorer's desktop is up. Some settings only exist inside it.
+#[cfg(windows)]
+pub fn desktop_answers() -> bool { win::desktop_answers() }
+
 /// Reads the current settings and saves them as a restore point.
 pub fn capture() -> anyhow::Result<RestorePoint> {
     let store = Store::open();

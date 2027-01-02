@@ -2,6 +2,7 @@
 //! saved state and going back to normal Windows.
 mod actions;
 mod daynight;
+mod early;
 mod hook;
 mod power;
 pub mod repair;
@@ -82,7 +83,8 @@ pub fn run(components: Vec<Box<dyn Component>>, bring_back: bool) -> Result<()> 
         host.set_theme(context);
         whole::arm();
         whole::watch();
-        if runtime.state.unfinished { runtime.change(&host, shown, true, None); } else { runtime.work.add(Job::Style(shown)); }
+        early::set(true);
+        if runtime.state.unfinished { runtime.change(&host, shown, true, None); } else { runtime.work.add(Job::Resume(shown)); }
     } else if still_changed() {
         crate::log!("no look is on, but some of its settings are; putting them back");
         runtime.put_back(&host, None);
@@ -124,6 +126,7 @@ impl Runtime {
         self.state.save();
         whole::arm();
         whole::watch();
+        early::set(true);
         let context = self.look(self.state.night, false);
         let colors_change = dark_mode(&context.theme) != before;
         let context = self.show(host, context);
@@ -143,7 +146,11 @@ impl Runtime {
         self.pending = self.pending.saturating_sub(1);
         if self.pending > 0 { return; }
         if std::mem::take(&mut self.state.unfinished) { self.state.save(); }
-        if self.state.theme.is_none() && !still_changed() { whole::disarm(); }
+        if self.state.theme.is_none() && !still_changed() {
+            whole::disarm();
+            // A look that only rests comes back with the next start.
+            if self.state.resting.is_none() { early::set(false); }
+        }
         if self.leaving { host.quit(); }
     }
 
@@ -355,6 +362,8 @@ pub fn restore_offline() -> Result<String> {
     let mut state = State::load();
     state.forget();
     state.save();
+    // Nothing is left to bring back, whatever happens to the settings.
+    if let Err(e) = early::remove() { crate::log!("the quick start at sign-in is still there: {e:#}"); }
     let (notes, failed) = restore_everything();
     if failed { bail!(notes.join("\n")); }
     whole::disarm();

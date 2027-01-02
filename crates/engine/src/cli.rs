@@ -47,6 +47,7 @@ pub fn main() -> i32 {
 fn command(words: &[&str]) -> Result<String> {
     match words {
         ["run", "after", id] => { runtime::wait_for_end(id.parse().context("process")?); run(false).map(|()| String::new()) }
+        ["signing-in"] => runtime::whole::signing_in().map(|()| String::new()),
         ["signed-in"] => runtime::whole::signed_in().map(|()| String::new()),
         ["repair"] => { keep_output(); if runtime::repair::run()? { start_engine()?; } Ok(String::new()) }
         // Started by Windows or by setup, not because the studio needs an engine.

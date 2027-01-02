@@ -121,6 +121,40 @@ pub fn sync(theme: &ThemeCtx) -> Option<String> {
     show(theme)
 }
 
+/// For a look that was on before this engine started. Finding the picture of
+/// every app takes long on a PC that was just switched on, so the shell first
+/// gets the style from last time, and a new one only if something changed.
+pub fn resume(theme: &ThemeCtx) {
+    let turn = TURN.lock().unwrap();
+    let last = std::fs::read(folder().join("style.json")).ok().filter(|_| wanted(&theme.theme) && helper().is_some());
+    if last.is_some() {
+        *SHOWN.lock().unwrap() = Some(theme.clone());
+        USUAL.store(bars_are_usual(), Relaxed);
+        if run("attach").is_none() && last == Some(written(theme)) {
+            if icons_on_taskbar(&theme.theme) { watch_pins(); }
+            return;
+        }
+    }
+    let failed = show(theme).is_some();
+    drop(turn);
+    // Right after signing in, a slow PC can take longer than the hook waits.
+    if failed { std::thread::spawn(|| keep_trying(true)); }
+}
+
+/// Styles the shell as soon as it lets us. `missing` stops when somebody else
+/// has done it meanwhile.
+fn keep_trying(missing: bool) {
+    // Windows can hold the taskbar back for a while, for example behind its
+    // first-run questions, so the tries get further apart.
+    for wait in [2, 2, 2, 5, 5, 10, 20, 30, 60, 60] {
+        std::thread::sleep(Duration::from_secs(wait));
+        let _turn = TURN.lock().unwrap();
+        if missing && *ACTIVE.lock().unwrap() == Some(true) { return; }
+        let Some(theme) = SHOWN.lock().unwrap().clone() else { return };
+        if show(&theme).is_none() || folder().join("disabled").exists() || folder().join("disabled-start").exists() { return; }
+    }
+}
+
 fn show(theme: &ThemeCtx) -> Option<String> {
     let t = &theme.theme;
     let was = *ACTIVE.lock().unwrap();
@@ -219,14 +253,7 @@ fn watch(answer: &[u8]) {
             unsafe { WaitForSingleObject(process, INFINITE); let _ = CloseHandle(process); }
             WATCHED.lock().unwrap().retain(|p| *p != pid);
             crate::log!("shell process {pid} ended; styling the new one");
-            // Windows can hold the taskbar back for a while, for example behind
-            // its first-run questions, so the tries get further apart.
-            for wait in [2, 2, 2, 5, 5, 10, 20, 30, 60, 60] {
-                std::thread::sleep(Duration::from_secs(wait));
-                let _turn = TURN.lock().unwrap();
-                let Some(theme) = SHOWN.lock().unwrap().clone() else { return };
-                if show(&theme).is_none() || folder().join("disabled").exists() || folder().join("disabled-start").exists() { return; }
-            }
+            keep_trying(false);
         });
     }
 }

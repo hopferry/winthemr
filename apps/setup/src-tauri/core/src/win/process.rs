@@ -186,6 +186,14 @@ pub fn run(exe: &Path, args: &[&str], limit: Duration) -> Result<(), String> {
     }
 }
 
+/// Removes the engine's task that brings a look back at sign-in, see
+/// `runtime/early.rs` there. Usually the engine has done that itself.
+pub fn forget_sign_in() {
+    let Some(sid) = user_sid() else { return };
+    let tool = std::env::var_os("SystemRoot").map_or_else(|| PathBuf::from(r"C:\Windows"), PathBuf::from).join(r"System32\schtasks.exe");
+    if run(&tool, &["/Delete", "/F", "/TN", &format!("WinThemr {sid}")], Duration::from_secs(15)).is_ok() { log::line("removed the task for signing in"); }
+}
+
 /// Starts a program that keeps running after setup has closed.
 pub fn start(exe: &Path, args: &[&str]) -> io::Result<Child> {
     const DETACHED_PROCESS: u32 = 8;

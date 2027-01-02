@@ -24,6 +24,8 @@ const DEFAULT_CURSOR_SIZE: u32 = 32;
 
 pub struct Windows;
 
+pub fn desktop_answers() -> bool { explorer::icon_size().is_ok() }
+
 impl Machine for Windows {
     fn read(&self, slot: &Slot) -> anyhow::Result<Option<Data>> {
         match slot {

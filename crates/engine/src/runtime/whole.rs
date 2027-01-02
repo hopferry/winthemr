@@ -11,6 +11,8 @@
 //! * **A crash** is noticed by a second process, `--watch`, which starts the
 //!   engine again. If somebody ended the engine, it puts the settings back.
 //!
+//! `early` makes sure that the engine is there soon after signing in.
+//!
 //! The look itself is remembered as `State::resting`.
 use super::{restore_everything, restore_settings, state::State, still_changed, wait_for};
 use anyhow::Result;
@@ -92,6 +94,13 @@ fn put_away(why: &str, restore: fn() -> (Vec<String>, bool)) {
     let (notes, failed) = restore();
     crate::log!("{why}, so the look is put away{}", notes.iter().map(|n| format!("; {n}")).collect::<String>());
     if !failed { disarm(); }
+}
+
+/// Our task runs this right at sign-in, even before there is a desktop. Putting
+/// settings back needs one, so without a start with Windows `signed_in` does that.
+pub fn signing_in() -> Result<()> {
+    if !engine_is_there() && starts_with_windows() { start(&[])?; }
+    Ok(())
 }
 
 /// Windows runs this once after signing in, if a look was on before.

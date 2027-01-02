@@ -128,8 +128,8 @@ impl WallpaperPart {
             return Ok(());
         }
         let Some(desktop) = Desktop::find() else {
-            // Explorer is still starting.
-            self.retry = Some(cx.now + Duration::from_millis(700));
+            // Explorer is still starting, and until we are there its own picture shows.
+            self.retry = Some(cx.now + Duration::from_millis(150));
             return Ok(());
         };
         self.desktop = Some(desktop);
@@ -249,7 +249,8 @@ impl Component for WallpaperPart {
 
     fn on_system(&mut self, cx: &mut Cx, event: &SystemEvent) {
         match event {
-            SystemEvent::ExplorerRestarted => { self.screens.clear(); if let Err(e) = self.build(cx) { crate::log!("wallpaper: {e:#}"); } cx.redraw(); }
+            // At sign-in Windows says this too, and our windows may be there already.
+            SystemEvent::ExplorerRestarted => { if !self.desktop.is_some_and(|d| d.is_alive()) { self.screens.clear(); } if let Err(e) = self.build(cx) { crate::log!("wallpaper: {e:#}"); } cx.redraw(); }
             SystemEvent::ForegroundChanged => if let Some(d) = &self.desktop { for s in &self.screens { d.put_behind_icons(s.window.hwnd); } },
             _ => {}
         }

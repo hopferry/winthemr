@@ -101,7 +101,7 @@ pub fn ask(request: &Request) -> Result<Response> {
 
 pub fn pipe_name() -> Result<String> { Ok(format!(r"\\.\pipe\winthemr-{}", user_sid()?)) }
 
-fn user_sid() -> Result<String> {
+pub fn user_sid() -> Result<String> {
     unsafe {
         let mut token = HANDLE::default();
         OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &mut token)?;
