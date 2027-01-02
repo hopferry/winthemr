@@ -278,6 +278,16 @@ function Test-Part-Whole {
 }
 function Get-SignInTask { Get-ScheduledTask "WinThemr $([Security.Principal.WindowsIdentity]::GetCurrent().User.Value)" -ErrorAction SilentlyContinue }
 function Test-Task([string]$When, [bool]$There) { Check "$When`: the task for signing in is $(if ($There) { 'there' } else { 'gone' })" (Wait-For { [bool](Get-SignInTask) -eq $There } 15) }
+# The task has to respect both ways of saying no. Anything else that starts an engine is named.
+function Test-No([string]$When, [switch]$Look) {
+  foreach ($no in 'refused', 'off') {
+    Set-Boot $no; Stop-All; Start-ScheduledTask -InputObject (Get-SignInTask); Start-Sleep 5
+    $who = Get-CimInstance Win32_Process -Filter "Name = 'winthemr-engine.exe'" | ForEach-Object { $by = Get-CimInstance Win32_Process -Filter "ProcessId = $($_.ParentProcessId)"; "$($_.CommandLine) by $($_.ParentProcessId) $($by.Name) $($by.CommandLine)" }
+    if ($who) { Write-Host "  $When, $no`: $($who -join '; '), explorer is $((Get-Process explorer).Id -join ' ')" }
+    if (-not $Look) { Check "$When, start with Windows is $no`: the task starts nothing" (-not (Get-Engine)) }
+  }
+  Set-Boot 'on'; Start-Process $Exe; [void](Wait-For { [bool](Get-Engine) })
+}
 # Nobody can sign in again on a runner. What counts can be played, though: our
 # task runs while there is no Explorer yet, and nothing under Run has its turn.
 function Test-Part-Signin {
@@ -306,6 +316,7 @@ public static class Boot {
   Check "the task starts the installed engine ($($does.Execute) $($does.Arguments))" ($does.Execute -eq $Exe -and $does.Arguments -eq 'signing-in')
   Check 'the taskbar has its style' (Wait-For { (& $hook status | ConvertFrom-Json).explorer.attached } 30)
 
+  Test-No 'before'
   # Keeps Windows from starting Explorer again before its time.
   Set-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon' AutoRestartShell 0 -Type DWord
   $block = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\explorer.exe'
@@ -315,7 +326,7 @@ public static class Boot {
   foreach ($late in 3, 14, 1) {
     Hide-Others
     # What Windows tells every program when somebody signs out: WM_ENDSESSION.
-    [void][Win]::PostMessage([Bar]::FindWindowW('WinThemrHost', $null), 0x16, 1, 0)
+    [void][Win]::PostMessage([Bar]::FindWindowW('WinThemrHost', 'WinThemr'), 0x16, 1, 0)
     Check "$late s: the engine ends when somebody signs out" (Wait-For { -not (Get-Process winthemr-engine -ErrorAction SilentlyContinue) } 20)
     Set-ItemProperty $block Debugger "$env:SystemRoot\System32\systray.exe"
     Get-Process explorer -ErrorAction SilentlyContinue | ForEach-Object { [Boot]::End($_.Handle) }; Start-Sleep 2
@@ -343,11 +354,9 @@ public static class Boot {
 
   # Later Windows gets to its own lists, where we are as well.
   $once = (Get-Engine).Id; Start-Process $Exe -Wait; Enter-Windows; Check 'Windows'' own start changes nothing' ((Get-Engine).Id -eq $once)
-  foreach ($no in 'refused', 'off') {
-    Set-Boot $no; Stop-All; Start-ScheduledTask -InputObject (Get-SignInTask); Start-Sleep 5
-    Check "start with Windows is $no`: the task starts nothing" (-not (Get-Engine))
-  }
-  Set-Boot 'on'; Start-Process $Exe; [void](Wait-For { [bool](Get-Engine) })
+  # A new Explorer gets to `signed-in` only now, and that one puts the look away as it should.
+  Test-No 'right after signing in' -Look; [void](Wait-For { ((Get-Date) - (Get-Process explorer | Sort-Object StartTime | Select-Object -First 1).StartTime).TotalSeconds -gt 75 } 80)
+  Test-No 'later'
   Engine quit | Out-Null; [void](Wait-For { -not (Get-Engine) }); Test-Task 'quit, so the look rests' $true
   Start-ScheduledTask -InputObject (Get-SignInTask); Check 'a resting look comes back' (Wait-For { [Boot]::Shows($green) } 20)
   Engine restore | Out-Null; Test-Task 'back to normal' $false
