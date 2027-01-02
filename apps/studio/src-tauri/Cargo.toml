@@ -10,7 +10,7 @@ tokio = { version = "1", features = ["fs", "io-util", "net", "process", "rt", "s
 
 [package]
 name = "winthemr-studio"
-version = "0.5.0"
+version = "0.5.1"
 edition = "2021"
 license = "GPL-3.0-only"
 description = "WinThemr"

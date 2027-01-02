@@ -1,10 +1,18 @@
-The fifth test version of WinThemr, and the one that starts from your own picture. Please keep [telling us](https://github.com/hopferry/winthemr/issues) what goes wrong.
+A small update to the fifth test version of WinThemr: your look is there when you sign in. Please keep [telling us](https://github.com/hopferry/winthemr/issues) what goes wrong.
 
-## New: a look from your picture
+## Fixed in 0.5.1
+
+- **No more plain Windows after signing in.** On a slow PC you could look at the normal Windows wallpaper and taskbar for a minute or two before your look arrived. Windows makes programs in its startup list wait until the PC is quiet. WinThemr now starts the moment you sign in, before the desktop is there.
+- **The taskbar and Start get their style sooner**, because WinThemr uses what it worked out last time.
+- **Signing out soon after signing in** no longer counts as a crash of the taskbar, which could switch its style off.
+
+After the update, this works from the next time you sign in. It uses a scheduled task for your account only, named *WinThemr*. *Back to normal* and uninstalling remove it. If you switched WinThemr off under *Startup apps*, it stays off.
+
+## New in 0.5: a look from your picture
 
 Drop a photo on the home screen, or press *From a picture*. You get a finished look with up to four sets of matching colours to choose from. Nothing on your PC changes until you press *Apply*. In the editor, *Colours* has *From your wallpaper*.
 
-## New: day and night
+## New in 0.5: day and night
 
 - **One look with two sides.** Colours, wallpaper, taskbar and Windows' own dark mode change together in the evening and back in the morning.
 - **With the sun or at set times.** The sun's times are worked out on your PC from your Windows region. If they are off, type a city near you.
@@ -12,14 +20,14 @@ Drop a photo on the home screen, or press *From a picture*. You get a finished l
 
 Off until you choose it, under *Colours* in the editor.
 
-## New: a taskbar that answers your hand
+## New in 0.5: a taskbar that answers your hand
 
 - **Icons grow under the pointer**, on the normal Windows taskbar too.
 - **Turn the mouse wheel over the taskbar** to change the volume.
 
 Both are off until you choose them, under *Taskbar*.
 
-## Changed
+## Changed in 0.5
 
 - On a small taskbar, or one at the side of the screen, WinThemr now changes only colours and icons, not the shape.
 
