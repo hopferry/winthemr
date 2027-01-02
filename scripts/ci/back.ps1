@@ -300,7 +300,7 @@ public static class Boot {
 }
 '@
   $green = 0x6BA32F
-  $look = New-Look 'morning' $true @{ wallpapers = $paint; taskbar = @{ styled = $true; mode = 'full'; background = $flat; text = '#FFFFFFFF' } }
+  $look = New-Theme 'morning' @{ wallpapers = $paint; taskbar = @{ styled = $true; mode = 'full'; background = $flat; text = '#FFFFFFFF' }; windows = @{ darkSystem = $true; darkApps = $true }; icons = @{ pack = $pack } }
   Engine apply $look | Out-Null; Test-Task 'applied' $true; Set-Boot 'on'
   $does = (Get-SignInTask).Actions[0]
   Check "the task starts the installed engine ($($does.Execute) $($does.Arguments))" ($does.Execute -eq $Exe -and $does.Arguments -eq 'signing-in')
