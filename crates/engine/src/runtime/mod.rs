@@ -301,7 +301,7 @@ impl Controller for Runtime {
                 WM_USER => open_studio(),
                 _ => {}
             },
-            SystemEvent::SessionEnding => host.quit(),
+            SystemEvent::SessionEnding => { hook::signing_out(); host.quit(); }
             _ => {}
         }
     }

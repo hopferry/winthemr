@@ -306,14 +306,25 @@ public static class Boot {
   Check "the task starts the installed engine ($($does.Execute) $($does.Arguments))" ($does.Execute -eq $Exe -and $does.Arguments -eq 'signing-in')
   Check 'the taskbar has its style' (Wait-For { (& $hook status | ConvertFrom-Json).explorer.attached } 30)
 
-  # The second time Explorer takes longer than the hook waits for a taskbar.
-  foreach ($late in 3, 14) {
-    Stop-All; Hide-Others
-    Get-Process explorer | ForEach-Object { [Boot]::End($_.Handle) }; Start-Sleep 2
+  # Keeps Windows from starting Explorer again before its time.
+  Set-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon' AutoRestartShell 0 -Type DWord
+  $block = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\explorer.exe'
+  if (-not (Test-Path $block)) { New-Item -Force $block | Out-Null }
+  # Signing in and out quickly, several times. The second time Explorer takes
+  # longer than the hook waits for a taskbar.
+  foreach ($late in 3, 14, 1) {
+    Hide-Others
+    # What Windows tells every program when somebody signs out: WM_ENDSESSION.
+    [void][Win]::PostMessage([Bar]::FindWindowW('WinThemrHost', $null), 0x16, 1, 0)
+    Check "$late s: the engine ends when somebody signs out" (Wait-For { -not (Get-Process winthemr-engine -ErrorAction SilentlyContinue) } 20)
+    Set-ItemProperty $block Debugger "$env:SystemRoot\System32\systray.exe"
+    Get-Process explorer -ErrorAction SilentlyContinue | ForEach-Object { [Boot]::End($_.Handle) }; Start-Sleep 2
     Check "$late s: there is no desktop" (-not (Get-Process explorer -ErrorAction SilentlyContinue))
     Start-ScheduledTask -InputObject (Get-SignInTask)
     Check "$late s: the engine starts without a desktop" (Wait-For { [bool](Get-Engine) } 10)
     Start-Sleep $late; $engine = (Get-Engine).Id
+    Check "$late s: there is still no desktop" ([Boot]::GetShellWindow() -eq [IntPtr]::Zero)
+    Remove-ItemProperty $block Debugger
     $clock = [Diagnostics.Stopwatch]::StartNew(); Start-Process explorer; $desk = $wall = -1
     while ($clock.Elapsed.TotalSeconds -lt 40 -and $wall -lt 0) {
       if ($desk -lt 0 -and [Boot]::GetShellWindow() -ne [IntPtr]::Zero) { $desk = $clock.ElapsedMilliseconds }
@@ -326,7 +337,8 @@ public static class Boot {
     Start-Sleep 3; Clear-Desktop; Save-Screenshot "$Out\signin-$late-done.png"
     Check "$late s: it is still the same engine, and its wallpaper is still there" ((Get-Engine).Id -eq $engine -and [Boot]::Shows($green))
   }
-  $log = Get-Content "$env:WINTHEMR_DATA\logs\engine.log" -Raw
+  Write-Host "  the hook says: $(& $hook status)"
+  $log = Get-Content "$env:WINTHEMR_DATA\logs\engine.log" -Raw; Write-Host $log
   Check 'the engine says that it was early' ($log -match "started before Windows' desktop")
 
   # Later Windows gets to its own lists, where we are as well.

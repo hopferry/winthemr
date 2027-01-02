@@ -10,7 +10,13 @@ fn folder() -> PathBuf { winthemr_system::data_dir().join("hook") }
 /// The hook counts the shell's sudden ends after styling it, and stays off after
 /// a few. Ends that somebody asked for do not count, and lift that.
 pub fn forgive() {
-    for file in ["attached-explorer.json", "attached-start.json", "disabled", "disabled-start"] { let _ = std::fs::remove_file(folder().join(file)); }
+    signing_out();
+    for file in ["disabled", "disabled-start"] { let _ = std::fs::remove_file(folder().join(file)); }
+}
+/// The shell is about to end with the session, which is no crash. Without this,
+/// signing out soon after signing in would count as one.
+pub fn signing_out() {
+    for file in ["attached-explorer.json", "attached-start.json"] { let _ = std::fs::remove_file(folder().join(file)); }
 }
 fn helper() -> Option<PathBuf> { std::env::current_exe().ok()?.parent().map(|d| d.join("winthemr-hook.exe")).filter(|p| p.is_file()) }
 
